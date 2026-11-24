@@ -3,6 +3,8 @@
 
 #include "magnum.hpp"
 
+#include <custom/projectnt_skills.hpp>
+
 #include "../../clif.hpp"
 #include "../../map.hpp"
 #include "../../pc.hpp"
@@ -16,6 +18,12 @@ SkillMagnumBreak::SkillMagnumBreak() : SkillImpl(SM_MAGNUM)
 
 void SkillMagnumBreak::calculateSkillRatio(const Damage *wd, const block_list *src, const block_list *target, uint16 skill_lv, int32 &base_skillratio, int32 mflag) const
 {
+	// Project NT: stesso danno in tutta l'area 5x5
+	if (projectnt::is_player(src)) {
+		base_skillratio += projectnt::by_level(projectnt::MAGNUM_RATIO, skill_lv) - 100;
+		return;
+	}
+
 	if (wd->miscflag == 1)
 	 	// Inner 3x3 circle takes 100%+20%*level damage [Playtester]
 		base_skillratio += 20 * skill_lv;

@@ -3,12 +3,17 @@
 
 #include "fireball.hpp"
 
+#include <custom/projectnt_skills.hpp>
+
 #include "map/pc.hpp"
 
 SkillFireBall::SkillFireBall() : SkillImplRecursiveDamageSplash(MG_FIREBALL) {
 }
 
 void SkillFireBall::calculateSkillRatio(const Damage *wd, const block_list *src, const block_list *target, uint16 skill_lv, int32 &base_skillratio, int32 mflag) const {
+	if (projectnt::is_player(src)) {
+		base_skillratio += projectnt::by_level(projectnt::FIREBALL_RATIO, skill_lv) - 100;
+	} else
 #ifdef RENEWAL
 	base_skillratio += 40 + 20 * skill_lv;
 #else

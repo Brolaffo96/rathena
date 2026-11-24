@@ -3,6 +3,8 @@
 
 #include "battle.hpp"
 
+#include <custom/projectnt_skills.hpp>
+
 #include <cmath>
 #include <cstdlib>
 
@@ -1823,6 +1825,10 @@ int64 battle_calc_damage(block_list *src,block_list *bl,struct Damage *d,int64 d
 			else
 				damage /= 2; //Receive 50% damage
 		}
+
+		// Project NT: Angelus riduce tutti i danni subiti
+		if( ( sce = tsc->getSCE( SC_ANGELUS ) ) != nullptr )
+			damage -= damage * std::min<int32>( sce->val1 * projectnt::ANGELUS_REDUCTION_PER_LV, projectnt::ANGELUS_REDUCTION_MAX ) / 100;
 #endif
 
 		if( tsc->getSCE( SC_SHADOW_CLOCK ) != nullptr && ( flag&(BF_WEAPON|BF_MAGIC) ) ){
@@ -3718,7 +3724,8 @@ static void battle_calc_element_damage(struct Damage* wd, block_list *src, block
 		// Skill-specific bonuses
 		switch(skill_id) {
 			case TF_POISON:
-				ATK_ADD(wd->damage, wd->damage2, 15 * skill_lv);
+				// Project NT: ATK aggiuntivo di Envenom per i giocatori
+				ATK_ADD(wd->damage, wd->damage2, sd != nullptr ? projectnt::by_level(projectnt::ENVENOM_ATK, skill_lv) : 15 * skill_lv);
 				// Envenom applies the attribute table to the base damage and then again to the final damage
 				wd->damage = battle_attr_fix(src, target, wd->damage, right_element, tstatus->def_ele, tstatus->ele_lv, 1);
 				break;

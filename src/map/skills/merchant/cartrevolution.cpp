@@ -3,6 +3,8 @@
 
 #include "cartrevolution.hpp"
 
+#include <custom/projectnt_skills.hpp>
+
 #include "map/pc.hpp"
 
 SkillCartRevolution::SkillCartRevolution() : SkillImplRecursiveDamageSplash(MC_CARTREVOLUTION) {
@@ -10,11 +12,24 @@ SkillCartRevolution::SkillCartRevolution() : SkillImplRecursiveDamageSplash(MC_C
 
 void SkillCartRevolution::calculateSkillRatio(const Damage *wd, const block_list *src, const block_list *target, uint16 skill_lv, int32 &base_skillratio, int32 mflag) const {
 	const map_session_data *sd = BL_CAST(BL_PC, src);
-	base_skillratio += 50;
+	base_skillratio += sd != nullptr ? projectnt::CARTREVOLUTION_RATIO - 100 : 50;
 	if (sd && sd->cart_weight)
 		base_skillratio += 100 * sd->cart_weight / sd->cart_weight_max; // +1% every 1% weight
 	else if (!sd)
 		base_skillratio += 100; // Max damage for non players.
+}
+
+void SkillCartRevolution::modifyDamageData(Damage& dmg, const block_list& src, const block_list& target, uint16 skill_lv) const {
+	// Project NT: niente spinta indietro
+	if (projectnt::is_player(&src))
+		dmg.blewcount = 0;
+}
+
+int16 SkillCartRevolution::getSplashSearchSize(block_list* src, uint16 skill_lv) const {
+	if (projectnt::is_player(src))
+		return projectnt::CARTREVOLUTION_SPLASH;
+
+	return SkillImplRecursiveDamageSplash::getSplashSearchSize(src, skill_lv);
 }
 
 void SkillCartRevolution::modifyHitRate(int16 &hit_rate, const block_list *src, const block_list *target, uint16 skill_lv) const {

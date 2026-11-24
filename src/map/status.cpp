@@ -3,6 +3,8 @@
 
 #include "status.hpp"
 
+#include <custom/projectnt_skills.hpp>
+
 #include <cmath>
 #include <cstdlib>
 #include <functional>
@@ -3186,6 +3188,10 @@ static int32 status_get_hpbonus(block_list *bl, enum e_status_bonus type) {
 #ifdef RENEWAL
 			if (sc->getSCE(SC_ANGELUS))
 				bonus += sc->getSCE(SC_ANGELUS)->val1 * 50;
+#else
+			// Project NT: Max HP di Angelus anche in Pre-Renewal
+			if (sc->getSCE(SC_ANGELUS))
+				bonus += sc->getSCE(SC_ANGELUS)->val1 * projectnt::ANGELUS_HP_PER_LV;
 #endif
 			if (sc->getSCE(SC_OVERCOMING_CRISIS))
 				bonus += sc->getSCE(SC_OVERCOMING_CRISIS)->val3;
@@ -7876,11 +7882,11 @@ static int16 status_calc_def2(block_list *bl, status_change *sc, int32 def2)
 	if (sc->getSCE(SC_SKA))
 		def2 += 80;
 #endif
-	if(sc->getSCE(SC_ANGELUS))
-#ifdef RENEWAL /// The VIT stat bonus is boosted by angelus [RENEWAL]
+#ifdef RENEWAL
+	if(sc->getSCE(SC_ANGELUS)) /// The VIT stat bonus is boosted by angelus [RENEWAL]
 		def2 += status_get_vit(bl) / 2 * sc->getSCE(SC_ANGELUS)->val2/100;
 #else
-		def2 += def2 * sc->getSCE(SC_ANGELUS)->val2/100;
+	// Project NT: Angelus non aumenta piu' la DEF da VIT, riduce i danni in battle_calc_damage
 	if(sc->getSCE(SC_CONCENTRATION))
 		def2 -= def2 * sc->getSCE(SC_CONCENTRATION)->val4/100;
 #endif

@@ -3,17 +3,28 @@
 
 #include "arrowshower.hpp"
 
+#include <custom/projectnt_skills.hpp>
+
 #include "../../status.hpp"
 
 SkillArrowShower::SkillArrowShower() : SkillImplRecursiveDamageSplash(AC_SHOWER) {
 }
 
 void SkillArrowShower::calculateSkillRatio(const Damage* wd, const block_list* src, const block_list* target, uint16 skill_lv, int32& base_skillratio, int32 mflag) const {
+	if (projectnt::is_player(src)) {
+		base_skillratio += projectnt::by_level(projectnt::ARROWSHOWER_RATIO, skill_lv) - 100;
+	} else
 #ifdef RENEWAL
 	base_skillratio += 50 + 10 * skill_lv;
 #else
 	base_skillratio += -25 + 5 * skill_lv;
 #endif
+}
+
+void SkillArrowShower::modifyDamageData(Damage& dmg, const block_list& src, const block_list& target, uint16 skill_lv) const {
+	// Project NT: niente spinta indietro
+	if (projectnt::is_player(&src))
+		dmg.blewcount = 0;
 }
 
 void SkillArrowShower::castendPos2(block_list* src, int32 x, int32 y, uint16 skill_lv, t_tick tick, int32& flag) const {
