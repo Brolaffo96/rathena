@@ -1,0 +1,1252 @@
+DUNGEON REWORK — PRE-RENEWAL
+Consolidated final changes from this conversation
+Date: 22 November 2026
+
+HOW TO READ THIS FILE
+- Original = original RateMyServer map quantity; Change = total net change; Final = intended final quantity.
+- All quantities are per map. Combined rows aggregate spawn groups; apply the change ONCE per listed type/map.
+- Respawn 0 seconds means BOTH fixed delay and random delay are 0.
+- Removed means delete all applicable spawn entries; do not create a zero-count spawn.
+- Preserve all unrequested stats, drops, skills, map rules, quests and spawn mechanics.
+- Only the latest approved versions of Byalan, Geffenia, Odin Temple and Orc Dungeon are included.
+- Plant/Mushroom exclusions apply from Orc Dungeon onward. Earlier approved tables retain their original changes; the later rule is NOT applied retroactively.
+- Dungeon-specific exceptions override general rules. Explicitly requested boss-type changes (e.g. Skeggiold on Odin F3 and Bow Guardian on Thor F3) are retained.
+- Unchanged or Original timers means preserve each original spawn group's timer, not an averaged timer.
+- This is a plain-text change specification, not an executable server script.
+
+CONTENTS
+01. Geffen Dungeon
+02. Coal Mine / Mjolnir Dead Pit
+03. Byalan Island Dungeon
+04. Beach Dungeon
+05. Amatsu Dungeon
+06. Abyss Lake Dungeon
+07. Geffenia
+08. Glast Heim
+09. Gonryun Dungeon
+10. Hidden Temple / Labyrinth Forest
+11. Ice Cave
+12. Kiel Robot Factory
+13. Lou Yang Dungeon
+14. Magma Dungeon
+15. Moscovia Dungeon
+16. Nameless Island & Abbey Dungeon
+17. Odin Temple
+18. Orc Dungeon
+19. Payon Cave
+20. Prontera Culvert
+21. Pyramid
+22. Rachel Sanctuary
+23. Sphinx
+24. Sunken Ship / Treasure Island
+25. Thor's Volcano Dungeon
+26. Toy Factory
+27. Turtle Island Dungeon
+28. Umbala Dungeon
+
+====================================================================================================
+01. GEFFEN DUNGEON
+====================================================================================================
+Source: https://ratemyserver.net/index.php?page=areainfo&area=1016&re_mob=0
+
+All regular monster respawn delays are 0, INCLUDING plants and mushrooms. Preserve MVP/miniboss counts and timers.
+
+LEVEL 0 — gef_dun00
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Poporing                             15        0       15   0 seconds
+Hunter Fly                           30      +10       40   0 seconds
+Poison Spore                         25      +10       35   0 seconds
+Red Plant (group 1)                  10        0       10   0 seconds
+Red Plant (group 2)                   2        0        2   0 seconds
+Green Plant                           1        0        1   0 seconds
+Yellow Plant                          1        0        1   0 seconds
+Shining Plant                         1        0        1   0 seconds
+Black Mushroom                        6        0        6   0 seconds
+
+LEVEL 1 — gef_dun01
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Zombie                               25        0       25   0 seconds
+Ghoul                                40      +10       50   0 seconds
+Nightmare                            30      +10       40   0 seconds
+Blue Plant                            1        0        1   0 seconds
+White Plant                          10        0       10   0 seconds
+Black Mushroom                        5        0        5   0 seconds
+Drainliar                            20        0       20   0 seconds
+Jakk                                 40      +10       50   0 seconds
+Ogretooth / Tirfing                   1        0        1   30–50 min
+Dracula (MVP)                         1        0        1   60–70 min
+
+LEVEL 2 — gef_dun02
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Hunter Fly                           10      +10       20   0 seconds
+Ghoul                                10        0       10   0 seconds
+Doppelganger (MVP)                    1        0        1   120–130 min
+Nightmare                            40      +10       50   0 seconds
+White Plant                          12        0       12   0 seconds
+Shining Plant                         2        0        2   0 seconds
+Deviruchi                            35      +10       45   0 seconds
+Marionette                           20        0       20   0 seconds
+Whisper                              20        0       20   0 seconds
+
+Notes:
+Entrance and gef_dun03 unchanged.
+
+====================================================================================================
+02. COAL MINE / MJOLNIR DEAD PIT
+====================================================================================================
+Source: https://ratemyserver.net/index.php?page=areainfo&area=1020&re_mob=0
+
+Quantity changes ONLY on level 3. ALL respawn times unchanged.
+
+LEVEL 3 — mjo_dun03
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Skeleton Worker                      70      +20       90   Unchanged
+Myst                                 35      +20       55   Unchanged
+
+Notes:
+All other monster quantities and all other maps unchanged.
+
+====================================================================================================
+03. BYALAN ISLAND DUNGEON
+====================================================================================================
+Source: https://ratemyserver.net/index.php?page=areainfo&area=1006&re_mob=0
+
+FINAL APPROVED VERSION. All regular respawn delays are 0, INCLUDING plants and mushrooms. Remove Merman completely from levels 2 and 3.
+
+LEVEL 0 — iz_dun00
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Vadon                                15        0       15   0 seconds
+Hydra                                15      +15       30   0 seconds
+Kukre                                15        0       15   0 seconds
+Black Mushroom                        5        0        5   0 seconds
+Marina                               45        0       45   0 seconds
+Plankton                             65        0       65   0 seconds
+
+LEVEL 1 — iz_dun01
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Vadon                                60        0       60   0 seconds
+Cornutus                             15        0       15   0 seconds
+Hydra                                30      +15       45   0 seconds
+Kukre                                50        0       50   0 seconds
+Black Mushroom                       10        0       10   0 seconds
+Marina                               15        0       15   0 seconds
+Plankton                             10        0       10   0 seconds
+
+LEVEL 2 — iz_dun02
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Obeaune                              40      +15       55   0 seconds
+Cornutus                             60        0       60   0 seconds
+Hydra                                40      +15       55   0 seconds
+Black Mushroom                       15        0       15   0 seconds
+Marse                                40        0       40   0 seconds
+Merman                                1       -1        0   Removed
+
+LEVEL 3 — iz_dun03
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Marc                                 40      +15       55   0 seconds
+Hydra                                40      +15       55   0 seconds
+Swordfish                            40      +15       55   0 seconds
+Marine Sphere                        20        0       20   0 seconds
+Phen                                 45        0       45   0 seconds
+Merman                                3       -3        0   Removed
+
+LEVEL 4 — iz_dun04
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Strouf                               50      +15       65   0 seconds
+Hydra                                18      +15       33   0 seconds
+Swordfish                            10      +15       25   0 seconds
+Deviace                               3        0        3   0 seconds
+Marine Sphere                        10        0       10   0 seconds
+Merman                               52      +15       67   0 seconds
+
+Notes:
+Hydra and Merman original counts combine spawn groups. Merman level 4 original total: 40 + 6 + 3 + 3 = 52.
+
+====================================================================================================
+04. BEACH DUNGEON
+====================================================================================================
+Source: https://ratemyserver.net/index.php?page=areainfo&area=1028&re_mob=0
+
+All regular monster respawn delays are 0. Preserve MVP/miniboss counts and timers.
+
+WEST CAVE — beach_dun
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Medusa                               60      +20       80   0 seconds
+Nereid                               20        0       20   0 seconds
+Pest                                 20        0       20   0 seconds
+Merman                                3        0        3   0 seconds
+Tao Gunka (MVP)                       1        0        1   300–310 min
+
+NORTH CAVE — beach_dun2
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Hydra                                10      +10       20   0 seconds
+Nereid                               10        0       10   0 seconds
+Megalith                             15        0       15   0 seconds
+Stalactic Golem                      65      +20       85   0 seconds
+Tri Joint                            20        0       20   0 seconds
+
+EAST CAVE — beach_dun3
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Thara Frog                           50      +15       65   0 seconds
+Megalodon                            30        0       30   0 seconds
+Hydra                                30      +10       40   0 seconds
+Nereid                                1        0        1   0 seconds
+
+Notes:
+Entrance unchanged. Nereid is also listed as Neraid.
+
+====================================================================================================
+05. AMATSU DUNGEON
+====================================================================================================
+Source: https://ratemyserver.net/index.php?page=areainfo&area=1002&re_mob=0
+
+All regular respawn delays are 0 on all three levels. Quantity increases ONLY on level 3.
+
+LEVEL 1 — ama_dun01
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Shinobi                               2        0        2   0 seconds
+Firelock Soldier                     45        0       45   0 seconds
+Miyabi Doll                          65        0       65   0 seconds
+
+LEVEL 2 — ama_dun02
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Horong                               10        0       10   0 seconds
+The Paper                             1        0        1   0 seconds
+Shinobi                               2        0        2   0 seconds
+Poison Toad                          35        0       35   0 seconds
+Firelock Soldier                     20        0       20   0 seconds
+Miyabi Doll                           5        0        5   0 seconds
+
+LEVEL 3 — ama_dun03
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Mimic                                 5        0        5   0 seconds
+The Paper                            20      +15       35   0 seconds
+Shinobi                              55      +15       70   0 seconds
+Firelock Soldier                     25      +10       35   0 seconds
+Miyabi Doll                           1        0        1   0 seconds
+Tengu                                55      +15       70   0 seconds
+Samurai Specter (MVP)                 1        0        1   91–101 min
+
+Notes:
+Shinobi level 3 original: 35 + 20 = 55. Tengu: 40 + 15 = 55. Firelock Soldier = Antique Firelock; Miyabi Doll = Miyabi Ningyo; Samurai Specter = Incantation Samurai. Entrance unchanged.
+
+====================================================================================================
+06. ABYSS LAKE DUNGEON
+====================================================================================================
+Source: https://ratemyserver.net/index.php?page=areainfo&area=1001&re_mob=0
+
+All regular respawn delays are 0. Add 20 to EACH Ferus/Acidus variant wherever already present. Preserve MVP/miniboss counts and timers.
+
+LEVEL 1 — abyss_01
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Mimic                                10        0       10   0 seconds
+Penomena                             30        0       30   0 seconds
+Ancient Mimic                        10        0       10   0 seconds
+Ferus [1714]                         30      +20       50   0 seconds
+Ferus [1717]                         55      +20       75   0 seconds
+Novus [1715]                          9        0        9   0 seconds
+Novus [1718]                          9        0        9   0 seconds
+Dragon Egg                            8        0        8   0 seconds
+
+LEVEL 2 — abyss_02
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Mimic                                10        0       10   0 seconds
+Ancient Mimic                        10        0       10   0 seconds
+Acidus [1713]                        10      +20       30   0 seconds
+Acidus [1716]                        60      +20       80   0 seconds
+Ferus [1714]                         50      +20       70   0 seconds
+Novus [1715]                          5        0        5   0 seconds
+Novus [1718]                          5        0        5   0 seconds
+Dragon Egg                           10        0       10   0 seconds
+
+LEVEL 3 — abyss_03
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Mimic                                10        0       10   0 seconds
+Ancient Mimic                        10        0       10   0 seconds
+Acidus [1713]                        60      +20       80   0 seconds
+Acidus [1716]                        10      +20       30   0 seconds
+Ferus [1714]                         10      +20       30   0 seconds
+Ferus [1717]                         10      +20       30   0 seconds
+Dragon Egg                           10        0       10   0 seconds
+Hydrolancer (miniboss)                3        0        3   50–90 min
+Detardeurus (MVP)                     1        0        1   180–190 min
+
+Notes:
+Entrance unchanged. Hydrolancer = Hydro; Detardeurus = Detale.
+
+====================================================================================================
+07. GEFFENIA
+====================================================================================================
+Source: https://ratemyserver.net/index.php?page=areainfo&area=1010&re_mob=0
+
+FINAL APPROVED VERSION. All regular respawn delays are 0. False Angel counts include the one-third reduction (rounded) AND the additional reduction of 15 per map.
+
+LEVEL 1 — gefenia01
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+False Angel                          60      -35       25   0 seconds
+Mini Demon                           20      +10       30   0 seconds
+Abysmal Knight                       10       +3       13   0 seconds
+Incubus                              10       +5       15   0 seconds
+Succubus                             10       +5       15   0 seconds
+Violy                                30      +15       45   0 seconds
+
+LEVEL 2 — gefenia02
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+False Angel                          30      -25        5   0 seconds
+Mini Demon                           30      +10       40   0 seconds
+Abysmal Knight                       10       +3       13   0 seconds
+Incubus                              10       +5       15   0 seconds
+Succubus                             20       +5       25   0 seconds
+Violy                                40      +15       55   0 seconds
+
+LEVEL 3 — gefenia03
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+False Angel                          40      -28       12   0 seconds
+Mini Demon                           30      +10       40   0 seconds
+Abysmal Knight                       10       +3       13   0 seconds
+Incubus                              20       +5       25   0 seconds
+Succubus                             10       +5       15   0 seconds
+Violy                                40      +15       55   0 seconds
+
+LEVEL 4 — gefenia04
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+False Angel                          30      -25        5   0 seconds
+Mini Demon                           20      +10       30   0 seconds
+Abysmal Knight                       10       +3       13   0 seconds
+Incubus                              10       +5       15   0 seconds
+Succubus                             10       +5       15   0 seconds
+Violy                                30      +15       45   0 seconds
+
+Notes:
+Mysteltainn, Ogretooth, Executioner and Bloody Knight: preserve original counts and timers on every map. All other MVP/miniboss spawns unchanged.
+
+====================================================================================================
+08. GLAST HEIM
+====================================================================================================
+Source: https://ratemyserver.net/index.php?page=areainfo&area=1011&re_mob=0
+
+Set all regular respawn delays to 0 throughout Glast Heim, INCLUDING entrance, plants and mushrooms. Only quantity changes are listed below; all unlisted quantities unchanged. Preserve MVP/miniboss quantities and timers.
+
+ENTRANCE — glast_01
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Abysmal Knight                        2        0        2   0 seconds
+
+ST. ABBEY — gl_church
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Evil Druid                           60      +20       80   0 seconds
+Wraith                                5      +20       25   0 seconds
+
+CHURCHYARD — gl_chyard
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Evil Druid                           10      +20       30   0 seconds
+Wraith                               45      +20       65   0 seconds
+
+CASTLE LEVEL 1 — gl_cas01
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Rideword                             15      -10        5   0 seconds
+
+CASTLE LEVEL 2 — gl_cas02
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Evil Druid                            9      +20       29   0 seconds
+Khalitzburg                           6      +20       26   0 seconds
+Raydric                              36      +20       56   0 seconds
+Rideword                             29      -10       19   0 seconds
+Wanderer                             41      +20       61   0 seconds
+Abysmal Knight                        7      +10       17   0 seconds
+
+PRISON — gl_prison
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Zombie Prisoner                      30      +30       60   0 seconds
+Skeleton Prisoner                     0      +30       30   0 seconds
+
+PRISON 1 — gl_prison1
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Zombie Prisoner                       0      +30       30   0 seconds
+Skeleton Prisoner                    30      +30       60   0 seconds
+
+CHIVALRY LEVEL 1 — gl_knt01
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Khalitzburg                          10      +20       30   0 seconds
+Raydric                              60      +20       80   0 seconds
+Rideword                             21      -10       11   0 seconds
+Abysmal Knight                       10      +10       20   0 seconds
+
+CHIVALRY LEVEL 2 — gl_knt02
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Khalitzburg                          40      +20       60   0 seconds
+Raydric                              50      +20       70   0 seconds
+Abysmal Knight                        6      +10       16   0 seconds
+
+INSIDE GLAST HEIM — gl_in01
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Rideword                              8       -8        0   Removed
+Wanderer                              1      +20       21   0 seconds
+
+CULVERT LEVEL 3 — gl_sew03
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Sting                                70      +20       90   0 seconds
+
+CULVERT LEVEL 4 — gl_sew04
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Anolian                             100      +20      120   0 seconds
+
+LOWEST CAVE LEVEL 1 — gl_dun01
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Sting                                40      +20       60   0 seconds
+
+Notes:
+gl_step, gl_sew01, gl_sew02 and gl_dun02: respawn changes only, original quantities retained. Prison change: +30 of EACH Prisoner type per map; both types present in both prisons. Rideword minimum count 0. Raydric Archer quantities unchanged.
+
+====================================================================================================
+09. GONRYUN DUNGEON
+====================================================================================================
+Source: https://ratemyserver.net/index.php?page=areainfo&area=1015&re_mob=0
+
+All regular respawn delays are 0, INCLUDING plants. Apply increases once per monster type per map.
+
+LEVEL 1 — gon_dun01
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Red Plant                             5        0        5   0 seconds
+Yellow Plant                         10        0       10   0 seconds
+White Plant                          10        0       10   0 seconds
+Bloody Butterfly                     55      +10       65   0 seconds
+Enchanted Peach Tree                 35      +15       50   0 seconds
+Zipper Bear                          30      +10       40   0 seconds
+
+LEVEL 2 — gon_dun02
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Yellow Plant                         10        0       10   0 seconds
+Bloody Butterfly                     20      +10       30   0 seconds
+Enchanted Peach Tree                 21      +15       36   0 seconds
+Evil Cloud Hermit                    20      +15       35   0 seconds
+Baby Leopard                          6        0        6   0 seconds
+
+LEVEL 3 — gon_dun03
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+White Plant                          10        0       10   0 seconds
+Evil Cloud Hermit                    30      +15       45   0 seconds
+Wild Ginseng                         20        0       20   0 seconds
+Evil Nymph                           50      +20       70   0 seconds
+Evil Snake Lord (MVP)                 1        0        1   94–104 min
+
+Notes:
+Enchanted Peach Tree = Live Peach Tree (level 2 original 15 + 3 + 3). Evil Cloud Hermit = Taoist Hermit; Wild Ginseng = Hermit Plant; Evil Nymph = Wicked Nymph. Entrance unchanged.
+
+====================================================================================================
+10. HIDDEN TEMPLE / LABYRINTH FOREST
+====================================================================================================
+Source: https://ratemyserver.net/index.php?page=areainfo&area=1023&re_mob=0
+
+Add 10 to regular monster types INCLUDING plants and mushrooms. All regular respawn delays are 0. Preserve MVP/miniboss counts and timers.
+
+LEVEL 1 — prt_maze01
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Poring                                5      +10       15   0 seconds
+Fabre                                 5      +10       15   0 seconds
+Pupa                                  5      +10       15   0 seconds
+Chonchon                              5      +10       15   0 seconds
+Wolf                                  5      +10       15   0 seconds
+Creamy                                1      +10       11   0 seconds
+Boa                                   5      +10       15   0 seconds
+Poporing                              5      +10       15   0 seconds
+Hunter Fly                            4      +10       14   0 seconds
+Side Winder                           3      +10       13   0 seconds
+Steel Chonchon                        5      +10       15   0 seconds
+Rocker                                5      +10       15   0 seconds
+Smokie                                5      +10       15   0 seconds
+Yoyo                                  4      +10       14   0 seconds
+Bigfoot                               5      +10       15   0 seconds
+Lunatic                               5      +10       15   0 seconds
+Red Plant                             5      +10       15   0 seconds
+Blue Plant                            3      +10       13   0 seconds
+Yellow Plant                          2      +10       12   0 seconds
+White Plant                           3      +10       13   0 seconds
+Shining Plant                         2      +10       12   0 seconds
+Black Mushroom                        5      +10       15   0 seconds
+Red Mushroom                          5      +10       15   0 seconds
+Argiope                               3      +10       13   0 seconds
+Argos                                 3      +10       13   0 seconds
+Caramel                               5      +10       15   0 seconds
+Coco                                  5      +10       15   0 seconds
+Dustiness                             5      +10       15   0 seconds
+Horn                                  5      +10       15   0 seconds
+Mantis                                3      +10       13   0 seconds
+Martin                                5      +10       15   0 seconds
+Savage                                8      +10       18   0 seconds
+Stainer                               5      +10       15   0 seconds
+Choco                                 2      +10       12   0 seconds
+Vagabond Wolf                         1        0        1   60–90 min
+
+LEVEL 2 — prt_maze02
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Poporing                             25      +10       35   0 seconds
+Bigfoot                               5      +10       15   0 seconds
+Sasquatch                             1      +10       11   0 seconds
+Leib Olmai                            1        0        1   30–45 min
+
+LEVEL 3 — prt_maze03
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Poporing                             45      +10       55   0 seconds
+Hunter Fly                           30      +10       40   0 seconds
+Side Winder                          30      +10       40   0 seconds
+Red Plant                             5      +10       15   0 seconds
+Blue Plant                            5      +10       15   0 seconds
+Yellow Plant                          1      +10       11   0 seconds
+Shining Plant                         5      +10       15   0 seconds
+Black Mushroom                        6      +10       16   0 seconds
+Red Mushroom                          5      +10       15   0 seconds
+Baphomet Jr.                         25      +10       35   0 seconds
+Mantis                               30      +10       40   0 seconds
+Stem Worm                            20      +10       30   0 seconds
+Killer Mantis                         1      +10       11   0 seconds
+Baphomet (MVP)                        1        0        1   120–130 min
+Vocal                                 1        0        1   32–57 min
+Mastering                             1        0        1   32–35 min
+Vagabond Wolf                         1        0        1   32–35 min
+Eclipse                               1        0        1   32–35 min
+Ghostring                             1        0        1   113–170 min
+
+Notes:
+Entrance prt_fild01 unchanged.
+
+====================================================================================================
+11. ICE CAVE
+====================================================================================================
+Source: https://ratemyserver.net/index.php?page=areainfo&area=1032&re_mob=0
+
+All regular respawn delays are 0. Add 20 Siroma/Snowier/Ice Titan wherever already present. Preserve MVP/miniboss spawning mechanics.
+
+LEVEL 1 — ice_dun01
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Siroma                               75      +20       95   0 seconds
+Gazeti                                2        0        2   0 seconds
+Muscipular                            5        0        5   0 seconds
+Roween                                5        0        5   0 seconds
+
+LEVEL 2 — ice_dun02
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Snowier                              70      +20       90   0 seconds
+Siroma                               30      +20       50   0 seconds
+Ice Titan                             7      +20       27   0 seconds
+Gazeti                               15        0       15   0 seconds
+Iceicle                              19        0       19   0 seconds
+
+LEVEL 3 — ice_dun03
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Snowier                              15      +20       35   0 seconds
+Ice Titan                            70      +20       90   0 seconds
+Gazeti                               42        0       42   0 seconds
+Iceicle                              32        0       32   0 seconds
+Ktullanux (MVP)                       1        0        1   Quest-triggered
+
+Notes:
+ice_dun04: no monsters, unchanged. Entrance ra_fild01 unchanged. Preserve Ktullanux quest-triggered spawn; do not create instant respawn.
+
+====================================================================================================
+12. KIEL ROBOT FACTORY
+====================================================================================================
+Source: https://ratemyserver.net/index.php?page=areainfo&area=1031&re_mob=0
+
+All regular respawn delays are 0 INCLUDING both Constant variants. Add 15 to regular monster types EXCEPT Constant. Preserve MVP/miniboss quantities and timers.
+
+LEVEL 1 — kh_dun01
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Alice                                25      +15       40   0 seconds
+Alicel                                3      +15       18   0 seconds
+Aliot                                 3      +15       18   0 seconds
+Aliza                                45      +15       60   0 seconds
+Constant (variant 1)                  8        0        8   0 seconds
+Constant (variant 2)                  5        0        5   0 seconds
+
+LEVEL 2 — kh_dun02
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Alicel                               30      +15       45   0 seconds
+Aliot                                25      +15       40   0 seconds
+Aliza                                10      +15       25   0 seconds
+Constant (variant 1)                 15        0       15   0 seconds
+Constant (variant 2)                  5        0        5   0 seconds
+Kiel D-01 (MVP)                       1        0        1   120–180 min
+
+====================================================================================================
+13. LOU YANG DUNGEON
+====================================================================================================
+Source: https://ratemyserver.net/index.php?page=areainfo&area=1012&re_mob=0
+
+Add 20 to regular monster types INCLUDING plants and mushrooms. All regular respawn delays are 0. Preserve MVP/miniboss counts and timers.
+
+LEVEL 1 — lou_dun01
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Side Winder                          10      +20       30   0 seconds
+Shining Plant                         5      +20       25   0 seconds
+Black Mushroom                        5      +20       25   0 seconds
+Horong                               15      +20       35   0 seconds
+Leib Olmai                            1        0        1   5–7 min
+Grizzly                              15      +20       35   0 seconds
+Mi Gao                               15      +20       35   0 seconds
+Jing Guai                            45      +20       65   0 seconds
+
+LEVEL 2 — lou_dun02
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Munak                                25      +20       45   0 seconds
+Mimic                                 5      +20       25   0 seconds
+Hyegun                               40      +20       60   0 seconds
+Dancing Dragon                        5      +20       25   0 seconds
+
+LEVEL 3 — lou_dun03
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Hyegun                               25      +20       45   0 seconds
+Civil Servant                        15      +20       35   0 seconds
+Dancing Dragon                       25      +20       45   0 seconds
+Chung E                               5      +20       25   0 seconds
+White Lady (MVP)                      1        0        1   117–127 min
+
+Notes:
+Entrance louyang unchanged. Mi Gao = Increase Soil; Jing Guai = Li Me Mang Ryang; Hyegun = Yao Jun; Dancing Dragon = Zhu Po Long; Civil Servant = Mao Guai; Chung E = Green Maiden; White Lady = Bacsojin.
+
+====================================================================================================
+14. MAGMA DUNGEON
+====================================================================================================
+Source: https://ratemyserver.net/index.php?page=areainfo&area=1017&re_mob=0
+
+Add 10 to each regular monster type per map. All regular respawn delays are 0. Each Deleter variant receives +10.
+
+LEVEL 1 — mag_dun01
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Kaho                                 20      +10       30   0 seconds
+Lava Golem                           20      +10       30   0 seconds
+Blazer                               20      +10       30   0 seconds
+Grizzly                              10      +10       20   0 seconds
+Explosion                            30      +10       40   0 seconds
+
+LEVEL 2 — mag_dun02
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Blazer                               20      +10       30   0 seconds
+Nightmare Terror                     46      +10       56   0 seconds
+Diabolic                             15      +10       25   0 seconds
+Deleter [1384]                       38      +10       48   0 seconds
+Deleter [1385]                       40      +10       50   0 seconds
+Gig                                  10      +10       20   0 seconds
+
+Notes:
+Entrance yuno_fild03 unchanged. Preserve MVP/miniboss counts/timers. Original totals: Nightmare Terror 15+10+4+17=46; Diabolic 10+5=15; Deleter [1384] 13+25=38; Deleter [1385] 25+15=40.
+
+====================================================================================================
+15. MOSCOVIA DUNGEON
+====================================================================================================
+Source: https://ratemyserver.net/index.php?page=areainfo&area=1036&re_mob=0
+
+Add 15 to regular monster types INCLUDING plants. All regular respawn delays are 0. Preserve MVP/miniboss counts and timers.
+
+LEVEL 1 — mosk_dun01
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Poporing                             20      +15       35   0 seconds
+Mantis                               10      +15       25   0 seconds
+Wood Goblin                          66      +15       81   0 seconds
+Les                                  33      +15       48   0 seconds
+
+LEVEL 2 — mosk_dun02
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Wood Goblin                          30      +15       45   0 seconds
+Les                                  40      +15       55   0 seconds
+Baba-Yaga                            20      +15       35   0 seconds
+Uzhas                                 5      +15       20   0 seconds
+
+LEVEL 3 — mosk_dun03
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Yellow Plant                         10      +15       25   0 seconds
+White Plant                          10      +15       25   0 seconds
+Shining Plant                         5      +15       20   0 seconds
+Baba-Yaga                            60      +15       75   0 seconds
+Uzhas                                35      +15       50   0 seconds
+Mavka                                15      +15       30   0 seconds
+Gopinich (MVP)                        1        0        1   120–130 min
+
+Notes:
+Entrance moscovia unchanged. Baba-Yaga = Vava-Yaga.
+
+====================================================================================================
+16. NAMELESS ISLAND & ABBEY DUNGEON
+====================================================================================================
+Source: https://ratemyserver.net/index.php?page=areainfo&area=1035&re_mob=0
+
+All regular respawn delays are 0 INCLUDING the entrance. Add 20 per regular monster type on Abbey levels ONLY. Entrance quantities unchanged. Preserve boss spawning and transformation mechanics.
+
+ENTRANCE — nameless_n
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Ghoul                                40        0       40   0 seconds
+Zombie Slaughter                     12        0       12   0 seconds
+Ragged Zombie                        12        0       12   0 seconds
+Hell Poodle                          17        0       17   0 seconds
+Banshee                              16        0       16   0 seconds
+Flame Skull                           3        0        3   0 seconds
+
+LEVEL 1 — abbey01
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Ghoul                                56      +20       76   0 seconds
+Zombie Slaughter                     30      +20       50   0 seconds
+Ragged Zombie                        33      +20       53   0 seconds
+Hell Poodle                          25      +20       45   0 seconds
+Banshee                              93      +20      113   0 seconds
+Flame Skull                          21      +20       41   0 seconds
+
+LEVEL 2 — abbey02
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Zombie Slaughter                    210      +20      230   0 seconds
+Ragged Zombie                        70      +20       90   0 seconds
+Flame Skull                          21      +20       41   0 seconds
+Necromancer                           7      +20       27   0 seconds
+Fallen Bishop Hibram (MVP)            1        0        1   120–130 min
+
+LEVEL 3 — abbey03
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Banshee                              30      +20       50   0 seconds
+Flame Skull                          25      +20       45   0 seconds
+Necromancer                          60      +20       80   0 seconds
+Beelzebub                             1        0        1   720–730 min
+
+Notes:
+nameless_i and nameless_in: no monsters, unchanged. Preserve Beelzebub transformation into MVP form; no extra copies of either form. Zombie Slaughter level 2 original total 30+60+30+30+30+30=210.
+
+====================================================================================================
+17. ODIN TEMPLE
+====================================================================================================
+Source: https://ratemyserver.net/index.php?page=areainfo&area=1030&re_mob=0
+
+FINAL APPROVED VERSION. Level 2: ONLY +20 Skogul and +20 Frus; original respawn timers retained. Level 3: ONLY +20 to EACH Skeggiold variant; all non-Valkyrie respawn delays 0. All other quantities unchanged.
+
+LEVEL 2 — odin_tem02
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Blue Plant                           10        0       10   Unchanged
+Plasma                               15        0       15   Unchanged
+Skogul                               32      +20       52   Original timers
+Frus                                 33      +20       53   Original timers
+Skeggiold [1754]                      1        0        1   30 min
+Skeggiold [1755]                      1        0        1   30 min
+Valkyrie                              1        0        1   90–120 min
+
+LEVEL 3 — odin_tem03
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Blue Plant                           15        0       15   0 seconds
+Shining Plant                        15        0       15   0 seconds
+Plasma                               20        0       20   0 seconds
+Skogul                                9        0        9   0 seconds
+Frus                                  9        0        9   0 seconds
+Skeggiold [1754]                     16      +20       36   0 seconds
+Skeggiold [1755]                     16      +20       36   0 seconds
+Valkyrie                              2        0        2   30–50 min
+Valkyrie Randgris (MVP)               1        0        1   480–490 min
+
+Notes:
+Level 1 and entrance unchanged. Level 2 added Skogul/Frus use their standard untimed groups. Level 2 original Skogul 30+2=32; Frus 30+3=33. Level 3 Skogul and Frus 4+5=9 each. Valkyrie and Randgris unchanged.
+
+====================================================================================================
+18. ORC DUNGEON
+====================================================================================================
+Source: https://ratemyserver.net/index.php?page=areainfo&area=1021&re_mob=0
+
+FINAL APPROVED VERSION. Add 20 to regular monster types INCLUDING entrance, EXCEPT Orc Baby, plants and mushrooms. All regular respawn delays 0 INCLUDING Orc Baby, EXCEPT plants and mushrooms. Preserve MVP/miniboss counts/timers.
+
+ENTRANCE — gef_fild10
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Orc Warrior                          20      +20       40   0 seconds
+Poporing                             15      +20       35   0 seconds
+Blue Plant                            6        0        6   15–23 min
+Green Plant                           3        0        3   6–9 min
+Orc Lady                             70      +20       90   0 seconds
+Orc Baby                              5        0        5   0 seconds
+Orc Lord (MVP)                        1        0        1   120–130 min
+
+LEVEL 1 — orcsdun01
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Familiar                             15      +20       35   0 seconds
+Steel Chonchon                       10      +20       30   0 seconds
+White Plant                           5        0        5   3–5 min
+Black Mushroom                       10        0       10   15–23 min
+Drainliar                             5      +20       25   0 seconds
+Orc Skeleton                         10      +20       30   0 seconds
+Orc Zombie                           80      +20      100   0 seconds
+
+LEVEL 2 — orcsdun02
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Steel Chonchon                       20      +20       40   0 seconds
+White Plant                           5        0        5   3–5 min
+Black Mushroom                        5        0        5   3–5 min
+Drainliar                            20      +20       40   0 seconds
+Orc Skeleton                         50      +20       70   0 seconds
+Zenorc                               50      +20       70   0 seconds
+Orc Archer                            5      +20       25   0 seconds
+
+Notes:
+Original totals: Orc Zombie level 1 10+30+40=80; Orc Skeleton level 2 10+20+20=50; Zenorc 30+20=50.
+
+====================================================================================================
+19. PAYON CAVE
+====================================================================================================
+Source: https://ratemyserver.net/index.php?page=areainfo&area=1022&re_mob=0
+
+Add 15 to regular monster types; regular respawn delays 0. Nine Tail quantities AND timers unchanged. Plants, mushrooms, MVPs and minibosses unchanged. Unchanged plants/mushrooms omitted. Mandragora, Hydra and Greatest General ARE included.
+
+LEVEL 0 — pay_dun00 (F1)
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Familiar                             15      +15       30   0 seconds
+Zombie                               20      +15       35   0 seconds
+Poporing                             15      +15       30   0 seconds
+Skeleton                             35      +15       50   0 seconds
+
+LEVEL 1 — pay_dun01 (F2)
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Archer Skeleton                      30      +15       45   0 seconds
+Soldier Skeleton                     50      +15       65   0 seconds
+Drainliar                             5      +15       20   0 seconds
+Eggyra                               15      +15       30   0 seconds
+
+LEVEL 2 — pay_dun02 (F3)
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Archer Skeleton                      20      +15       35   0 seconds
+Mandragora                            3      +15       18   0 seconds
+Munak                                40      +15       55   0 seconds
+Soldier Skeleton                     15      +15       30   0 seconds
+Poporing                             10      +15       25   0 seconds
+Hydra                                31      +15       46   0 seconds
+Bongun                               30      +15       45   0 seconds
+Nine Tail                             1        0        1   60–90 min
+
+LEVEL 3 — pay_dun03 (F4)
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Mandragora                           10      +15       25   0 seconds
+Munak                                 3      +15       18   0 seconds
+Hydra                                17      +15       32   0 seconds
+Sohee                                70      +15       85   0 seconds
+Whisper                               4      +15       19   0 seconds
+Bongun                                3      +15       18   0 seconds
+Greatest General                      3      +15       18   0 seconds
+Nine Tail                             2        0        2   Original timers
+Giant Whisper                         1        0        1   240 min
+
+LEVEL 4 — pay_dun04 (F5)
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Archer Skeleton                      15      +15       30   0 seconds
+Dokebi                               40      +15       55   0 seconds
+Horong                               30      +15       45   0 seconds
+Greatest General                     15      +15       30   0 seconds
+Nine Tail                            30        0       30   1–2 min
+Skeleton General                      1        0        1   Unchanged
+Am Mut                                1        0        1   Unchanged
+Cat o' Nine Tails                     1        0        1   60–180 min
+Moonlight Flower (MVP)                1        0        1   60–70 min
+
+Notes:
+Nine Tail level 3: preserve 1 untimed spawn + 1 spawn at 60–90 min. Sohee original total 20+50=70. Entrance pay_arche has no monsters.
+
+====================================================================================================
+20. PRONTERA CULVERT
+====================================================================================================
+Source: https://ratemyserver.net/index.php?page=areainfo&area=1024&re_mob=0
+
+Modify ONLY final level prt_sewb4: +10 regular monsters and all regular respawn delays 0. Plants, mushrooms, MVPs and minibosses unchanged.
+
+LEVEL 4 — prt_sewb4
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Thief Bug Egg                        10      +10       20   0 seconds
+Thief Bug                            20      +10       30   0 seconds
+Thief Bug Female                     20      +10       30   0 seconds
+Thief Bug Male                       70      +10       80   0 seconds
+Drainliar                            20      +10       30   0 seconds
+Cramp                                 5      +10       15   0 seconds
+Golden Thief Bug (MVP)                1        0        1   60–70 min
+
+Notes:
+Entrance and levels 1–3 completely unchanged.
+
+====================================================================================================
+21. PYRAMID
+====================================================================================================
+Source: https://ratemyserver.net/index.php?page=areainfo&area=1019&re_mob=0
+
+Add 15 to each regular monster type on every dungeon level. All regular respawn delays 0. Plants, mushrooms, MVPs and minibosses unchanged.
+
+LEVEL 1 — moc_pryd01
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Familiar                             50      +15       65   0 seconds
+Poporing                             20      +15       35   0 seconds
+
+LEVEL 2 — moc_pryd02
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Archer Skeleton                      30      +15       45   0 seconds
+Soldier Skeleton                     30      +15       45   0 seconds
+Isis                                  5      +15       20   0 seconds
+Poporing                             20      +15       35   0 seconds
+Mummy                                30      +15       45   0 seconds
+Drainliar                            20      +15       35   0 seconds
+
+LEVEL 3 — moc_pryd03
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Verit                                20      +15       35   0 seconds
+Mummy                                70      +15       85   0 seconds
+Drainliar                             5      +15       20   0 seconds
+Matyr                                10      +15       25   0 seconds
+Mimic                                 5      +15       20   0 seconds
+
+LEVEL 4 — moc_pryd04
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Isis                                 50      +15       65   0 seconds
+Mummy                                25      +15       40   0 seconds
+Matyr                                20      +15       35   0 seconds
+Mimic                                15      +15       30   0 seconds
+Ancient Mummy                         3      +15       18   0 seconds
+Osiris (MVP)                          1        0        1   60–70 min
+
+BASEMENT 1 — moc_pryd05
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Verit                                50      +15       65   0 seconds
+Mummy                                10      +15       25   0 seconds
+Minorous                             60      +15       75   0 seconds
+
+BASEMENT 2 — moc_pryd06
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Verit                                10      +15       25   0 seconds
+Mimic                                20      +15       35   0 seconds
+Arclouse                             20      +15       35   0 seconds
+Ancient Mummy                        20      +15       35   0 seconds
+Amon Ra (MVP)                         1        0        1   60–70 min
+
+Notes:
+moc_ruins entrance and moc_prydb1 Thief Guild: no monsters. Arclouse = Arclouze.
+
+====================================================================================================
+22. RACHEL SANCTUARY
+====================================================================================================
+Source: https://ratemyserver.net/index.php?page=areainfo&area=1033&re_mob=0
+
+All regular respawn delays 0. Where present: Hodremlin +15; Isilla +15; Vanberk +15; Seeker -10 (minimum 0). Plants, mushrooms, MVPs and minibosses unchanged.
+
+LEVEL 1 — ra_san01
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Gremlin                              10        0       10   0 seconds
+Beholder                              6        0        6   0 seconds
+Vanberk                              82      +15       97   0 seconds
+Isilla                               36      +15       51   0 seconds
+Hodremlin                             6      +15       21   0 seconds
+
+LEVEL 2 — ra_san02
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Gremlin                              10        0       10   0 seconds
+Beholder                             10        0       10   0 seconds
+Vanberk                              30      +15       45   0 seconds
+Isilla                               85      +15      100   0 seconds
+Hodremlin                             3      +15       18   0 seconds
+Seeker                                2       -2        0   Removed
+
+LEVEL 3 — ra_san03
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Gremlin                               5        0        5   0 seconds
+Beholder                              5        0        5   0 seconds
+Hodremlin                            60      +15       75   0 seconds
+Seeker                               40      -10       30   0 seconds
+
+LEVEL 4 — ra_san04
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Agav                                 20        0       20   0 seconds
+Echio                                60        0       60   0 seconds
+Hodremlin                            10      +15       25   0 seconds
+Seeker                               10      -10        0   Removed
+
+LEVEL 5 — ra_san05
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Agav                                 80        0       80   0 seconds
+Echio                                30        0       30   0 seconds
+Isilla                               10      +15       25   0 seconds
+Hodremlin                            20      +15       35   0 seconds
+Seeker                               20      -10       10   0 seconds
+Gloom Under Night (MVP)               1        0        1   300–310 min
+
+Notes:
+ra_temple and ra_temin: no monsters. Original totals: level 1 Vanberk 8+40+34=82; Isilla 10+26=36. Level 5 Agav 10+70=80; Echio 20+10=30.
+
+====================================================================================================
+23. SPHINX
+====================================================================================================
+Source: https://ratemyserver.net/index.php?page=areainfo&area=1018&re_mob=0
+
+All regular respawn delays 0. Add 20 to regular monsters EXCEPT Anubis (+7) and Mimic (-5 INSTEAD OF +20; minimum 0). Plants, mushrooms, MVPs and minibosses unchanged.
+
+LEVEL 1 — in_sphinx1
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Drainliar                            40      +20       60   0 seconds
+Matyr                                10      +20       30   0 seconds
+Requiem                              20      +20       40   0 seconds
+Zerom                                20      +20       40   0 seconds
+
+LEVEL 2 — in_sphinx2
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Drainliar                            15      +20       35   0 seconds
+Matyr                                20      +20       40   0 seconds
+Requiem                              50      +20       70   0 seconds
+Zerom                                50      +20       70   0 seconds
+
+LEVEL 3 — in_sphinx3
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Marduk                               65      +20       85   0 seconds
+Matyr                                15      +20       35   0 seconds
+Pasana                                5      +20       25   0 seconds
+Mimic                                 5       -5        0   Removed
+
+LEVEL 4 — in_sphinx4
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Anubis                               15       +7       22   0 seconds
+Minorous                             50      +20       70   0 seconds
+Pasana                               20      +20       40   0 seconds
+Mimic                                 4       -4        0   Removed
+
+LEVEL 5 — in_sphinx5
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Side Winder                          20      +20       40   0 seconds
+Anubis                               10       +7       17   0 seconds
+Matyr                                10      +20       30   0 seconds
+Pasana                               70      +20       90   0 seconds
+Mimic                                 7       -5        2   0 seconds
+Pharaoh (MVP)                         1        0        1   60–70 min
+
+Notes:
+Entrance moc_fild19: no monsters.
+
+====================================================================================================
+24. SUNKEN SHIP / TREASURE ISLAND
+====================================================================================================
+Source: https://ratemyserver.net/index.php?page=areainfo&area=1025&re_mob=0
+
+All regular respawn delays 0 EXCEPT Hydra. Add 15 regular monsters per type/map EXCEPT Hydra (unchanged), Penomena (+5 only), Wanderer (removed). Plants, mushrooms, MVPs and minibosses unchanged.
+
+LEVEL 1 — treasure01
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Hydra                                71        0       71   Original timers
+Kukre                                20      +15       35   0 seconds
+Pirate Skeleton                      43      +15       58   0 seconds
+Poison Spore                         12      +15       27   0 seconds
+Whisper                              15      +15       30   0 seconds
+
+LEVEL 2 — treasure02
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Hydra                                18        0       18   5–7 min
+Kukre                                20      +15       35   0 seconds
+Pirate Skeleton                      20      +15       35   0 seconds
+Marionette                            1      +15       16   0 seconds
+Whisper                              14      +15       29   0 seconds
+Mimic                                 8      +15       23   0 seconds
+Wanderer                              1       -1        0   Removed
+Penomena                             38       +5       43   0 seconds
+Ghostring                             1        0        1   33–53 min
+Drake (MVP)                           1        0        1   120–130 min
+
+Notes:
+Preserve ALL Hydra spawn group counts, locations and timers. Remove all Wanderer spawn entries. Entrance alb2trea: no monsters. Level 1 totals: Pirate Skeleton 28+15=43; Poison Spore 6+6=12; Whisper 5+5+5=15. Level 2 totals: Pirate Skeleton 12+5+3=20; Whisper 5+3+4+2=14; Mimic 3+3+2=8; Penomena 4+10+1+22+1=38.
+
+====================================================================================================
+25. THOR'S VOLCANO DUNGEON
+====================================================================================================
+Source: https://ratemyserver.net/index.php?page=areainfo&area=1034&re_mob=0
+
+ONLY the listed quantity changes. ALL respawn times unchanged. All other monster quantities unchanged.
+
+LEVEL 1 — thor_v01
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Kasa                                 45      +20       65   Unchanged
+
+LEVEL 3 — thor_v03
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Salamander                           60      +20       80   Unchanged
+Bow Guardian                         10       +3       13   Original timers
+
+Notes:
+Bow Guardian: preserve 5 at 30 min; increase untimed group from 5 to 8. Bow Guardian = Bow Master. Entrance ve_fild03, thor_v02, thor_camp and que_thor unchanged. All MVPs and other minibosses unchanged.
+
+====================================================================================================
+26. TOY FACTORY
+====================================================================================================
+Source: https://ratemyserver.net/index.php?page=areainfo&area=1027&re_mob=0
+
+Add 30 Myst Case, Cruiser, Cookie AND Christmas Cookie wherever already present. ALL respawn times unchanged. All unlisted monster quantities unchanged; do not introduce absent types.
+
+LEVEL 1 — xmas_dun01
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Myst Case                             5      +30       35   Unchanged
+Cookie                               40      +30       70   Unchanged
+Christmas Cookie                     40      +30       70   Unchanged
+
+LEVEL 2 — xmas_dun02
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Myst Case                            50      +30       80   Unchanged
+Cruiser                              35      +30       65   Unchanged
+Cookie                               20      +30       50   Unchanged
+Christmas Cookie                     20      +30       50   Unchanged
+
+Notes:
+Cruiser not added to level 1. Entrance xmas has no monsters. MVPs and minibosses unchanged.
+
+====================================================================================================
+27. TURTLE ISLAND DUNGEON
+====================================================================================================
+Source: https://ratemyserver.net/index.php?page=areainfo&area=1026&re_mob=0
+
+Add 10 to regular monsters INCLUDING entrance. All regular respawn delays 0. Plants, mushrooms, MVPs and minibosses unchanged. Apply increase once per type/map.
+
+ENTRANCE / LEVEL 1 — tur_dun01
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Thara Frog                           10      +10       20   0 seconds
+Pest                                 15      +10       25   0 seconds
+Permeter                             10      +10       20   0 seconds
+Dragon Tail                          25      +10       35   0 seconds
+Spring Rabbit                        25      +10       35   0 seconds
+
+LEVEL 2 — tur_dun02
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Pest                                 15      +10       25   0 seconds
+Permeter                             40      +10       50   0 seconds
+Solider                              40      +10       50   0 seconds
+Freezer                              20      +10       30   0 seconds
+
+LEVEL 3 — tur_dun03
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Permeter                             15      +10       25   0 seconds
+Assaulter                            35      +10       45   0 seconds
+Heater                               10      +10       20   0 seconds
+Freezer                              40      +10       50   0 seconds
+
+LEVEL 4 — tur_dun04
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Wanderer                              7      +10       17   0 seconds
+Permeter                              4      +10       14   0 seconds
+Assaulter                            41      +10       51   0 seconds
+Heater                               33      +10       43   0 seconds
+Freezer                              15      +10       25   0 seconds
+Turtle General (MVP)                  1        0        1   60–70 min
+
+Notes:
+Level 4 original totals: Wanderer 2+4+1=7; Permeter 2+2=4; Assaulter 4+10+23+4=41; Heater 3+10+20=33; Freezer 5+5+5=15.
+
+====================================================================================================
+28. UMBALA DUNGEON
+====================================================================================================
+Source: https://ratemyserver.net/index.php?page=areainfo&area=1014&re_mob=0
+
+Add 15 to regular monster types per dungeon map. All regular respawn delays 0. Plants, mushrooms, MVPs and minibosses unchanged.
+
+LEVEL 1 — um_dun01
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Green Plant                           5        0        5   3–5 min
+Yellow Plant                          5        0        5   3–5 min
+Stone Shooter                        70      +15       85   0 seconds
+Wootan Shooter                       10      +15       25   0 seconds
+Wootan Fighter                       10      +15       25   0 seconds
+
+LEVEL 2 — um_dun02
+----------------------------------------------------------------------------------------------------
+Monster                        Original   Change    Final   Respawn Time
+Red Plant                             5        0        5   3–5 min
+Yellow Plant                          5        0        5   3–5 min
+Shining Plant                         6        0        6   3–5 min
+Driller                               5      +15       20   0 seconds
+Dryad                                25      +15       40   0 seconds
+Wooden Golem                         82      +15       97   0 seconds
+Wootan Shooter                       20      +15       35   0 seconds
+
+Notes:
+Entrance umbala unchanged. Level 2 original totals: Wooden Golem 2+50+12+10+8=82; Wootan Shooter 10+10=20.
+
+END OF CONSOLIDATED CHANGES
