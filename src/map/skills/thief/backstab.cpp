@@ -5,6 +5,8 @@
 
 #include <config/core.hpp>
 
+#include <custom/projectnt_skills.hpp>
+
 #include "map/pc.hpp"
 #include "map/status.hpp"
 
@@ -22,11 +24,13 @@ void SkillBackStab::modifyDamageData(Damage& dmg, const block_list& src, const b
 
 void SkillBackStab::calculateSkillRatio(const Damage *wd, const block_list *src, const block_list *target, uint16 skill_lv, int32 &base_skillratio, int32 mflag) const {
 	const map_session_data* sd = BL_CAST( BL_PC, src );
+	// Project NT: nuovi valori per i giocatori
+	const int32 bonus = sd != nullptr ? projectnt::by_level(projectnt::BACKSTAB_RATIO, skill_lv) - 100 : 200 + 40 * skill_lv;
 
 	if(sd && sd->status.weapon == W_BOW && battle_config.backstab_bow_penalty)
-		base_skillratio += (200 + 40 * skill_lv) / 2;
+		base_skillratio += bonus / 2;
 	else
-		base_skillratio += 200 + 40 * skill_lv;
+		base_skillratio += bonus;
 }
 
 void SkillBackStab::castendDamageId(block_list *src, block_list *target, uint16 skill_lv, t_tick tick, int32& flag) const {
@@ -57,7 +61,8 @@ void SkillBackStab::castendDamageId(block_list *src, block_list *target, uint16 
 
 	uint8 dir = map_calc_dir(src, target->x, target->y), t_dir = unit_getdir(target);
 
-	if (!map_check_dir(dir, t_dir) || target->type == BL_SKILL) {
+	// Project NT: i giocatori possono colpire da qualsiasi direzione
+	if (projectnt::is_player(src) || !map_check_dir(dir, t_dir) || target->type == BL_SKILL) {
 #endif
 		status_change_end(src, SC_HIDING);
 		dir = dir < 4 ? dir+4 : dir-4; // change direction [Celest]

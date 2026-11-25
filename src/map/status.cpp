@@ -3378,6 +3378,9 @@ static int32 status_get_spbonus(block_list *bl, enum e_status_bonus type) {
 				bonus += sc->getSCE(SC_RAISINGDRAGON)->val1;
 			if(sc->getSCE(SC_SERVICE4U))
 				bonus += sc->getSCE(SC_SERVICE4U)->val2;
+			// Project NT
+			if(sc->getSCE(SC_NT_SERVICEMAXSP))
+				bonus += sc->getSCE(SC_NT_SERVICEMAXSP)->val1;
 			if(sc->getSCE(SC_MERC_SPUP))
 				bonus += sc->getSCE(SC_MERC_SPUP)->val2;
 			if (sc->getSCE(SC_LUXANIMA))
@@ -4667,6 +4670,9 @@ int32 status_calc_pc_sub(map_session_data* sd, uint8 opt)
 
 	if(sc->getSCE(SC_SERVICE4U))
 		sd->dsprate -= sc->getSCE(SC_SERVICE4U)->val3;
+	// Project NT
+	if(sc->getSCE(SC_NT_SERVICECOST))
+		sd->dsprate -= sc->getSCE(SC_NT_SERVICECOST)->val1;
 
 	// Underflow protections.
 	if(sd->dsprate < 0)
@@ -7452,6 +7458,10 @@ uint16 status_calc_pseudobuff_matk( map_session_data* sd, status_change *sc, int
 		matk += sce->val2;
 	if (sce = sc->getSCE(SC_VOLCANO))
 		matk += sce->val2;
+#else
+	// Project NT: Impositio Manus aumenta anche il MATK
+	if (sce = sc->getSCE(SC_IMPOSITIO))
+		matk += sce->val2;
 #endif
 	if (sce = sc->getSCE(SC_DORAM_MATK))
 		matk += sce->val1;
@@ -7525,6 +7535,10 @@ static int16 status_calc_critical(block_list *bl, status_change *sc, int32 criti
 		critical += 3*sc->getSCE(SC_SPEARQUICKEN)->val1*10;
 	if (sc->getSCE(SC_TWOHANDQUICKEN))
 		critical += (2 + sc->getSCE(SC_TWOHANDQUICKEN)->val1) * 10;
+#else
+	// Project NT
+	if (sc->getSCE(SC_SPEARQUICKEN))
+		critical += projectnt::SPEARQUICKEN_CRIT_PER_LV * sc->getSCE(SC_SPEARQUICKEN)->val1 * 10;
 #endif
 	if (sc->getSCE(SC__INVISIBILITY))
 		critical += sc->getSCE(SC__INVISIBILITY)->val3 * 10;
@@ -7673,6 +7687,10 @@ static int16 status_calc_flee(block_list *bl, status_change *sc, int32 flee)
 		flee += 2 * sc->getSCE(SC_SPEARQUICKEN)->val1;
 	if (sc->getSCE(SC_NIBELUNGEN) && sc->getSCE(SC_NIBELUNGEN)->val2 == RINGNBL_FLEE)
 		flee += 50;
+#else
+	// Project NT
+	if (sc->getSCE(SC_SPEARQUICKEN))
+		flee += projectnt::SPEARQUICKEN_FLEE_PER_LV * sc->getSCE(SC_SPEARQUICKEN)->val1;
 #endif
 
 	// Rate value

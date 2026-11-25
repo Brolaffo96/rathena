@@ -152,3 +152,73 @@ Body:
     CastTime: 750
     DamageFlags:
       Splash: true
+  # ----- Project NT: seconde classi e trascendenti -----
+  # Spiral Pierce: portata +2, anche con spada a due mani
+  - Id: 397
+    Range: 6
+    Requires:
+      Weapon:
+        2hSword: true
+  # Shield Chain: portata da 4 a 6
+  - Id: 480
+    Range: 6
+  # Holy Cross: puo' fare critico, SP ridotti di 8
+  - Id: 253
+    DamageFlags:
+      Critical: true
+    Requires:
+      SpCost:
+        - Level: 1
+          Amount: 3
+        - Level: 2
+          Amount: 4
+        - Level: 3
+          Amount: 5
+        - Level: 4
+          Amount: 6
+        - Level: 5
+          Amount: 7
+        - Level: 6
+          Amount: 8
+        - Level: 7
+          Amount: 9
+        - Level: 8
+          Amount: 10
+        - Level: 9
+          Amount: 11
+        - Level: 10
+          Amount: 12
+  # Soul Destroyer ad area
+  - Id: 379
+    DamageFlags:
+      Splash: true
+  # Throw Spirit Sphere: portata +1
+  - Id: 267
+    Range: 10
+  # Axe Tornado e Axe Boomerang: SP fissi
+  - Id: 2280
+    Requires:
+      SpCost: 25
+  - Id: 2278
+    Requires:
+      SpCost: 20
+  # Sightless Mind (Raid)
+  - Id: 214
+    Requires:
+      SpCost: 15
+  # Impositio Manus: buff di party
+  - Id: 66
+    TargetType: Self
+    SplashArea: -1
+    Duration1: 120000
+  # Poem of Bragi + Service for You: 30 secondi
+  - Id: 321
+    Duration1: 30000
+  - Id: 330
+    Duration1: 30000
+  # Sharp Shooting anche con strumento e frusta
+  - Id: 382
+    Requires:
+      Weapon:
+        Musical: true
+        Whip: true

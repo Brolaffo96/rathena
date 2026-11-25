@@ -1446,6 +1446,12 @@ enum sc_type : int16 {
 	SC_WIND_CHARM_POWER,
 	SC_GROUND_CHARM_POWER,
 
+	// Project NT: bonus separati di Bragi + Service for You
+	SC_NT_BRAGICAST,
+	SC_NT_BRAGIDELAY,
+	SC_NT_SERVICEMAXSP,
+	SC_NT_SERVICECOST,
+
 	SC_MAX, //Automatically updated max, used in for's to check we are within bounds.
 };
 

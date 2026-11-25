@@ -3415,8 +3415,8 @@ static bool battle_skill_stacks_masteries_vvs(uint16 skill_id, e_bonus_chk_flag 
 			return false;
 #ifndef RENEWAL
 		case LK_SPIRALPIERCE:
-			// In Pre-Renewal Spiral Pierce is influenced only by refine bonus and Star Crumbs for players
-			if (chk_flag != BCHK_REFINE && chk_flag != BCHK_STAR)
+			// Project NT: il raffinamento non conta piu', restano solo le Star Crumb
+			if (chk_flag != BCHK_STAR)
 				return false;
 #endif
 			break;
@@ -4041,14 +4041,15 @@ static void battle_calc_skill_base_damage(struct Damage* wd, block_list *src,blo
 					sd->inventory_data[index]->type == IT_WEAPON)
 					wd->damage = sd->inventory_data[index]->weight*8/100; //80% of weight
 
-				ATK_ADDRATE(wd->damage, wd->damage2, 50*skill_lv); //Skill modifier applies to weight only.
+				// Project NT: il modificatore si applica solo al peso
+				ATK_RATE(wd->damage, wd->damage2, projectnt::by_level(projectnt::SPIRALPIERCE_RATIO, skill_lv));
 			} else {
 				wd->damage = battle_calc_base_damage(src, sstatus, &sstatus->rhw, sc, tstatus->size, 0); //Monsters have no weight and use ATK instead
 			}
 
-			i = sstatus->str/10;
+			i = (sd != nullptr ? sstatus->dex : sstatus->str) / 10; // Project NT: DEX per i giocatori
 			i*=i;
-			ATK_ADD(wd->damage, wd->damage2, i); //Add str bonus.
+			ATK_ADD(wd->damage, wd->damage2, i); //Add stat bonus.
 			switch (tstatus->size) { //Size-fix. Is this modified by weapon perfection?
 				case SZ_SMALL: //Small: 125%
 					ATK_RATE(wd->damage, wd->damage2, 125);

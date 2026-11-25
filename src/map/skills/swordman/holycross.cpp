@@ -5,6 +5,8 @@
 
 #include <config/core.hpp>
 
+#include <custom/projectnt_skills.hpp>
+
 #include "map/pc.hpp"
 #include "map/status.hpp"
 
@@ -12,6 +14,14 @@ SkillHolyCross::SkillHolyCross() : WeaponSkillImpl(CR_HOLYCROSS) {
 }
 
 void SkillHolyCross::calculateSkillRatio(const Damage* wd, const block_list* src, const block_list* target, uint16 skill_lv, int32& base_skillratio, int32 mflag) const {
+	// Project NT: danno doppio con lancia a due mani
+	if (const map_session_data* psd = BL_CAST(BL_PC, src); psd != nullptr) {
+		const auto& table = psd->status.weapon == W_2HSPEAR ? projectnt::HOLYCROSS_2H_RATIO : projectnt::HOLYCROSS_RATIO;
+
+		base_skillratio += projectnt::by_level(table, skill_lv) - 100;
+		return;
+	}
+
 #ifdef RENEWAL
 	const map_session_data* sd = BL_CAST(BL_PC, src);
 

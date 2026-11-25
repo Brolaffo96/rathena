@@ -51,3 +51,34 @@ Body:
     CalcFlags:
       Def2: false
       MaxHp: true
+  # Project NT: Impositio Manus aumenta anche il MATK
+  - Status: Impositio
+    CalcFlags:
+      Matk: true
+  # Project NT: bonus separati di Bragi + Service for You
+  - Status: Nt_Bragicast
+    Icon: EFST_POEMBRAGI
+    Flags:
+      NoSave: true
+      NoRemoveOnDead: true
+      NoClearance: true
+  - Status: Nt_Bragidelay
+    Flags:
+      NoSave: true
+      NoRemoveOnDead: true
+      NoClearance: true
+  - Status: Nt_Servicemaxsp
+    Icon: EFST_SERVICEFORYOU
+    CalcFlags:
+      MaxSp: true
+    Flags:
+      NoSave: true
+      NoRemoveOnDead: true
+      NoClearance: true
+  - Status: Nt_Servicecost
+    CalcFlags:
+      All: true
+    Flags:
+      NoSave: true
+      NoRemoveOnDead: true
+      NoClearance: true

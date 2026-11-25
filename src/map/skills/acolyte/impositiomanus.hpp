@@ -7,16 +7,10 @@
 
 #include "../skill_impl.hpp"
 
-#ifdef RENEWAL
+// Project NT: buff di party anche in Pre-Renewal
 class SkillImpositioManus : public SkillImpl {
 public:
 	SkillImpositioManus();
 
 	void castendNoDamageId(block_list* src, block_list* target, uint16 skill_lv, t_tick tick, int32& flag) const override;
 };
-#else
-class SkillImpositioManus : public StatusSkillImpl {
-public:
-	SkillImpositioManus();
-};
-#endif

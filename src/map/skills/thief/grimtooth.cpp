@@ -3,6 +3,8 @@
 
 #include "grimtooth.hpp"
 
+#include <custom/projectnt_skills.hpp>
+
 #include "map/mob.hpp"
 #include "map/status.hpp"
 
@@ -10,6 +12,12 @@ SkillGrimtooth::SkillGrimtooth() : SkillImplRecursiveDamageSplash(AS_GRIMTOOTH) 
 }
 
 void SkillGrimtooth::calculateSkillRatio(const Damage *wd, const block_list *src, const block_list *target, uint16 skill_lv, int32 &base_skillratio, int32 mflag) const {
+	// Project NT
+	if (projectnt::is_player(src)) {
+		base_skillratio += projectnt::by_level(projectnt::GRIMTOOTH_RATIO, skill_lv) - 100;
+		return;
+	}
+
 	base_skillratio += 20 * skill_lv;
 }
 

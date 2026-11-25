@@ -5,6 +5,8 @@
 
 #include <config/core.hpp>
 
+#include <custom/projectnt_skills.hpp>
+
 #include "map/pc.hpp"
 #include "map/status.hpp"
 
@@ -14,7 +16,7 @@ SkillAxeBoomerang::SkillAxeBoomerang() : WeaponSkillImpl(NC_AXEBOOMERANG) {
 void SkillAxeBoomerang::calculateSkillRatio(const Damage *wd, const block_list *src, const block_list *target, uint16 skill_lv, int32 &skillratio, int32 mflag) const {
 	const map_session_data* sd = BL_CAST(BL_PC, src);
 
-	skillratio += 150 + 50 * skill_lv;
+	skillratio += sd != nullptr ? projectnt::by_level(projectnt::AXEBOOMERANG_RATIO, skill_lv) - 100 : 150 + 50 * skill_lv;
 	if (sd) {
 		int16 index = sd->equip_index[EQI_HAND_R];
 

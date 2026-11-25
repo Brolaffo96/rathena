@@ -5,6 +5,8 @@
 
 #include <config/core.hpp>
 
+#include <custom/projectnt_skills.hpp>
+
 #include "map/battle.hpp"
 #include "map/pc.hpp"
 #include "map/status.hpp"
@@ -37,6 +39,12 @@ void SkillThrowSpiritSphere::castendDamageId(block_list* src, block_list* target
 }
 
 void SkillThrowSpiritSphere::calculateSkillRatio(const Damage* wd, const block_list* src, const block_list* target, uint16 skill_lv, int32& base_skillratio, int32 mflag) const {
+	// Project NT
+	if (projectnt::is_player(src)) {
+		base_skillratio += projectnt::by_level(projectnt::FINGEROFFENSIVE_RATIO, skill_lv) - 100;
+		return;
+	}
+
 #ifdef RENEWAL
 	const status_change* tsc = status_get_sc(target);
 

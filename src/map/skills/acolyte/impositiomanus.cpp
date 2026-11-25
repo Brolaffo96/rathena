@@ -8,7 +8,6 @@
 #include "map/pc.hpp"
 #include "map/status.hpp"
 
-#ifdef RENEWAL
 SkillImpositioManus::SkillImpositioManus() : SkillImpl(PR_IMPOSITIO) {
 }
 
@@ -26,7 +25,3 @@ void SkillImpositioManus::castendNoDamageId(block_list* src, block_list* target,
 	else if (sd)
 		party_foreachsamemap(skill_area_sub, sd, skill_get_splash(getSkillId(), skill_lv), src, getSkillId(), skill_lv, tick, flag | BCT_PARTY | 1, skill_castend_nodamage_id);
 }
-#else
-SkillImpositioManus::SkillImpositioManus() : StatusSkillImpl(PR_IMPOSITIO) {
-}
-#endif

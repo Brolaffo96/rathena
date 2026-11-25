@@ -5,6 +5,8 @@
 
 #include <config/core.hpp>
 
+#include <custom/projectnt_skills.hpp>
+
 #include "map/clif.hpp"
 #include "map/status.hpp"
 
@@ -12,6 +14,12 @@ SkillSightlessMind::SkillSightlessMind() : SkillImplRecursiveDamageSplash(RG_RAI
 }
 
 void SkillSightlessMind::calculateSkillRatio(const Damage *wd, const block_list *src, const block_list *target, uint16 skill_lv, int32 &base_skillratio, int32 mflag) const {
+	// Project NT
+	if (projectnt::is_player(src)) {
+		base_skillratio += projectnt::by_level(projectnt::RAID_RATIO, skill_lv) - 100;
+		return;
+	}
+
 #ifdef RENEWAL
 	base_skillratio += -100 + 50 + skill_lv * 150;
 #else
@@ -30,7 +38,7 @@ void SkillSightlessMind::castendNoDamageId(block_list *src, block_list *target, 
 }
 
 void SkillSightlessMind::applyAdditionalEffects(block_list *src, block_list *target, uint16 skill_lv, t_tick tick, int32 attack_type, enum damage_lv dmg_lv) const {
-	sc_start(src,target,SC_STUN,(10+3*skill_lv),skill_lv,skill_get_time(getSkillId(),skill_lv));
+	sc_start(src,target,SC_STUN,projectnt::is_player(src) ? projectnt::by_level(projectnt::RAID_STUN, skill_lv) : (10+3*skill_lv),skill_lv,skill_get_time(getSkillId(),skill_lv));
 	sc_start(src,target,SC_BLIND,(10+3*skill_lv),skill_lv,skill_get_time2(getSkillId(),skill_lv));
 #ifdef RENEWAL
 	sc_start(src, target, SC_RAID, 100, skill_lv, 10000); // Hardcoded to 10 seconds since Duration1 and Duration2 are used

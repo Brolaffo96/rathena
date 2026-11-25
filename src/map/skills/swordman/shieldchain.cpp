@@ -5,6 +5,8 @@
 
 #include <config/core.hpp>
 
+#include <custom/projectnt_skills.hpp>
+
 #include "map/pc.hpp"
 #include "map/status.hpp"
 
@@ -35,7 +37,7 @@ void SkillShieldChain::calculateSkillRatio(const Damage *wd, const block_list *s
 
 	RE_LVL_DMOD(100);
 #else
-	skillratio += 30 * skill_lv;
+	skillratio += projectnt::is_player(src) ? projectnt::by_level(projectnt::SHIELDCHAIN_RATIO, skill_lv) - 100 : 30 * skill_lv;
 #endif
 	if (sc && sc->getSCE(SC_SHIELD_POWER))// Whats the official increase? [Rytech]
 		skillratio += skillratio * 50 / 100;

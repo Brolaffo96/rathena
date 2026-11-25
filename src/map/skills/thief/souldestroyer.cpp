@@ -5,9 +5,23 @@
 
 #include <config/core.hpp>
 
+#include <custom/projectnt_skills.hpp>
+
 #include "map/status.hpp"
 
-SkillSoulDestroyer::SkillSoulDestroyer() : WeaponSkillImpl(ASC_BREAKER) {
+SkillSoulDestroyer::SkillSoulDestroyer() : SkillImplRecursiveDamageSplash(ASC_BREAKER) {
+}
+
+void SkillSoulDestroyer::castendDamageId(block_list* src, block_list* target, uint16 skill_lv, t_tick tick, int32& flag) const {
+	// Project NT: area 3x3 attorno al bersaglio, solo per i giocatori
+	if (projectnt::is_player(src))
+		SkillImplRecursiveDamageSplash::castendDamageId(src, target, skill_lv, tick, flag);
+	else
+		skill_attack(BF_WEAPON, src, src, target, getSkillId(), skill_lv, tick, flag);
+}
+
+int16 SkillSoulDestroyer::getSplashSearchSize(block_list* src, uint16 skill_lv) const {
+	return projectnt::SOULDESTROYER_SPLASH;
 }
 
 void SkillSoulDestroyer::calculateSkillRatio(const Damage *wd, const block_list *src, const block_list *target, uint16 skill_lv, int32 &skillratio, int32 mflag) const {

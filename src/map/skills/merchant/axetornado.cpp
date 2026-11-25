@@ -5,6 +5,8 @@
 
 #include <config/core.hpp>
 
+#include <custom/projectnt_skills.hpp>
+
 #include "map/clif.hpp"
 #include "map/status.hpp"
 
@@ -14,6 +16,13 @@ SkillAxeTornado::SkillAxeTornado() : SkillImplRecursiveDamageSplash(NC_AXETORNAD
 void SkillAxeTornado::calculateSkillRatio(const Damage *wd, const block_list *src, const block_list *target, uint16 skill_lv, int32 &skillratio, int32 mflag) const {
 	const status_data* sstatus = status_get_status_data(*src);
 	const status_change* sc = status_get_sc(src);
+
+	// Project NT
+	if (projectnt::is_player(src)) {
+		skillratio += -100 + projectnt::by_level(projectnt::AXETORNADO_RATIO, skill_lv) + sstatus->vit * 2;
+		skillratio = skillratio * status_get_lv(src) / 100;
+		return;
+	}
 
 	skillratio += -100 + 200 + 180 * skill_lv + sstatus->vit * 2;
 	if (sc && sc->getSCE(SC_AXE_STOMP)) {

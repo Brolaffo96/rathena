@@ -3,6 +3,8 @@
 
 #include "skill.hpp"
 
+#include <custom/projectnt_skills.hpp>
+
 #include <array>
 #include <cmath>
 #include <cstdio>
@@ -4653,7 +4655,8 @@ static int8 skill_castend_id_check(block_list *src, block_list *target, uint16 s
 #ifndef RENEWAL
 				uint8 dir = map_calc_dir(src,target->x,target->y), t_dir = unit_getdir(target);
 
-				if (map_check_dir(dir, t_dir))
+				// Project NT: Back Stab da qualsiasi direzione per i giocatori
+				if (src->type != BL_PC && map_check_dir(dir, t_dir))
 					return USESKILL_FAIL_MAX;
 #endif
 
@@ -10169,6 +10172,9 @@ int32 skill_castfix(block_list *bl, uint16 skill_id, uint16 skill_lv) {
 			// Magic Strings stacks additively with item bonuses
 			if (!(flag&2) && sc->getSCE(SC_POEMBRAGI))
 				reduce_cast_rate += sc->getSCE(SC_POEMBRAGI)->val2;
+			// Project NT
+			if (!(flag&2) && sc->getSCE(SC_NT_BRAGICAST))
+				reduce_cast_rate += sc->getSCE(SC_NT_BRAGICAST)->val1;
 			// Foresight halves the cast time, it does not stack additively
 			if (sc->getSCE(SC_MEMORIZE)) {
 				if (!sd || pc_checkskill(sd, skill_id) > 0) { // Foresight only decreases cast times from learned skills, not skills granted by items
@@ -10461,6 +10467,9 @@ int32 skill_delayfix(block_list *bl, uint16 skill_id, uint16 skill_lv)
 		if (sc != nullptr && !sc->empty()) {
 			if (sc->getSCE(SC_POEMBRAGI))
 				delay += sc->getSCE(SC_POEMBRAGI)->val3;
+			// Project NT
+			if (sc->getSCE(SC_NT_BRAGIDELAY))
+				delay += sc->getSCE(SC_NT_BRAGIDELAY)->val1;
 			if (sc->getSCE(SC_WIND_INSIGNIA) && sc->getSCE(SC_WIND_INSIGNIA)->val1 == 3 && skill_get_type(skill_id) == BF_MAGIC && skill_get_ele(skill_id, skill_lv) == ELE_WIND)
 				delay += 50; // After Delay of Wind element spells reduced by 50%.
 			if (sc->getSCE(SC_MAGICMUSHROOM) && sc->getSCE(SC_MAGICMUSHROOM)->val3 == 0)
@@ -10473,6 +10482,9 @@ int32 skill_delayfix(block_list *bl, uint16 skill_id, uint16 skill_lv)
 
 		if (sd->bonus.delayrate != 0) // bonus bDelayRate
 			delay += sd->bonus.delayrate;
+
+		// Project NT: Cavalier Mastery riduce l'After Cast Delay
+		delay += projectnt::CAVALIERMASTERY_DELAY_PER_LV * pc_checkskill(sd, KN_CAVALIERMASTERY);
 
 		for (auto &it : sd->skilldelay) { // bonus2 bSkillDelay
 			if (it.id == skill_id) {
