@@ -28,6 +28,7 @@ namespace projectnt {
 	// Raggio dell'area: 2 = 5x5
 	inline constexpr int16 CARTREVOLUTION_SPLASH = 2;
 	inline constexpr int16 ENVENOM_SPLASH = 2;
+	inline constexpr int16 HOLYLIGHT_SPLASH = 2;
 
 	// Angelus
 	inline constexpr int32 ANGELUS_REDUCTION_PER_LV = 1; // % di danno subito in meno

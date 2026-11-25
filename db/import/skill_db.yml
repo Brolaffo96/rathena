@@ -147,3 +147,8 @@ Body:
   - Id: 52
     DamageFlags:
       Splash: true
+  # Project NT: Holy Light ad area, cast ridotto (id 156)
+  - Id: 156
+    CastTime: 750
+    DamageFlags:
+      Splash: true
