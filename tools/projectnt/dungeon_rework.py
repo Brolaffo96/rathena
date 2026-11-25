@@ -4,6 +4,7 @@ Uso, dalla cartella principale:  python tools/projectnt/dungeon_rework.py
 
 - I file originali non vengono toccati: si copiano con le modifiche applicate.
 - npc/custom/projectnt/dungeon_rework.conf disattiva gli originali e carica le copie.
+- "0 seconds" diventa 5000 ms: e' il minimo che rAthena applica agli spawn senza timer.
 - Se il documento o gli spawn non coincidono piu', lo script si ferma senza scrivere nulla.
 """
 import collections
@@ -76,7 +77,7 @@ def whole(s):
 
 
 def untimed(s):
-    return not s["rest"] or s["rest"][0] == "0"
+    return not s["rest"] or s["rest"][0] in ("0", "5000")
 
 
 def apply_rows(rows, files):
@@ -119,7 +120,7 @@ def apply_rows(rows, files):
             f = next(f for f, _, _ in by_map[mp])
             last = max(i for g, i, _ in by_map[mp] if g == f)
             added[(f, last)].append({"map": mp, "pos": ["0", "0"], "type": "monster", "name": name,
-                                     "id": ids[0], "n": final, "rest": ["0", "0"]})
+                                     "id": ids[0], "n": final, "rest": ["5000", "0"]})
             continue
         new = [dict(s) for _, _, s in groups]
         if change > 0:
@@ -136,7 +137,7 @@ def apply_rows(rows, files):
             assert s["n"] > 0 and s["type"] == "monster" or change == 0, (mp, name)
             if timer == "0 seconds":
                 assert s["type"] == "monster", s
-                s["rest"] = ["0", "0"] + s["rest"][2:]
+                s["rest"] = ["5000", "0"] + s["rest"][2:]
         for (f, i, s), t in zip(groups, new):
             if s != t:
                 changed[(f, i)] = t
@@ -146,7 +147,7 @@ def apply_rows(rows, files):
             for f, i, s in groups:
                 if (mp, s["id"]) not in listed and s["id"] not in GLAST_KEEP and not untimed(s):
                     assert s["type"] == "monster"
-                    changed[(f, i)] = {**s, "rest": ["0", "0"] + s["rest"][2:]}
+                    changed[(f, i)] = {**s, "rest": ["5000", "0"] + s["rest"][2:]}
     out = {}
     for f, lines in files.items():
         res = []
@@ -172,7 +173,7 @@ def verify(files, out, combined):
         got = [s for i in ids for s in b.get((mp, i), [])]
         assert sum(s["n"] for s in got) == final, (mp, name, final, got)
         if timer == "0 seconds":
-            assert all(s["rest"][:2] == ["0", "0"] for s in got), (mp, name)
+            assert all(s["rest"][:2] == ["5000", "0"] for s in got), (mp, name)
         elif change == 0:
             assert got == [s for i in ids for s in a[(mp, i)]], (mp, name)
         elif timer != "Removed":
