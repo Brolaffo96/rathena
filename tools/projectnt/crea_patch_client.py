@@ -1,12 +1,17 @@
 """Crea la patch del client (projectnt.grf + DATA.INI) per collegarsi al server.
 
-Uso:  python tools/projectnt/crea_patch_client.py INDIRIZZO_IP [cartella_di_uscita]
+Uso, client attuale (Ragnarok Offline 2020):
+    python tools/projectnt/crea_patch_client.py INDIRIZZO_IP [cartella_di_uscita]
+Uso, client 2022 (crea anche traduzione.grf dalla cartella della traduzione):
+    python tools/projectnt/crea_patch_client.py INDIRIZZO_IP cartella_di_uscita --traduzione CARTELLA
 
 Su Git c'e' solo questo script, nessun file di Gravity. La lista delle skill
-(skillinfolist.lub) si legge da client/3_Client/prerenewal.grf e si corregge
+(skillinfolist.lub) si legge dal client (o dalla traduzione) e si corregge
 qui sotto (SKILL_FIX), perche' il client conosca le portate delle nostre skill.
+La traduzione si genera con tools/projectnt/client/genera_traduzione.py.
 """
 import ipaddress
+import os
 import struct
 import sys
 import zlib
@@ -22,7 +27,7 @@ CLIENTINFO = """<?xml version="1.0" encoding="euc-kr" ?>
 		<address>{ip}</address>
 		<port>6900</port>
 		<version>55</version>
-		<langtype>1</langtype>
+		<langtype>{langtype}</langtype>
 		<registrationweb>http://localhost/</registrationweb>
 		<loading>
 {loading}
@@ -32,6 +37,8 @@ CLIENTINFO = """<?xml version="1.0" encoding="euc-kr" ?>
 """
 # projectnt.grf ha la precedenza; gli altri sono i GRF del pacchetto base.
 DATA_INI = "[Data]\r\n0=projectnt.grf\r\n1=prerenewal.grf\r\n2=rdata.grf\r\n3=data.grf\r\n"
+# Client 2022: i nostri file, poi la traduzione, poi i GRF del kRO
+DATA_INI_2022 = "[Data]\r\n0=projectnt.grf\r\n1=traduzione.grf\r\n2=rdata.grf\r\n3=data.grf\r\n"
 
 
 CLIENT_GRF = Path("client/3_Client/prerenewal.grf")
@@ -76,6 +83,8 @@ def leggi_grf(percorso, nome):
 
 
 def correggi_skillinfo(testo):
+    crlf = "\r\n" in testo
+    testo = testo.replace("\r\n", "\n")
     for skill, campi in SKILL_FIX.items():
         testa = f"\t[SKID.{skill}] = {{\n"
         assert testo.count(testa) == 1, skill
@@ -99,7 +108,17 @@ def correggi_skillinfo(testo):
             ultima = fine == len(righe) - 1 or not righe[fine].rstrip().endswith(",")
             righe[k:fine + 1] = [nuova[:-1] if ultima else nuova]
         testo = testo[:a] + "\n".join(righe) + testo[b:]
-    return testo
+    return testo.replace("\n", "\r\n") if crlf else testo
+
+
+def leggi_cartella(cartella):
+    """Tutti i file di cartella/data, con i nomi come li vuole il GRF (data\\...)."""
+    files = {}
+    for radice, _, nomi in os.walk(Path(cartella) / "data"):
+        for nome in nomi:
+            p = Path(radice) / nome
+            files[str(p.relative_to(cartella)).replace("/", "\\")] = p.read_bytes()
+    return files
 
 
 def crea_grf(files):
@@ -107,7 +126,8 @@ def crea_grf(files):
     for nome, dati in files.items():
         z = zlib.compress(dati)
         allineata = z + b"\0" * (-len(z) % 8)  # il formato vuole blocchi da 8 byte
-        tabella += nome.encode("ascii") + b"\0"
+        # I nomi coreani della traduzione sono gia' i byte cp949 scritti come latin-1
+        tabella += nome.encode("latin-1") + b"\0"
         tabella += struct.pack("<IIIBI", len(z), len(allineata), len(dati), 1, len(corpo))
         corpo += allineata
     zt = zlib.compress(tabella)
@@ -119,16 +139,32 @@ def crea_grf(files):
 def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
-    ip = str(ipaddress.IPv4Address(sys.argv[1]))
-    uscita = Path(sys.argv[2] if len(sys.argv) > 2 else "client/patch_amici")
+    args = sys.argv[1:]
+    traduzione = None
+    if "--traduzione" in args:
+        k = args.index("--traduzione")
+        traduzione = Path(args[k + 1])
+        del args[k:k + 2]
+    ip = str(ipaddress.IPv4Address(args[0]))
+    uscita = Path(args[1] if len(args) > 1 else "client/patch_amici")
     uscita.mkdir(parents=True, exist_ok=True)
     immagini = "\n".join(f"\t\t\t<image>loading{i:02}.jpg</image>" for i in range(9))
-    xml = CLIENTINFO.format(ip=ip, loading=immagini).replace("\n", "\r\n").encode("ascii")
+    # langtype 0 (coreano) e' quello previsto dalla traduzione del client 2022
+    xml = CLIENTINFO.format(ip=ip, loading=immagini, langtype=0 if traduzione else 1)
+    xml = xml.replace("\n", "\r\n").encode("ascii")
+    if traduzione:
+        orig = (traduzione / SKILLINFO).read_bytes()
+    else:
+        orig = leggi_grf(CLIENT_GRF, SKILLINFO)
     # latin-1 lascia intatti i byte coreani del file originale
-    skillinfo = correggi_skillinfo(leggi_grf(CLIENT_GRF, SKILLINFO).decode("latin-1")).encode("latin-1")
+    skillinfo = correggi_skillinfo(orig.decode("latin-1")).encode("latin-1")
     grf = crea_grf({"data\\clientinfo.xml": xml, "data\\sclientinfo.xml": xml, SKILLINFO: skillinfo})
     (uscita / "projectnt.grf").write_bytes(grf)
-    (uscita / "DATA.INI").write_bytes(DATA_INI.encode("ascii"))
+    (uscita / "DATA.INI").write_bytes((DATA_INI_2022 if traduzione else DATA_INI).encode("ascii"))
+    if traduzione:
+        files = leggi_cartella(traduzione)
+        (uscita / "traduzione.grf").write_bytes(crea_grf(files))
+        print(f"traduzione.grf: {len(files)} file")
     print(f"Patch creata in {uscita} per il server {ip}")
 
 
