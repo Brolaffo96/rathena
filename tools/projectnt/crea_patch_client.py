@@ -3,7 +3,8 @@
 Uso, client attuale (Ragnarok Offline 2020):
     python tools/projectnt/crea_patch_client.py INDIRIZZO_IP [cartella_di_uscita]
 Uso, client 2022 (crea anche traduzione.grf dalla cartella della traduzione):
-    python tools/projectnt/crea_patch_client.py INDIRIZZO_IP cartella_di_uscita --traduzione CARTELLA
+    python tools/projectnt/crea_patch_client.py INDIRIZZO_IP cartella_di_uscita --traduzione CARTELLA [--dati data.grf]
+    (--dati serve solo se il data.grf del client non e' nella cartella di uscita)
 
 Su Git c'e' solo questo script, nessun file di Gravity. La lista delle skill
 (skillinfolist.lub) si legge dal client (o dalla traduzione) e si corregge
@@ -12,6 +13,7 @@ La traduzione si genera con tools/projectnt/client/genera_traduzione.py.
 """
 import ipaddress
 import os
+import re
 import struct
 import sys
 import zlib
@@ -37,8 +39,9 @@ CLIENTINFO = """<?xml version="1.0" encoding="euc-kr" ?>
 """
 # projectnt.grf ha la precedenza; gli altri sono i GRF del pacchetto base.
 DATA_INI = "[Data]\r\n0=projectnt.grf\r\n1=prerenewal.grf\r\n2=rdata.grf\r\n3=data.grf\r\n"
-# Client 2022: i nostri file, poi la traduzione, poi i GRF del kRO
-DATA_INI_2022 = "[Data]\r\n0=projectnt.grf\r\n1=traduzione.grf\r\n2=rdata.grf\r\n3=data.grf\r\n"
+# Client 2022: i nostri file, poi la traduzione, poi i GRF del kRO. data.grf (2022-07) va prima
+# di rdata.grf (2021-04, piu' vecchio): al contrario il client legge la lista dei mostri vecchia.
+DATA_INI_2022 = "[Data]\r\n0=projectnt.grf\r\n1=traduzione.grf\r\n2=data.grf\r\n3=rdata.grf\r\n"
 
 
 CLIENT_GRF = Path("client/3_Client/prerenewal.grf")
@@ -111,6 +114,24 @@ def correggi_skillinfo(testo):
     return testo.replace("\n", "\r\n") if crlf else testo
 
 
+NPCIDENTITY = "data\\luafiles514\\lua files\\datainfo\\npcidentity.lub"
+
+
+def togli_mostri_mancanti(files, dati_client):
+    """La traduzione e' piu' recente dei dati kRO: righe come [jobtbl.JT_BAPHOMET2] = ...
+    con un mostro che i dati del client non conoscono danno l'errore Lua "table index is nil".
+    Si tolgono quelle righe (sempre una voce per riga)."""
+    noti = set(re.findall(rb"JT_\w+", leggi_grf(dati_client, NPCIDENTITY)))
+    for nome, dati in files.items():
+        if not nome.lower().endswith((".lub", ".lua")) or dati.startswith(b"\x1bLua"):
+            continue
+        righe = dati.split(b"\n")
+        tenute = [r for r in righe if all(j in noti for j in re.findall(rb"jobtbl\.(JT_\w+)", r))]
+        if len(tenute) != len(righe):
+            files[nome] = b"\n".join(tenute)
+            print(f"  {nome}: tolte {len(righe) - len(tenute)} righe con mostri assenti nei dati del client")
+
+
 def leggi_cartella(cartella):
     """Tutti i file di cartella/data, con i nomi come li vuole il GRF (data\\...)."""
     files = {}
@@ -145,9 +166,15 @@ def main():
         k = args.index("--traduzione")
         traduzione = Path(args[k + 1])
         del args[k:k + 2]
+    dati_client = None
+    if "--dati" in args:  # data.grf del client, se non e' nella cartella di uscita
+        k = args.index("--dati")
+        dati_client = Path(args[k + 1])
+        del args[k:k + 2]
     ip = str(ipaddress.IPv4Address(args[0]))
     uscita = Path(args[1] if len(args) > 1 else "client/patch_amici")
     uscita.mkdir(parents=True, exist_ok=True)
+    dati_client = dati_client or uscita / "data.grf"
     immagini = "\n".join(f"\t\t\t<image>loading{i:02}.jpg</image>" for i in range(9))
     # langtype 0 (coreano) e' quello previsto dalla traduzione del client 2022
     xml = CLIENTINFO.format(ip=ip, loading=immagini, langtype=0 if traduzione else 1)
@@ -163,6 +190,7 @@ def main():
     (uscita / "DATA.INI").write_bytes((DATA_INI_2022 if traduzione else DATA_INI).encode("ascii"))
     if traduzione:
         files = leggi_cartella(traduzione)
+        togli_mostri_mancanti(files, dati_client)
         (uscita / "traduzione.grf").write_bytes(crea_grf(files))
         print(f"traduzione.grf: {len(files)} file")
     print(f"Patch creata in {uscita} per il server {ip}")
