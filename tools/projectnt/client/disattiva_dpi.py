@@ -5,31 +5,40 @@ Uso:  python tools/projectnt/client/disattiva_dpi.py [C:/ProjectNT/Client2022/Pr
 L'eseguibile coreano si dichiara "DPI aware" (dpiAware = true) ma non ingrandisce nulla:
 su un monitor 2K o 4K interfaccia e testi restano minuscoli. Con dpiAware = false Windows
 ingrandisce da solo l'intera finestra del gioco secondo la scala dello schermo del giocatore
-(Impostazioni > Schermo > Ridimensionamento, es. 125% su 2K, 150-200% su 4K), in finestra
-e a schermo intero. Va rilanciato dopo ogni nuova creazione di ProjectNT.exe con WARP.
-Usa mt.exe di Windows SDK (installato con Visual Studio).
+(Impostazioni > Schermo > Ridimensionamento). Va rilanciato dopo ogni nuova creazione di
+ProjectNT.exe con WARP.
+
+Il manifesto si modifica SUL POSTO, con la stessa lunghezza: niente strumenti che ricostruiscono
+le risorse (mt.exe le ricostruisce e rovina la sezione .xdiff aggiunta da WARP: il gioco non
+partiva piu'). Per far stare "false" al posto di "true" si toglie standalone="yes" e si
+compensa con spazi dopo l'intestazione XML.
 """
-import glob
-import subprocess
+import shutil
 import sys
-import tempfile
 from pathlib import Path
 
 EXE = Path(sys.argv[1] if len(sys.argv) > 1 else "C:/ProjectNT/Client2022/ProjectNT.exe")
-MT = sorted(glob.glob("C:/Program Files (x86)/Windows Kits/10/bin/*/x64/mt.exe"))[-1]
-VECCHIO = b">true</dpiAware>"
-NUOVO = b">false</dpiAware>"
+TESTA_V = b'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+TESTA_N = b'<?xml version="1.0" encoding="UTF-8"?>'
+DPI_V = b'WindowsSettings">true</dpiAware>'
+DPI_N = b'WindowsSettings">false</dpiAware>'
 
-with tempfile.TemporaryDirectory() as tmp:
-    man = Path(tmp) / "manifest.xml"
-    subprocess.run([MT, "-nologo", f"-inputresource:{EXE};#1", f"-out:{man}"], check=True)
-    testo = man.read_bytes()
-    if NUOVO in testo:
-        print("Gia' fatto: dpiAware e' gia' false")
-        sys.exit(0)
-    assert testo.count(VECCHIO) == 1, "dpiAware = true non trovato nel manifesto"
-    man.write_bytes(testo.replace(VECCHIO, NUOVO))
-    subprocess.run([MT, "-nologo", f"-manifest", str(man), f"-outputresource:{EXE};#1"], check=True)
-    subprocess.run([MT, "-nologo", f"-inputresource:{EXE};#1", f"-out:{man}"], check=True)
-    assert NUOVO in man.read_bytes()
-print(f"{EXE}: dpiAware = false, ora Windows ingrandisce il gioco secondo la scala dello schermo")
+dati = bytearray(EXE.read_bytes())
+if dati.count(DPI_N) == 1:
+    print("Gia' fatto: dpiAware e' gia' false")
+    sys.exit(0)
+assert dati.count(DPI_V) == 1 and dati.count(TESTA_V) == 1, "manifesto non riconosciuto"
+a = dati.index(TESTA_V)
+b = dati.index(DPI_V) + len(DPI_V)
+vecchio = bytes(dati[a:b])
+nuovo = TESTA_N + vecchio[len(TESTA_V):].replace(DPI_V, DPI_N)
+spazi = len(vecchio) - len(nuovo)
+assert spazi >= 0
+nuovo = TESTA_N + b" " * spazi + nuovo[len(TESTA_N):]  # spazi tra intestazione e <assembly>: XML valido
+assert len(nuovo) == len(vecchio)
+dati[a:b] = nuovo
+copia = EXE.with_name(EXE.stem + "_prima_dpi" + EXE.suffix)
+if not copia.exists():
+    shutil.copyfile(EXE, copia)
+EXE.write_bytes(bytes(dati))
+print(f"{EXE}: dpiAware = false (stessa lunghezza, {spazi} spazi di compensazione). Copia: {copia.name}")
