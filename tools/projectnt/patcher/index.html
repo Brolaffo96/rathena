@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<!--
+  Project NT: pagina del patcher (rpatchur).
+  Il patcher la scarica dal server delle patch ogni volta che si apre: per cambiarla
+  basta modificare questo file e rilanciare tools/projectnt/patcher/crea_aggiornamento.py.
+  rpatchur usa il motore di Internet Explorer: solo JavaScript "vecchio" (var, function),
+  niente librerie esterne.
+-->
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<title>Project NT</title>
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
+  body { font-family: "Segoe UI", Arial, sans-serif; color: #f2f2f2; background: #15171c; }
+  #sfondo { position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: #15171c url("sfondo.jpg") center center no-repeat; background-size: cover; }
+  #velo { position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+          background: rgba(10, 12, 16, 0.55); }
+  #contenuto { position: absolute; top: 0; left: 0; right: 0; bottom: 0; padding: 22px 28px; }
+  h1 { margin: 0; font-size: 30px; letter-spacing: 1px; }
+  #sotto { margin: 2px 0 0 0; font-size: 13px; color: #c9c9c9; }
+  #novita { position: absolute; top: 96px; left: 28px; width: 360px; bottom: 150px;
+            background: rgba(0, 0, 0, 0.55); border: 1px solid rgba(255, 255, 255, 0.15);
+            padding: 12px 16px; overflow-y: auto; font-size: 13px; line-height: 1.45; }
+  #novita h2 { margin: 0 0 8px 0; font-size: 15px; }
+  #novita ul { margin: 0; padding-left: 18px; }
+  #barra-box { position: absolute; left: 28px; right: 28px; bottom: 84px; }
+  #stato { font-size: 13px; margin-bottom: 6px; min-height: 18px; }
+  #barra { height: 14px; background: rgba(255, 255, 255, 0.15); border: 1px solid rgba(255, 255, 255, 0.25); }
+  #riempi { height: 100%; width: 0; background: #3aa35a; }
+  #pulsanti { position: absolute; left: 28px; right: 28px; bottom: 24px; text-align: right; }
+  button { font-family: inherit; font-size: 15px; padding: 9px 20px; margin-left: 8px; cursor: pointer;
+           border: 1px solid rgba(255, 255, 255, 0.35); background: rgba(0, 0, 0, 0.5); color: #f2f2f2; }
+  button:hover { background: rgba(255, 255, 255, 0.15); }
+  #gioca { background: #2f8a4b; border-color: #47b46a; font-weight: bold; padding: 9px 34px; }
+  #gioca[disabled] { background: #4b4b4b; border-color: #666; color: #aaa; cursor: default; }
+  #altro { position: absolute; left: 28px; bottom: 30px; font-size: 12px; color: #c9c9c9; }
+  #altro a { color: #c9c9c9; margin-right: 12px; }
+</style>
+<script>
+  function invoca(nome) {
+    try { external.invoke(nome); } catch (e) { scriviStato("Comando non disponibile: " + nome); }
+  }
+  function scriviStato(testo) { document.getElementById("stato").innerHTML = testo; }
+  function barra(percento) { document.getElementById("riempi").style.width = percento + "%"; }
+  function giocaAttivo(attivo) {
+    var b = document.getElementById("gioca");
+    if (attivo) { b.removeAttribute("disabled"); } else { b.setAttribute("disabled", "disabled"); }
+  }
+  function velocita(bytes) {
+    if (bytes > 1048576) { return (bytes / 1048576).toFixed(1) + " MB/s"; }
+    return Math.round(bytes / 1024) + " KB/s";
+  }
+
+  // Funzioni chiamate dal patcher
+  function patchingStatusReady() {
+    barra(100);
+    scriviStato("Client aggiornato. Buon divertimento!");
+    giocaAttivo(true);
+  }
+  function patchingStatusError(errore) {
+    scriviStato("Errore durante l'aggiornamento: " + errore);
+    giocaAttivo(true);
+  }
+  function patchingStatusDownloading(fatti, totale, bytesAlSecondo) {
+    barra(totale > 0 ? Math.round(fatti * 50 / totale) : 0);
+    scriviStato("Scarico gli aggiornamenti: " + fatti + " di " + totale + " (" + velocita(bytesAlSecondo) + ")");
+  }
+  function patchingStatusInstalling(fatti, totale) {
+    barra(totale > 0 ? 50 + Math.round(fatti * 50 / totale) : 50);
+    scriviStato("Installo gli aggiornamenti: " + fatti + " di " + totale);
+  }
+  function patchingStatusPatchApplied(nomeFile) {
+    scriviStato("Patch applicata a mano: " + nomeFile);
+  }
+
+  function ricontrolla() {
+    if (confirm("Riscaricare tutti gli aggiornamenti dall'inizio?")) {
+      invoca("reset_cache");
+      giocaAttivo(false);
+      barra(0);
+      invoca("start_update");
+    }
+  }
+
+  window.onload = function () {
+    giocaAttivo(false);
+    scriviStato("Controllo gli aggiornamenti...");
+    invoca("start_update");
+  };
+</script>
+</head>
+<body>
+  <div id="sfondo"></div>
+  <div id="velo"></div>
+  <div id="contenuto">
+    <h1>Project NT</h1>
+    <p id="sotto">Ragnarok Online Pre-Renewal</p>
+
+    <div id="novita">
+      <h2>Novit&agrave;</h2>
+      <ul>
+        <li>Nuovo client 2022, tradotto in inglese.</li>
+        <li>Skill delle prime classi, seconde classi e trascendenti ribilanciate.</li>
+        <li>Rework dei dungeon.</li>
+      </ul>
+    </div>
+
+    <div id="barra-box">
+      <div id="stato"></div>
+      <div id="barra"><div id="riempi"></div></div>
+    </div>
+
+    <div id="altro">
+      <a href="#" onclick="ricontrolla(); return false;">Ripara il client</a>
+      <a href="#" onclick="invoca('manual_patch'); return false;">Patch manuale</a>
+    </div>
+
+    <div id="pulsanti">
+      <button onclick="invoca('setup')">Impostazioni</button>
+      <button onclick="invoca('exit')">Esci</button>
+      <button id="gioca" onclick="invoca('play')">Gioca</button>
+    </div>
+  </div>
+</body>
+</html>

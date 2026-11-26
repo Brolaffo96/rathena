@@ -1,0 +1,35 @@
+# Project NT: configurazione del patcher (rpatchur v0.3.0).
+# Va nella cartella del client accanto a Avvia_ProjectNT.exe, con lo stesso nome.
+# Avvia_ProjectNT.exe e' rpatchur.exe rinominato: con "patch" nel nome Windows chiede
+# i permessi di amministratore.
+# L'indirizzo e' quello Radmin del server: al lancio pubblico diventera' quello del server in affitto.
+window:
+  title: Project NT
+  width: 780
+  height: 580
+  resizable: false
+
+play:
+  path: ProjectNT.exe
+  arguments: []
+  exit_on_success: true
+
+setup:
+  path: opensetup.exe
+  arguments: []
+  exit_on_success: false
+
+web:
+  index_url: http://26.56.177.219:8090/index.html
+  patch_servers:
+    - name: Project NT
+      plist_url: http://26.56.177.219:8090/plist.txt
+      patch_url: http://26.56.177.219:8090/data/
+
+client:
+  default_grf_name: projectnt.grf
+
+patching:
+  in_place: false
+  check_integrity: true
+  create_grf: true
