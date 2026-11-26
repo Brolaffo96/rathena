@@ -39,4 +39,6 @@ for sezione, chiave, valore in IMPOSTAZIONI:
 (CLIENT / "dgVoodoo.conf").write_bytes(testo.encode("latin-1"))
 for dll in ("DDraw.dll", "D3DImm.dll"):
     shutil.copyfile(SRC / "MS" / "x86" / dll, CLIENT / dll)
+# OpenSetup: senza questo file con DirectX 7 mostra al massimo 2048x1440
+shutil.copyfile(Path(__file__).resolve().parent / "opensetup.ini", CLIENT / "opensetup.ini")
 print(f"dgVoodoo2 configurato in {CLIENT}")
