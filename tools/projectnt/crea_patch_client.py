@@ -114,6 +114,17 @@ def correggi_skillinfo(testo):
     return testo.replace("\n", "\r\n") if crlf else testo
 
 
+# File della traduzione da NON usare: sono le liste di ricette coreane (incantamenti,
+# trasformazioni, scatole di Laphine) e nominano centinaia di oggetti usciti dopo il 2022.
+# Il client usa le versioni del kRO 2022, coerenti con i suoi dati. Senza questa esclusione
+# all'avvio compaiono decine di errori "ItemDBNameTbl" (es. GoodnEvil_Circlet_CD).
+ESCLUSI = {
+    "data\\luafiles514\\lua files\\enchant\\enchantlist.lub",
+    "data\\luafiles514\\lua files\\itemreform\\itemreformsystem.lub",
+    "data\\luafiles514\\lua files\\datainfo\\lapineddukddakbox.lub",
+    "data\\luafiles514\\lua files\\datainfo\\lapineupgradebox.lub",
+}
+
 # Tabelle di nomi che la traduzione usa ma che definisce il kRO, nei suoi file compilati
 TABELLE_KRO = {
     b"jobtbl": "data\\luafiles514\\lua files\\datainfo\\npcidentity.lub",   # mostri e NPC
@@ -212,6 +223,9 @@ def main():
     (uscita / "DATA.INI").write_bytes((DATA_INI_2022 if traduzione else DATA_INI).encode("ascii"))
     if traduzione:
         files = leggi_cartella(traduzione)
+        for nome in [n for n in files if n.lower() in ESCLUSI]:
+            del files[nome]
+            print(f"  escluso {nome}")
         togli_voci_mancanti(files, dati_client)
         (uscita / "traduzione.grf").write_bytes(crea_grf(files))
         print(f"traduzione.grf: {len(files)} file")
