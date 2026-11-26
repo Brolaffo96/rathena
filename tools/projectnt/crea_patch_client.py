@@ -114,22 +114,44 @@ def correggi_skillinfo(testo):
     return testo.replace("\n", "\r\n") if crlf else testo
 
 
-NPCIDENTITY = "data\\luafiles514\\lua files\\datainfo\\npcidentity.lub"
+# Tabelle di nomi che la traduzione usa ma che definisce il kRO, nei suoi file compilati
+TABELLE_KRO = {
+    b"jobtbl": "data\\luafiles514\\lua files\\datainfo\\npcidentity.lub",   # mostri e NPC
+    b"EnumVAR": "data\\luafiles514\\lua files\\datainfo\\enumvar.lub",      # opzioni casuali
+    b"EFST_IDs": "data\\luafiles514\\lua files\\stateicon\\efstids.lub",    # icone di stato
+}
 
 
-def togli_mostri_mancanti(files, dati_client):
-    """La traduzione e' piu' recente dei dati kRO: righe come [jobtbl.JT_BAPHOMET2] = ...
-    con un mostro che i dati del client non conoscono danno l'errore Lua "table index is nil".
-    Si tolgono quelle righe (sempre una voce per riga)."""
-    noti = set(re.findall(rb"JT_\w+", leggi_grf(dati_client, NPCIDENTITY)))
+def togli_voci_mancanti(files, dati_client):
+    """La traduzione e' piu' recente dei dati kRO: voci come [jobtbl.JT_BAPHOMET2] = ... con un
+    nome che i dati del client non conoscono danno errori Lua ("table index is nil",
+    "attempt to index field '?'"). Si tolgono quelle voci intere: una riga, o il blocco
+    tra graffe che inizia su quella riga."""
+    noti = {t: set(re.findall(rb"[A-Za-z_]\w*", leggi_grf(dati_client, p))) for t, p in TABELLE_KRO.items()}
+    chiave = re.compile(rb"\[(" + b"|".join(noti) + rb")\.(\w+)")
+    uso = re.compile(rb"\b(" + b"|".join(noti) + rb")\.(\w+)")
     for nome, dati in files.items():
         if not nome.lower().endswith((".lub", ".lua")) or dati.startswith(b"\x1bLua"):
             continue
-        righe = dati.split(b"\n")
-        tenute = [r for r in righe if all(j in noti for j in re.findall(rb"jobtbl\.(JT_\w+)", r))]
-        if len(tenute) != len(righe):
+        righe, tenute, tolte, aperte = dati.split(b"\n"), [], 0, 0
+        for r in righe:
+            if aperte > 0:  # dentro un blocco da togliere
+                aperte += r.count(b"{") - r.count(b"}")
+                tolte += 1
+                continue
+            m = chiave.search(r)
+            if m and m.group(2) not in noti[m.group(1)]:
+                aperte = r.count(b"{") - r.count(b"}")
+                tolte += 1
+                continue
+            # voce di una riga che usa il nome come valore, es. [9144] = jobtbl.JT_LARVA_VIOLET,
+            if b"{" not in r and b"}" not in r and any(n not in noti[t] for t, n in uso.findall(r)):
+                tolte += 1
+                continue
+            tenute.append(r)
+        if tolte:
             files[nome] = b"\n".join(tenute)
-            print(f"  {nome}: tolte {len(righe) - len(tenute)} righe con mostri assenti nei dati del client")
+            print(f"  {nome}: tolte {tolte} righe con nomi assenti nei dati del client")
 
 
 def leggi_cartella(cartella):
@@ -190,7 +212,7 @@ def main():
     (uscita / "DATA.INI").write_bytes((DATA_INI_2022 if traduzione else DATA_INI).encode("ascii"))
     if traduzione:
         files = leggi_cartella(traduzione)
-        togli_mostri_mancanti(files, dati_client)
+        togli_voci_mancanti(files, dati_client)
         (uscita / "traduzione.grf").write_bytes(crea_grf(files))
         print(f"traduzione.grf: {len(files)} file")
     print(f"Patch creata in {uscita} per il server {ip}")

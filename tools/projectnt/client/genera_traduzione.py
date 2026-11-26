@@ -30,5 +30,7 @@ copia(T / TYPE)
 for d in DATES:
     c = T / "Compatibility" / d
     copia(c / TYPE if (c / TYPE).is_dir() else c)
+# Font ufficiali (System\Font): senza, il client 2022 si ferma su RixSquirrel_10.eot
+copia(ROTP / "Addons" / "Official Fonts")
 n = sum(1 for p in OUT.rglob("*") if p.is_file())
 print(f"Traduzione pronta in {OUT}: {n} file")
