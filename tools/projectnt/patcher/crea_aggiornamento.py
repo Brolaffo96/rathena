@@ -32,7 +32,8 @@ STATO = SERVER / "stato_client.json"
 SEGUITI = ["projectnt.grf", "traduzione.grf", "DATA.INI", "ProjectNT.exe", "opensetup.exe",
            "tipoftheday.txt", "SystemEN", "System/Font",
            "DDraw.dll", "D3DImm.dll", "dgVoodoo.conf",  # dgVoodoo2 (configura_dgvoodoo.py)
-           "opensetup.ini"]
+           "opensetup.ini",
+           "cps.dll", "cpsx.dll", "dinput.ini"]  # ROExt (installa_roext.py)
 
 
 def impronte():

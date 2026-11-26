@@ -16,7 +16,11 @@ CLIENT = Path(sys.argv[2] if len(sys.argv) > 2 else "C:/ProjectNT/Client2022")
 # (sezione, chiave, valore)
 IMPOSTAZIONI = [
     ("General", "ScalingMode", "stretched_ar"),          # adatta allo schermo senza deformare
-    ("DirectX", "VRAM", "1024"),                          # 1 GB di memoria video simulata
+    # Come MyRO (stesso eseguibile 2022-04-06): 4 GB di memoria video, filtro anisotropico 16x,
+    # niente antialiasing
+    ("DirectX", "VRAM", "4096"),
+    ("DirectX", "Filtering", "16"),
+    ("DirectX", "Antialiasing", "off"),
     ("DirectX", "dgVoodooWatermark", "false"),            # niente scritta dgVoodoo sullo schermo
     # NON forzare la risoluzione (Resolution = max): provato il 26/11/2026, sposta l'interfaccia
     # (finestre fuori schermo, nome della mappa fuori dal pannello) e non la ingrandisce.
