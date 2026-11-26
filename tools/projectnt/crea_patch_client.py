@@ -5,6 +5,9 @@ Uso, client attuale (Ragnarok Offline 2020):
 Uso, client 2022 (crea anche traduzione.grf dalla cartella della traduzione):
     python tools/projectnt/crea_patch_client.py INDIRIZZO_IP cartella_di_uscita --traduzione CARTELLA [--dati data.grf]
     (--dati serve solo se il data.grf del client non e' nella cartella di uscita)
+    Opzione per entrambi: --extra CARTELLA aggiunge a projectnt.grf i file di CARTELLA/data
+    (es. la schermata di login in data/texture/유저인터페이스/bgi_temp.bmp). Le immagini
+    restano fuori da Git: oggi sono in C:/ProjectNT/risorse.
 
 Su Git c'e' solo questo script, nessun file di Gravity. La lista delle skill
 (skillinfolist.lub) si legge dal client (o dalla traduzione) e si corregge
@@ -180,8 +183,12 @@ def crea_grf(files):
     for nome, dati in files.items():
         z = zlib.compress(dati)
         allineata = z + b"\0" * (-len(z) % 8)  # il formato vuole blocchi da 8 byte
-        # I nomi coreani della traduzione sono gia' i byte cp949 scritti come latin-1
-        tabella += nome.encode("latin-1") + b"\0"
+        # I nomi coreani della traduzione sono gia' i byte cp949 scritti come latin-1;
+        # quelli dei nostri file (cartella --extra) sono veri caratteri coreani
+        try:
+            tabella += nome.encode("latin-1") + b"\0"
+        except UnicodeEncodeError:
+            tabella += nome.encode("cp949") + b"\0"
         tabella += struct.pack("<IIIBI", len(z), len(allineata), len(dati), 1, len(corpo))
         corpo += allineata
     zt = zlib.compress(tabella)
@@ -198,6 +205,11 @@ def main():
     if "--traduzione" in args:
         k = args.index("--traduzione")
         traduzione = Path(args[k + 1])
+        del args[k:k + 2]
+    extra = None
+    if "--extra" in args:  # nostri file (es. schermata di login): CARTELLA/data/... -> projectnt.grf
+        k = args.index("--extra")
+        extra = Path(args[k + 1])
         del args[k:k + 2]
     dati_client = None
     if "--dati" in args:  # data.grf del client, se non e' nella cartella di uscita
@@ -218,7 +230,12 @@ def main():
         orig = leggi_grf(CLIENT_GRF, SKILLINFO)
     # latin-1 lascia intatti i byte coreani del file originale
     skillinfo = correggi_skillinfo(orig.decode("latin-1")).encode("latin-1")
-    grf = crea_grf({"data\\clientinfo.xml": xml, "data\\sclientinfo.xml": xml, SKILLINFO: skillinfo})
+    nostri = {"data\\clientinfo.xml": xml, "data\\sclientinfo.xml": xml, SKILLINFO: skillinfo}
+    if extra:
+        aggiunti = leggi_cartella(extra)
+        nostri.update(aggiunti)
+        print(f"projectnt.grf: aggiunti {len(aggiunti)} file da {extra}")
+    grf = crea_grf(nostri)
     (uscita / "projectnt.grf").write_bytes(grf)
     (uscita / "DATA.INI").write_bytes((DATA_INI_2022 if traduzione else DATA_INI).encode("ascii"))
     if traduzione:
