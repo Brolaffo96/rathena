@@ -18,9 +18,9 @@ IMPOSTAZIONI = [
     ("General", "ScalingMode", "stretched_ar"),          # adatta allo schermo senza deformare
     ("DirectX", "VRAM", "1024"),                          # 1 GB di memoria video simulata
     ("DirectX", "dgVoodooWatermark", "false"),            # niente scritta dgVoodoo sullo schermo
-    # La grafica viene disegnata alla risoluzione del monitor; il gioco "vede" quella scelta in
-    # OpenSetup, che cosi' decide la grandezza dell'interfaccia (vale a schermo intero)
-    ("DirectX", "Resolution", "max"),
+    # NON forzare la risoluzione (Resolution = max): provato il 26/11/2026, sposta l'interfaccia
+    # (finestre fuori schermo, nome della mappa fuori dal pannello) e non la ingrandisce.
+    ("DirectX", "Resolution", "unforced"),
     # risoluzioni proposte al gioco oltre a quelle standard (le vede anche OpenSetup)
     ("DirectXExt", "ExtraEnumeratedResolutions", "max, 2560x1440, 3440x1440, 3840x2160"),
 ]
