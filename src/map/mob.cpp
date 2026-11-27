@@ -3086,6 +3086,9 @@ int32 mob_dead(mob_data *md, block_list *src, int32 type)
 #ifndef RENEWAL
 		if (md->sc.getSCE(SC_RICHMANKIM))
 			bonus += md->sc.getSCE(SC_RICHMANKIM)->val2;
+		// Project NT: Mr. Kim A Rich Man e' un buff di party, vale per chi uccide il mostro
+		if (sd && sd->sc.getSCE(SC_RICHMANKIM))
+			bonus += sd->sc.getSCE(SC_RICHMANKIM)->val2;
 #else
 		if (sd && sd->sc.getSCE(SC_RICHMANKIM))
 			bonus += sd->sc.getSCE(SC_RICHMANKIM)->val2;

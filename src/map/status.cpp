@@ -12529,13 +12529,15 @@ static bool status_change_start_post_delay(block_list* src, block_list* bl, sc_t
 			if (s_sd)
 				val2 += pc_checkskill(s_sd, BA_MUSICALLESSON) / 2;
 		}
-		[[fallthrough]];
+		// Project NT: queste canzoni sono buff di party (projectnt_song.hpp) con una durata vera
+		break;
 		case SC_WHISTLE:
 		case SC_ASSNCROS:
-		case SC_POEMBRAGI:
 		case SC_HUMMING:
-		case SC_DONTFORGETME:
 		case SC_FORTUNE:
+			break;
+		case SC_POEMBRAGI:
+		case SC_DONTFORGETME:
 		case SC_SERVICE4U:
 			// Display icon as infinite
 			tick_time = tick;

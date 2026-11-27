@@ -18,6 +18,8 @@
 //	return 0;
 //}
 
+#include <custom/projectnt_song.hpp>
+
 // Project NT: @buffs <skill> [<skill> ...]
 // Lancia su di te (o, con #buffs <nome>, su un altro giocatore) le skill indicate, al livello massimo,
 // senza costo in SP, tempo di lancio, ritardo o requisiti (arma, oggetti).
@@ -65,7 +67,11 @@ ACMD_FUNC(buffs)
 		if (skill_lv == 0)
 			skill_lv = 1;
 
-		skill_castend_nodamage_id(sd, sd, skill_id, skill_lv, gettick(), 0);
+		// Gli ensemble resi buff partono anche senza il compagno (solo con questo comando)
+		if (skill_get_inf2(skill_id, INF2_ISENSEMBLE) && projectnt::is_buff_song(skill_id))
+			projectnt::cast_song(sd, skill_id, skill_lv, true);
+		else
+			skill_castend_nodamage_id(sd, sd, skill_id, skill_lv, gettick(), 0);
 		safesnprintf(buf, sizeof(buf), "%s livello %d", skill_get_desc(skill_id), skill_lv);
 		clif_displaymessage(fd, buf);
 		fatti++;
