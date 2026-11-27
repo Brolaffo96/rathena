@@ -17,3 +17,61 @@
 //	clif_specialeffect(&sd->bl, EF_HEARTCASTING, AREA);
 //	return 0;
 //}
+
+// Project NT: @buffs <skill> [<skill> ...]
+// Lancia su di te (o, con #buffs <nome>, su un altro giocatore) le skill indicate, al livello massimo,
+// senza costo in SP, tempo di lancio, ritardo o requisiti (arma, oggetti).
+// Le skill si scrivono come ID (29) o nome interno (AL_INCAGI), separate da spazi:
+//   @buffs 29 34 33 361     -> Increase AGI, Blessing, Angelus, Assumptio
+// Le skill di attacco, quelle a terra e le passive vengono saltate.
+ACMD_FUNC(buffs)
+{
+	nullpo_retr(-1, sd);
+
+	if (!message || !*message) {
+		clif_displaymessage(fd, "Uso: @buffs <skill> [<skill> ...] (ID o nome, es. @buffs 29 34 AL_ANGELUS)");
+		clif_displaymessage(fd, "Le skill vengono lanciate al livello massimo, senza costo.");
+		return -1;
+	}
+
+	char buf[CHAT_SIZE_MAX];
+	char lista[CHAT_SIZE_MAX];
+	safestrncpy(lista, message, sizeof(lista));
+	int32 fatti = 0;
+
+	for (char *tok = strtok(lista, " ,"); tok != nullptr; tok = strtok(nullptr, " ,")) {
+		uint16 skill_id = 0;
+		if (ISDIGIT(tok[0])) {
+			int32 n = atoi(tok);
+			if (n > 0 && n <= UINT16_MAX)
+				skill_id = static_cast<uint16>(n);
+		} else
+			skill_id = skill_name2id(tok);
+
+		if (skill_id == 0 || !skill_db.find(skill_id)) {
+			safesnprintf(buf, sizeof(buf), "%s: skill inesistente.", tok);
+			clif_displaymessage(fd, buf);
+			continue;
+		}
+
+		int32 inf = skill_get_inf(skill_id);
+		if (inf == INF_PASSIVE_SKILL || (inf & (INF_ATTACK_SKILL | INF_GROUND_SKILL))) {
+			safesnprintf(buf, sizeof(buf), "%s (%s): non e' un buff (passiva, di attacco o a terra), saltata.", tok, skill_get_name(skill_id));
+			clif_displaymessage(fd, buf);
+			continue;
+		}
+
+		uint16 skill_lv = static_cast<uint16>(skill_get_max(skill_id));
+		if (skill_lv == 0)
+			skill_lv = 1;
+
+		skill_castend_nodamage_id(sd, sd, skill_id, skill_lv, gettick(), 0);
+		safesnprintf(buf, sizeof(buf), "%s livello %d", skill_get_desc(skill_id), skill_lv);
+		clif_displaymessage(fd, buf);
+		fatti++;
+	}
+
+	if (fatti == 0)
+		return -1;
+	return 0;
+}

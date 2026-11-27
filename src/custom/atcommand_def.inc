@@ -9,3 +9,4 @@
  **/
 
 //ACMD_DEF(newcommand),
+ACMD_DEF(buffs), // Project NT: buff al livello massimo su di te
