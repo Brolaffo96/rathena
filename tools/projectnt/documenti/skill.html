@@ -1,0 +1,86 @@
+<html><head><meta charset="utf-8"><title>Project NT: modifiche alle skill</title>
+<style>body{font-family:Arial;font-size:10pt} table{border-collapse:collapse} td,th{border:1px solid #999;padding:4px;vertical-align:top} th{background:#e7f1fb}</style></head><body>
+<h1>Project NT: modifiche alle skill</h1>
+<p>Aggiornato al 27 novembre 2026. Fonti: le decisioni sulle prime classi del 21 novembre, il file "Skill_Rework_PreRenewal" per le seconde classi e le trascendenti, le richieste di Simone del 27 novembre per le canzoni.</p>
+<p><b>Regole generali.</b> I nuovi valori di danno valgono solo per i giocatori: i mostri che usano le stesse skill restano come prima. Quello che non e' scritto qui funziona come nel Pre-Renewal originale. I numeri sono in <i>src/custom/projectnt_skills.hpp</i> (danni) e <i>db/import/skill_db.yml</i> (portata, SP, tempi): per cambiarli basta modificare quei file.</p>
+
+<h2>Prime classi</h2>
+<table><tr><th>Skill</th><th>Modifica</th></tr>
+<tr><td><b>Bash</b></td><td>Danno per livello: 200, 260, 320, 380, 440, 500, 560, 620, 650, 700%.</td></tr>
+<tr><td><b>Magnum Break</b></td><td>Danno per livello: 200, 240, 280, 320, 360, 400, 440, 480, 520, 560%, uguale in tutta l'area 5x5. Bonus HIT invariato (+10 per livello).</td></tr>
+<tr><td><b>Fire Ball</b></td><td>Danno MATK per livello: 120, 150, 180, 210, 240, 270, 300, 330, 360, 390%.</td></tr>
+<tr><td><b>Fire Wall</b></td><td>Danno per colpo da MATK x 0,5 (livello 1) a MATK x 1 (livello 10).</td></tr>
+<tr><td><b>Arrow Shower</b></td><td>Niente spinta indietro. Danno per livello: 70, 80, 90, 100, 105, 115, 130, 155, 170, 205%.</td></tr>
+<tr><td><b>Signum Crucis</b></td><td>Riduzione DEF invariata. Probabilita' per livello: 24, 27, 30, 34, 37, 40, 45, 50, 69, 80%.</td></tr>
+<tr><td><b>Angelus</b></td><td>Al posto della DEF da VIT: danni subiti -1% per livello (fino a -10%). Max HP +50 per livello. Durata (30 s per livello) invariata. Resta un buff di party.</td></tr>
+<tr><td><b>Holy Light</b></td><td>Danno 250% MATK (prima 125%), area 5x5 attorno al bersaglio, cast 0,75 s. Annulla ancora Kyrie Eleison.</td></tr>
+<tr><td><b>Cart Revolution</b></td><td>250% ATK piu' il bonus del carrello fino a +100% (massimo 350%), area 5x5, niente spinta indietro.</td></tr>
+<tr><td><b>Envenom</b></td><td>Area 5x5 attorno al bersaglio. ATK in piu' per livello: 60, 75, 90, 105, 120, 135, 150, 165, 180, 195.</td></tr>
+</table>
+<p>I salti irregolari tra livelli e i valori piu' bassi ai livelli bassi sono voluti.</p>
+
+<h2>Seconde classi e trascendenti</h2>
+<table><tr><th>Classe</th><th>Skill</th><th>Modifica</th></tr>
+<tr><td>Knight / Lord Knight</td><td><b>Pierce</b></td><td>Danno 100% + 20% per livello: 120 ... 300%. Colpi per taglia invariati (1, 2, 3).</td></tr>
+<tr><td>Knight / Lord Knight</td><td><b>Spear Boomerang</b></td><td>+30% a ogni livello: 195, 260, 325, 390, 455%.</td></tr>
+<tr><td>Knight / Lord Knight</td><td><b>Bowling Bash</b></td><td>+10% a ogni livello: 154, 198, 242, 286, 330, 374, 418, 462, 506, 550%.</td></tr>
+<tr><td>Lord Knight</td><td><b>Spiral Pierce</b></td><td>Coefficienti 180, 240, 300, 360, 420% x 5 colpi. Portata +2. Anche con spada a due mani. Il danno dipende solo da DEX, peso dell'arma e livello; il raffinamento non conta (contano ancora le Star Crumb). <b>Formula provvisoria:</b> 80% del peso dell'arma x coefficiente + (DEX / 10)&sup2;.</td></tr>
+<tr><td>Knight / Crusader</td><td><b>Cavalier Mastery</b></td><td>In piu': After Cast Delay -2% per livello (fino a -10%). ASPD invariata, cast invariato.</td></tr>
+<tr><td>Crusader / Paladin</td><td><b>Shield Boomerang</b></td><td>+30% a ogni livello: 169, 208, 247, 286, 325%. Bonus di peso e raffinamento dello scudo invariati.</td></tr>
+<tr><td>Paladin</td><td><b>Shield Chain</b></td><td>+10% a ogni livello: 143, 176, 209, 242, 275% x 5 colpi. Portata da 4 a 6.</td></tr>
+<tr><td>Crusader / Paladin</td><td><b>Holy Cross</b></td><td>+5% a ogni livello: 142 ... 473% (arrotondati). Danno doppio con lancia a due mani. Puo' fare critico. SP -8 a ogni livello (3 ... 12).</td></tr>
+<tr><td>Crusader / Paladin</td><td><b>Spear Quicken</b></td><td>In piu': CRIT +2 e FLEE +2 per livello. ASPD invariata.</td></tr>
+<tr><td>Assassin Cross</td><td><b>Soul Destroyer</b></td><td>Area 3x3 attorno al bersaglio con il danno pieno. Portata, formula, SP e ritardo invariati.</td></tr>
+<tr><td>Assassin / Assassin Cross</td><td><b>Grimtooth</b></td><td>+30% a ogni livello: 156, 182, 208, 234, 260%.</td></tr>
+<tr><td>Monk / Champion</td><td><b>Finger Offensive</b></td><td>+5% a ogni livello: 158, 210, 263, 315, 368% per sfera. Portata +1.</td></tr>
+<tr><td>Whitesmith</td><td><b>Axe Tornado</b> (skill del Mechanic)</td><td>Danno 200, 300, 400, 500, 600% + VIT x 2, il tutto per livello base / 100. 25 SP. Area 5x5 (liv. 1-2) e 7x7 (liv. 3-5), cooldown da 4 a 2 s, ritardo 0,5 s. Si impara con Weapon Research liv. 1 (<b>requisito provvisorio</b>).</td></tr>
+<tr><td>Whitesmith</td><td><b>Axe Boomerang</b> (skill del Mechanic)</td><td>Danno 240, 280, 320, 360, 400% + peso dell'arma. 20 SP. Portata da 5 a 9 celle, spinta da 2 a 6, cooldown da 5 a 3 s. Si impara con Weapon Research liv. 1 (<b>requisito provvisorio</b>).</td></tr>
+<tr><td>Rogue / Stalker</td><td><b>Raid</b></td><td>Danno 280, 360, 440, 520, 600%. Stun 8, 11, 14, 17, 20%. Cecita' invariata. 15 SP.</td></tr>
+<tr><td>Rogue / Stalker</td><td><b>Back Stab</b></td><td>+10% a ogni livello: 374 ... 770%. Da qualsiasi direzione (solo i giocatori).</td></tr>
+<tr><td>Priest / High Priest</td><td><b>Impositio Manus</b></td><td>Buff di party (chi lancia e il party sullo schermo). ATK e MATK +5 per livello. Durata 120 s.</td></tr>
+<tr><td>Sniper / Clown / Gypsy</td><td><b>Sharp Shooting</b></td><td>Anche per Clown (strumento) e Gypsy (frusta), con gli stessi requisiti dello Sniper. Serve una freccia per lancio; l'elemento lo da' la freccia.</td></tr>
+</table>
+
+<h2>Canzoni di Bard e Dancer (Clown e Gypsy)</h2>
+<p>Tutte le canzoni di supporto sono <b>buff di party</b> invece di aree di performance: le ricevono chi canta e il party vicino (sullo schermo). Chi canta si muove e combatte liberamente e paga solo gli SP del lancio. I valori sono quelli originali del Pre-Renewal (DEX, AGI, INT, LUK, Music Lesson / Dancing Lesson).</p>
+<table><tr><th>Gruppo</th><th>Canzone</th><th>Effetto</th><th>Durata</th></tr>
+<tr><td>Bard</td><td><b>A Whistle</b></td><td>Flee e Perfect Dodge</td><td>60 s</td></tr>
+<tr><td>Bard</td><td><b>Assassin Cross of Sunset</b></td><td>ASPD</td><td>120 s</td></tr>
+<tr><td>Bard</td><td><b>Apple of Idun</b></td><td>Max HP; una cura al lancio (prima curava a intervalli chi stava nell'area)</td><td>180 s</td></tr>
+<tr><td>Bard + Dancer</td><td><b>Poem of Bragi / Service for You</b></td><td>Un solo buff unito: cast e After Cast Delay ridotti, Max SP in piu', costo SP ridotto. Ogni bonus e' separato: vince il valore piu' forte, a parita' si rinnova.</td><td>30 s</td></tr>
+<tr><td>Dancer</td><td><b>Humming</b></td><td>HIT</td><td>60 s</td></tr>
+<tr><td>Dancer</td><td><b>Fortune's Kiss</b></td><td>Critico</td><td>120 s</td></tr>
+<tr><td>Ensemble</td><td><b>Drum on the Battlefield</b></td><td>ATK e DEF</td><td>60 s</td></tr>
+<tr><td>Ensemble</td><td><b>Ring of Nibelungen</b></td><td>ATK con armi di livello 4</td><td>60 s</td></tr>
+<tr><td>Ensemble</td><td><b>Into the Abyss</b></td><td>Niente gemme per le skill</td><td>60 s</td></tr>
+<tr><td>Ensemble</td><td><b>Invulnerable Siegfried</b></td><td>Resistenza a elementi e stati</td><td>60 s</td></tr>
+<tr><td>Nessuno</td><td><b>Mr. Kim A Rich Man</b></td><td>EXP in piu' (per chi uccide il mostro)</td><td>45 s</td></tr>
+</table>
+<ul>
+<li><b>Sovrascrittura:</b> una canzone nuova toglie i buff delle altre canzoni dello <b>stesso gruppo</b> (Bard, Dancer, ensemble). Una canzone del Bard non tocca quelle della Dancer.</li>
+<li><b>Mr. Kim A Rich Man</b> non toglie nulla e nessuna canzone lo toglie.</li>
+<li><b>Ensemble:</b> servono ancora Bard e Dancer vicini e nello stesso party, come prima; il livello e' la media dei due. Se il compagno si allontana durante il lancio, la skill fallisce.</li>
+<li><b>Restano aree contro i nemici:</b> Lullaby, Eternal Chaos, Loki's Veil, Dissonance, Ugly Dance, Don't Forget Me.</li>
+</ul>
+
+<h2>Altre modifiche</h2>
+<ul>
+<li><b>Skill platinum:</b> attivo l'NPC che le insegna.</li>
+<li><b>Client:</b> la patch del client contiene le nuove portate delle skill, cosi' il gioco permette di lanciarle dalla distanza giusta.</li>
+<li><b>Comando GM @buffs:</b> lancia su di se' le skill indicate al livello massimo, senza costi (vedi il documento dei comandi GM).</li>
+</ul>
+
+<h2>Ancora da fare o da decidere</h2>
+<ul>
+<li>Spiral Pierce: formula esatta di DEX e peso dell'arma (ora provvisoria).</li>
+<li>Axe Tornado e Axe Boomerang: requisito definitivo nell'albero delle skill del Whitesmith.</li>
+<li>Poem of Bragi + Service for You: costo in SP e nome finale della skill unita.</li>
+<li>Apple of Idun: una cura al lancio o cure a intervalli per tutta la durata?</li>
+<li>Increase AGI e Blessing di party: raggio, costo in SP e durata (vedi il documento dei progetti futuri).</li>
+<li>Skill delle classi trans ancora nel foglio del gruppo: si implementano quando il foglio e' completo.</li>
+<li>Livello job massimo: 70 per tutte le classi o solo per le trascendenti?</li>
+</ul>
+
+<h2>Come tornare indietro</h2>
+<p>Gli originali ci sono ancora. I valori in <i>db/import/skill_db.yml</i> si tolgono cancellando la voce e scrivendo <b>@reloadskilldb</b>. Le modifiche nel codice sono segnate con "Project NT" e ognuna e' un commit separato su Git: in GitHub Desktop (History, clic destro, "Revert changes in commit") si annulla un commit intero, poi si ricompila.</p>
+</body></html>

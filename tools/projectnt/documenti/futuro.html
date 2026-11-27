@@ -1,0 +1,151 @@
+<html><head><meta charset="utf-8"><title>Project NT: progetti futuri</title>
+<style>body{font-family:Arial;font-size:10pt} table{border-collapse:collapse} td,th{border:1px solid #999;padding:4px;vertical-align:top} th{background:#e7f1fb} h2{margin-top:18pt}</style></head><body>
+<h1>Project NT: progetti futuri</h1>
+<p>Aggiornato al 27 novembre 2026. Qui c'e' come pensiamo di fare ogni cosa <b>prima</b> di farla. Sono proposte: leggetele, commentate e cambiatele. Si implementa una sezione solo quando le sue domande "Da decidere" hanno una risposta.</p>
+<p>Molte cose esistono gia' in rAthena (il programma del server) e vanno solo configurate: lo segniamo ogni volta, perche' costano molto meno di quelle da scrivere da zero.</p>
+
+<table><tr><th>Progetto</th><th>Base in rAthena</th><th>Lavoro</th><th>Stato</th></tr>
+<tr><td>Carte evolved</td><td>No</td><td>Medio</td><td>Da progettare (blocca 52 carte)</td></tr>
+<tr><td>Increase AGI e Blessing di party</td><td>Si' (come Angelus)</td><td>Piccolo</td><td>Mancano raggio, SP, durata</td></tr>
+<tr><td>Pezzi mancanti delle carte</td><td>No</td><td>Piccolo</td><td>Pronti da fare</td></tr>
+<tr><td>Mostri e mappe Renewal</td><td>Si' (i dati ci sono)</td><td>Grande</td><td>Il gruppo li sceglie</td></tr>
+<tr><td>Option ed equipaggiamenti Shiny</td><td>Si' (Random Option)</td><td>Medio</td><td>Da progettare</td></tr>
+<tr><td>Battleground da 7 minuti</td><td>Si'</td><td>Medio</td><td>Da progettare</td></tr>
+<tr><td>Tornei PvP e arena ranked</td><td>In parte</td><td>Grande</td><td>Da progettare</td></tr>
+<tr><td>Mercato</td><td>In parte (@autotrade)</td><td>Grande</td><td>Da progettare</td></tr>
+<tr><td>Frammenti di carte MVP e miniboss</td><td>Si' (drop e NPC)</td><td>Piccolo</td><td>Da progettare</td></tr>
+<tr><td>Quest giornaliere e settimanali</td><td>Si'</td><td>Medio</td><td>Da progettare</td></tr>
+<tr><td>Mappe hardcore e mostri Angry</td><td>In parte</td><td>Medio</td><td>Da progettare</td></tr>
+<tr><td>Beam sui drop rari</td><td>Si'</td><td>Piccolo</td><td>Da decidere quali oggetti</td></tr>
+<tr><td>Costumi, Peco nascosto, skin premium</td><td>In parte</td><td>Medio</td><td>Da progettare</td></tr>
+<tr><td>Dungeon custom</td><td>Si' (istanze)</td><td>Grande</td><td>Da progettare</td></tr>
+<tr><td>Achievement e titoli</td><td>Si'</td><td>Medio</td><td>Da progettare</td></tr>
+<tr><td>Dummy di prova</td><td>No</td><td>Piccolo</td><td>Da progettare</td></tr>
+<tr><td>Estensione del client "Project NT Settings"</td><td>No (progetti esterni)</td><td>Molto grande</td><td>Ricerca fatta</td></tr>
+<tr><td>Lancio pubblico</td><td>In parte</td><td>Grande</td><td>Piu' avanti</td></tr>
+</table>
+
+<h2>1. Carte evolved</h2>
+<p><b>Obiettivo.</b> 52 carte del ribilanciamento hanno una versione "evolved" piu' forte, a volte con requisiti (per esempio "almeno 25 Archer Skeleton Card e 25 Apple of Archer").</p>
+<p><b>Proposta.</b></p>
+<ul>
+<li>Ogni carta evolved e' un <b>oggetto nuovo</b> (nuovo ID) con l'effetto nuovo; la carta normale resta com'e'. Cosi' le due versioni convivono e si vede subito quale si ha.</li>
+<li>Un <b>NPC "Evolutore"</b> in citta': gli porti la carta normale e i materiali, lui la trasforma nella evolved. Se mancano materiali, ti dice cosa manca.</li>
+<li>I requisiti stanno in una tabella sola (carta, materiali, quantita', zeny), facile da cambiare.</li>
+<li>Per il client servono il nome, la descrizione e l'immagine della carta nuova (si puo' riusare quella normale con un bordo diverso).</li>
+</ul>
+<p><b>Da decidere.</b></p>
+<ul>
+<li>I requisiti per le carte che nel testo non li hanno.</li>
+<li>L'evoluzione consuma la carta normale? E i materiali?</li>
+<li>Le evolved si possono scambiare o vendere?</li>
+<li>Serve una probabilita' di fallimento?</li>
+<li>Nome: "Evolved X Card" o un nome nuovo?</li>
+</ul>
+
+<h2>2. Increase AGI e Blessing di party</h2>
+<p><b>Obiettivo.</b> Increase AGI e Blessing arrivano anche al party. E' una scelta nostra, non ufficiale.</p>
+<p><b>Proposta.</b> Stesso schema di Angelus e Magnificat: chi lancia e i membri del party vicini ricevono il buff, con i valori originali.</p>
+<p><b>Da decidere.</b> Raggio (tutto lo schermo come Angelus, o meno?), costo in SP (piu' alto dell'attuale?), durata (uguale o ridotta?), e se Blessing puo' ancora essere lanciata su un singolo giocatore fuori dal party.</p>
+
+<h2>3. Pezzi mancanti delle carte</h2>
+<p>Parti del ribilanciamento che i bonus delle carte non permettono e che richiedono una piccola modifica al codice del server:</p>
+<ul>
+<li><b>Argos</b> e <b>Hydrolancer</b>: Mammonite e Cart Termination senza costo in zeny.</li>
+<li><b>Cat O' Nine Tails</b> e <b>Maya</b>: riflettere anche la magia ad area.</li>
+<li><b>Chepet</b>, <b>Injustice</b>, <b>Poisonous Toad</b>: autocast senza il ritardo dopo il lancio.</li>
+</ul>
+<p><b>Da decidere.</b> Il significato di Atroce ("higher chance" di quanto?) e Sleeper ("dispel chance +5%"). Golden Thief Bug resta da discutere.</p>
+
+<h2>4. Mostri e mappe Renewal</h2>
+<p><b>Obiettivo.</b> Portare alcuni mostri e mappe del Renewal, ribilanciati per il Pre-Renewal.</p>
+<p><b>Proposta.</b></p>
+<ul>
+<li>Il gruppo sceglie in un foglio le mappe e i mostri da portare.</li>
+<li>Le statistiche si riportano sulla scala Pre-Renewal. In Pre-Renewal la DEF e' una percentuale, quindi i numeri del Renewal non si copiano cosi' come sono: per ogni mostro si sceglie un mostro Pre-Renewal di riferimento e si scala da quello.</li>
+<li>Le mappe sono gia' nei dati del client 2022; lato server vanno aggiunte all'elenco delle mappe.</li>
+</ul>
+<p><b>Da decidere.</b> Quali mappe e mostri per primi, a che livello (fascia di livello dei giocatori), e drop.</p>
+
+<h2>5. Option rerollabili ed equipaggiamenti "Shiny"</h2>
+<p><b>Proposta.</b> rAthena ha gia' le <b>Random Option</b> (bonus casuali su armi e armature, fino a 5 per oggetto). Un NPC le "rilancia" pagando un materiale; un equipaggiamento "Shiny" e' una versione rara con uno slot di option in piu' o option piu' forti, e un effetto visivo.</p>
+<p><b>Da decidere.</b> Quali bonus possono uscire e con che valori, quanto costa rilanciare, come si ottiene uno Shiny (drop raro? NPC?), se le option si possono bloccare durante il rilancio.</p>
+
+<h2>6. Battleground da 7 minuti</h2>
+<p><b>Proposta.</b> rAthena ha il sistema dei battleground (code, squadre, ricompense). Si crea una o piu' modalita' da 7 minuti (per esempio cattura della bandiera o conquista di punti) con una coda dal menu o da un NPC.</p>
+<p><b>Da decidere.</b> Modalita', numero di giocatori per squadra, livello minimo, ricompense (medaglie da spendere da un NPC?), orari.</p>
+
+<h2>7. Tornei PvP e arena ranked con titoli</h2>
+<p><b>Proposta.</b> Un'arena 1 contro 1 (e forse 3 contro 3) con un punteggio per giocatore (tipo Elo) salvato nel database. Classifica visibile da un NPC e, piu' avanti, sul sito. A fine stagione, titoli e premi ai primi. I tornei sono eventi organizzati da un GM con un NPC che gestisce iscrizioni e tabellone.</p>
+<p><b>Da decidere.</b> Formati, durata della stagione, premi, regole su equipaggiamento e consumabili, cosa fare con chi abbandona.</p>
+
+<h2>8. Mercato</h2>
+<p><b>Obiettivo.</b> Venditore "clone" mentre giochi, incassi in banca, storico delle vendite, ricerca globale dei negozi.</p>
+<p><b>Proposta.</b></p>
+<ul>
+<li><b>Negozio mentre giochi:</b> rAthena ha @autotrade (il negozio resta aperto dopo il logout). Il clone mentre giochi va scritto: un "venditore" fermo in citta' con i tuoi oggetti mentre tu vai in giro.</li>
+<li><b>Banca:</b> gli incassi vanno in un conto dell'account invece che nel personaggio.</li>
+<li><b>Storico e ricerca:</b> si salvano le vendite nel database; un NPC o il sito mostrano lo storico e cercano un oggetto in tutti i negozi aperti.</li>
+</ul>
+<p><b>Da decidere.</b> Tasse sulle vendite, quanti negozi per account, dove si possono aprire, se la ricerca mostra anche dove si trova il venditore.</p>
+
+<h2>9. Frammenti di carte MVP e miniboss</h2>
+<p><b>Proposta.</b> Gli MVP e i miniboss lasciano dei <b>frammenti</b> della loro carta con una probabilita' piu' alta della carta stessa. Un NPC unisce N frammenti nella carta. Si fa con la tabella dei drop e un piccolo NPC.</p>
+<p><b>Da decidere.</b> Quanti frammenti per carta, probabilita' di drop, se i frammenti si possono scambiare.</p>
+
+<h2>10. Quest giornaliere e settimanali</h2>
+<p><b>Proposta.</b> Una bacheca (NPC) con quest a rotazione: uccidi N mostri, porta oggetti, completa un dungeon. Il server tiene il conto e azzera ogni giorno o settimana. Ricompense: EXP, zeny, monete da spendere in un negozio dedicato.</p>
+<p><b>Da decidere.</b> Elenco delle quest per fascia di livello, ricompense, quante al giorno, ora dell'azzeramento.</p>
+
+<h2>11. Mappe hardcore e mostri "Angry"</h2>
+<p><b>Proposta.</b> Mappe hardcore: versioni di mappe esistenti con mostri piu' forti e drop migliori, e regole speciali (per esempio niente teletrasporto, o penalita' di EXP piu' alta alla morte). Mostri "Angry": una piccola probabilita' che un mostro nasca in versione arrabbiata (piu' forte, piu' grande, nome diverso, drop extra).</p>
+<p><b>Da decidere.</b> Quali mappe, quanto piu' forti, regole e penalita', probabilita' degli Angry e i loro drop.</p>
+
+<h2>12. Beam sui drop rari</h2>
+<p><b>Proposta.</b> rAthena puo' gia' mostrare un effetto luminoso a terra quando cade un oggetto (DropEffect nella tabella degli oggetti). Basta scegliere gli oggetti e i colori. Piu' avanti l'estensione del client permettera' a ogni giocatore di accenderli o spegnerli per tipo.</p>
+<p><b>Da decidere.</b> Quali oggetti (carte, equipaggiamenti rari, MVP) e che colore per ogni categoria.</p>
+
+<h2>13. Costumi, Peco nascosto, skin di terza e quarta classe</h2>
+<p><b>Proposta.</b> I costumi usano gli slot costume del client 2022 (ce ne sono gia' molti nei dati). Il Peco nascosto: il cavaliere resta a cavallo per le regole del gioco, ma il client lo mostra a piedi (opzione). Le skin di terza e quarta classe sono sprite premium mostrati al posto di quelli della propria classe, senza cambiare le skill; l'estensione del client potra' permettere di nasconderle.</p>
+<p><b>Da decidere.</b> Come si ottengono i costumi (premium, eventi, drop), quali skin, prezzi, e se il "premium" e' solo estetico (consigliato).</p>
+
+<h2>14. Dungeon custom</h2>
+<p><b>Proposta.</b> Dungeon a istanza per party (rAthena ha il sistema delle istanze): mappe esistenti riusate con mostri, boss e meccaniche nuove, una ricompensa finale e un tempo di attesa per rientrare.</p>
+<p><b>Da decidere.</b> Il primo dungeon (tema, livello, numero di giocatori), il boss, le ricompense, il tempo di attesa.</p>
+
+<h2>15. Achievement e titoli</h2>
+<p><b>Proposta.</b> rAthena ha un sistema di achievement con titoli mostrati sopra il personaggio. Si crea un elenco nostro (uccidere MVP, completare dungeon, livelli, PvP) e i titoli come premio.</p>
+<p><b>Da decidere.</b> Elenco degli achievement e dei titoli, eventuali premi oltre al titolo, se gli annunci degli achievement si possono nascondere.</p>
+
+<h2>16. Dummy di prova</h2>
+<p><b>Proposta.</b> In citta' dei manichini che non si muovono e non attaccano, per provare il proprio danno. Un NPC li "trasforma" in un mostro scelto (stessa taglia, elemento, razza e DEF), cosi' si prova il danno contro un mostro preciso. Il manichino mostra il danno al secondo.</p>
+<p><b>Da decidere.</b> Dove metterli, quali mostri si possono scegliere, se mostrano anche statistiche (DPS, critici).</p>
+
+<h2>17. Estensione del client "Project NT Settings"</h2>
+<p><b>Obiettivo.</b> Un pannello di impostazioni dentro il gioco, come quello di MyRO: scala dell'interfaccia, dimensione del font della chat, nascondere effetti e costumi degli altri, autoloot comodo, beam dei drop e altro.</p>
+<p><b>Proposta.</b> Una DLL nostra caricata dal client, costruita su SimpleROHook (progetto aperto gia' provato sul nostro eseguibile). Si fa a fasi, fermandosi se una non funziona:</p>
+<ol>
+<li>SimpleROHook caricato nel nostro client, con il suo menu (prova di fattibilita').</li>
+<li>Dimensione del font della chat.</li>
+<li>Scala dell'interfaccia (la parte piu' difficile).</li>
+<li>Il pannello con le altre voci, salvate per PC o sul server.</li>
+</ol>
+<p><b>Autoloot</b> al posto della loro "Area Loot": acceso/spento, soglia, lista nera di oggetti, tipi. rAthena ha gia' @autoloot, @alootid e @autoloottype: serve un'interfaccia comoda e il salvataggio.</p>
+<p><b>Da decidere.</b> Priorita' tra le voci (l'elenco completo e' in CLAUDE.md) e quando iniziare: e' un lavoro di settimane.</p>
+
+<h2>18. Lancio pubblico</h2>
+<ul>
+<li><b>Sito e pannello (FluxCP):</b> registrazione, classifiche, mercato, donazioni.</li>
+<li><b>Anti-cheat:</b> da scegliere (Gepard, che usa Revenant, e' a pagamento; ci sono alternative).</li>
+<li><b>Server:</b> un server Linux in affitto con protezione DDoS.</li>
+<li><b>Client:</b> pacchetto definitivo con descrizioni di oggetti e skill aggiornate (itemInfo, skilldescript).</li>
+</ul>
+<p><b>Da decidere.</b> Budget mensile, quando iniziare i test pubblici, anti-cheat.</p>
+
+<h2>19. Altre decisioni aperte</h2>
+<ul>
+<li>Livello job massimo: 70 per tutte le classi o solo per le trascendenti (il Pre-Renewal ferma le seconde classi a 50)?</li>
+<li>Skill delle classi trans: si implementano quando il foglio del gruppo e' completo.</li>
+<li>Dungeon: il foglio dei dungeon e' gia' applicato; nuove righe "Si'" si aggiungono quando il gruppo le segna.</li>
+</ul>
+</body></html>

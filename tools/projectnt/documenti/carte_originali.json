@@ -1,0 +1,1941 @@
+{
+ "Alarm Card": {
+  "Id": 4244,
+  "AegisName": "Alarm_Card",
+  "Name": "Alarm Card",
+  "Type": "Card",
+  "Script": "bonus3 bAutoSpellWhenHit,\"MG_SIGHT\",1,200;\nbonus bMaxHP,300;\nbonus bVit,1;"
+ },
+ "Alicel Card": {
+  "Id": 4401,
+  "AegisName": "Alicel_Card",
+  "Name": "Alicel Card",
+  "Type": "Card",
+  "Script": "bonus bFlee,10;\nbonus bDef,-5;"
+ },
+ "Aliza Card": {
+  "Id": 4400,
+  "AegisName": "Aliza_Card",
+  "Name": "Aliza Card",
+  "Type": "Card",
+  "Script": "bonus3 bAutoSpellWhenHit,\"DC_WINKCHARM\",1,50+50*(BaseJob == Job_Dancer);"
+ },
+ "Ambernite Card": {
+  "Id": 4032,
+  "AegisName": "Ambernite_Card",
+  "Name": "Ambernite Card",
+  "Type": "Card",
+  "Script": "bonus bDef,2;"
+ },
+ "Ancient Mimic Card": {
+  "Id": 4387,
+  "AegisName": "Ancient_Mimic_Card",
+  "Name": "Ancient Mimic Card",
+  "Type": "Card",
+  "Script": "bonus bAgi,readparam(bLuk)/18;"
+ },
+ "Ancient Mummy Card": {
+  "Id": 4248,
+  "AegisName": "Ancient_Mummy_Card",
+  "Name": "Ancient Mummy Card",
+  "Type": "Card",
+  "Script": "bonus3 bAutoSpellWhenHit,\"AL_CRUCIS\",5,30;"
+ },
+ "Andre Card": {
+  "Id": 4043,
+  "AegisName": "Andre_Card",
+  "Name": "Andre Card",
+  "Type": "Card",
+  "Script": "bonus bBaseAtk,20;"
+ },
+ "Andre Egg Card": {
+  "Id": 4013,
+  "AegisName": "Andre_Egg_Card",
+  "Name": "Andre Egg Card",
+  "Type": "Card",
+  "Script": "bonus bMaxHPrate,5;"
+ },
+ "Anolian Card": {
+  "Id": 4234,
+  "AegisName": "Anolian_Card",
+  "Name": "Anolian Card",
+  "Type": "Card",
+  "Script": "bonus3 bAutoSpellWhenHit,\"AC_CONCENTRATION\",1+9*(getskilllv(\"AC_CONCENTRATION\") == 10),30;"
+ },
+ "Anopheles Card": {
+  "Id": 4344,
+  "AegisName": "Anopheles_Card",
+  "Name": "Anopheles Card",
+  "Type": "Card",
+  "Script": "bonus3 bAddMonsterDropItem,12058,RC_Insect,50;"
+ },
+ "Apocalipse Card": {
+  "Id": 4242,
+  "AegisName": "Apocalips_Card",
+  "Name": "Apocalipse Card",
+  "Type": "Card",
+  "Script": "bonus bVit,2;\nif (getrefine()>8)\n   bonus bMaxHP,800;"
+ },
+ "Arc Angeling Card": {
+  "Id": 4241,
+  "AegisName": "Archangeling_Card",
+  "Name": "Arc Angeling Card",
+  "Type": "Card",
+  "Script": "bonus bMaxHP,300;\nif (readparam(bLuk)>=77) {\n   bonus bHPrecovRate,100;\n   bonus bSPrecovRate,100;\n}"
+ },
+ "Archdam Card": {
+  "Id": 4371,
+  "AegisName": "Archdam_Card",
+  "Name": "Archdam Card",
+  "Type": "Card",
+  "Script": "bonus bBaseAtk,10;\nbonus bCastrate,20;"
+ },
+ "Archer Skeleton Card": {
+  "Id": 4094,
+  "AegisName": "Archer_Skeleton_Card",
+  "Name": "Archer Skeleton Card",
+  "Type": "Card",
+  "Script": "bonus bLongAtkRate,10;"
+ },
+ "Arclouze Card": {
+  "Id": 4240,
+  "AegisName": "Arclouse_Card",
+  "Name": "Arclouze Card",
+  "Type": "Card",
+  "Script": "if (getrefine()<6) {\n   bonus bDef,2;\n   bonus bMdef,3;\n}"
+ },
+ "Argos Card": {
+  "Id": 4075,
+  "AegisName": "Argos_Card",
+  "Name": "Argos Card",
+  "Type": "Card",
+  "Script": "bonus2 bResEff,Eff_Stone,2000;\nbonus bDef,1;"
+ },
+ "Armeyer Dinze Card": {
+  "Id": 4347,
+  "AegisName": "Armaia_Card",
+  "Name": "Armeyer Dinze Card",
+  "Type": "Card",
+  "Script": "bonus3 bAddMonsterDropItem,12053,RC_Fish,50;"
+ },
+ "Assaulter Card": {
+  "Id": 4246,
+  "AegisName": "Assulter_Card",
+  "Name": "Assaulter Card",
+  "Type": "Card",
+  "Script": "bonus bCritAtkRate,10;\nbonus2 bCriticalAddRace,RC_DemiHuman,7;\nbonus2 bCriticalAddRace,RC_Player_Human,7;"
+ },
+ "Aster Card": {
+  "Id": 4247,
+  "AegisName": "Aster_Card",
+  "Name": "Aster Card",
+  "Type": "Card",
+  "Script": "bonus bBaseAtk,5;\nbonus2 bAddDamageClass,1074,30;"
+ },
+ "Atroce Card": {
+  "Id": 4425,
+  "AegisName": "Atroce_Card",
+  "Name": "Atroce Card",
+  "Type": "Card",
+  "Script": "bonus bBaseAtk,25;\nautobonus \"{ bonus bAspdRate,100; }\",5,10000,0,\"{ specialeffect2 EF_POTION_BERSERK; }\";"
+ },
+ "Baby Desert Wolf Card": {
+  "Id": 4023,
+  "AegisName": "Desert_Wolf_Babe_Card",
+  "Name": "Baby Desert Wolf Card",
+  "Type": "Card",
+  "Script": "bonus bInt,1;"
+ },
+ "Banshee Card": {
+  "Id": 4438,
+  "AegisName": "Banshee_Card",
+  "Name": "Banshee Card",
+  "Type": "Card",
+  "Script": "if (BaseClass == Job_Mage) {\n   bonus bMaxSP,100;\n   bonus bMaxHP,-100;\n   bonus2 bSkillAtk,\"MG_NAPALMBEAT\",20;\n   bonus2 bSkillAtk,\"MG_SOULSTRIKE\",20;\n   bonus2 bSkillAtk,\"HW_NAPALMVULCAN\",20;\n}"
+ },
+ "Banshee Master Card": {
+  "Id": 4450,
+  "AegisName": "Banshee_Master_Card",
+  "Name": "Banshee Master Card",
+  "Type": "Card",
+  "Script": "bonus bInt,1;\nbonus bMatk,10;"
+ },
+ "Bapho Jr. Card": {
+  "Id": 4129,
+  "AegisName": "Baphomet__Card",
+  "Name": "Bapho Jr. Card",
+  "Type": "Card",
+  "Script": "bonus bAgi,3;\nbonus bCritical,1;"
+ },
+ "Baroness of Retribution Card": {
+  "Id": 4391,
+  "AegisName": "Retribution_Card",
+  "Name": "Baroness of Retribution Card",
+  "Type": "Card",
+  "Script": "bonus3 bAddMonsterDropItem,12068,RC_Angel,50;"
+ },
+ "Bathory Card": {
+  "Id": 4119,
+  "AegisName": "Bathory_Card",
+  "Name": "Bathory Card",
+  "Type": "Card",
+  "Script": "bonus bDefEle,Ele_Dark;"
+ },
+ "Beetle King Card": {
+  "Id": 4307,
+  "AegisName": "Kind_Of_Beetle_Card",
+  "Name": "Beetle King Card",
+  "Type": "Card",
+  "Script": "bonus2 bSPGainRace,RC_Fish,5;"
+ },
+ "Beholder Card": {
+  "Id": 4356,
+  "AegisName": "Beholder_Card",
+  "Name": "Beholder Card",
+  "Type": "Card",
+  "Script": "skill \"SA_CASTCANCEL\",1;"
+ },
+ "Bloody Butterfly Card": {
+  "Id": 4327,
+  "AegisName": "Blood_Butterfly_Card",
+  "Name": "Bloody Butterfly Card",
+  "Type": "Card",
+  "Script": "bonus bCastrate,30;\nbonus bNoCastCancel;\nbonus2 bSkillAtk,\"MG_FIREWALL\",5;"
+ },
+ "Bloody Knight Card": {
+  "Id": 4320,
+  "AegisName": "Bloody_Knight_Card",
+  "Name": "Bloody Knight Card",
+  "Type": "Card",
+  "Script": "bonus3 bAutoSpell,\"WZ_METEOR\",1,20;"
+ },
+ "Bloody Murderer Card": {
+  "Id": 4214,
+  "AegisName": "Bloody_Murderer_Card",
+  "Name": "Bloody Murderer Card",
+  "Type": "Card",
+  "Script": "bonus bCritAtkRate,10;\nbonus2 bCriticalAddRace,RC_Insect,7;"
+ },
+ "Blue Acidus Card": {
+  "Id": 4379,
+  "AegisName": "Acidus__Card",
+  "Name": "Blue Acidus Card",
+  "Type": "Card",
+  "Script": "if (getrefine()<=4) {\n   bonus bSPrecovRate,5;\n   bonus bMaxSP,80;\n}\nelse {\n   bonus bMaxSP,40;\n}"
+ },
+ "Bongun Card": {
+  "Id": 4212,
+  "AegisName": "Bon_Gun_Card",
+  "Name": "Bongun Card",
+  "Type": "Card",
+  "Script": "bonus3 bAutoSpell,\"SM_BASH\",1,20;\nbonus2 bAddSkillBlow,\"SM_BASH\",5;\nbonus2 bAddDefMonster,1026,-100;"
+ },
+ "Bow Guardian Card": {
+  "Id": 4428,
+  "AegisName": "Bow_Guardian_Card",
+  "Name": "Bow Guardian Card",
+  "Type": "Card",
+  "Script": "if (getiteminfo(getequipid(EQI_HAND_R), ITEMINFO_VIEW) == W_BOW) {\n   bonus bHit,5;\n   bonus bCritical,5;\n   bonus2 bSkillAtk,47,50;\n}"
+ },
+ "Breeze Card": {
+  "Id": 4390,
+  "AegisName": "Breeze_Card",
+  "Name": "Breeze Card",
+  "Type": "Card",
+  "Script": "bonus bBaseAtk,5;\nbonus2 bAddEff,Eff_Bleeding,500;"
+ },
+ "Brilight Card": {
+  "Id": 4213,
+  "AegisName": "Brilight_Card",
+  "Name": "Brilight Card",
+  "Type": "Card",
+  "Script": "bonus2 bAddEffWhenHit,Eff_Silence,600;"
+ },
+ "Byorgue Card": {
+  "Id": 4426,
+  "AegisName": "Byorgue_Card",
+  "Name": "Byorgue Card",
+  "Type": "Card",
+  "Script": "if (BaseJob == Job_Rogue) {\n   bonus bMatkRate,10;\n   bonus2 bAddClass,Class_All,10;\n}"
+ },
+ "Carat Card": {
+  "Id": 4288,
+  "AegisName": "Carat_Card",
+  "Name": "Carat Card",
+  "Type": "Card",
+  "Script": "bonus bInt,2;\nif (getrefine()>8)\n   bonus bMaxSP,150;"
+ },
+ "Cat O' Nine Tails Card": {
+  "Id": 4290,
+  "AegisName": "Cat_O_Nine_Tail_Card",
+  "Name": "Cat O' Nine Tails Card",
+  "Type": "Card",
+  "Script": "bonus bMdef,3;\nbonus bMagicDamageReturn,5;"
+ },
+ "Caterpillar Card": {
+  "Id": 4289,
+  "AegisName": "Caterpillar_Card",
+  "Name": "Caterpillar Card",
+  "Type": "Card",
+  "Script": "bonus2 bSPGainRace,RC_Plant,5;"
+ },
+ "Cecil Damon Card": {
+  "Id": 4368,
+  "AegisName": "Shecil_Card",
+  "Name": "Cecil Damon Card",
+  "Type": "Card",
+  "Script": "bonus bAspdRate,5;\nbonus bHit,-30;"
+ },
+ "Centipede Card": {
+  "Id": 4447,
+  "AegisName": "Centipede_Card",
+  "Name": "Centipede Card",
+  "Type": "Card",
+  "Script": "bonus2 bSubEle,Ele_Poison,20;\nbonus2 bAddEle,Ele_Poison,5;"
+ },
+ "Centipede Larva Card": {
+  "Id": 4452,
+  "AegisName": "Centipede_Larva_Card",
+  "Name": "Centipede Larva Card",
+  "Type": "Card",
+  "Script": "bonus bInt,1;\nbonus bMatk,3;"
+ },
+ "Chepet Card": {
+  "Id": 4284,
+  "AegisName": "Chepet_Card",
+  "Name": "Chepet Card",
+  "Type": "Card",
+  "Script": "bonus4 bAutoSpell,\"AL_HEAL\",5,50,1;"
+ },
+ "Condor Card": {
+  "Id": 4015,
+  "AegisName": "Condor_Card",
+  "Name": "Condor Card",
+  "Type": "Card",
+  "Script": "bonus bFlee,10;"
+ },
+ "Cookie Card": {
+  "Id": 4293,
+  "AegisName": "Cookie_Card",
+  "Name": "Cookie Card",
+  "Type": "Card",
+  "Script": "bonus bLuk,2;\nbonus2 bSkillAtk,\"AL_HOLYLIGHT\",10;"
+ },
+ "Cornus Card": {
+  "Id": 4448,
+  "AegisName": "Cornus_Card",
+  "Name": "Cornus Card",
+  "Type": "Card",
+  "Script": "bonus2 bSubEle,Ele_Holy,20;\nbonus2 bAddEle,Ele_Holy,5;"
+ },
+ "Cornutus Card": {
+  "Id": 4061,
+  "AegisName": "Cornutus_Card",
+  "Name": "Cornutus Card",
+  "Type": "Card",
+  "Script": "bonus bUnbreakableArmor;\nbonus bDef,1;"
+ },
+ "Crab Card": {
+  "Id": 4153,
+  "AegisName": "Crab_Card",
+  "Name": "Crab Card",
+  "Type": "Card",
+  "Script": "bonus bBaseAtk,5;\nbonus2 bAddDamageClass,1266,30;"
+ },
+ "Cramp Card": {
+  "Id": 4296,
+  "AegisName": "Cramp_Card",
+  "Name": "Cramp Card",
+  "Type": "Card",
+  "Script": "bonus2 bGetZenyNum,500,1;"
+ },
+ "Creamy Card": {
+  "Id": 4040,
+  "AegisName": "Creamy_Card",
+  "Name": "Creamy Card",
+  "Type": "Card",
+  "Script": "skill \"AL_TELEPORT\",1;"
+ },
+ "Creamy Fear Card": {
+  "Id": 4298,
+  "AegisName": "Cremy_Fear_Card",
+  "Name": "Creamy Fear Card",
+  "Type": "Card",
+  "Script": "bonus2 bAddEffWhenHit,Eff_Confusion,600;"
+ },
+ "Cruiser Card": {
+  "Id": 4297,
+  "AegisName": "Cruiser_Card",
+  "Name": "Cruiser Card",
+  "Type": "Card",
+  "Script": "bonus bCritAtkRate,10;\nbonus2 bCriticalAddRace,RC_Brute,7;\nbonus2 bCriticalAddRace,RC_Player_Doram,7;"
+ },
+ "Dark Frame Card": {
+  "Id": 4170,
+  "AegisName": "Dark_Frame_Card",
+  "Name": "Dark Frame Card",
+  "Type": "Card",
+  "Script": "bonus2 bAddEffWhenHit,Eff_Stone,600;"
+ },
+ "Dark Illusion Card": {
+  "Id": 4169,
+  "AegisName": "Dark_Illusion_Card",
+  "Name": "Dark Illusion Card",
+  "Type": "Card",
+  "Script": "bonus bMaxHPrate,-10;\nbonus bMaxSPrate,-10;\nbonus bCastrate,-10;"
+ },
+ "Chimera Card": {
+  "Id": 4300,
+  "AegisName": "Chimera_Card",
+  "Name": "Chimera Card",
+  "Type": "Card",
+  "Script": "bonus2 bAddEffWhenHit,Eff_Poison,300+600*(BaseJob == Job_Assassin);"
+ },
+ "Choco Card": {
+  "Id": 4285,
+  "AegisName": "Choco_Card",
+  "Name": "Choco Card",
+  "Type": "Card",
+  "Script": "bonus bFlee2,5;\nbonus bFlee,10;"
+ },
+ "Chonchon Card": {
+  "Id": 4009,
+  "AegisName": "Chonchon_Card",
+  "Name": "Chonchon Card",
+  "Type": "Card",
+  "Script": "bonus bAgi,1;\nbonus bFlee,2;"
+ },
+ "Clock Card": {
+  "Id": 4299,
+  "AegisName": "Clock_Card",
+  "Name": "Clock Card",
+  "Type": "Card",
+  "Script": "bonus3 bAutoSpellWhenHit,\"CR_AUTOGUARD\",3+7*(getskilllv(\"CR_AUTOGUARD\") == 10),30;"
+ },
+ "Coco Card": {
+  "Id": 4041,
+  "AegisName": "Coco_Card",
+  "Name": "Coco Card",
+  "Type": "Card",
+  "Script": "bonus2 bResEff,Eff_Sleep,2000;\nbonus bDef,1;"
+ },
+ "Dark Priest Card": {
+  "Id": 4171,
+  "AegisName": "Dark_Priest_Card",
+  "Name": "Dark Priest Card",
+  "Type": "Card",
+  "Script": "bonus2 bSPVanishRate,50,10;\nif (BaseJob == Job_Sage)\n   bonus bSPDrainValue,1;"
+ },
+ "Death Word Card": {
+  "Id": 4388,
+  "AegisName": "Deathword_Card",
+  "Name": "Death Word Card",
+  "Type": "Card",
+  "Script": "bonus2 bSkillAtk,\"MG_NAPALMBEAT\",5;\nbonus2 bSkillAtk,\"MG_SOULSTRIKE\",5;\nbonus2 bSkillAtk,\"HW_NAPALMVULCAN\",5;"
+ },
+ "Demon Pungus Card": {
+  "Id": 4173,
+  "AegisName": "Demon_Pungus_Card",
+  "Name": "Demon Pungus Card",
+  "Type": "Card",
+  "Script": "bonus2 bAddEffWhenHit,Eff_Sleep,600;"
+ },
+ "Desert Wolf Card": {
+  "Id": 4082,
+  "AegisName": "Desert_Wolf_Card",
+  "Name": "Desert Wolf Card",
+  "Type": "Card",
+  "Script": "bonus2 bAddSize,Size_Small,15;\nbonus bBaseAtk,5;"
+ },
+ "Detardeurus Card": {
+  "Id": 4386,
+  "AegisName": "Detale_Card",
+  "Name": "Detardeurus Card",
+  "Type": "Card",
+  "Script": "bonus bMdef,-20;\nbonus2 bResEff,Eff_Freeze,10000;\nbonus5 bAutoSpellWhenHit,\"SA_LANDPROTECTOR\",1,70,BF_MAGIC,0;"
+ },
+ "Deviace Card": {
+  "Id": 4125,
+  "AegisName": "Deviace_Card",
+  "Name": "Deviace Card",
+  "Type": "Card",
+  "Script": "bonus2 bAddRace,RC_DemiHuman,7;\nbonus2 bAddRace,RC_Player_Human,7;\nbonus2 bAddRace,RC_Brute,7;\nbonus2 bAddRace,RC_Player_Doram,7;\nbonus2 bAddRace,RC_Plant,7;\nbonus2 bAddRace,RC_Insect,7;"
+ },
+ "Deviruchi Card": {
+  "Id": 4122,
+  "AegisName": "Deviruchi_Card",
+  "Name": "Deviruchi Card",
+  "Type": "Card",
+  "Script": "bonus bStr,1;\nbonus2 bResEff,Eff_Blind,10000;"
+ },
+ "Diabolic Card": {
+  "Id": 4182,
+  "AegisName": "Diabolic_Card",
+  "Name": "Diabolic Card",
+  "Type": "Card",
+  "Script": "bonus2 bSPGainRace,RC_Demon,5;"
+ },
+ "Dimik Card": {
+  "Id": 4370,
+  "AegisName": "Dimik_Card",
+  "Name": "Dimik Card",
+  "Type": "Card",
+  "Script": "bonus bVit,getrefine()-5;"
+ },
+ "Disguise Card": {
+  "Id": 4181,
+  "AegisName": "Disguise_Card",
+  "Name": "Disguise Card",
+  "Type": "Card",
+  "Script": "bonus2 bAddEffWhenHit,Eff_Silence,300+600*(readparam(bVit)>=77);"
+ },
+ "Dolor of Thanatos Card": {
+  "Id": 4398,
+  "AegisName": "Tha_Dolor_Card",
+  "Name": "Dolor of Thanatos Card",
+  "Type": "Card",
+  "Script": "bonus2 bMagicAddRace,RC_Angel,10;"
+ },
+ "Draco Card": {
+  "Id": 4444,
+  "AegisName": "Draco_Card",
+  "Name": "Draco Card",
+  "Type": "Card",
+  "Script": "bonus2 bSubEle,Ele_Earth,20;\nbonus2 bAddEle,Ele_Earth,5;"
+ },
+ "Dracula Card": {
+  "Id": 4134,
+  "AegisName": "Dracula_Card",
+  "Name": "Dracula Card",
+  "Type": "Card",
+  "Script": "bonus2 bSPDrainRate,100,5;"
+ },
+ "Dragon Egg Card": {
+  "Id": 4385,
+  "AegisName": "Dragon_Egg_Card",
+  "Name": "Dragon Egg Card",
+  "Type": "Card",
+  "Script": "bonus3 bAddMonsterDropItem,12048,RC_Dragon,50;"
+ },
+ "Dragon Fly Card": {
+  "Id": 4179,
+  "AegisName": "Dragon_Fly_Card",
+  "Name": "Dragon Fly Card",
+  "Type": "Card",
+  "Script": "bonus bAgi,1;"
+ },
+ "Drake Card": {
+  "Id": 4137,
+  "AegisName": "Drake_Card",
+  "Name": "Drake Card",
+  "Type": "Card",
+  "Script": "bonus bNoSizeFix;"
+ },
+ "Driller Card": {
+  "Id": 4180,
+  "AegisName": "Driller_Card",
+  "Name": "Driller Card",
+  "Type": "Card",
+  "Script": "bonus2 bSPGainRace,RC_Dragon,5;"
+ },
+ "Drops Card": {
+  "Id": 4004,
+  "AegisName": "Drops_Card",
+  "Name": "Drops Card",
+  "Type": "Card",
+  "Script": "bonus bDex,1;\nbonus bHit,3;"
+ },
+ "Drosera Card": {
+  "Id": 4421,
+  "AegisName": "Drosera_Card",
+  "Name": "Drosera Card",
+  "Type": "Card",
+  "Script": "bonus bCriticalLong,15;"
+ },
+ "Dryad Card": {
+  "Id": 4177,
+  "AegisName": "Dryad_Card",
+  "Name": "Dryad Card",
+  "Type": "Card",
+  "Script": "bonus3 bAddMonsterDropItem,993,RC_Plant,100;\nbonus2 bSubEle,Ele_Earth,10;"
+ },
+ "Dullahan Card": {
+  "Id": 4176,
+  "AegisName": "Dullahan_Card",
+  "Name": "Dullahan Card",
+  "Type": "Card",
+  "Script": "bonus bCritAtkRate,10;\nbonus2 bCriticalAddRace,RC_Dragon,7;"
+ },
+ "Dumpling Child Card": {
+  "Id": 4154,
+  "AegisName": "Rice_Cake_Boy_Card",
+  "Name": "Dumpling Child Card",
+  "Type": "Card",
+  "Script": "bonus2 bAddItemGroupHealRate,IG_Candy,50;\nbonus3 bAddMonsterDropItem,529,RC_DemiHuman,300;\nbonus3 bAddMonsterDropItem,530,RC_DemiHuman,100;"
+ },
+ "Earth Deleter Card": {
+  "Id": 4279,
+  "AegisName": "Deleter_Card",
+  "Name": "Earth Deleter Card",
+  "Type": "Card",
+  "Script": "bonus bSPrecovRate,-100;\nbonus bSPGainValue,10;"
+ },
+ "Echio Card": {
+  "Id": 4410,
+  "AegisName": "Echio_Card",
+  "Name": "Echio Card",
+  "Type": "Card",
+  "Script": "bonus bBaseAtk,15;\nif (BaseClass == Job_Swordman)\n   bonus bMaxHP,500;"
+ },
+ "Eclipse Card": {
+  "Id": 4266,
+  "AegisName": "Eclipse_Card",
+  "Name": "Eclipse Card",
+  "Type": "Card",
+  "Script": "bonus bVit,1;"
+ },
+ "Eddga Card": {
+  "Id": 4123,
+  "AegisName": "Eddga_Card",
+  "Name": "Eddga Card",
+  "Type": "Card",
+  "Script": "bonus bMaxHPrate,-25;\nbonus bNoWalkDelay;"
+ },
+ "Eggyra Card": {
+  "Id": 4070,
+  "AegisName": "Eggyra_Card",
+  "Name": "Eggyra Card",
+  "Type": "Card",
+  "Script": "bonus bSPrecovRate,15;"
+ },
+ "Egnigem Cenia Card": {
+  "Id": 4346,
+  "AegisName": "Ygnizem_Card",
+  "Name": "Egnigem Cenia Card",
+  "Type": "Card",
+  "Script": "bonus bStr,readparam(bInt)/18;"
+ },
+ "Elder Card": {
+  "Id": 4251,
+  "AegisName": "Elder_Card",
+  "Name": "Elder Card",
+  "Type": "Card",
+  "Script": "bonus2 bAddDamageClass,1285,40;\nbonus2 bAddDamageClass,1286,40;\nbonus2 bAddDamageClass,1287,40;\nbonus2 bAddDamageClass,1899,40;\nbonus2 bAddDamageClass,1900,40;"
+ },
+ "Elder Willow Card": {
+  "Id": 4052,
+  "AegisName": "Elder_Wilow_Card",
+  "Name": "Elder Willow Card",
+  "Type": "Card",
+  "Script": "bonus bInt,2;"
+ },
+ "Enchanted Peach Tree Card": {
+  "Id": 4217,
+  "AegisName": "Live_Peach_Tree_Card",
+  "Name": "Enchanted Peach Tree Card",
+  "Type": "Card",
+  "Script": "bonus3 bAutoSpell,\"AL_HEAL\",1+9*(getskilllv(\"AL_HEAL\") == 10),20;"
+ },
+ "Entweihen Crothen Card": {
+  "Id": 4451,
+  "AegisName": "Ant_Buyanne_Card",
+  "Name": "Entweihen Crothen Card",
+  "Type": "Card",
+  "Script": "bonus bMatk,100;"
+ },
+ "Eremes Guile Card": {
+  "Id": 4360,
+  "AegisName": "Eremes_Card",
+  "Name": "Eremes Guile Card",
+  "Type": "Card",
+  "Script": "bonus2 bCriticalAddRace,RC_DemiHuman,10;\nbonus2 bCriticalAddRace,RC_Player_Human,10;"
+ },
+ "Evil Nymph Card": {
+  "Id": 4258,
+  "AegisName": "Wicked_Nymph_Card",
+  "Name": "Evil Nymph Card",
+  "Type": "Card",
+  "Script": "bonus bInt,1;\nbonus bMaxSP,50;"
+ },
+ "Executioner Card": {
+  "Id": 4250,
+  "AegisName": "Executioner_Card",
+  "Name": "Executioner Card",
+  "Type": "Card",
+  "Script": "bonus2 bSubSize,Size_Large,25;\nbonus bDef,1;"
+ },
+ "Fabre Card": {
+  "Id": 4002,
+  "AegisName": "Fabre_Card",
+  "Name": "Fabre Card",
+  "Type": "Card",
+  "Script": "bonus bVit,1;\nbonus bMaxHP,100;"
+ },
+ "False Angel Card": {
+  "Id": 4316,
+  "AegisName": "Fake_Angel_Card",
+  "Name": "False Angel Card",
+  "Type": "Card",
+  "Script": "bonus2 bSPGainRace,RC_Angel,5;"
+ },
+ "Familiar Card": {
+  "Id": 4020,
+  "AegisName": "Farmiliar_Card",
+  "Name": "Familiar Card",
+  "Type": "Card",
+  "Script": "bonus2 bAddEff,Eff_Blind,500;\nbonus bBaseAtk,5;"
+ },
+ "Female Thief Bug Card": {
+  "Id": 4026,
+  "AegisName": "Thief_Bug_Female_Card",
+  "Name": "Female Thief Bug Card",
+  "Type": "Card",
+  "Script": "bonus bAgi,1;\nbonus bFlee,1;"
+ },
+ "Freezer Card": {
+  "Id": 4319,
+  "AegisName": "Freezer_Card",
+  "Name": "Freezer Card",
+  "Type": "Card",
+  "Script": "bonus bMaxHP,300;\nif (getrefine()>=9)\n   bonus2 bSkillAtk,\"SM_BASH\",10;"
+ },
+ "Frus Card": {
+  "Id": 4405,
+  "AegisName": "Frus_Card",
+  "Name": "Frus Card",
+  "Type": "Card",
+  "Script": "bonus bMagicDamageReturn,getrefine()*2;\nif (BaseClass == Job_Mage)\n   bonus bMdef,3;"
+ },
+ "Galapago Card": {
+  "Id": 4152,
+  "AegisName": "Galapago_Card",
+  "Name": "Galapago Card",
+  "Type": "Card",
+  "Script": "bonus2 bAddItemGroupHealRate,IG_Juice,50;\nbonus3 bAddMonsterDropItem,531,RC_Insect,300;\nbonus3 bAddMonsterDropItem,532,RC_Insect,300;\nbonus3 bAddMonsterDropItem,534,RC_Insect,300;"
+ },
+ "Galion Card": {
+  "Id": 4423,
+  "AegisName": "Galion_Card",
+  "Name": "Galion Card",
+  "Type": "Card",
+  "Script": "bonus bHit,5;\nbonus2 bAddEle,Ele_Water,5;"
+ },
+ "Gazeti Card": {
+  "Id": 4418,
+  "AegisName": "Gazeti_Card",
+  "Name": "Gazeti Card",
+  "Type": "Card",
+  "Script": "bonus3 bAutoSpell,\"MG_COLDBOLT\",2,100;"
+ },
+ "General Egnigem Cenia Card": {
+  "Id": 4352,
+  "AegisName": "B_Ygnizem_Card",
+  "Name": "General Egnigem Cenia Card",
+  "Type": "Card",
+  "Script": "bonus bMaxHPrate,10;\nbonus bMaxSPrate,10;\nbonus2 bHPRegenRate,50,10000;\nbonus2 bSPRegenRate,10,10000;"
+ },
+ "Geographer Card": {
+  "Id": 4280,
+  "AegisName": "Geographer_Card",
+  "Name": "Geographer Card",
+  "Type": "Card",
+  "Script": "bonus3 bAutoSpellWhenHit,\"AL_BLESSING\",2+8*(getskilllv(\"AL_BLESSING\") == 10),30;"
+ },
+ "Ghoul Card": {
+  "Id": 4110,
+  "AegisName": "Ghoul_Card",
+  "Name": "Ghoul Card",
+  "Type": "Card",
+  "Script": "bonus2 bResEff,Eff_Poison,2000;\nbonus bDef,1;"
+ },
+ "Giant Hornet Card": {
+  "Id": 4271,
+  "AegisName": "Giant_Honet_Card",
+  "Name": "Giant Hornet Card",
+  "Type": "Card",
+  "Script": "bonus2 bSubEle,Ele_Wind,10;\nbonus3 bAddMonsterDropItem,992,RC_Insect,100;"
+ },
+ "Giant Spider Card": {
+  "Id": 4270,
+  "AegisName": "Giant_Spider_Card",
+  "Name": "Giant Spider Card",
+  "Type": "Card",
+  "Script": "bonus2 bAddEffWhenHit,Eff_Poison,600;"
+ },
+ "Giant Whisper Card": {
+  "Id": 4303,
+  "AegisName": "Whisper_Boss_Card",
+  "Name": "Giant Whisper Card",
+  "Type": "Card",
+  "Script": "bonus bFlee,10;\nif (readparam(bStr)>=80) bonus bBaseAtk,20;\nif (readparam(bVit)>=80) bonus bMaxHPrate,3;\nif (readparam(bLuk)>=80) bonus bCritical,3;"
+ },
+ "Gibbet Card": {
+  "Id": 4278,
+  "AegisName": "Gibbet_Card",
+  "Name": "Gibbet Card",
+  "Type": "Card",
+  "Script": "if (getrefine()<6)\n   bonus bMdef,5;"
+ },
+ "Giearth Card": {
+  "Id": 4087,
+  "AegisName": "Giearth_Card",
+  "Name": "Giearth Card",
+  "Type": "Card",
+  "Script": "bonus2 bResEff,Eff_Confusion,10000;\nbonus2 bSubEle,Ele_Earth,15;"
+ },
+ "Gig Card": {
+  "Id": 4165,
+  "AegisName": "Gig_Card",
+  "Name": "Gig Card",
+  "Type": "Card",
+  "Script": "bonus2 bSPGainRace,RC_Insect,5;"
+ },
+ "Goat Card": {
+  "Id": 4150,
+  "AegisName": "Goat_Card",
+  "Name": "Goat Card",
+  "Type": "Card",
+  "Script": "if (getrefine()<6) {\n   bonus bDef,2;\n   bonus bMdef,5;\n}"
+ },
+ "Goblin Archer Card": {
+  "Id": 4157,
+  "AegisName": "Goblin_Archer_Card",
+  "Name": "Goblin Archer Card",
+  "Type": "Card",
+  "Script": "bonus bCritAtkRate,10;\nbonus2 bCriticalAddRace,RC_Undead,7;"
+ },
+ "Goblin Steamrider Card": {
+  "Id": 4156,
+  "AegisName": "Steam_Goblin_Card",
+  "Name": "Goblin Steamrider Card",
+  "Type": "Card",
+  "Script": "bonus bCritAtkRate,10;\nbonus2 bCriticalAddRace,RC_Formless,7;"
+ },
+ "Gold Acidus Card": {
+  "Id": 4378,
+  "AegisName": "Acidus_Card",
+  "Name": "Gold Acidus Card",
+  "Type": "Card",
+  "Script": "if (getrefine()<=4) {\n   bonus bMaxHPrate,8;\n   bonus bMaxSPrate,8;\n   bonus bHPrecovRate,5;\n   bonus bSPrecovRate,5;\n}\nelse {\n   bonus bMaxHPrate,4;\n   bonus bMaxSPrate,4;\n}"
+ },
+ "Golden Thief Bug Card": {
+  "Id": 4128,
+  "AegisName": "Golden_Bug_Card",
+  "Name": "Golden Thief Bug Card",
+  "Type": "Card",
+  "Script": "bonus bNoMagicDamage,100;\nbonus bUseSPrate,100;"
+ },
+ "Golem Card": {
+  "Id": 4072,
+  "AegisName": "Golem_Card",
+  "Name": "Golem Card",
+  "Type": "Card",
+  "Script": "bonus bUnbreakableWeapon;\nbonus bBaseAtk,5;"
+ },
+ "Grand Peco Card": {
+  "Id": 4161,
+  "AegisName": "Grand_Peco_Card",
+  "Name": "Grand Peco Card",
+  "Type": "Card",
+  "Script": "bonus3 bAutoSpellWhenHit,\"PR_GLORIA\",1,50;"
+ },
+ "Greatest General Card": {
+  "Id": 4283,
+  "AegisName": "Greatest_General_Card",
+  "Name": "Greatest General Card",
+  "Type": "Card",
+  "Script": "bonus3 bAutoSpell,\"MO_CALLSPIRITS\",5,2+18*(BaseClass == Job_Acolyte);"
+ },
+ "Green Maiden Card": {
+  "Id": 4373,
+  "AegisName": "Chung_E_Card",
+  "Name": "Green Maiden Card",
+  "Type": "Card",
+  "Script": "bonus bLuk,getrefine()-5;\nbonus bCritical,getrefine();"
+ },
+ "Grizzly Card": {
+  "Id": 4162,
+  "AegisName": "Grizzly_Card",
+  "Name": "Grizzly Card",
+  "Type": "Card",
+  "Script": "bonus2 bAddEffWhenHit,Eff_Blind,300;"
+ },
+ "Grove Card": {
+  "Id": 4377,
+  "AegisName": "Green_Iguana_Card",
+  "Name": "Grove Card",
+  "Type": "Card",
+  "Script": "bonus3 bAddMonsterDropItem,12063,RC_Formless,50;"
+ },
+ "Gryphon Card": {
+  "Id": 4163,
+  "AegisName": "Gryphon_Card",
+  "Name": "Gryphon Card",
+  "Type": "Card",
+  "Script": "bonus bFlee,2;\nbonus bCritical,7;\nif (BaseClass == Job_Swordman)\n   bonus3 bAutoSpell,\"KN_BOWLINGBASH\",5,10;"
+ },
+ "Harpy Card": {
+  "Id": 4325,
+  "AegisName": "Harpy_Card",
+  "Name": "Harpy Card",
+  "Type": "Card",
+  "Script": "bonus2 bSubEle,Ele_Neutral,15;\nbonus2 bSkillAtk,\"MG_NAPALMBEAT\",5;"
+ },
+ "Hatii Bebe Card": {
+  "Id": 4323,
+  "AegisName": "Garm_Baby_Card",
+  "Name": "Hatii Babe Card",
+  "Type": "Card",
+  "Script": "bonus3 bAutoSpell,\"MG_FROSTDIVER\",3,50;"
+ },
+ "Hornet Card": {
+  "Id": 4019,
+  "AegisName": "Hornet_Card",
+  "Name": "Hornet Card",
+  "Type": "Card",
+  "Script": "bonus bStr,1;\nbonus bBaseAtk,3;"
+ },
+ "Howard Alt-Eisen Card": {
+  "Id": 4362,
+  "AegisName": "Harword_Card",
+  "Name": "Howard Alt-Eisen Card",
+  "Type": "Card",
+  "Script": "bonus bAspdRate,-5;\nbonus bHit,30;"
+ },
+ "Hunter Fly Card": {
+  "Id": 4115,
+  "AegisName": "Hunter_Fly_Card",
+  "Name": "Hunter Fly Card",
+  "Type": "Card",
+  "Script": "bonus2 bHPDrainRate,30,15;"
+ },
+ "Hydra Card": {
+  "Id": 4035,
+  "AegisName": "Hydra_Card",
+  "Name": "Hydra Card",
+  "Type": "Card",
+  "Script": "bonus2 bAddRace,RC_DemiHuman,20;\nbonus2 bAddRace,RC_Player_Human,20;"
+ },
+ "Hydrolancer Card": {
+  "Id": 4384,
+  "AegisName": "Hydro_Card",
+  "Name": "Hydrolancer Card",
+  "Type": "Card",
+  "Script": "bonus3 bAutoSpell,\"SA_SPELLBREAKER\",1,100;"
+ },
+ "Ice Titan Card": {
+  "Id": 4417,
+  "AegisName": "Ice_Titan_Card",
+  "Name": "Ice Titan Card",
+  "Type": "Card",
+  "Script": "bonus bVit,2;\nautobonus2 \"{ bonus bDef,10; }\",3,10000,BF_WEAPON|BF_MAGIC,\"{ specialeffect2 EF_FREEZED; }\";"
+ },
+ "Ifrit Card": {
+  "Id": 4430,
+  "AegisName": "Ifrit_Card",
+  "Name": "Ifrit Card",
+  "Type": "Card",
+  "Script": "bonus bBaseAtk,(JobLevel/10);\nbonus bCritical,(JobLevel/10);\nbonus bHit,(JobLevel/10);\nbonus3 bAutoSpellWhenHit,\"NPC_EARTHQUAKE\",2,10;"
+ },
+ "Incubus Card": {
+  "Id": 4269,
+  "AegisName": "Incubus_Card",
+  "Name": "Incubus Card",
+  "Type": "Card",
+  "Script": "bonus bInt,-3;\nbonus bSPrecovRate,-20;\nbonus bMaxSP,150;"
+ },
+ "Injustice Card": {
+  "Id": 4268,
+  "AegisName": "Injustice_Card",
+  "Name": "Injustice Card",
+  "Type": "Card",
+  "Script": "bonus3 bAutoSpell,\"AS_SONICBLOW\",1,50;"
+ },
+ "Joker Card": {
+  "Id": 4139,
+  "AegisName": "Joker_Card",
+  "Name": "Joker Card",
+  "Type": "Card",
+  "Script": "skill \"TF_STEAL\",1;"
+ },
+ "Kapha Card": {
+  "Id": 4287,
+  "AegisName": "Kapha_Card",
+  "Name": "Kapha Card",
+  "Type": "Card",
+  "Script": "if (getrefine()<6)\n   bonus bMdef,8;"
+ },
+ "Karakasa Card": {
+  "Id": 4286,
+  "AegisName": "Karakasa_Card",
+  "Name": "Karakasa Card",
+  "Type": "Card",
+  "Script": "bonus2 bAddEffWhenHit,Eff_Confusion,300+600*(readparam(bStr)>=77);"
+ },
+ "Kasa Card": {
+  "Id": 4431,
+  "AegisName": "Kasa_Card",
+  "Name": "Kasa Card",
+  "Type": "Card",
+  "Script": "bonus3 bAutoSpell,\"MG_FIREBALL\",5,20;\nbonus3 bAutoSpell,\"MG_FIREBOLT\",5,20;"
+ },
+ "Kathryne Keyron Card": {
+  "Id": 4366,
+  "AegisName": "Katrinn_Card",
+  "Name": "Kathryne Keyron Card",
+  "Type": "Card",
+  "Script": "bonus bCastrate,getrefine()*-1;\nif (getrefine()>=9) {\n   bonus bMatkRate,2;\n}"
+ },
+ "Kavach Icarus Card": {
+  "Id": 4351,
+  "AegisName": "Kavac_Card",
+  "Name": "Kavach Icarus Card",
+  "Type": "Card",
+  "Script": "if (getrefine()<=4) {\n   bonus bFlee,20;\n   bonus bFlee2,1;\n}\nelse {\n   bonus bFlee,10;\n}"
+ },
+ "Killer Mantis Card": {
+  "Id": 4301,
+  "AegisName": "Killer_Mantis_Card",
+  "Name": "Killer Mantis Card",
+  "Type": "Card",
+  "Script": "bonus2 bAddEffWhenHit,Eff_Bleeding,600;"
+ },
+ "Knocker Card": {
+  "Id": 4434,
+  "AegisName": "Knocker_Card",
+  "Name": "Knocker Card",
+  "Type": "Card",
+  "Script": "bonus2 bAddRace,RC_Formless,5;\nbonus3 bAddMonsterDropItem,756,RC_Formless,10;\nbonus3 bAddMonsterDropItem,757,RC_Formless,10;"
+ },
+ "Kobold Archer Card": {
+  "Id": 4292,
+  "AegisName": "Kobold_Archer_Card",
+  "Name": "Kobold Archer Card",
+  "Type": "Card",
+  "Script": "bonus bCritAtkRate,10;\nbonus2 bCriticalAddRace,RC_Plant,7;"
+ },
+ "Kobold Card": {
+  "Id": 4091,
+  "AegisName": "Kobold_Card",
+  "Name": "Kobold Card",
+  "Type": "Card",
+  "Script": "bonus bStr,1;\nbonus bCritical,4;"
+ },
+ "Kraben Card": {
+  "Id": 4295,
+  "AegisName": "Kraben_Card",
+  "Name": "Kraben Card",
+  "Type": "Card",
+  "Script": "bonus2 bAddEffWhenHit,Eff_Blind,600;"
+ },
+ "Kukre Card": {
+  "Id": 4027,
+  "AegisName": "Kukre_Card",
+  "Name": "Kukre Card",
+  "Type": "Card",
+  "Script": "bonus bAgi,2;"
+ },
+ "Lady Solace Card": {
+  "Id": 4394,
+  "AegisName": "Solace_Card",
+  "Name": "Lady Solace Card",
+  "Type": "Card",
+  "Script": "if (BaseJob == Job_Priest)\n   bonus3 bAutoSpell,\"CR_GRANDCROSS\",5,20;"
+ },
+ "Laurell Weinder Card": {
+  "Id": 4350,
+  "AegisName": "Rawrel_Card",
+  "Name": "Laurell Weinder Card",
+  "Type": "Card",
+  "Script": "bonus2 bSkillAtk,\"WZ_FROSTNOVA\",3;\nbonus2 bSkillAtk,\"WZ_STORMGUST\",3;"
+ },
+ "Leaf Cat Card": {
+  "Id": 4195,
+  "AegisName": "Leaf_Cat_Card",
+  "Name": "Leaf Cat Card",
+  "Type": "Card",
+  "Script": "bonus2 bSubEle,Ele_Water,10;\nbonus3 bAddMonsterDropItem,991,RC_Fish,100;"
+ },
+ "Leib Olmai Card": {
+  "Id": 4188,
+  "AegisName": "Leib_Olmai_Card",
+  "Name": "Leib Olmai Card",
+  "Type": "Card",
+  "Script": "bonus2 bSubEle,Ele_Fire,10;\nbonus3 bAddMonsterDropItem,990,RC_Brute,100;"
+ },
+ "Loli Ruri Card": {
+  "Id": 4191,
+  "AegisName": "Loli_Ruri_Card",
+  "Name": "Loli Ruri Card",
+  "Type": "Card",
+  "Script": "bonus3 bAutoSpellWhenHit,\"AL_HEAL\",3,50;"
+ },
+ "Lord of The Dead Card": {
+  "Id": 4276,
+  "AegisName": "Lord_Of_Death_Card",
+  "Name": "Lord of The Dead Card",
+  "Type": "Card",
+  "Script": "bonus3 bAddEff,Eff_Stun,500,ATF_SHORT;\nbonus3 bAddEff,Eff_Curse,500,ATF_SHORT;\nbonus3 bAddEff,Eff_Silence,500,ATF_SHORT;\nbonus3 bAddEff,Eff_Poison,500,ATF_SHORT;\nbonus3 bAddEff,Eff_Bleeding,500,ATF_SHORT;\nbonus2 bComaClass,Class_Normal,1;"
+ },
+ "Lude Card": {
+  "Id": 4193,
+  "AegisName": "Lude_Card",
+  "Name": "Lude Card",
+  "Type": "Card",
+  "Script": "if (BaseJob == Job_Novice || BaseJob == Job_SuperNovice)\n   bonus3 bAutoSpellWhenHit,\"SM_ENDURE\",1,200;"
+ },
+ "Lunatic Card": {
+  "Id": 4006,
+  "AegisName": "Lunatic_Card",
+  "Name": "Lunatic Card",
+  "Type": "Card",
+  "Script": "bonus bLuk,1;\nbonus bCritical,1;\nbonus bFlee2,1;"
+ },
+ "Maero of Thanatos Card": {
+  "Id": 4395,
+  "AegisName": "Tha_Maero_Card",
+  "Name": "Maero of Thanatos Card",
+  "Type": "Card",
+  "Script": "bonus bBaseAtk,5;\nbonus3 bAutoSpell,\"AL_DECAGI\",3,50;"
+ },
+ "Majoruros Card": {
+  "Id": 4201,
+  "AegisName": "Majoruros_Card",
+  "Name": "Majoruros Card",
+  "Type": "Card",
+  "Script": "bonus2 bAddEffWhenHit,Eff_Stun,600;"
+ },
+ "Male Thief Bug Card": {
+  "Id": 4050,
+  "AegisName": "Thief_Bug_Male_Card",
+  "Name": "Male Thief Bug Card",
+  "Type": "Card",
+  "Script": "bonus bAgi,2;"
+ },
+ "Mantis Card": {
+  "Id": 4079,
+  "AegisName": "Mantis_Card",
+  "Name": "Mantis Card",
+  "Type": "Card",
+  "Script": "bonus bStr,3;"
+ },
+ "Margaretha Sorin Card": {
+  "Id": 4364,
+  "AegisName": "Magaleta_Card",
+  "Name": "Margaretha Sorin Card",
+  "Type": "Card",
+  "Script": "bonus bInt,1;\nbonus5 bAutoSpellWhenHit,\"PR_LEXDIVINA\",5,150,BF_MAGIC,1;"
+ },
+ "Marin Card": {
+  "Id": 4196,
+  "AegisName": "Marin_Card",
+  "Name": "Marin Card",
+  "Type": "Card",
+  "Script": "bonus2 bAddMonsterDropItem,909,2000;\nbonus2 bAddMonsterDropItem,7126,10;"
+ },
+ "Marine Sphere Card": {
+  "Id": 4084,
+  "AegisName": "Marine_Sphere_Card",
+  "Name": "Marine Sphere Card",
+  "Type": "Card",
+  "Script": "skill \"SM_MAGNUM\",3;"
+ },
+ "Marionette Card": {
+  "Id": 4113,
+  "AegisName": "Marionette_Card",
+  "Name": "Marionette Card",
+  "Type": "Card",
+  "Script": "bonus2 bSubEle,Ele_Ghost,30;\nbonus bFlee,5;"
+ },
+ "Martin Card": {
+  "Id": 4046,
+  "AegisName": "Martin_Card",
+  "Name": "Martin Card",
+  "Type": "Card",
+  "Script": "bonus2 bResEff,Eff_Blind,2000;\nbonus bDef,1;"
+ },
+ "Mastering Card": {
+  "Id": 4197,
+  "AegisName": "Mastering_Card",
+  "Name": "Mastering Card",
+  "Type": "Card",
+  "Script": "bonus bLuk,1;"
+ },
+ "MasterSmith Card": {
+  "Id": 4361,
+  "AegisName": "B_Harword_Card",
+  "Name": "MasterSmith Card",
+  "Type": "Card",
+  "Script": "bonus bBreakWeaponRate,1000;\nbonus bBreakArmorRate,700;"
+ },
+ "Maya Card": {
+  "Id": 4146,
+  "AegisName": "Maya_Card",
+  "Name": "Maya Card",
+  "Type": "Card",
+  "Script": "bonus bMagicDamageReturn,50;"
+ },
+ "Megalith Card": {
+  "Id": 4200,
+  "AegisName": "Megalith_Card",
+  "Name": "Megalith Card",
+  "Type": "Card",
+  "Script": "if (getrefine()<6)\n   bonus bMdef,7;"
+ },
+ "Megalodon Card": {
+  "Id": 4067,
+  "AegisName": "Megalodon_Card",
+  "Name": "Megalodon Card",
+  "Type": "Card",
+  "Script": "bonus2 bResEff,Eff_Freeze,2000;\nbonus bDef,1;"
+ },
+ "Merman Card": {
+  "Id": 4199,
+  "AegisName": "Merman_Card",
+  "Name": "Merman Card",
+  "Type": "Card",
+  "Script": "bonus bHPrecovRate,10;\nbonus bSPrecovRate,10;"
+ },
+ "Metaling Card": {
+  "Id": 4341,
+  "AegisName": "Metaling_Card",
+  "Name": "Metaling Card",
+  "Type": "Card",
+  "Script": "bonus3 bAutoSpell,\"RG_STRIPWEAPON\",1,50;"
+ },
+ "Mi Gao Card": {
+  "Id": 4231,
+  "AegisName": "Increase_Soil_Card",
+  "Name": "Mi Gao Card",
+  "Type": "Card",
+  "Script": "bonus2 bAddDefMonster,1285,50;\nbonus2 bAddDefMonster,1286,50;\nbonus2 bAddDefMonster,1287,50;\nbonus2 bAddDefMonster,1899,50;\nbonus2 bAddDefMonster,1900,50;"
+ },
+ "Mineral Card": {
+  "Id": 4339,
+  "AegisName": "Mineral_Card",
+  "Name": "Mineral Card",
+  "Type": "Card",
+  "Script": "bonus bBaseAtk,-25;\nbonus bDef,3;"
+ },
+ "Mistress of Shelter Card": {
+  "Id": 4393,
+  "AegisName": "Shelter_Card",
+  "Name": "Mistress of Shelter Card",
+  "Type": "Card",
+  "Script": "bonus bInt,readparam(bStr)/18;"
+ },
+ "Miyabi Doll Card": {
+  "Id": 4208,
+  "AegisName": "Miyabi_Ningyo_Card",
+  "Name": "Miyabi Doll Card",
+  "Type": "Card",
+  "Script": "bonus bMaxSPrate,10;\nbonus2 bSkillAtk,\"MG_FROSTDIVER\",5;"
+ },
+ "Mobster Card": {
+  "Id": 4317,
+  "AegisName": "Mobster_Card",
+  "Name": "Mobster Card",
+  "Type": "Card",
+  "Script": "bonus bCritAtkRate,15;\nif (BaseClass == Job_Thief)\n   bonus bCritical,4;"
+ },
+ "Moonlight Flower Card": {
+  "Id": 4131,
+  "AegisName": "Moonlight_Flower_Card",
+  "Name": "Moonlight Flower Card",
+  "Type": "Card",
+  "Script": "bonus bSpeedRate,25;"
+ },
+ "Muka Card": {
+  "Id": 4036,
+  "AegisName": "Muka_Card",
+  "Name": "Muka Card",
+  "Type": "Card",
+  "Script": "bonus bHPrecovRate,10;"
+ },
+ "Munak Card": {
+  "Id": 4090,
+  "AegisName": "Munak_Card",
+  "Name": "Munak Card",
+  "Type": "Card",
+  "Script": "bonus2 bResEff,Eff_Stone,1500;\nbonus2 bSubEle,Ele_Earth,5;\nbonus bDef,1;"
+ },
+ "Muscipular Card": {
+  "Id": 4420,
+  "AegisName": "Muscipular_Card",
+  "Name": "Muscipular Card",
+  "Type": "Card",
+  "Script": "bonus3 bAutoSpellWhenHit,\"AL_HEAL\",1,100;\nbonus3 bAutoSpellWhenHit,\"AL_INCAGI\",1,100;"
+ },
+ "Mutant Dragonoid Card": {
+  "Id": 4203,
+  "AegisName": "Mutant_Dragon_Card",
+  "Name": "Mutant Dragonoid Card",
+  "Type": "Card",
+  "Script": "bonus bBaseAtk,15;\nbonus3 bAutoSpell,\"MG_FIREBALL\",3+2*(getskilllv(\"MG_FIREBALL\") == 10),50;"
+ },
+ "Necromancer Card": {
+  "Id": 4440,
+  "AegisName": "Necromancer_Card",
+  "Name": "Necromancer Card",
+  "Type": "Card",
+  "Script": "if (getiteminfo(getequipid(EQI_HAND_R), ITEMINFO_VIEW) == W_STAFF) {\n   bonus bInt,1;\n   bonus2 bIgnoreMdefClassRate,Class_Normal,2;\n   bonus2 bIgnoreMdefClassRate,Class_Boss,2;\n}"
+ },
+ "Nereid Card": {
+  "Id": 4167,
+  "AegisName": "Neraid_Card",
+  "Name": "Nereid Card",
+  "Type": "Card",
+  "Script": "bonus2 bSPGainRace,RC_Brute,5;\nbonus2 bSPGainRace,RC_Player_Doram,5;"
+ },
+ "Nightmare Card": {
+  "Id": 4127,
+  "AegisName": "Nightmare_Card",
+  "Name": "Nightmare Card",
+  "Type": "Card",
+  "Script": "bonus2 bResEff,Eff_Sleep,10000;\nbonus bAgi,1;"
+ },
+ "Nightmare Terror Card": {
+  "Id": 4166,
+  "AegisName": "Nightmare_Terror_Card",
+  "Name": "Nightmare Terror Card",
+  "Type": "Card",
+  "Script": "bonus2 bAddEffWhenHit,Eff_Curse,300;"
+ },
+ "Nine Tail Card": {
+  "Id": 4159,
+  "AegisName": "Nine_Tail_Card",
+  "Name": "Nine Tail Card",
+  "Type": "Card",
+  "Script": "bonus bAgi,2;\nif (getrefine()>8)\n   bonus bFlee,20;"
+ },
+ "Odium of Thanatos Card": {
+  "Id": 4396,
+  "AegisName": "Tha_Odium_Card",
+  "Name": "Odium of Thanatos Card",
+  "Type": "Card",
+  "Script": "bonus bAgi,getrefine()-5;"
+ },
+ "Orc Archer Card": {
+  "Id": 4256,
+  "AegisName": "Orc_Archer_Card",
+  "Name": "Orc Archer Card",
+  "Type": "Card",
+  "Script": "bonus3 bAddMonsterDropItem,12034,RC_DemiHuman,100;"
+ },
+ "Orc Zombie Card": {
+  "Id": 4071,
+  "AegisName": "Orc_Zombie_Card",
+  "Name": "Orc Zombie Card",
+  "Type": "Card",
+  "Script": "bonus2 bSubEle,Ele_Undead,30;\nbonus bFlee,5;"
+ },
+ "Osiris Card": {
+  "Id": 4144,
+  "AegisName": "Osiris_Card",
+  "Name": "Osiris Card",
+  "Type": "Card",
+  "Script": "bonus bRestartFullRecover;"
+ },
+ "Owl Baron Card": {
+  "Id": 4238,
+  "AegisName": "Owl_Baron_Card",
+  "Name": "Owl Baron Card",
+  "Type": "Card",
+  "Script": "bonus3 bAutoSpell,\"PR_LEXAETERNA\",1,30;"
+ },
+ "Owl Duke Card": {
+  "Id": 4237,
+  "AegisName": "Owl_Duke_Card",
+  "Name": "Owl Duke Card",
+  "Type": "Card",
+  "Script": "bonus3 bAutoSpell,\"PR_IMPOSITIO\",3,3;"
+ },
+ "Panzer Goblin Card": {
+  "Id": 4310,
+  "AegisName": "Panzer_Goblin_Card",
+  "Name": "Panzer Goblin Card",
+  "Type": "Card",
+  "Script": "bonus bCritAtkRate,10;\nbonus2 bCriticalAddRace,RC_Demon,7;"
+ },
+ "Peco Peco Card": {
+  "Id": 4031,
+  "AegisName": "Pecopeco_Card",
+  "Name": "Peco Peco Card",
+  "Type": "Card",
+  "Script": "bonus bMaxHPrate,10;"
+ },
+ "Permeter Card": {
+  "Id": 4311,
+  "AegisName": "Permeter_Card",
+  "Name": "Permeter Card",
+  "Type": "Card",
+  "Script": "bonus2 bSubEle,Ele_Dark,15;\nbonus2 bSubEle,Ele_Undead,15;"
+ },
+ "Pest Card": {
+  "Id": 4315,
+  "AegisName": "Pest_Card",
+  "Name": "Pest Card",
+  "Type": "Card",
+  "Script": "bonus2 bAddEffWhenHit,Eff_Stone,300+600*(readparam(bInt)>=77);"
+ },
+ "Pharaoh Card": {
+  "Id": 4148,
+  "AegisName": "Pharaoh_Card",
+  "Name": "Pharaoh Card",
+  "Type": "Card",
+  "Script": "bonus bUseSPrate,-30;"
+ },
+ "Phendark Card": {
+  "Id": 4329,
+  "AegisName": "Phendark_Card",
+  "Name": "Phendark Card",
+  "Type": "Card",
+  "Script": "bonus2 bSPGainRace,RC_DemiHuman,5;\nbonus2 bSPGainRace,RC_Player_Human,5;"
+ },
+ "Picky Card": {
+  "Id": 4008,
+  "AegisName": "Picky_Card",
+  "Name": "Picky Card",
+  "Type": "Card",
+  "Script": "bonus bStr,1;\nbonus bBaseAtk,10;"
+ },
+ "Picky Egg Card": {
+  "Id": 4011,
+  "AegisName": "Picky__Card",
+  "Name": "Picky Egg Card",
+  "Type": "Card",
+  "Script": "bonus bVit,1;\nbonus bMaxHP,100;"
+ },
+ "Pirate Skeleton Card": {
+  "Id": 4073,
+  "AegisName": "Pirate_Skel_Card",
+  "Name": "Pirate Skeleton Card",
+  "Type": "Card",
+  "Script": "skill \"MC_DISCOUNT\",5;"
+ },
+ "Poison Spore Card": {
+  "Id": 4048,
+  "AegisName": "Poison_Spore_Card",
+  "Name": "Poison Spore Card",
+  "Type": "Card",
+  "Script": "skill \"TF_POISON\",3;"
+ },
+ "Poisonous Toad Card": {
+  "Id": 4175,
+  "AegisName": "Poison_Toad_Card",
+  "Name": "Poisonous Toad Card",
+  "Type": "Card",
+  "Script": "bonus3 bAutoSpell,\"TF_POISON\",1,20;\nbonus2 bAddSkillBlow,52,5;"
+ },
+ "Porcellio Card": {
+  "Id": 4337,
+  "AegisName": "Porcellio_Card",
+  "Name": "Porcellio Card",
+  "Type": "Card",
+  "Script": "bonus bBaseAtk,25;\nbonus bDef,-5;"
+ },
+ "Poring Card": {
+  "Id": 4001,
+  "AegisName": "Poring_Card",
+  "Name": "Poring Card",
+  "Type": "Card",
+  "Script": "bonus bLuk,2;\nbonus bFlee2,1;"
+ },
+ "Punk Card": {
+  "Id": 4313,
+  "AegisName": "Punk_Card",
+  "Name": "Punk Card",
+  "Type": "Card",
+  "Script": "bonus4 bAutoSpellWhenHit,\"WZ_QUAGMIRE\",1+4*(getskilllv(\"WZ_QUAGMIRE\") == 5),50,0;"
+ },
+ "Pupa Card": {
+  "Id": 4003,
+  "AegisName": "Pupa_Card",
+  "Name": "Pupa Card",
+  "Type": "Card",
+  "Script": "bonus bMaxHP,700;"
+ },
+ "Quve Card": {
+  "Id": 4294,
+  "AegisName": "Quve_Card",
+  "Name": "Quve Card",
+  "Type": "Card",
+  "Script": "if (BaseJob == Job_Novice || BaseJob == Job_SuperNovice)\n   bonus3 bAutoSpellWhenHit,\"AL_INCAGI\",1,100;"
+ },
+ "Ragged Zombie Card": {
+  "Id": 4436,
+  "AegisName": "Ragged_Zombie_Card",
+  "Name": "Ragged Zombie Card",
+  "Type": "Card",
+  "Script": "bonus2 bCriticalAddRace,RC_DemiHuman,5;\nbonus2 bCriticalAddRace,RC_Player_Human,5;\nbonus2 bAddRace,RC_DemiHuman,1;\nbonus2 bAddRace,RC_Player_Human,1;\nbonus2 bMagicAddRace,RC_DemiHuman,1;\nbonus2 bMagicAddRace,RC_Player_Human,1;\nbonus2 bAddEff2,Eff_Bleeding,10;"
+ },
+ "Raggler Card": {
+  "Id": 4186,
+  "AegisName": "Raggler_Card",
+  "Name": "Raggler Card",
+  "Type": "Card",
+  "Script": "bonus bStr,1;\nbonus bVit,1;"
+ },
+ "Randgris Card": {
+  "Id": 4407,
+  "AegisName": "Randgris_Card",
+  "Name": "Randgris Card",
+  "Type": "Card",
+  "Script": "bonus bUnbreakableWeapon;\nbonus2 bAddClass,Class_All,10;\nbonus3 bAutoSpell,\"SA_DISPELL\",1,50;"
+ },
+ "Raydric Card": {
+  "Id": 4133,
+  "AegisName": "Daydric_Card",
+  "Name": "Raydric Card",
+  "Type": "Card",
+  "Script": "bonus2 bSubEle,Ele_Neutral,20;"
+ },
+ "Red Novus Card": {
+  "Id": 4383,
+  "AegisName": "Novus_Card",
+  "Name": "Red Novus Card",
+  "Type": "Card",
+  "Script": "bonus3 bAddEffWhenHit,Eff_Confusion,3000,ATF_TARGET|ATF_SELF;"
+ },
+ "Remover Card": {
+  "Id": 4353,
+  "AegisName": "Removal_Card",
+  "Name": "Remover Card",
+  "Type": "Card",
+  "Script": "bonus bMaxHP,800-40*getrefine();\nbonus bHPrecovRate,10;"
+ },
+ "Rideword Card": {
+  "Id": 4185,
+  "AegisName": "Rideword_Card",
+  "Name": "Rideword Card",
+  "Type": "Card",
+  "Script": "bonus bInt,1;\nif (BaseClass == Job_Acolyte) {\n   bonus bInt,1;\n   bonus bMdef,1;\n}"
+ },
+ "Rocker Card": {
+  "Id": 4021,
+  "AegisName": "Rocker_Card",
+  "Name": "Rocker Card",
+  "Type": "Card",
+  "Script": "bonus bDex,1;\nbonus bBaseAtk,5;"
+ },
+ "Roda Frog Card": {
+  "Id": 4014,
+  "AegisName": "Roda_Frog_Card",
+  "Name": "Roda Frog Card",
+  "Type": "Card",
+  "Script": "bonus bMaxHP,400;\nbonus bMaxSP,50;"
+ },
+ "Rotar Zairo Card": {
+  "Id": 4192,
+  "AegisName": "Rotar_Zairo_Card",
+  "Name": "Rotar Zairo Card",
+  "Type": "Card",
+  "Script": "bonus bCritAtkRate,10;\nbonus2 bCriticalAddRace,RC_Fish,7;"
+ },
+ "Sasquatch Card": {
+  "Id": 4216,
+  "AegisName": "Sasquatch_Card",
+  "Name": "Sasquatch Card",
+  "Type": "Card",
+  "Script": "bonus2 bAddEffWhenHit,Eff_Freeze,600;"
+ },
+ "Savage Card": {
+  "Id": 4078,
+  "AegisName": "Savage_Card",
+  "Name": "Savage Card",
+  "Type": "Card",
+  "Script": "bonus bVit,3;"
+ },
+ "Sea-Otter Card": {
+  "Id": 4326,
+  "AegisName": "See_Otter_Card",
+  "Name": "Sea-Otter Card",
+  "Type": "Card",
+  "Script": "bonus2 bAddItemGroupHealRate,IG_Fish,50;\nbonus3 bAddMonsterDropItem,551,RC_Fish,300;\nbonus3 bAddMonsterDropItem,544,RC_Fish,300;"
+ },
+ "Seal Card (Fur Seal)": {
+  "Id": 4312,
+  "AegisName": "Fur_Seal_Card",
+  "Name": "Seal Card",
+  "Type": "Card",
+  "Script": "bonus bFlee,3;\nbonus bHit,10;\nif (BaseClass == Job_Acolyte) {\n   bonus2 bCriticalAddRace,RC_Undead,9;\n   bonus2 bCriticalAddRace,RC_Demon,9;\n}"
+ },
+ "Seyren Windsor Card": {
+  "Id": 4358,
+  "AegisName": "Seyren_Card",
+  "Name": "Seyren Windsor Card",
+  "Type": "Card",
+  "Script": "bonus bStr,getrefine()-6;"
+ },
+ "Shell Fish Card": {
+  "Id": 4273,
+  "AegisName": "Shellfish_Card",
+  "Name": "Shell Fish Card",
+  "Type": "Card",
+  "Script": "bonus bBaseAtk,5;\nbonus2 bAddDamageClass,1073,30;"
+ },
+ "Shinobi Card": {
+  "Id": 4230,
+  "AegisName": "Shinobi_Card",
+  "Name": "Shinobi Card",
+  "Type": "Card",
+  "Script": "bonus bAgi,1;\nbonus3 bAutoSpellWhenHit,\"AS_CLOAKING\",5,100;"
+ },
+ "Sidewinder Card": {
+  "Id": 4117,
+  "AegisName": "Side_Winder_Card",
+  "Name": "Sidewinder Card",
+  "Type": "Card",
+  "Script": "skill \"TF_DOUBLE\",1;"
+ },
+ "Skeggiold Card": {
+  "Id": 4406,
+  "AegisName": "Skeggiold_Card",
+  "Name": "Skeggiold Card",
+  "Type": "Card",
+  "Script": "bonus2 bMagicAddRace,RC_Demon,2;"
+ },
+ "Skeleton Card": {
+  "Id": 4025,
+  "AegisName": "Skeleton_Card",
+  "Name": "Skeleton Card",
+  "Type": "Card",
+  "Script": "bonus bBaseAtk,10;\nbonus2 bAddEff,Eff_Stun,200;"
+ },
+ "Skeleton Prisoner Card": {
+  "Id": 4222,
+  "AegisName": "Skel_Prisoner_Card",
+  "Name": "Skeleton Prisoner Card",
+  "Type": "Card",
+  "Script": "bonus2 bAddEffWhenHit,Eff_Sleep,300;"
+ },
+ "Skogul Card": {
+  "Id": 4404,
+  "AegisName": "Skogul_Card",
+  "Name": "Skogul Card",
+  "Type": "Card",
+  "Script": "bonus3 bAddEffWhenHit,Eff_Bleeding,3000,ATF_TARGET|ATF_SELF;"
+ },
+ "Sleeper Card": {
+  "Id": 4228,
+  "AegisName": "Sleeper_Card",
+  "Name": "Sleeper Card",
+  "Type": "Card",
+  "Script": "bonus3 bAddMonsterDropItem,12031,RC_Fish,100;"
+ },
+ "Sohee Card": {
+  "Id": 4100,
+  "AegisName": "Sohee_Card",
+  "Name": "Sohee Card",
+  "Type": "Card",
+  "Script": "bonus bMaxSPrate,15;\nbonus bSPrecovRate,3;"
+ },
+ "Soldier Skeleton Card": {
+  "Id": 4086,
+  "AegisName": "Soldier_Skeleton_Card",
+  "Name": "Soldier Skeleton Card",
+  "Type": "Card",
+  "Script": "bonus bCritical,9;"
+ },
+ "Solider Card": {
+  "Id": 4220,
+  "AegisName": "Solider_Card",
+  "Name": "Solider Card",
+  "Type": "Card",
+  "Script": "bonus bDef,2;\nbonus bMdef,2;"
+ },
+ "Spore Card": {
+  "Id": 4022,
+  "AegisName": "Spore_Card",
+  "Name": "Spore Card",
+  "Type": "Card",
+  "Script": "bonus bVit,2;"
+ },
+ "Spring Rabbit Card": {
+  "Id": 4227,
+  "AegisName": "Spring_Rabbit_Card",
+  "Name": "Spring Rabbit Card",
+  "Type": "Card",
+  "Script": "bonus2 bAddItemGroupHealRate,IG_Meat,50;\nbonus3 bAddMonsterDropItem,517,RC_Brute,200;\nbonus3 bAddMonsterDropItem,528,RC_Brute,200;"
+ },
+ "Stainer Card": {
+  "Id": 4039,
+  "AegisName": "Stainer_Card",
+  "Name": "Stainer Card",
+  "Type": "Card",
+  "Script": "bonus2 bResEff,Eff_Silence,2000;\nbonus bDef,1;"
+ },
+ "Steel Chonchon Card": {
+  "Id": 4042,
+  "AegisName": "Steel_Chonchon_Card",
+  "Name": "Steel Chonchon Card",
+  "Type": "Card",
+  "Script": "bonus2 bSubEle,Ele_Wind,10;\nbonus bDef,2;"
+ },
+ "Sting Card": {
+  "Id": 4226,
+  "AegisName": "Sting_Card",
+  "Name": "Sting Card",
+  "Type": "Card",
+  "Script": "bonus bDef,2;\nif (getrefine()>8)\n   bonus bMdef,5;"
+ },
+ "Stormy Knight Card": {
+  "Id": 4318,
+  "AegisName": "Knight_Windstorm_Card",
+  "Name": "Stormy Knight Card",
+  "Type": "Card",
+  "Script": "bonus3 bAutoSpell,\"WZ_STORMGUST\",2,20;\nbonus2 bAddEff,Eff_Freeze,2000;"
+ },
+ "Succubus Card": {
+  "Id": 4218,
+  "AegisName": "Succubus_Card",
+  "Name": "Succubus Card",
+  "Type": "Card",
+  "Script": "bonus bVit,-3;\nbonus bHPrecovRate,-20;\nbonus bMaxHP,1000;"
+ },
+ "Tamruan Card": {
+  "Id": 4304,
+  "AegisName": "Tamruan_Card",
+  "Name": "Tamruan Card",
+  "Type": "Card",
+  "Script": "bonus bDef,2;\nbonus2 bSkillAtk,\"CR_SHIELDCHARGE\",10;\nbonus2 bSkillAtk,\"CR_SHIELDBOOMERANG\",10;"
+ },
+ "Tengu Card": {
+  "Id": 4282,
+  "AegisName": "Tengu_Card",
+  "Name": "Tengu Card",
+  "Type": "Card",
+  "Script": "bonus2 bAddMonsterDropItemGroup,IG_Recovery,10000;"
+ },
+ "The Paper Card": {
+  "Id": 4172,
+  "AegisName": "The_Paper_Card",
+  "Name": "The Paper Card",
+  "Type": "Card",
+  "Script": "bonus bCritAtkRate,20;\nbonus bSPDrainValue,-1;"
+ },
+ "Thief Bug Card": {
+  "Id": 4016,
+  "AegisName": "Thief_Bug_Card",
+  "Name": "Thief Bug Card",
+  "Type": "Card",
+  "Script": "bonus bAgi,1;"
+ },
+ "Thief Bug Egg Card": {
+  "Id": 4012,
+  "AegisName": "Thief_Bug_Egg_Card",
+  "Name": "Thief Bug Egg Card",
+  "Type": "Card",
+  "Script": "bonus bMaxHP,400;"
+ },
+ "Toad Card": {
+  "Id": 4306,
+  "AegisName": "Toad_Card",
+  "Name": "Toad Card",
+  "Type": "Card",
+  "Script": "bonus bFlee2,1;"
+ },
+ "Tower Keeper Card": {
+  "Id": 4229,
+  "AegisName": "C_Tower_Manager_Card",
+  "Name": "Tower Keeper Card",
+  "Type": "Card",
+  "Script": "bonus bInt,1;\nbonus bCastrate,-5;"
+ },
+ "Tri Joint Card": {
+  "Id": 4308,
+  "AegisName": "Tri_Joint_Card",
+  "Name": "Tri Joint Card",
+  "Type": "Card",
+  "Script": "bonus2 bSPGainRace,RC_Formless,5;"
+ },
+ "Ungoliant Card": {
+  "Id": 4336,
+  "AegisName": "Ungoliant_Card",
+  "Name": "Ungoliant Card",
+  "Type": "Card",
+  "Script": "bonus bHPrecovRate,10;\nbonus2 bResEff,Eff_Bleeding,10000;"
+ },
+ "Vagabond Wolf Card": {
+  "Id": 4183,
+  "AegisName": "Vagabond_Wolf_Card",
+  "Name": "Vagabond Wolf Card",
+  "Type": "Card",
+  "Script": "bonus bStr,1;"
+ },
+ "Venatu Card": {
+  "Id": 4369,
+  "AegisName": "Venatu_Card",
+  "Name": "Venatu Card",
+  "Type": "Card",
+  "Script": "bonus bLuk,readparam(bAgi)/18;"
+ },
+ "Venomous Card": {
+  "Id": 4333,
+  "AegisName": "Venomous_Card",
+  "Name": "Venomous Card",
+  "Type": "Card",
+  "Script": "bonus3 bAddEffWhenHit,Eff_Poison,3000,ATF_TARGET|ATF_SELF;"
+ },
+ "Violy Card": {
+  "Id": 4209,
+  "AegisName": "Violy_Card",
+  "Name": "Violy Card",
+  "Type": "Card",
+  "Script": "bonus3 bAutoSpell,\"BA_FROSTJOKER\",1+4*(getskilllv(\"BA_FROSTJOKER\") == 5),20;"
+ },
+ "Vitata Card": {
+  "Id": 4053,
+  "AegisName": "Vitata_Card",
+  "Name": "Vitata Card",
+  "Type": "Card",
+  "Script": "skill \"AL_HEAL\",1;\nbonus bUseSPrate,25;"
+ },
+ "Vocal Card": {
+  "Id": 4211,
+  "AegisName": "Vocal_Card",
+  "Name": "Vocal Card",
+  "Type": "Card",
+  "Script": "bonus bMdef,3;"
+ },
+ "Wanderer Card": {
+  "Id": 4210,
+  "AegisName": "Wander_Man_Card",
+  "Name": "Wanderer Card",
+  "Type": "Card",
+  "Script": "if (!isequipped(4172,4257,4230,4272))\n   bonus3 bAutoSpell,\"RG_INTIMIDATE\",1,20;\nif (BaseClass == Job_Thief)\n   bonus bFlee,20;"
+ },
+ "Waste Stove Card": {
+  "Id": 4332,
+  "AegisName": "Waste_Stove_Card",
+  "Name": "Waste Stove Card",
+  "Type": "Card",
+  "Script": "bonus bBaseAtk,5;\nbonus bInt,1;"
+ },
+ "Whisper Card": {
+  "Id": 4102,
+  "AegisName": "Whisper_Card",
+  "Name": "Whisper Card",
+  "Type": "Card",
+  "Script": "bonus bFlee,20;\nbonus2 bSubEle,Ele_Ghost,-50;"
+ },
+ "White Lady Card": {
+  "Id": 4372,
+  "AegisName": "Bacsojin_Card",
+  "Name": "White Lady Card",
+  "Type": "Card",
+  "Script": "bonus bHealPower,30;\nbonus bUseSPrate,15;"
+ },
+ "Wild Rose Card": {
+  "Id": 4257,
+  "AegisName": "Wild_Rose_Card",
+  "Name": "Wild Rose Card",
+  "Type": "Card",
+  "Script": "bonus bAgi,1;\nif (BaseClass == Job_Thief)\n   bonus bFlee2,5;"
+ },
+ "Willow Card": {
+  "Id": 4010,
+  "AegisName": "Wilow_Card",
+  "Name": "Willow Card",
+  "Type": "Card",
+  "Script": "bonus bMaxSP,80;"
+ },
+ "Wind Ghost Card": {
+  "Id": 4264,
+  "AegisName": "Wind_Ghost_Card",
+  "Name": "Wind Ghost Card",
+  "Type": "Card",
+  "Script": "bonus3 bAutoSpell,\"WZ_JUPITEL\",3+7*(getskilllv(\"WZ_JUPITEL\") == 10),20;"
+ },
+ "Wolf Card": {
+  "Id": 4029,
+  "AegisName": "Wolf_Card",
+  "Name": "Wolf Card",
+  "Type": "Card",
+  "Script": "bonus bBaseAtk,15;\nbonus bCritical,1;"
+ },
+ "Wooden Golem Card": {
+  "Id": 4259,
+  "AegisName": "Wooden_Golem_Card",
+  "Name": "Wooden Golem Card",
+  "Type": "Card",
+  "Script": "bonus bDef,1;\nbonus bHPrecovRate,30;"
+ },
+ "Wootan Fighter Card": {
+  "Id": 4261,
+  "AegisName": "Wootan_Fighter_Card",
+  "Name": "Wootan Fighter Card",
+  "Type": "Card",
+  "Script": "bonus bDef,1;\nbonus2 bResEff,Eff_Bleeding,2000;"
+ },
+ "Wootan Shooter Card": {
+  "Id": 4260,
+  "AegisName": "Wootan_Shooter_Card",
+  "Name": "Wootan Shooter Card",
+  "Type": "Card",
+  "Script": "bonus bDef,1;\nbonus2 bResEff,Eff_Confusion,2000;"
+ },
+ "Wraith Dead Card": {
+  "Id": 4189,
+  "AegisName": "Wraith_Dead_Card",
+  "Name": "Wraith Dead Card",
+  "Type": "Card",
+  "Script": "bonus2 bAddEffWhenHit,Eff_Curse,600;"
+ },
+ "Yao Jun Card": {
+  "Id": 4328,
+  "AegisName": "Hyegun_Card",
+  "Name": "Yao Jun Card",
+  "Type": "Card",
+  "Script": "bonus bFlee,15;\nbonus bCritical,1;"
+ },
+ "Yellow Novus Card": {
+  "Id": 4382,
+  "AegisName": "Novus__Card",
+  "Name": "Yellow Novus Card",
+  "Type": "Card",
+  "Script": "bonus bMaxHP,500;\nbonus bHPrecovRate,10;"
+ },
+ "Yoyo Card": {
+  "Id": 4051,
+  "AegisName": "Yoyo_Card",
+  "Name": "Yoyo Card",
+  "Type": "Card",
+  "Script": "bonus bFlee2,5;\nbonus bAgi,1;"
+ },
+ "Zerom Card": {
+  "Id": 4064,
+  "AegisName": "Zerom_Card",
+  "Name": "Zerom Card",
+  "Type": "Card",
+  "Script": "bonus bDex,3;"
+ },
+ "Zhu Po Long Card": {
+  "Id": 4272,
+  "AegisName": "Dancing_Dragon_Card",
+  "Name": "Zhu Po Long Card",
+  "Type": "Card",
+  "Script": "bonus bAgi,1;\nbonus bCritical,3;"
+ },
+ "Zombie Card": {
+  "Id": 4038,
+  "AegisName": "Zombie_Card",
+  "Name": "Zombie Card",
+  "Type": "Card",
+  "Script": "bonus bHPrecovRate,20;"
+ },
+ "Zombie Master Card": {
+  "Id": 4274,
+  "AegisName": "Zombie_Master_Card",
+  "Name": "Zombie Master Card",
+  "Type": "Card",
+  "Script": "bonus2 bSPGainRace,RC_Undead,5;"
+ },
+ "Zombie Slaughter Card": {
+  "Id": 4435,
+  "AegisName": "Zombie_Slaughter_Card",
+  "Name": "Zombie Slaughter Card",
+  "Type": "Card",
+  "Script": "bonus2 bAddRace,RC_DemiHuman,1;\nbonus2 bAddRace,RC_Player_Human,1;\nbonus2 bMagicAddRace,RC_DemiHuman,1;\nbonus2 bMagicAddRace,RC_Player_Human,1;\nbonus bHPGainValue,50;"
+ }
+}
