@@ -1,0 +1,32 @@
+//===== Project NT ===========================================
+//= Bonus di EXP delle carte ribilanciate
+//= Le carte non hanno un bonus per "EXP da un mostro preciso":
+//= questo script lo aggiunge quando il giocatore uccide quel mostro.
+//=  Orc Zombie Card (4071): +30% EXP dagli Orc Zombie (1153)
+//=  Sea-Otter Card  (4326): +15% EXP dalle Seal (1317, 1533)
+//=  Yao Jun Card    (4328): +30% EXP da Munak (1026) e Bongun (1188)
+//= L'EXP in piu' e' una percentuale dell'EXP del mostro con le rate del server.
+//= Vale per chi da' il colpo finale; piu' carte uguali non si sommano.
+//============================================================
+-	script	ProjectNT_CarteEXP	-1,{
+OnNPCKillEvent:
+	switch (killedrid) {
+	case 1153:
+		.@carta = 4071; .@bonus = 30; break;
+	case 1317:
+	case 1533:
+		.@carta = 4326; .@bonus = 15; break;
+	case 1026:
+	case 1188:
+		.@carta = 4328; .@bonus = 30; break;
+	default:
+		end;
+	}
+	if (!isequipped(.@carta))
+		end;
+	.@base = getmonsterinfo(killedrid, MOB_BASEEXP) * getbattleflag("base_exp_rate") / 100 * .@bonus / 100;
+	.@job = getmonsterinfo(killedrid, MOB_JOBEXP) * getbattleflag("job_exp_rate") / 100 * .@bonus / 100;
+	if (.@base > 0 || .@job > 0)
+		getexp2 .@base, .@job;
+	end;
+}

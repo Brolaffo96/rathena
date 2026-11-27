@@ -1,0 +1,982 @@
+# This file is a part of rAthena.
+#   Copyright(C) 2021 rAthena Development Team
+#   https://rathena.org - https://github.com/rathena
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program. If not, see <http://www.gnu.org/licenses/>.
+#
+###########################################################################
+# Item Database
+###########################################################################
+#
+# Item Settings
+#
+###########################################################################
+# - Id                      Item ID.
+#   AegisName               Server name to reference the item in scripts and lookups, should use no spaces.
+#   Name                    Name in English for displaying as output.
+#   Type                    Item type. (Default: Etc)
+#   SubType                 Weapon, Ammo or Card type. (Default: 0)
+#   Buy                     Buying price. When not specified, becomes double the sell price. (Default: 0)
+#   Sell                    Selling price. When not specified, becomes half the buy price. (Default: 0)
+#   Weight                  Item weight. Each 10 is 1 weight. (Default: 0)
+#   Attack                  Weapon's attack. (Default: 0)
+#   MagicAttack             Weapon's magic attack. (Default: 0)
+#   Defense                 Armor's defense. (Default: 0)
+#   Range                   Weapon's attack range. (Default: 0)
+#   Slots                   Available slots in item. (Default: 0)
+#   Jobs                    Jobs that can equip the item. (Map default is 'All: true')
+#   Classes                 Upper class types that can equip the item. (Map default is 'All: true')
+#   Gender                  Gender that can equip the item. (Default: Both)
+#   Locations               Equipment's placement. (Default: None)
+#   WeaponLevel             Weapon level. (Default: 1 for Weapons)
+#   ArmorLevel              Armor level. (Default: 1 for Armors)
+#   EquipLevelMin           Minimum required level to equip. (Default: 0)
+#   EquipLevelMax           Maximum level that can equip. (Default: 0)
+#   Refineable              If the item can be refined. (Default: false)
+#   Gradable                If the item can be graded. (Default: false)
+#   View                    View sprite of an item. (Default: 0)
+#   AliasName               Another item's AegisName that will be sent to the client instead of this item's AegisName. (Default: null)
+#   Flags:                  Item flags. (Default: null)
+#     BuyingStore           If the item is available for Buyingstores. (Default: false)
+#     DeadBranch            If the item is a Dead Branch. (Default: false)
+#     Container             If the item is part of a container. (Default: false)
+#     UniqueId              If the item is a unique stack. (Default: false)
+#     BindOnEquip           If the item is bound to the character upon equipping. (Default: false)
+#     DropAnnounce          If the item has a special announcement to self on drop. (Default: false)
+#     NoConsume             If the item is consumed on use. (Default: false)
+#     DropEffect            If the item has a special effect on the ground when dropped by a monster. (Default: None)
+#   Delay:                  Item use delay. (Default: null)
+#     Duration              Duration of delay in seconds.
+#     Status                Status Change used to track delay. (Default: None)
+#   Stack:                  Item stack amount. (Default: null)
+#     Amount                Maximum amount that can be stacked.
+#     Inventory             If the stack is applied to player's inventory. (Default: true)
+#     Cart                  If the stack is applied to the player's cart. (Default: false)
+#     Storage               If the stack is applied to the player's storage. (Default: false)
+#     GuildStorage          If the stack is applied to the player's guild storage. (Default: false)
+#   NoUse:                  Conditions when the item is unusable. (Default: null)
+#     Override              Group level to override these conditions. (Default: 100)
+#     Sitting               If the item can not be used while sitting. (Default: false)
+#   Trade:                  Trade restrictions. (Default: null)
+#     Override              Group level to override these conditions. (Default: 100)
+#     NoDrop                If the item can not be dropped. (Default: false)
+#     NoTrade               If the item can not be traded. (Default: false)
+#     TradePartner          If the item can not be traded to the player's partner. (Default: false)
+#     NoSell                If the item can not be sold. (Default: false)
+#     NoCart                If the item can not be put in a cart. (Default: false)
+#     NoStorage             If the item can not be put in a storage. (Default: false)
+#     NoGuildStorage        If the item can not be put in a guild storage. (Default: false)
+#     NoMail                If the item can not be put in a mail. (Default: false)
+#     NoAuction             If the item can not be put in an auction. (Default: false)
+#   Script                  Script to execute when the item is used/equipped. (Default: null)
+#   EquipScript             Script to execute when the item is equipped. (Default: null)
+#   UnEquipScript           Script to execute when the item is unequipped or when a rental item expires. (Default: null)
+###########################################################################
+
+Header:
+  Type: ITEM_DB
+  Version: 3
+
+Body:
+# Project NT: ribilanciamento delle carte (testo del gruppo "Card_modificate", 277 carte).
+# Ogni voce cambia solo lo Script della carta; il resto (nome, peso, slot) resta quello originale.
+# Le carte "evolved", Golden Thief Bug e quelle ancora da chiarire non sono qui (restano originali).
+# Le combo modificate sono in db/import/item_combos.yml, i bonus di EXP in npc/custom/projectnt/carte_exp.txt.
+  - Id: 4006   # Lunatic Card (Lunatic_Card)
+    Script: |
+      bonus bVit,1;
+      bonus bLuk,1;
+  - Id: 4020   # Familiar Card (Farmiliar_Card)
+    Script: |
+      bonus2 bSkillAtk,"TF_POISON",25;
+  - Id: 4023   # Baby Desert Wolf Card (Desert_Wolf_Babe_Card)
+    Script: |
+      bonus2 bSkillAtk,"MG_FIREBOLT",10;
+      bonus2 bSkillAtk,"MG_COLDBOLT",10;
+      bonus2 bSkillAtk,"MG_LIGHTNINGBOLT",10;
+  - Id: 4025   # Skeleton Card (Skeleton_Card)
+    Script: |
+      bonus bBaseAtk,15;
+      bonus2 bAddEff,Eff_Stun,1000;
+  - Id: 4032   # Ambernite Card (Ambernite_Card)
+    Script: |
+      bonus bDef,5;
+      if (getrefine()>=7)
+         bonus bDef,5;
+      if (getrefine()>=9)
+         bonus bDef,5;
+  - Id: 4036   # Muka Card (Muka_Card)
+    Script: |
+      bonus bAddItemHealRate,5;
+      bonus bAddItemSPHealRate,5;
+  - Id: 4038   # Zombie Card (Zombie_Card)
+    Script: |
+      bonus bAddItemHealRate,30;
+  - Id: 4039   # Stainer Card (Stainer_Card)
+    Script: |
+      bonus2 bSkillAtk,"PR_MAGNUS",15;
+  - Id: 4040   # Creamy Card (Creamy_Card)
+    Script: |
+      skill "AL_TELEPORT",1;
+      skill "AL_WARP",2;
+  - Id: 4041   # Coco Card (Coco_Card)
+    Script: |
+      bonus2 bSkillAtk,"MC_CARTREVOLUTION",50;
+  - Id: 4042   # Steel Chonchon Card (Steel_Chonchon_Card)
+    Script: |
+      bonus2 bAddDamageClass,1042,20;
+  - Id: 4046   # Martin Card (Martin_Card)
+    Script: |
+      bonus2 bSkillAtk,"PA_SHIELDCHAIN",10;
+  - Id: 4048   # Poison Spore Card (Poison_Spore_Card)
+    Script: |
+      skill "TF_POISON",10;
+  - Id: 4053   # Vitata Card (Vitata_Card)
+    Script: |
+      skill "AL_HEAL",3;
+      bonus bUseSPrate,25;
+  - Id: 4061   # Cornutus Card (Cornutus_Card)
+    Script: |
+      bonus bUnbreakableArmor;
+      bonus bDef,7;
+  - Id: 4067   # Megalodon Card (Megalodon_Card)
+    Script: |
+      bonus2 bSkillAtk,"WZ_HEAVENDRIVE",30;
+  - Id: 4071   # Orc Zombie Card (Orc_Zombie_Card)
+    Script: |
+      // +30% EXP dagli Orc Zombie: npc/custom/projectnt/carte_exp.txt
+  - Id: 4072   # Golem Card (Golem_Card)
+    Script: |
+      bonus bUnbreakableWeapon;
+      bonus bBaseAtk,10;
+  - Id: 4073   # Pirate Skeleton Card (Pirate_Skel_Card)
+    Script: |
+      bonus bHit,10;
+  - Id: 4075   # Argos Card (Argos_Card)
+    Script: |
+      bonus2 bSkillAtk,"MC_MAMMONITE",20;
+  - Id: 4078   # Savage Card (Savage_Card)
+    Script: |
+      bonus2 bAddDamageClass,1166,20;
+      bonus2 bAddDamageClass,1167,20;
+  - Id: 4084   # Marine Sphere Card (Marine_Sphere_Card)
+    Script: |
+      skill "SM_MAGNUM",7;
+  - Id: 4087   # Giearth Card (Giearth_Card)
+    Script: |
+      bonus2 bResEff,Eff_Confusion,10000;
+      bonus2 bSubEle,Ele_Earth,15;
+      bonus2 bSkillAtk,"MO_FINGEROFFENSIVE",10;
+  - Id: 4090   # Munak Card (Munak_Card)
+    Script: |
+      bonus2 bAddDamageClass,1026,20;
+      bonus2 bAddDamageClass,1188,20;
+  - Id: 4110   # Ghoul Card (Ghoul_Card)
+    Script: |
+      bonus2 bSkillUseSPrate,"CR_HOLYCROSS",10;
+  - Id: 4113   # Marionette Card (Marionette_Card)
+    Script: |
+      bonus2 bSkillAtk,"SM_MAGNUM",10;
+  - Id: 4115   # Hunter Fly Card (Hunter_Fly_Card)
+    Script: |
+      bonus2 bHPDrainRate,50,15;
+  - Id: 4117   # Sidewinder Card (Side_Winder_Card)
+    Script: |
+      skill "TF_DOUBLE",2;
+  - Id: 4119   # Bathory Card (Bathory_Card)
+    Script: |
+      bonus bDefEle,Ele_Dark;
+      bonus bInt,1;
+  - Id: 4123   # Eddga Card (Eddga_Card)
+    Script: |
+      bonus bNoWalkDelay;
+  - Id: 4125   # Deviace Card (Deviace_Card)
+    Script: |
+      bonus2 bAddRace,RC_DemiHuman,12;
+      bonus2 bAddRace,RC_Player_Human,12;
+      bonus2 bAddRace,RC_Brute,12;
+      bonus2 bAddRace,RC_Player_Doram,12;
+      bonus2 bAddRace,RC_Plant,12;
+      bonus2 bAddRace,RC_Insect,12;
+  - Id: 4129   # Bapho Jr. Card (Baphomet__Card)
+    Script: |
+      bonus bAgi,3;
+      if (getrefine()>=9)
+         bonus bCritical,7;
+      else if (getrefine()>=7)
+         bonus bCritical,5;
+      else
+         bonus bCritical,1;
+  - Id: 4131   # Moonlight Flower Card (Moonlight_Flower_Card)
+    Script: |
+      bonus bSpeedRate,25;
+      bonus bMaxHPrate,20;
+      bonus bMaxSPrate,20;
+  - Id: 4134   # Dracula Card (Dracula_Card)
+    Script: |
+      bonus2 bSPDrainRate,150,5;
+  - Id: 4137   # Drake Card (Drake_Card)
+    Script: |
+      bonus bNoSizeFix;
+      bonus2 bSkillAtk,"ASC_BREAKER",15;
+  - Id: 4139   # Joker Card (Joker_Card)
+    Script: |
+      skill "MC_OVERCHARGE",10;
+  - Id: 4144   # Osiris Card (Osiris_Card)
+    Script: |
+      bonus bRestartFullRecover;
+      bonus2 bSkillAtk,"ASC_BREAKER",20;
+  - Id: 4146   # Maya Card (Maya_Card)
+    Script: |
+      bonus bMagicDamageReturn,20;
+  - Id: 4148   # Pharaoh Card (Pharaoh_Card)
+    Script: |
+      bonus bUseSPrate,-50;
+  - Id: 4150   # Goat Card (Goat_Card)
+    Script: |
+      bonus bDef,5;
+      bonus bMdef,5;
+      if (getrefine()>=9)
+         bonus bDef,5;
+  - Id: 4152   # Galapago Card (Galapago_Card)
+    Script: |
+      bonus2 bSkillAtk,"RG_BACKSTAP",15;
+  - Id: 4153   # Crab Card (Crab_Card)
+    Script: |
+      bonus bBaseAtk,5;
+      bonus2 bAddDamageClass,1206,30;
+  - Id: 4154   # Dumpling Child Card (Rice_Cake_Boy_Card)
+    Script: |
+      bonus2 bAddItemGroupHealRate,IG_Candy,200;
+      bonus3 bAddMonsterDropItem,529,RC_DemiHuman,300;
+      bonus3 bAddMonsterDropItem,530,RC_DemiHuman,100;
+  - Id: 4156   # Goblin Steamrider Card (Steam_Goblin_Card)
+    Script: |
+      bonus bCritAtkRate,15;
+      bonus2 bCriticalAddRace,RC_Formless,7;
+  - Id: 4157   # Goblin Archer Card (Goblin_Archer_Card)
+    Script: |
+      bonus bCritAtkRate,15;
+      bonus2 bCriticalAddRace,RC_Undead,7;
+  - Id: 4159   # Nine Tail Card (Nine_Tail_Card)
+    Script: |
+      bonus bAgi,2;
+      if (getrefine()>=9)
+         bonus bAgi,3;
+  - Id: 4161   # Grand Peco Card (Grand_Peco_Card)
+    Script: |
+      bonus3 bAutoSpellWhenHit,"PR_GLORIA",3,100;
+  - Id: 4162   # Grizzly Card (Grizzly_Card)
+    Script: |
+      bonus2 bAddEffWhenHit,Eff_Blind,1200;
+  - Id: 4163   # Gryphon Card (Gryphon_Card)
+    Script: |
+      bonus bFlee,5;
+      bonus bCritical,10;
+      if (BaseClass == Job_Swordman)
+         bonus3 bAutoSpell,"KN_BOWLINGBASH",10,50;
+  - Id: 4165   # Gig Card (Gig_Card)
+    Script: |
+      bonus2 bSPGainRace,RC_Insect,8;
+  - Id: 4166   # Nightmare Terror Card (Nightmare_Terror_Card)
+    Script: |
+      bonus2 bAddEffWhenHit,Eff_Curse,1200;
+  - Id: 4167   # Nereid Card (Neraid_Card)
+    Script: |
+      bonus2 bSPGainRace,RC_Brute,8;
+      bonus2 bSPGainRace,RC_Player_Doram,8;
+  - Id: 4169   # Dark Illusion Card (Dark_Illusion_Card)
+    Script: |
+      bonus bCastrate,-10;
+  - Id: 4170   # Dark Frame Card (Dark_Frame_Card)
+    Script: |
+      bonus2 bAddEffWhenHit,Eff_Stone,1200;
+  - Id: 4171   # Dark Priest Card (Dark_Priest_Card)
+    Script: |
+      bonus2 bSPVanishRate,100,10;
+      if (BaseJob == Job_Sage)
+         bonus bSPDrainValue,1;
+  - Id: 4172   # The Paper Card (The_Paper_Card)
+    Script: |
+      bonus bCritAtkRate,25;
+      bonus bSPDrainValue,-1;
+  - Id: 4173   # Demon Pungus Card (Demon_Pungus_Card)
+    Script: |
+      bonus2 bAddEffWhenHit,Eff_Sleep,1200;
+  - Id: 4175   # Poisonous Toad Card (Poison_Toad_Card)
+    Script: |
+      bonus3 bAutoSpell,"TF_POISON",10,20;
+      bonus2 bAddSkillBlow,52,5;
+  - Id: 4176   # Dullahan Card (Dullahan_Card)
+    Script: |
+      bonus bCritAtkRate,15;
+      bonus2 bCriticalAddRace,RC_Dragon,12;
+  - Id: 4177   # Dryad Card (Dryad_Card)
+    Script: |
+      bonus3 bAddMonsterDropItem,993,RC_Plant,100;
+      bonus2 bSkillAtk,"LK_SPIRALPIERCE",10;
+  - Id: 4180   # Driller Card (Driller_Card)
+    Script: |
+      bonus2 bSPGainRace,RC_Dragon,8;
+  - Id: 4181   # Disguise Card (Disguise_Card)
+    Script: |
+      bonus2 bAddEffWhenHit,Eff_Silence,1200;
+  - Id: 4182   # Diabolic Card (Diabolic_Card)
+    Script: |
+      bonus2 bSPGainRace,RC_Demon,8;
+  - Id: 4183   # Vagabond Wolf Card (Vagabond_Wolf_Card)
+    Script: |
+      bonus bStr,3;
+  - Id: 4185   # Rideword Card (Rideword_Card)
+    Script: |
+      bonus bBaseAtk,15;
+  - Id: 4186   # Raggler Card (Raggler_Card)
+    Script: |
+      bonus bBaseAtk,getrefine();
+  - Id: 4188   # Leib Olmai Card (Leib_Olmai_Card)
+    Script: |
+      bonus2 bSkillAtk,"WZ_METEOR",5;
+  - Id: 4189   # Wraith Dead Card (Wraith_Dead_Card)
+    Script: |
+      bonus2 bAddEffWhenHit,Eff_Curse,1200;
+  - Id: 4191   # Loli Ruri Card (Loli_Ruri_Card)
+    Script: |
+      bonus3 bAutoSpellWhenHit,"AL_HEAL",5,50;
+  - Id: 4192   # Rotar Zairo Card (Rotar_Zairo_Card)
+    Script: |
+      bonus bCritAtkRate,15;
+      bonus2 bCriticalAddRace,RC_Fish,7;
+  - Id: 4193   # Lude Card (Lude_Card)
+    Script: |
+      if (BaseJob == Job_SuperNovice)
+         bonus2 bSkillAtk,"KN_BOWLINGBASH",20;
+  - Id: 4195   # Leaf Cat Card (Leaf_Cat_Card)
+    Script: |
+      bonus2 bSkillAtk,"WZ_STORMGUST",5;
+  - Id: 4196   # Marin Card (Marin_Card)
+    Script: |
+      bonus2 bSkillAtk,"CG_ARROWVULCAN",10;
+  - Id: 4197   # Mastering Card (Mastering_Card)
+    Script: |
+      bonus bLuk,5;
+  - Id: 4199   # Merman Card (Merman_Card)
+    Script: |
+      bonus bHPrecovRate,10;
+      bonus bSPrecovRate,10;
+      bonus bLongAtkRate,5;
+  - Id: 4200   # Megalith Card (Megalith_Card)
+    Script: |
+      bonus bMdef,7;
+      if (getrefine()>=7)
+         bonus bMdef,5;
+  - Id: 4201   # Majoruros Card (Majoruros_Card)
+    Script: |
+      bonus2 bAddEffWhenHit,Eff_Stun,1200;
+  - Id: 4203   # Mutant Dragonoid Card (Mutant_Dragon_Card)
+    Script: |
+      bonus bBaseAtk,15;
+      bonus3 bAutoSpell,"SM_MAGNUM",3+7*(getskilllv("SM_MAGNUM") == 10),50;
+  - Id: 4208   # Miyabi Doll Card (Miyabi_Ningyo_Card)
+    Script: |
+      bonus bMaxSPrate,10;
+      bonus2 bSkillAtk,"MG_THUNDERSTORM",10;
+  - Id: 4209   # Violy Card (Violy_Card)
+    Script: |
+      bonus3 bAutoSpell,"BA_FROSTJOKER",3,50;
+  - Id: 4210   # Wanderer Card (Wander_Man_Card)
+    Script: |
+      bonus2 bSkillAtk,"AS_GRIMTOOTH",10;
+  - Id: 4211   # Vocal Card (Vocal_Card)
+    Script: |
+      bonus bDex,2;
+  - Id: 4212   # Bongun Card (Bon_Gun_Card)
+    Script: |
+      bonus3 bAutoSpell,"SM_BASH",5,70;
+  - Id: 4213   # Brilight Card (Brilight_Card)
+    Script: |
+      bonus2 bAddEffWhenHit,Eff_Silence,1200;
+  - Id: 4214   # Bloody Murderer Card (Bloody_Murderer_Card)
+    Script: |
+      bonus bCritAtkRate,15;
+      bonus2 bCriticalAddRace,RC_Insect,10;
+  - Id: 4216   # Sasquatch Card (Sasquatch_Card)
+    Script: |
+      bonus2 bAddEffWhenHit,Eff_Freeze,1200;
+  - Id: 4217   # Enchanted Peach Tree Card (Live_Peach_Tree_Card)
+    Script: |
+      bonus3 bAutoSpell,"AL_HEAL",3,50;
+  - Id: 4220   # Solider Card (Solider_Card)
+    Script: |
+      bonus bDef,5+getrefine();
+      bonus bMdef,2;
+  - Id: 4222   # Skeleton Prisoner Card (Skel_Prisoner_Card)
+    Script: |
+      bonus2 bAddEffWhenHit,Eff_Sleep,1200;
+  - Id: 4226   # Sting Card (Sting_Card)
+    Script: |
+      bonus bDef,2;
+      if (getrefine()>5)
+         bonus bDex,getrefine()-5;
+  - Id: 4227   # Spring Rabbit Card (Spring_Rabbit_Card)
+    Script: |
+      bonus2 bAddItemGroupHealRate,IG_Meat,100;
+      bonus3 bAddMonsterDropItem,517,RC_Brute,200;
+      bonus3 bAddMonsterDropItem,528,RC_Brute,200;
+  - Id: 4229   # Tower Keeper Card (C_Tower_Manager_Card)
+    Script: |
+      bonus bInt,1;
+      bonus bCastrate,-5;
+      // carta invariata: cambia solo la combo (item_combos.yml)
+  - Id: 4230   # Shinobi Card (Shinobi_Card)
+    Script: |
+      bonus2 bSkillAtk,"AS_SONICBLOW",5;
+  - Id: 4231   # Mi Gao Card (Increase_Soil_Card)
+    Script: |
+      bonus2 bSkillAtk,"KN_SPEARBOOMERANG",20;
+  - Id: 4234   # Anolian Card (Anolian_Card)
+    Script: |
+      bonus3 bAutoSpellWhenHit,"AC_CONCENTRATION",3,100;
+  - Id: 4237   # Owl Duke Card (Owl_Duke_Card)
+    Script: |
+      if (!isequipped(4237,4238))
+         bonus3 bAutoSpell,"PR_IMPOSITIO",3,50;
+  - Id: 4238   # Owl Baron Card (Owl_Baron_Card)
+    Script: |
+      bonus3 bAutoSpell,"PR_LEXAETERNA",1,100;
+  - Id: 4240   # Arclouze Card (Arclouse_Card)
+    Script: |
+      if (getrefine()>=9) {
+         bonus bDef,9;
+         bonus bMdef,9;
+      }
+      else if (getrefine()>=7) {
+         bonus bDef,7;
+         bonus bMdef,7;
+      }
+      else {
+         bonus bDef,5;
+         bonus bMdef,5;
+      }
+  - Id: 4241   # Arc Angeling Card (Archangeling_Card)
+    Script: |
+      bonus bMaxHP,700;
+      if (readparam(bVit)>=77) {
+         bonus bAddItemHealRate,30;
+         bonus bAddItemSPHealRate,30;
+      }
+  - Id: 4242   # Apocalipse Card (Apocalips_Card)
+    Script: |
+      bonus bVit,3;
+      if (getrefine()>=9)
+         bonus bMaxHP,1500;
+  - Id: 4244   # Alarm Card (Alarm_Card)
+    Script: |
+      bonus bMaxHP,700;
+  - Id: 4246   # Assaulter Card (Assulter_Card)
+    Script: |
+      bonus bCritAtkRate,15;
+      bonus2 bCriticalAddRace,RC_DemiHuman,7;
+      bonus2 bCriticalAddRace,RC_Player_Human,7;
+  - Id: 4247   # Aster Card (Aster_Card)
+    Script: |
+      bonus bBaseAtk,5;
+      bonus2 bAddDamageClass,1317,30;
+      bonus2 bAddDamageClass,1533,30;
+  - Id: 4248   # Ancient Mummy Card (Ancient_Mummy_Card)
+    Script: |
+      bonus2 bSkillAtk,"SM_MAGNUM",20;
+  - Id: 4250   # Executioner Card (Executioner_Card)
+    Script: |
+      bonus2 bSubSize,Size_Large,25;
+      bonus bDef,6;
+  - Id: 4251   # Elder Card (Elder_Card)
+    Script: |
+      bonus2 bAddDamageClass,1288,20;
+  - Id: 4256   # Orc Archer Card (Orc_Archer_Card)
+    Script: |
+      bonus3 bAddMonsterDropItem,12034,RC_DemiHuman,100;
+      bonus2 bSkillAtk,"SN_SHARPSHOOTING",3;
+  - Id: 4258   # Evil Nymph Card (Wicked_Nymph_Card)
+    Script: |
+      bonus bInt,2;
+      bonus bMaxSP,90;
+  - Id: 4259   # Wooden Golem Card (Wooden_Golem_Card)
+    Script: |
+      bonus bDef,1;
+      bonus bAddItemHealRate,10;
+      bonus bAddItemSPHealRate,10;
+  - Id: 4260   # Wootan Shooter Card (Wootan_Shooter_Card)
+    Script: |
+      bonus2 bSkillAtk,"AM_ACIDTERROR",20;
+  - Id: 4261   # Wootan Fighter Card (Wootan_Fighter_Card)
+    Script: |
+      bonus2 bSkillAtk,"AL_HOLYLIGHT",10;
+      bonus2 bCastrate,"AL_HOLYLIGHT",-10;
+  - Id: 4264   # Wind Ghost Card (Wind_Ghost_Card)
+    Script: |
+      bonus3 bAutoSpell,"WZ_JUPITEL",5,50;
+  - Id: 4266   # Eclipse Card (Eclipse_Card)
+    Script: |
+      bonus bHealPower2,15;
+      bonus bAddItemHealRate,15;
+  - Id: 4268   # Injustice Card (Injustice_Card)
+    Script: |
+      if (!isequipped(4268,4277))
+         bonus3 bAutoSpell,"AS_SONICBLOW",5,50;
+  - Id: 4270   # Giant Spider Card (Giant_Spider_Card)
+    Script: |
+      bonus2 bAddEffWhenHit,Eff_Poison,1200;
+  - Id: 4271   # Giant Hornet Card (Giant_Honet_Card)
+    Script: |
+      bonus2 bSubEle,Ele_Wind,10;
+      bonus3 bAddMonsterDropItem,992,RC_Insect,100;
+      bonus2 bSkillAtk,"NC_AXETORNADO",10;
+  - Id: 4272   # Zhu Po Long Card (Dancing_Dragon_Card)
+    Script: |
+      bonus bAgi,2;
+      bonus bCritical,3;
+  - Id: 4273   # Shell Fish Card (Shellfish_Card)
+    Script: |
+      bonus bBaseAtk,5;
+      bonus2 bAddDamageClass,1206,30;
+  - Id: 4274   # Zombie Master Card (Zombie_Master_Card)
+    Script: |
+      bonus2 bSPGainRace,RC_Undead,8;
+  - Id: 4276   # Lord of The Dead Card (Lord_Of_Death_Card)
+    Script: |
+      bonus3 bAddEff,Eff_Stun,500,ATF_SHORT;
+      bonus3 bAddEff,Eff_Curse,500,ATF_SHORT;
+      bonus3 bAddEff,Eff_Silence,500,ATF_SHORT;
+      bonus3 bAddEff,Eff_Poison,500,ATF_SHORT;
+      bonus3 bAddEff,Eff_Bleeding,500,ATF_SHORT;
+      bonus2 bComaClass,Class_Normal,100;
+  - Id: 4278   # Gibbet Card (Gibbet_Card)
+    Script: |
+      bonus bMdef,5;
+      if (getrefine()>=7)
+         bonus bMdef,5;
+      if (getrefine()>=9)
+         bonus bMdef,3;
+  - Id: 4280   # Geographer Card (Geographer_Card)
+    Script: |
+      bonus2 bCastrate,"PR_MAGNUS",-15;
+  - Id: 4282   # Tengu Card (Tengu_Card)
+    Script: |
+      bonus bFlee,10;
+  - Id: 4283   # Greatest General Card (Greatest_General_Card)
+    Script: |
+      bonus3 bAutoSpell,"MO_CALLSPIRITS",5,30+70*(BaseClass == Job_Acolyte);
+  - Id: 4284   # Chepet Card (Chepet_Card)
+    Script: |
+      bonus4 bAutoSpell,"AL_HEAL",10,150,1;
+  - Id: 4285   # Choco Card (Choco_Card)
+    Script: |
+      bonus bFlee2,10;
+      bonus bFlee,10;
+  - Id: 4286   # Karakasa Card (Karakasa_Card)
+    Script: |
+      bonus2 bAddEffWhenHit,Eff_Confusion,1200;
+  - Id: 4287   # Kapha Card (Kapha_Card)
+    Script: |
+      if (getrefine()>=7) {
+         bonus bMdef,15;
+         bonus bDef,5;
+      }
+      else
+         bonus bMdef,8;
+  - Id: 4288   # Carat Card (Carat_Card)
+    Script: |
+      bonus bInt,2;
+      if (getrefine()>=9)
+         bonus bMaxSP,200;
+  - Id: 4289   # Caterpillar Card (Caterpillar_Card)
+    Script: |
+      bonus2 bSPGainRace,RC_Plant,8;
+  - Id: 4290   # Cat O' Nine Tails Card (Cat_O_Nine_Tail_Card)
+    Script: |
+      bonus bMdef,7;
+      bonus bMagicDamageReturn,5;
+  - Id: 4292   # Kobold Archer Card (Kobold_Archer_Card)
+    Script: |
+      bonus bCritAtkRate,15;
+      bonus2 bCriticalAddRace,RC_Plant,7;
+  - Id: 4293   # Cookie Card (Cookie_Card)
+    Script: |
+      bonus bLuk,2;
+      bonus2 bSkillAtk,"AL_HOLYLIGHT",15;
+      bonus2 bCastrate,"AL_HOLYLIGHT",-10;
+  - Id: 4294   # Quve Card (Quve_Card)
+    Script: |
+      if (BaseJob == Job_SuperNovice) {
+         bonus2 bSkillAtk,"MG_FIREBOLT",15;
+         bonus2 bSkillAtk,"MG_COLDBOLT",15;
+         bonus2 bSkillAtk,"MG_LIGHTNINGBOLT",15;
+      }
+  - Id: 4295   # Kraben Card (Kraben_Card)
+    Script: |
+      bonus2 bSkillAtk,"TF_POISON",20;
+  - Id: 4296   # Cramp Card (Cramp_Card)
+    Script: |
+      bonus2 bSkillAtk,"MC_MAMMONITE",15;
+  - Id: 4297   # Cruiser Card (Cruiser_Card)
+    Script: |
+      bonus bCritAtkRate,15;
+      bonus2 bCriticalAddRace,RC_Brute,10;
+      bonus2 bCriticalAddRace,RC_Player_Doram,10;
+  - Id: 4298   # Creamy Fear Card (Cremy_Fear_Card)
+    Script: |
+      bonus2 bAddEffWhenHit,Eff_Confusion,1200;
+  - Id: 4299   # Clock Card (Clock_Card)
+    Script: |
+      bonus3 bAutoSpellWhenHit,"CR_AUTOGUARD",7,50;
+  - Id: 4300   # Chimera Card (Chimera_Card)
+    Script: |
+      bonus2 bAddEffWhenHit,Eff_Poison,1200;
+  - Id: 4301   # Killer Mantis Card (Killer_Mantis_Card)
+    Script: |
+      bonus2 bAddEffWhenHit,Eff_Bleeding,600;
+  - Id: 4303   # Giant Whisper Card (Whisper_Boss_Card)
+    Script: |
+      bonus bFlee,10;
+      if (readparam(bStr)>=80) bonus bBaseAtk,20;
+      if (readparam(bVit)>=80) bonus bMaxHPrate,7;
+      if (readparam(bLuk)>=80) bonus bCritical,10;
+  - Id: 4304   # Tamruan Card (Tamruan_Card)
+    Script: |
+      bonus bDef,2;
+      bonus2 bSkillAtk,"CR_SHIELDCHARGE",20;
+      bonus2 bSkillAtk,"CR_SHIELDBOOMERANG",20;
+      bonus2 bSkillAtk,"PA_SHIELDCHAIN",10;
+  - Id: 4306   # Toad Card (Toad_Card)
+    Script: |
+      bonus bFlee2,10;
+  - Id: 4307   # Beetle King Card (Kind_Of_Beetle_Card)
+    Script: |
+      bonus2 bSPGainRace,RC_Fish,8;
+  - Id: 4308   # Tri Joint Card (Tri_Joint_Card)
+    Script: |
+      bonus2 bSPGainRace,RC_Formless,8;
+  - Id: 4310   # Panzer Goblin Card (Panzer_Goblin_Card)
+    Script: |
+      bonus bCritAtkRate,15;
+      bonus2 bCriticalAddRace,RC_Demon,7;
+  - Id: 4311   # Permeter Card (Permeter_Card)
+    Script: |
+      bonus2 bCastrate,"CR_GRANDCROSS",-10;
+  - Id: 4312   # Seal Card (Fur Seal) (Fur_Seal_Card)
+    Script: |
+      bonus bBaseAtk,10;
+      bonus bAspdRate,2;
+      if (BaseClass == Job_Acolyte) {
+         bonus2 bCriticalAddRace,RC_Undead,9;
+         bonus2 bCriticalAddRace,RC_Demon,9;
+      }
+  - Id: 4313   # Punk Card (Punk_Card)
+    Script: |
+      bonus4 bAutoSpellWhenHit,"WZ_QUAGMIRE",5,50,0;
+  - Id: 4315   # Pest Card (Pest_Card)
+    Script: |
+      bonus2 bAddEffWhenHit,Eff_Stone,1200;
+  - Id: 4316   # False Angel Card (Fake_Angel_Card)
+    Script: |
+      bonus2 bSPGainRace,RC_Angel,8;
+  - Id: 4317   # Mobster Card (Mobster_Card)
+    Script: |
+      bonus bCritAtkRate,20;
+      if (BaseClass == Job_Thief)
+         bonus bCritical,4;
+  - Id: 4318   # Stormy Knight Card (Knight_Windstorm_Card)
+    Script: |
+      bonus3 bAutoSpell,"WZ_STORMGUST",10,50;
+      bonus2 bAddEff,Eff_Freeze,2000;
+  - Id: 4319   # Freezer Card (Freezer_Card)
+    Script: |
+      bonus bMaxHP,600;
+      if (getrefine()>=9)
+         bonus2 bSkillAtk,"SM_BASH",30;
+  - Id: 4320   # Bloody Knight Card (Bloody_Knight_Card)
+    Script: |
+      bonus3 bAutoSpell,"WZ_METEOR",4,100;
+  - Id: 4323   # Hatii Bebe Card (Garm_Baby_Card)
+    Script: |
+      skill "MG_FROSTDIVER",1;
+  - Id: 4325   # Harpy Card (Harpy_Card)
+    Script: |
+      bonus2 bSkillAtk,"MG_NAPALMBEAT",5;
+      if (getrefine()>=7) {
+         bonus2 bSubEle,Ele_Neutral,20;
+         bonus2 bAddRace,RC_DemiHuman,5;
+         bonus2 bAddRace,RC_Player_Human,5;
+      }
+      else
+         bonus2 bSubEle,Ele_Neutral,15;
+  - Id: 4326   # Sea-Otter Card (See_Otter_Card)
+    Script: |
+      // +15% EXP dalle Seal: npc/custom/projectnt/carte_exp.txt
+  - Id: 4327   # Bloody Butterfly Card (Blood_Butterfly_Card)
+    Script: |
+      bonus bCastrate,30;
+      bonus bNoCastCancel;
+      bonus2 bSkillAtk,"MG_FIREWALL",20;
+  - Id: 4328   # Yao Jun Card (Hyegun_Card)
+    Script: |
+      // +30% EXP da Munak e Bongun: npc/custom/projectnt/carte_exp.txt
+  - Id: 4329   # Phendark Card (Phendark_Card)
+    Script: |
+      bonus2 bSPGainRace,RC_DemiHuman,8;
+      bonus2 bSPGainRace,RC_Player_Human,8;
+  - Id: 4332   # Waste Stove Card (Waste_Stove_Card)
+    Script: |
+      bonus bBaseAtk,15;
+      bonus bInt,1;
+  - Id: 4333   # Venomous Card (Venomous_Card)
+    Script: |
+      bonus2 bSubEle,Ele_Neutral,5;
+  - Id: 4336   # Ungoliant Card (Ungoliant_Card)
+    Script: |
+      bonus bAddItemHealRate,30;
+      bonus2 bResEff,Eff_Bleeding,10000;
+  - Id: 4339   # Mineral Card (Mineral_Card)
+    Script: |
+      bonus bBaseAtk,-25;
+      bonus bDef,10;
+  - Id: 4344   # Anopheles Card (Anopheles_Card)
+    Script: |
+      bonus bUseSPrate,-5;
+  - Id: 4346   # Egnigem Cenia Card (Ygnizem_Card)
+    Script: |
+      bonus bStr,readparam(bInt)/15;
+  - Id: 4347   # Armeyer Dinze Card (Armaia_Card)
+    Script: |
+      bonus2 bSkillAtk,"SM_BASH",15;
+  - Id: 4351   # Kavach Icarus Card (Kavac_Card)
+    Script: |
+      if (getrefine()<=4) {
+         bonus bFlee,20;
+         bonus bFlee2,1;
+      }
+      else {
+         bonus bFlee,10;
+      }
+      bonus bDoubleAddRate,30;
+  - Id: 4352   # General Egnigem Cenia Card (B_Ygnizem_Card)
+    Script: |
+      bonus bMaxHPrate,10;
+      bonus bMaxSPrate,10;
+      bonus2 bHPRegenRate,50,10000;
+      bonus2 bSPRegenRate,10,10000;
+      bonus2 bSkillAtk,"LK_SPIRALPIERCE",20;
+  - Id: 4353   # Remover Card (Removal_Card)
+    Script: |
+      if (getrefine()>=9)
+         bonus bMaxHPrate,7;
+  - Id: 4356   # Beholder Card (Beholder_Card)
+    Script: |
+      skill "SA_CASTCANCEL",3;
+  - Id: 4360   # Eremes Guile Card (Eremes_Card)
+    Script: |
+      bonus2 bSkillAtk,"AS_GRIMTOOTH",25;
+  - Id: 4361   # MasterSmith Card (B_Harword_Card)
+    Script: |
+      if (Class == Job_Whitesmith)
+         bonus bBaseAtk,100;
+  - Id: 4369   # Venatu Card (Venatu_Card)
+    Script: |
+      bonus bLuk,readparam(bAgi)/15;
+  - Id: 4370   # Dimik Card (Dimik_Card)
+    Script: |
+      bonus bVit,3;
+      if (getrefine()>=7)
+         bonus bVit,3;
+      if (getrefine()>=9)
+         bonus bVit,2;
+  - Id: 4371   # Archdam Card (Archdam_Card)
+    Script: |
+      bonus bBaseAtk,15;
+  - Id: 4372   # White Lady Card (Bacsojin_Card)
+    Script: |
+      bonus bHealPower,50;
+      bonus bUseSPrate,15;
+  - Id: 4373   # Green Maiden Card (Chung_E_Card)
+    Script: |
+      bonus bLuk,getrefine()-4;
+      bonus bCritical,getrefine();
+  - Id: 4377   # Grove Card (Green_Iguana_Card)
+    Script: |
+      skill "MC_DISCOUNT",10;
+  - Id: 4378   # Gold Acidus Card (Acidus_Card)
+    Script: |
+      if (BaseJob == Job_Monk)
+         bonus2 bSkillAtk,"MO_EXTREMITYFIST",5;
+  - Id: 4379   # Blue Acidus Card (Acidus__Card)
+    Script: |
+      bonus bMaxSP,120;
+      bonus bAddItemSPHealRate,10;
+  - Id: 4382   # Yellow Novus Card (Novus__Card)
+    Script: |
+      bonus2 bSkillAtk,"MG_FIREBOLT",7;
+      bonus2 bSkillAtk,"MG_COLDBOLT",7;
+      bonus2 bSkillAtk,"MG_LIGHTNINGBOLT",7;
+  - Id: 4383   # Red Novus Card (Novus_Card)
+    Script: |
+      bonus2 bSkillAtk,"WZ_METEOR",7;
+  - Id: 4385   # Dragon Egg Card (Dragon_Egg_Card)
+    Script: |
+      bonus2 bSkillAtk,"CR_HOLYCROSS",10;
+      bonus2 bSkillUseSPrate,"CR_HOLYCROSS",10;
+  - Id: 4386   # Detardeurus Card (Detale_Card)
+    Script: |
+      bonus bMdef,-20;
+      bonus2 bResEff,Eff_Freeze,10000;
+      bonus5 bAutoSpellWhenHit,"SA_LANDPROTECTOR",4,100,BF_MAGIC,0;
+  - Id: 4387   # Ancient Mimic Card (Ancient_Mimic_Card)
+    Script: |
+      bonus bAgi,readparam(bLuk)/15;
+  - Id: 4388   # Death Word Card (Deathword_Card)
+    Script: |
+      bonus bHealPower,5;
+  - Id: 4390   # Breeze Card (Breeze_Card)
+    Script: |
+      bonus bBaseAtk,15;
+      bonus2 bAddEff,Eff_Bleeding,1000;
+  - Id: 4391   # Baroness of Retribution Card (Retribution_Card)
+    Script: |
+      bonus3 bAddMonsterDropItem,12068,RC_Angel,50;
+      bonus bAgi,4;
+  - Id: 4393   # Mistress of Shelter Card (Shelter_Card)
+    Script: |
+      bonus bInt,readparam(bStr)/15;
+  - Id: 4394   # Lady Solace Card (Solace_Card)
+    Script: |
+      if (BaseJob == Job_Priest)
+         bonus3 bAutoSpell,"CR_GRANDCROSS",5,100;
+  - Id: 4395   # Maero of Thanatos Card (Tha_Maero_Card)
+    Script: |
+      bonus bBaseAtk,15;
+      bonus bCritical,7;
+      bonus3 bAutoSpell,"AL_DECAGI",3,50;
+  - Id: 4396   # Odium of Thanatos Card (Tha_Odium_Card)
+    Script: |
+      bonus bAgi,getrefine()-4;
+  - Id: 4398   # Dolor of Thanatos Card (Tha_Dolor_Card)
+    Script: |
+      bonus2 bMagicAddRace,RC_DemiHuman,15;
+      bonus2 bMagicAddRace,RC_Player_Human,15;
+  - Id: 4400   # Aliza Card (Aliza_Card)
+    Script: |
+      bonus3 bAutoSpellWhenHit,"DC_WINKCHARM",1,150+100*(BaseJob == Job_Dancer || BaseJob == Job_Bard);
+  - Id: 4401   # Alicel Card (Alicel_Card)
+    Script: |
+      bonus bFlee,20;
+      bonus bDef,-10;
+  - Id: 4404   # Skogul Card (Skogul_Card)
+    Script: |
+      bonus2 bSkillAtk,"AS_GRIMTOOTH",10;
+  - Id: 4405   # Frus Card (Frus_Card)
+    Script: |
+      bonus bMagicDamageReturn,getrefine()*3;
+      if (BaseClass == Job_Mage)
+         bonus bMdef,3;
+  - Id: 4406   # Skeggiold Card (Skeggiold_Card)
+    Script: |
+      bonus2 bMagicAddRace,RC_All,4;
+  - Id: 4407   # Randgris Card (Randgris_Card)
+    Script: |
+      bonus bUnbreakableWeapon;
+      bonus2 bAddClass,Class_All,10;
+      bonus3 bAutoSpell,"SA_DISPELL",5,50;
+  - Id: 4417   # Ice Titan Card (Ice_Titan_Card)
+    Script: |
+      bonus bDef,8;
+  - Id: 4418   # Gazeti Card (Gazeti_Card)
+    Script: |
+      bonus3 bAutoSpell,"MG_COLDBOLT",4,100;
+  - Id: 4420   # Muscipular Card (Muscipular_Card)
+    Script: |
+      bonus3 bAutoSpellWhenHit,"AL_HEAL",1,100;
+      bonus3 bAutoSpellWhenHit,"AL_INCAGI",1,100;
+  - Id: 4421   # Drosera Card (Drosera_Card)
+    Script: |
+      bonus2 bAddRace,RC_DemiHuman,7;
+      bonus2 bAddRace,RC_Player_Human,7;
+  - Id: 4423   # Galion Card (Galion_Card)
+    Script: |
+      bonus bHit,5;
+      bonus2 bAddEle,Ele_Water,10;
+  - Id: 4428   # Bow Guardian Card (Bow_Guardian_Card)
+    Script: |
+      if (getiteminfo(getequipid(EQI_HAND_R), ITEMINFO_VIEW) == W_BOW) {
+         bonus bHit,5;
+         bonus bCritical,5;
+         bonus2 bSkillAtk,"SN_SHARPSHOOTING",20;
+      }
+  - Id: 4430   # Ifrit Card (Ifrit_Card)
+    Script: |
+      bonus bBaseAtk,20;
+      bonus bCritical,20;
+      bonus bHit,20;
+      bonus3 bAutoSpellWhenHit,"NPC_EARTHQUAKE",2,10;
+  - Id: 4431   # Kasa Card (Kasa_Card)
+    Script: |
+      bonus2 bAddEle,Ele_Fire,10;
+      bonus2 bMagicAddEle,Ele_Fire,10;
+  - Id: 4434   # Knocker Card (Knocker_Card)
+    Script: |
+      bonus2 bSkillAtk,"AC_DOUBLE",5;
+  - Id: 4435   # Zombie Slaughter Card (Zombie_Slaughter_Card)
+    Script: |
+      bonus2 bAddRace,RC_DemiHuman,3;
+      bonus2 bAddRace,RC_Player_Human,3;
+      bonus2 bMagicAddRace,RC_DemiHuman,3;
+      bonus2 bMagicAddRace,RC_Player_Human,3;
+      bonus bHPGainValue,50;
+  - Id: 4436   # Ragged Zombie Card (Ragged_Zombie_Card)
+    Script: |
+      bonus2 bCriticalAddRace,RC_DemiHuman,5;
+      bonus2 bCriticalAddRace,RC_Player_Human,5;
+      bonus2 bAddRace,RC_DemiHuman,3;
+      bonus2 bAddRace,RC_Player_Human,3;
+      bonus2 bMagicAddRace,RC_DemiHuman,3;
+      bonus2 bMagicAddRace,RC_Player_Human,3;
+      bonus2 bAddEff2,Eff_Bleeding,10;
+  - Id: 4438   # Banshee Card (Banshee_Card)
+    Script: |
+      if (BaseClass == Job_Mage) {
+         bonus bMaxSP,100;
+         bonus bMaxHP,100;
+         bonus2 bSkillAtk,"MG_THUNDERSTORM",20;
+      }
+  - Id: 4444   # Draco Card (Draco_Card)
+    Script: |
+      bonus2 bSubEle,Ele_Earth,20;
+      bonus2 bAddEle,Ele_Earth,10;
+  - Id: 4447   # Centipede Card (Centipede_Card)
+    Script: |
+      bonus2 bSubEle,Ele_Poison,20;
+      bonus2 bAddEle,Ele_Poison,10;
+  - Id: 4448   # Cornus Card (Cornus_Card)
+    Script: |
+      bonus2 bSubEle,Ele_Holy,20;
+      bonus2 bAddEle,Ele_Holy,10;
+  - Id: 4450   # Banshee Master Card (Banshee_Master_Card)
+    Script: |
+      bonus bInt,3;
+      bonus bMatk,20;
+  - Id: 4451   # Entweihen Crothen Card (Ant_Buyanne_Card)
+    Script: |
+      bonus bMatk,150;
+  - Id: 4452   # Centipede Larva Card (Centipede_Larva_Card)
+    Script: |
+      bonus bInt,1;
+      bonus bMatk,8;

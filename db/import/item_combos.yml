@@ -1,0 +1,99 @@
+# This file is a part of rAthena.
+#   Copyright(C) 2022 rAthena Development Team
+#   https://rathena.org - https://github.com/rathena
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program. If not, see <http://www.gnu.org/licenses/>.
+#
+###########################################################################
+# Item Combo Database
+###########################################################################
+#
+# Settings
+#
+###########################################################################
+# - Combos:                 List of combo sets.
+#    - Combo:               Sequence of items to define a combo (minimum of 2 items).
+#       - <item name>       AEGIS name of the item
+#   Script                  Script to execute when one of the combos is equipped. (Default: null)
+#   Clear                   Remove the defined combos from database. (Default: false)
+###########################################################################
+
+Header:
+  Type: COMBO_DB
+  Version: 1
+
+Body:
+# Project NT: combo delle carte ribilanciate (sostituiscono le combo originali con le stesse carte)
+  # Ancient Mummy + Mummy
+  - Combos:
+      - Combo:
+          - Mummy_Card
+          - Ancient_Mummy_Card
+    Script: |
+      bonus2 bSkillAtk,"SM_MAGNUM",10;
+  # Eclipse + Lunatic (prima Flee +18)
+  - Combos:
+      - Combo:
+          - Lunatic_Card
+          - Eclipse_Card
+    Script: |
+      bonus bVit,5;
+  # Hatii Babe + Hatii
+  - Combos:
+      - Combo:
+          - Garm_Baby_Card
+          - Garm_Card
+    Script: |
+      skill "MG_FROSTDIVER",5;
+  # Injustice + Zherlthsh
+  - Combos:
+      - Combo:
+          - Injustice_Card
+          - Zherlthsh_Card
+    Script: |
+      bonus3 bAutoSpell,"AS_SONICBLOW",10,50;
+  # Owl Duke + Owl Baron
+  - Combos:
+      - Combo:
+          - Owl_Duke_Card
+          - Owl_Baron_Card
+    Script: |
+      bonus3 bAutoSpell,"PR_IMPOSITIO",5,50;
+  # Killer Mantis + Mantis (nuova)
+  - Combos:
+      - Combo:
+          - Killer_Mantis_Card
+          - Mantis_Card
+    Script: |
+      bonus bBaseAtk,20;
+  # Ragged Zombie + Zombie Slaughter
+  - Combos:
+      - Combo:
+          - Zombie_Slaughter_Card
+          - Ragged_Zombie_Card
+    Script: |
+      bonus2 bAddRace,RC_DemiHuman,5;
+      bonus2 bAddRace,RC_Player_Human,5;
+      bonus2 bMagicAddRace,RC_DemiHuman,5;
+      bonus2 bMagicAddRace,RC_Player_Human,5;
+  # Tower Keeper + Alarm + Clock + Punk
+  - Combos:
+      - Combo:
+          - C_Tower_Manager_Card
+          - Alarm_Card
+          - Clock_Card
+          - Punk_Card
+    Script: |
+      bonus bDef,10;
+      bonus bMdef,3;
