@@ -222,3 +222,7 @@ Body:
       Weapon:
         Musical: true
         Whip: true
+  # Arrow Vulcan: ci si puo' muovere finita l'animazione del primo colpo
+  # (tolti i 2 s di AfterCastWalkDelay; restano i 0,3 s di default_walk_delay)
+  - Id: 394
+    AfterCastWalkDelay: 0
