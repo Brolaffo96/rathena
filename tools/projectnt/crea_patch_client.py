@@ -168,6 +168,46 @@ def togli_voci_mancanti(files, dati_client):
             print(f"  {nome}: tolte {tolte} righe con nomi assenti nei dati del client")
 
 
+# Descrizioni delle icone di stato che la traduzione non ha (il kRO le ha, ma il suo file viene dopo).
+# Senza, l'icona mostra un riquadro vuoto senza tempo. Canzoni come buff di party (projectnt_song.hpp).
+ICONE_NOSTRE = {
+    "EFST_WHISTLE": ("A Whistle", ["Increases FLEE and Perfect Dodge"]),
+    "EFST_ASSASSINCROSS": ("Assassin Cross of Sunset", ["Increases ASPD"]),
+    "EFST_APPLEIDUN": ("Apple of Idun", ["Increases Max HP"]),
+    "EFST_POEMBRAGI": ("Poem of Bragi / Service for You", ["Reduces cast time", "Reduces after-cast delay"]),
+    "EFST_SERVICEFORYOU": ("Service for You / Poem of Bragi", ["Increases Max SP", "Reduces SP consumption"]),
+    "EFST_HUMMING": ("Humming", ["Increases HIT"]),
+    "EFST_FORTUNEKISS": ("Fortune's Kiss", ["Increases CRIT"]),
+    "EFST_DRUMBATTLEFIELD": ("Drum on the Battlefield", ["Increases ATK and DEF"]),
+    "EFST_RINGNIBELUNGEN": ("Ring of Nibelungen", ["Increases ATK with level 4 weapons"]),
+    "EFST_INTOABYSS": ("Into the Abyss", ["Skills need no gemstones"]),
+    "EFST_SIEGFRIED": ("Invulnerable Siegfried", ["Increases elemental resistance", "Increases status resistance"]),
+    "EFST_RICHMANKIM": ("Mr. Kim A Rich Man", ["Increases EXP from monsters"]),
+}
+
+
+def aggiungi_icone(files):
+    for nome in [n for n in files if n.lower().endswith("stateicon\\stateiconinfo.lub")]:
+        dati = files[nome]
+        if dati.startswith(b"\x1bLua"):
+            continue
+        crlf = b"\r\n" in dati
+        nuove = []
+        for efst, (titolo, righe) in ICONE_NOSTRE.items():
+            if f"[EFST_IDs.{efst}]".encode() in dati:
+                continue
+            descr = "".join(f',\n\t\t{{ "{r}" }}' for r in righe)
+            nuove.append(f"StateIconList[EFST_IDs.{efst}] = {{\n\thaveTimeLimit = 1,\n\tposTimeLimitStr = 2,\n"
+                         f"\tdescript = {{\n\t\t{{ \"{titolo}\", COLOR_TITLE_BUFF }},\n\t\t{{ \"%s\", COLOR_TIME }}"
+                         f"{descr}\n\t}}\n}}\n")
+        if nuove:
+            testo = "".join(nuove)
+            if crlf:
+                testo = testo.replace("\n", "\r\n")
+            files[nome] = dati.rstrip(b"\r\n") + (b"\r\n" if crlf else b"\n") + testo.encode("ascii")
+            print(f"  {nome}: aggiunte {len(nuove)} icone nostre")
+
+
 def leggi_cartella(cartella):
     """Tutti i file di cartella/data, con i nomi come li vuole il GRF (data\\...)."""
     files = {}
@@ -244,6 +284,7 @@ def main():
             del files[nome]
             print(f"  escluso {nome}")
         togli_voci_mancanti(files, dati_client)
+        aggiungi_icone(files)
         (uscita / "traduzione.grf").write_bytes(crea_grf(files))
         print(f"traduzione.grf: {len(files)} file")
     print(f"Patch creata in {uscita} per il server {ip}")
