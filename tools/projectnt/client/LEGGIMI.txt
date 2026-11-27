@@ -1,0 +1,32 @@
+PROJECT NT - come installare e giocare
+=====================================
+
+PRIMA DI TUTTO
+- Radmin VPN deve essere acceso e collegato alla rete del gruppo, come prima.
+- Il vecchio client (Ragnarok Offline) non funziona piu' con il server: si usa solo questo.
+
+INSTALLAZIONE (una volta sola)
+1. Estrai tutto lo zip in una cartella tua, per esempio  C:\Giochi\ProjectNT
+   NON dentro "Programmi" (Program Files) e NON dentro OneDrive.
+2. Apri la cartella e avvia  opensetup.exe :
+   - lascia DirectX 7 (DirectX 9 non funziona con questo client);
+   - scegli la risoluzione e se giocare in finestra o a schermo intero;
+   - premi OK per salvare.
+
+PER GIOCARE (sempre)
+- Avvia  Avvia_ProjectNT.exe  (e' il patcher).
+  Scarica da solo gli aggiornamenti, poi premi "Gioca".
+- Il pulsante "Impostazioni" del patcher riapre opensetup.
+- Se il patcher non si apre o resta vuoto: controlla che Radmin VPN sia collegato.
+
+SE QUALCOSA NON VA
+- Windows o l'antivirus avvisano che il programma e' "sconosciuto": e' normale per i giochi
+  dei server privati. Scegli "Ulteriori informazioni" > "Esegui comunque".
+- Il gioco non parte: riapri opensetup.exe, controlla DirectX 7 e salva.
+- Manca un file .dll (VCRUNTIME140, MSVCP140): installa "Visual C++ Redistributable x86"
+  dal sito di Microsoft.
+- Il patcher dice che c'e' un errore: chiudilo, riaprilo; se continua, avvisa Simone.
+
+Note
+- Le cifre di HP e SP nella barra in alto a sinistra sono appena tagliate: lo sappiamo.
+- I file del gioco (grafica, mappe, eseguibile) sono di Gravity: non condividere lo zip fuori dal gruppo.
