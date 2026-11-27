@@ -18,6 +18,10 @@
 //	return 0;
 //}
 
+#include <sstream>
+#include <string>
+#include <vector>
+
 #include <custom/projectnt_song.hpp>
 
 // Project NT: @buffs <skill> [<skill> ...]
@@ -37,11 +41,24 @@ ACMD_FUNC(buffs)
 	}
 
 	char buf[CHAT_SIZE_MAX];
-	char lista[CHAT_SIZE_MAX];
-	safestrncpy(lista, message, sizeof(lista));
 	int32 fatti = 0;
 
-	for (char *tok = strtok(lista, " ,"); tok != nullptr; tok = strtok(nullptr, " ,")) {
+	// Prima si dividono tutte le parole, poi si lanciano le skill: non usare strtok qui,
+	// perche' clif_displaymessage lo usa a sua volta e il ciclo si fermerebbe alla prima skill.
+	std::vector<std::string> parole;
+	{
+		std::string lista = message;
+		for (char& ch : lista)
+			if (ch == ',')
+				ch = ' ';
+		std::istringstream in(lista);
+		std::string parola;
+		while (in >> parola)
+			parole.push_back(parola);
+	}
+
+	for (const std::string& parola : parole) {
+		const char* tok = parola.c_str();
 		uint16 skill_id = 0;
 		if (ISDIGIT(tok[0])) {
 			int32 n = atoi(tok);
