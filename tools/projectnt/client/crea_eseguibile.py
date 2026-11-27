@@ -9,7 +9,10 @@ Uso:
 Il font si cambia con le patch WARP CustomFontName + CustomFontCharset (ANSI: con il set coreano
 del langtype 0 Windows ripiega su un font coreano, Gulim, poco leggibile) + CustomFontHgtOffset.
 Gli input vanno nella sezione inputs della sessione come testo esadecimale: il nome del font e il
-charset come stringhe con \\0 finale, l'altezza come un byte (02 = +2).
+charset come stringhe con \\0 finale. L'altezza WARP la scrive sbagliata (sempre +16): lo script
+la corregge dopo, direttamente nell'eseguibile (vedi ADD_ALTEZZA). Niente spessore (CustomFont*Weight):
+WARP_console genera codice non valido con quei valori.
+Dopo aver rifatto ProjectNT.exe: se serve, disattiva_dpi.py NON va applicato (scartato).
 """
 import subprocess
 import sys
@@ -21,7 +24,14 @@ SESSIONE = QUI / "ProjectNT_2022.yml"
 WARP = Path("C:/ProjectNT/WARP")
 CLIENT = Path("C:/ProjectNT/Client2022")
 ORIGINALE = CLIENT / "2022-04-06_Ragexe_1648707856.exe"
-FONT = None  # es. ("Tahoma", 0) quando il gruppo ha scelto; None = font predefinito del client
+# Font scelto il 27/11/2026: Tahoma, 2 pixel piu' alto (le cifre della barra HP/SP si tagliano appena
+# in alto: si sistemera' con l'estensione del client). None = font predefinito del client.
+FONT = ("Tahoma", 2)
+
+# WARP_console scrive male i valori numerici della sessione: l'altezza in piu' esce sempre +16.
+# Si corregge dopo, nel codice che WARP aggiunge: mov eax,[esp+4] / add eax,XX / mov [esp+4],eax
+ADD_ALTEZZA = bytes.fromhex("8b44240483c0")
+DOPO_ALTEZZA = bytes.fromhex("89442404")
 
 
 def input_testo(nome, valore):
@@ -53,6 +63,15 @@ def crea(uscita, font=None, altezza=0):
     print(r.stdout.strip())
     if r.returncode != 0 or "Cancelled" in r.stdout:
         sys.exit(f"WARP non ha applicato tutto ({r.returncode})")
+    if font and altezza:
+        dati = bytearray(Path(uscita).read_bytes())
+        i = dati.find(ADD_ALTEZZA)
+        assert i >= 0 and dati.count(ADD_ALTEZZA) == 1, "codice dell'altezza non trovato"
+        j = i + len(ADD_ALTEZZA)
+        assert dati[j + 1:j + 1 + len(DOPO_ALTEZZA)] == DOPO_ALTEZZA, "codice dell'altezza inatteso"
+        dati[j] = altezza & 0xFF
+        Path(uscita).write_bytes(bytes(dati))
+        print(f"Altezza del font corretta a +{altezza}")
 
 
 if __name__ == "__main__":
