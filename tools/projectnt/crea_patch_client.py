@@ -275,6 +275,22 @@ def main():
         aggiunti = leggi_cartella(extra)
         nostri.update(aggiunti)
         print(f"projectnt.grf: aggiunti {len(aggiunti)} file da {extra}")
+    if traduzione:
+        # Carte evolved (carte_evolved.py): nome, descrizione e immagine nel client
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import carte_evolved
+        carte = carte_evolved.carte_originali()
+        voci = carte_evolved.voci_client(
+            carte,
+            (traduzione / "SystemEN/LuaFiles514/itemInfo.lua").read_bytes(),
+            (traduzione / "data/cardprefixnametable.txt").read_bytes(),
+            leggi_grf(dati_client, "data\\num2cardillustnametable.txt"),
+            leggi_grf(dati_client, "data\\cardpostfixnametable.txt"))
+        lua = voci.pop("lua")
+        nostri.update(voci)
+        (uscita / "SystemEN").mkdir(exist_ok=True)
+        (uscita / "SystemEN/itemInfo_C.lua").write_bytes(lua)
+        print(f"carte evolved: {len(carte)} voci in SystemEN/itemInfo_C.lua e nelle tabelle delle carte")
     grf = crea_grf(nostri)
     (uscita / "projectnt.grf").write_bytes(grf)
     (uscita / "DATA.INI").write_bytes((DATA_INI_2022 if traduzione else DATA_INI).encode("ascii"))

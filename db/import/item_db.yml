@@ -980,3 +980,8 @@ Body:
     Script: |
       bonus bInt,1;
       bonus bMatk,8;
+
+# Project NT: carte evolved (generate da tools/projectnt/carte_evolved.py)
+Footer:
+  Imports:
+  - Path: db/import/item_db_evolved.yml

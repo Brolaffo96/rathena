@@ -1,0 +1,163 @@
+//===== Project NT ===========================================
+//= Evolutore di Carte: trasforma una carta normale nella sua versione Evolved.
+//= Generato da tools/projectnt/carte_evolved.py: le ricette si cambiano li', non qui.
+//= Servono N copie della carta (tutte consumate), gli zeny e gli eventuali materiali.
+//= L'evoluzione non fallisce. Materiali "+7": raffinati almeno a +7, non indossati.
+//============================================================
+prontera,163,189,4	script	Evolutore di Carte	4_M_SAGE_C,{
+	mes "[Evolutore di Carte]";
+	mes "Portami piu' copie della stessa carta e io le fondero' in una carta ^0000FFEvolved^000000, piu' forte.";
+	mes "Non fallisco mai.";
+	next;
+	.@menu$ = "";
+	for (.@i = 0; .@i < .n; .@i++)
+		.@menu$ += getitemname(.carta[.@i]) + " (hai " + countitem(.carta[.@i]) + "/" + .copie[.@i] + ")" + ":";
+	.@menu$ += "Niente, grazie";
+	.@s = select(.@menu$) - 1;
+	if (.@s >= .n) {
+		mes "[Evolutore di Carte]";
+		mes "Torna quando vuoi.";
+		close;
+	}
+	.@carta = .carta[.@s];
+	.@evo = .evo[.@s];
+	mes "[Evolutore di Carte]";
+	mes "Per ^0000FF" + getitemname(.@evo) + "^000000 servono:";
+	mes "- " + .copie[.@s] + " x " + getitemname(.@carta) + " (hai " + countitem(.@carta) + ")";
+	.@ok = (countitem(.@carta) >= .copie[.@s]);
+	.@nmat = 0;
+	if (.mat$[.@s] != "") {
+		explode(.@m$, .mat$[.@s], ",");
+		.@nmat = getarraysize(.@m$);
+		for (.@j = 0; .@j < .@nmat; .@j++) {
+			explode(.@p$, .@m$[.@j], ":");
+			.@mid[.@j] = atoi(.@p$[0]);
+			.@mqt[.@j] = atoi(.@p$[1]);
+			.@mref[.@j] = atoi(.@p$[2]);
+			.@hai = callsub(S_Conta, .@mid[.@j], .@mref[.@j]);
+			mes "- " + .@mqt[.@j] + " x " + (.@mref[.@j] ? "+" + .@mref[.@j] + " " : "") + getitemname(.@mid[.@j]) + " (hai " + .@hai + ")";
+			if (.@hai < .@mqt[.@j])
+				.@ok = 0;
+		}
+	}
+	if (.zeny[.@s])
+		mes "- " + F_InsertComma(.zeny[.@s]) + " zeny";
+	if (Zeny < .zeny[.@s])
+		.@ok = 0;
+	if (!.@ok) {
+		mes "Ti manca qualcosa: torna quando hai tutto.";
+		close;
+	}
+	next;
+	if (select("Evolvi la carta:Lascia stare") == 2) {
+		mes "[Evolutore di Carte]";
+		mes "Come vuoi.";
+		close;
+	}
+	if (!checkweight(.@evo, 1)) {
+		mes "[Evolutore di Carte]";
+		mes "Porti troppo peso.";
+		close;
+	}
+	// Controllo di nuovo: l'inventario puo' essere cambiato mentre il dialogo era aperto
+	if (countitem(.@carta) < .copie[.@s] || Zeny < .zeny[.@s])
+		end;
+	for (.@j = 0; .@j < .@nmat; .@j++)
+		if (callsub(S_Conta, .@mid[.@j], .@mref[.@j]) < .@mqt[.@j])
+			end;
+	delitem .@carta, .copie[.@s];
+	for (.@j = 0; .@j < .@nmat; .@j++)
+		callsub S_Togli, .@mid[.@j], .@mqt[.@j], .@mref[.@j];
+	Zeny -= .zeny[.@s];
+	getitem .@evo, 1;
+	specialeffect2 EF_REFINEOK;
+	mes "[Evolutore di Carte]";
+	mes "Ecco a te: ^0000FF" + getitemname(.@evo) + "^000000!";
+	close;
+
+// Quanti oggetti getarg(0) non indossati e raffinati almeno a getarg(1) ha il giocatore
+S_Conta:
+	if (getarg(1) == 0)
+		return countitem(getarg(0));
+	getinventorylist;
+	.@c = 0;
+	for (.@k = 0; .@k < @inventorylist_count; .@k++)
+		if (@inventorylist_id[.@k] == getarg(0) && @inventorylist_refine[.@k] >= getarg(1) && !@inventorylist_equip[.@k])
+			.@c += @inventorylist_amount[.@k];
+	return .@c;
+
+// Toglie getarg(1) oggetti getarg(0) raffinati almeno a getarg(2) (prima i meno raffinati)
+S_Togli:
+	if (getarg(2) == 0) {
+		delitem getarg(0), getarg(1);
+		return;
+	}
+	.@resta = getarg(1);
+	for (.@r = getarg(2); .@r <= 20 && .@resta > 0; .@r++) {
+		getinventorylist;
+		for (.@k = @inventorylist_count - 1; .@k >= 0 && .@resta > 0; .@k--) {
+			if (@inventorylist_id[.@k] == getarg(0) && @inventorylist_refine[.@k] == .@r && !@inventorylist_equip[.@k]) {
+				.@q = min(.@resta, @inventorylist_amount[.@k]);
+				delitemidx @inventorylist_idx[.@k], .@q;
+				.@resta -= .@q;
+			}
+		}
+	}
+	return;
+
+OnInit:
+	setarray .carta[0], 4043; setarray .evo[0], 490043; setarray .copie[0], 5; setarray .zeny[0], 100000; setarray .mat$[0], "";
+	setarray .carta[1], 4013; setarray .evo[1], 490013; setarray .copie[1], 5; setarray .zeny[1], 100000; setarray .mat$[1], "";
+	setarray .carta[2], 4094; setarray .evo[2], 490094; setarray .copie[2], 25; setarray .zeny[2], 100000; setarray .mat$[2], "2285:25:0";
+	setarray .carta[3], 4426; setarray .evo[3], 490426; setarray .copie[3], 4; setarray .zeny[3], 100000; setarray .mat$[3], "";
+	setarray .carta[4], 4368; setarray .evo[4], 490368; setarray .copie[4], 3; setarray .zeny[4], 100000; setarray .mat$[4], "";
+	setarray .carta[5], 4015; setarray .evo[5], 490015; setarray .copie[5], 5; setarray .zeny[5], 100000; setarray .mat$[5], "";
+	setarray .carta[6], 4009; setarray .evo[6], 490009; setarray .copie[6], 5; setarray .zeny[6], 100000; setarray .mat$[6], "";
+	setarray .carta[7], 4082; setarray .evo[7], 490082; setarray .copie[7], 5; setarray .zeny[7], 100000; setarray .mat$[7], "";
+	setarray .carta[8], 4122; setarray .evo[8], 490122; setarray .copie[8], 5; setarray .zeny[8], 100000; setarray .mat$[8], "";
+	setarray .carta[9], 4004; setarray .evo[9], 490004; setarray .copie[9], 30; setarray .zeny[9], 100000; setarray .mat$[9], "2302:10:7";
+	setarray .carta[10], 4279; setarray .evo[10], 490279; setarray .copie[10], 5; setarray .zeny[10], 100000; setarray .mat$[10], "";
+	setarray .carta[11], 4410; setarray .evo[11], 490410; setarray .copie[11], 5; setarray .zeny[11], 100000; setarray .mat$[11], "";
+	setarray .carta[12], 4070; setarray .evo[12], 490070; setarray .copie[12], 5; setarray .zeny[12], 100000; setarray .mat$[12], "";
+	setarray .carta[13], 4052; setarray .evo[13], 490052; setarray .copie[13], 5; setarray .zeny[13], 100000; setarray .mat$[13], "";
+	setarray .carta[14], 4002; setarray .evo[14], 490002; setarray .copie[14], 5; setarray .zeny[14], 100000; setarray .mat$[14], "";
+	setarray .carta[15], 4026; setarray .evo[15], 490026; setarray .copie[15], 5; setarray .zeny[15], 100000; setarray .mat$[15], "";
+	setarray .carta[16], 4019; setarray .evo[16], 490019; setarray .copie[16], 5; setarray .zeny[16], 100000; setarray .mat$[16], "";
+	setarray .carta[17], 4362; setarray .evo[17], 490362; setarray .copie[17], 5; setarray .zeny[17], 100000; setarray .mat$[17], "";
+	setarray .carta[18], 4035; setarray .evo[18], 490035; setarray .copie[18], 5; setarray .zeny[18], 100000; setarray .mat$[18], "";
+	setarray .carta[19], 4269; setarray .evo[19], 490269; setarray .copie[19], 5; setarray .zeny[19], 100000; setarray .mat$[19], "";
+	setarray .carta[20], 4366; setarray .evo[20], 490366; setarray .copie[20], 5; setarray .zeny[20], 100000; setarray .mat$[20], "";
+	setarray .carta[21], 4091; setarray .evo[21], 490091; setarray .copie[21], 5; setarray .zeny[21], 100000; setarray .mat$[21], "";
+	setarray .carta[22], 4027; setarray .evo[22], 490027; setarray .copie[22], 5; setarray .zeny[22], 100000; setarray .mat$[22], "";
+	setarray .carta[23], 4350; setarray .evo[23], 490350; setarray .copie[23], 5; setarray .zeny[23], 100000; setarray .mat$[23], "";
+	setarray .carta[24], 4050; setarray .evo[24], 490050; setarray .copie[24], 5; setarray .zeny[24], 100000; setarray .mat$[24], "";
+	setarray .carta[25], 4079; setarray .evo[25], 490079; setarray .copie[25], 5; setarray .zeny[25], 100000; setarray .mat$[25], "";
+	setarray .carta[26], 4364; setarray .evo[26], 490364; setarray .copie[26], 5; setarray .zeny[26], 100000; setarray .mat$[26], "";
+	setarray .carta[27], 4341; setarray .evo[27], 490341; setarray .copie[27], 5; setarray .zeny[27], 100000; setarray .mat$[27], "";
+	setarray .carta[28], 4440; setarray .evo[28], 490440; setarray .copie[28], 5; setarray .zeny[28], 100000; setarray .mat$[28], "";
+	setarray .carta[29], 4127; setarray .evo[29], 490127; setarray .copie[29], 5; setarray .zeny[29], 100000; setarray .mat$[29], "";
+	setarray .carta[30], 4031; setarray .evo[30], 490031; setarray .copie[30], 5; setarray .zeny[30], 100000; setarray .mat$[30], "";
+	setarray .carta[31], 4008; setarray .evo[31], 490008; setarray .copie[31], 5; setarray .zeny[31], 100000; setarray .mat$[31], "";
+	setarray .carta[32], 4011; setarray .evo[32], 490011; setarray .copie[32], 5; setarray .zeny[32], 100000; setarray .mat$[32], "";
+	setarray .carta[33], 4337; setarray .evo[33], 490337; setarray .copie[33], 5; setarray .zeny[33], 100000; setarray .mat$[33], "";
+	setarray .carta[34], 4001; setarray .evo[34], 490001; setarray .copie[34], 5; setarray .zeny[34], 100000; setarray .mat$[34], "";
+	setarray .carta[35], 4003; setarray .evo[35], 490003; setarray .copie[35], 5; setarray .zeny[35], 100000; setarray .mat$[35], "";
+	setarray .carta[36], 4133; setarray .evo[36], 490133; setarray .copie[36], 5; setarray .zeny[36], 100000; setarray .mat$[36], "";
+	setarray .carta[37], 4021; setarray .evo[37], 490021; setarray .copie[37], 5; setarray .zeny[37], 100000; setarray .mat$[37], "";
+	setarray .carta[38], 4014; setarray .evo[38], 490014; setarray .copie[38], 5; setarray .zeny[38], 100000; setarray .mat$[38], "";
+	setarray .carta[39], 4358; setarray .evo[39], 490358; setarray .copie[39], 5; setarray .zeny[39], 100000; setarray .mat$[39], "";
+	setarray .carta[40], 4100; setarray .evo[40], 490100; setarray .copie[40], 5; setarray .zeny[40], 100000; setarray .mat$[40], "";
+	setarray .carta[41], 4086; setarray .evo[41], 490086; setarray .copie[41], 5; setarray .zeny[41], 100000; setarray .mat$[41], "";
+	setarray .carta[42], 4022; setarray .evo[42], 490022; setarray .copie[42], 5; setarray .zeny[42], 100000; setarray .mat$[42], "";
+	setarray .carta[43], 4218; setarray .evo[43], 490218; setarray .copie[43], 5; setarray .zeny[43], 100000; setarray .mat$[43], "";
+	setarray .carta[44], 4016; setarray .evo[44], 490016; setarray .copie[44], 5; setarray .zeny[44], 100000; setarray .mat$[44], "";
+	setarray .carta[45], 4012; setarray .evo[45], 490012; setarray .copie[45], 5; setarray .zeny[45], 100000; setarray .mat$[45], "";
+	setarray .carta[46], 4102; setarray .evo[46], 490102; setarray .copie[46], 5; setarray .zeny[46], 100000; setarray .mat$[46], "";
+	setarray .carta[47], 4257; setarray .evo[47], 490257; setarray .copie[47], 5; setarray .zeny[47], 100000; setarray .mat$[47], "";
+	setarray .carta[48], 4010; setarray .evo[48], 490010; setarray .copie[48], 5; setarray .zeny[48], 100000; setarray .mat$[48], "";
+	setarray .carta[49], 4029; setarray .evo[49], 490029; setarray .copie[49], 5; setarray .zeny[49], 100000; setarray .mat$[49], "";
+	setarray .carta[50], 4051; setarray .evo[50], 490051; setarray .copie[50], 5; setarray .zeny[50], 100000; setarray .mat$[50], "";
+	setarray .carta[51], 4064; setarray .evo[51], 490064; setarray .copie[51], 5; setarray .zeny[51], 100000; setarray .mat$[51], "";
+	.n = getarraysize(.carta);
+	end;
+}

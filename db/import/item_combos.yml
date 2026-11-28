@@ -97,3 +97,8 @@ Body:
     Script: |
       bonus bDef,10;
       bonus bMdef,3;
+
+# Project NT: carte evolved (generate da tools/projectnt/carte_evolved.py)
+Footer:
+  Imports:
+  - Path: db/import/item_combos_evolved.yml
