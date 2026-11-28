@@ -350,9 +350,15 @@ def dati_mappe():
         if righe:
             schede[f.stem] = righe
     hc = (RADICE / "npc/custom/projectnt/mappe_hardcore.txt").read_text(encoding="utf-8")
+    # Originale: lo spawn della mappa normale da cui e' copiata la riga (stesso ordine, mappe_hardcore.py)
+    import mappe_hardcore
+    _, testo_normale = mappe_hardcore.leggi(mappe_hardcore.SPAWN)
+    normali = [s for s in spawn(testo_normale) if s[0] in mappe_hardcore.MAPPE]
     righe, ultima = [], None
-    for s in spawn(hc):  # nome della mappa solo sulla prima riga, come nelle altre schede
-        righe.append([s[0] if s[0] != ultima else "", f"{s[1]} ({s[2]}), {s[3]}", "(nuova)", fmt_spawn(s[4], s[5], s[6]), "", False, ""])
+    for k, s in enumerate(spawn(hc)):  # nome della mappa solo sulla prima riga, come nelle altre schede
+        n = normali[k] if k < len(normali) and mappe_hardcore.hc(normali[k][0]) == s[0] and normali[k][2] == s[2] else None
+        orig = f"mappa normale: {fmt_spawn(n[4], n[5], n[6])}" if n else "(nuova)"
+        righe.append([s[0] if s[0] != ultima else "", f"{s[1]} ({s[2]}), {s[3]}", orig, fmt_spawn(s[4], s[5], s[6]), "", False, ""])
         ultima = s[0]
     schede["hardcore"] = righe
     return schede
