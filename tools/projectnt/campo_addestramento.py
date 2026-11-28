@@ -27,12 +27,14 @@ MAPPA = "prontera"
 DUMMY_ID = 21065                     # Training Dummy (Medium) del kRO: sprite della barricata
 DUMMY_HP = 100_000_000
 MANICHINI = [(216, 60), (224, 60), (216, 48), (224, 48)]  # dove c'erano i manichini 3D
-TRAINER = (220, 43, 0)               # NPC che trasforma i manichini
+TRAINER = (229, 54, 2)               # NPC che trasforma i manichini (visibile da ogni lato)
 KAFRA = (233, 56, 2)                 # Kafra del campo, sulle mattonelle grigie
 ARRIVO = (220, 53)                   # dove porta il teletrasporto delle Kafra
 DESTINAZIONE = "Prontera Training Ground"
 PREZZO = 0                           # zeny del teletrasporto verso il campo
+FONTANA = ("Prontera Fountain", 156, 191, 0)  # in piu' nella Kafra del campo: nome, x, y, zeny
 SECONDI_FINE = 5                     # secondi senza danni dopo i quali il manichino da' il riepilogo
+SECONDI_RESET = 60                   # un manichino trasformato che nessuno colpisce torna normale
 
 
 MOB_DB = f"""# Generato da tools/projectnt/campo_addestramento.py: non modificarlo a mano.
@@ -66,6 +68,9 @@ NPC = r"""//===== Project NT ===========================================
 
 // Manichini: ogni secondo si guarda quanti HP hanno perso; sopra la testa compaiono DPS e totale.
 // Dopo @@FINE@@ secondi senza danni il manichino dice il riepilogo e torna pieno.
+// Un manichino trasformato che nessuno colpisce per @@RESET@@ secondi torna un manichino normale.
+// Variabili per manichino: .gid, .tipo (mostro, 0 = normale), .owner (chi l'ha trasformato),
+// .uso (ultima trasformazione o colpo, in ms), .attivo (colpito negli ultimi @@FINE@@ secondi).
 -	script	ProjectNT_Dummy	-1,{
 OnInit:
 	setarray .x, @@X@@;
@@ -81,7 +86,7 @@ S_Crea:
 	.gid[.@i] = $@mobid[0];
 	.attivo[.@i] = 0;
 	if (.tipo[.@i])
-		callfunc "F_PNT_Dummy", .@i, .tipo[.@i];
+		callfunc "F_PNT_Dummy", .@i, .tipo[.@i], .owner[.@i];
 	getunitdata .gid[.@i], .@u;  // getunitdata riempie un array: .@u[UMOB_HP], .@u[UMOB_MAXHP]...
 	.hp[.@i] = .@u[UMOB_HP];
 	return;
@@ -111,6 +116,7 @@ OnTimer1000:
 			}
 			.totale[.@i] += .@danno;
 			.ultimo[.@i] = .@ora;
+			.uso[.@i] = .@ora;
 		}
 		if (.attivo[.@i]) {
 			.@durata = max(1000, .ultimo[.@i] - .inizio[.@i]);
@@ -129,19 +135,41 @@ OnTimer1000:
 			setunitdata .@gid, UMOB_HP, .@max;
 		}
 		.hp[.@i] = .@hp;
+		// Trasformato ma nessuno lo usa da @@RESET@@ secondi: torna normale
+		if (.tipo[.@i] && !.attivo[.@i] && .@ora - .uso[.@i] >= @@RESET@@ * 1000) {
+			callfunc "F_PNT_Dummy", .@i, 0, 0;
+			unittalk .@gid, "No one is training with me: back to a normal dummy.";
+		}
 	}
 	initnpctimer;
 	end;
 }
 
-// Trasforma il manichino getarg(0) nel mostro getarg(1) (0 = manichino normale): stesso livello,
-// taglia, razza, elemento, DEF, MDEF e statistiche. Non cambia la classe (Boss/normale).
+// 1 se il manichino getarg(0) e' libero per il giocatore: nessuno lo sta colpendo e non e' trasformato
+// da un altro giocatore da meno di @@RESET@@ secondi. Chi l'ha trasformato puo' sempre cambiarlo.
+function	script	F_PNT_DummyLibero	{
+	.@i = getarg(0);
+	if (getvariableofnpc(.owner[.@i], "ProjectNT_Dummy") == getcharid(0))
+		return 1;
+	if (getvariableofnpc(.attivo[.@i], "ProjectNT_Dummy"))
+		return 0;
+	if (getvariableofnpc(.tipo[.@i], "ProjectNT_Dummy") && gettimetick(0) - getvariableofnpc(.uso[.@i], "ProjectNT_Dummy") < @@RESET@@ * 1000)
+		return 0;
+	return 1;
+}
+
+// Trasforma il manichino getarg(0) nel mostro getarg(1) (0 = manichino normale): stesso aspetto,
+// livello, taglia, razza, elemento, DEF, MDEF e statistiche. Non cambia la classe (Boss/normale).
+// getarg(2): il personaggio che l'ha trasformato (0 = nessuno).
 function	script	F_PNT_Dummy	{
 	.@gid = getvariableofnpc(.gid[getarg(0)], "ProjectNT_Dummy");
 	.@mob = getarg(1);
 	set getvariableofnpc(.tipo[getarg(0)], "ProjectNT_Dummy"), .@mob;
+	set getvariableofnpc(.owner[getarg(0)], "ProjectNT_Dummy"), (.@mob ? getarg(2) : 0);
+	set getvariableofnpc(.uso[getarg(0)], "ProjectNT_Dummy"), gettimetick(0);
 	if (!.@mob)
 		.@mob = @@ID@@;
+	setunitdata .@gid, UMOB_CLASS, .@mob;  // aspetto (sprite) del mostro
 	setunitdata .@gid, UMOB_LEVEL, getmonsterinfo(.@mob, MOB_LV);
 	setunitdata .@gid, UMOB_SIZE, getmonsterinfo(.@mob, MOB_SIZE);
 	setunitdata .@gid, UMOB_RACE, getmonsterinfo(.@mob, MOB_RACE);
@@ -165,24 +193,47 @@ function	script	F_PNT_Dummy	{
 	setarray .@nomi$, "Top left", "Top right", "Bottom left", "Bottom right";
 	mes "[Dummy Trainer]";
 	mes "Hit the dummies to measure your damage: above each dummy you will see your ^0000FFDPS^000000 and the total damage.";
-	mes "I can also make a dummy behave like a monster: same level, size, race, element, DEF and MDEF.";
+	mes "I can also turn a dummy into a monster: same look, level, size, race, element, DEF and MDEF.";
+	mes "A dummy that no one attacks for @@RESET_MIN@@ goes back to normal.";
 	next;
-	switch (select("Transform a dummy:Reset all dummies:Leave")) {
+	switch (select("Transform a dummy:Reset my dummies:Leave")) {
 	case 1:
 		break;
 	case 2:
-		for (.@i = 0; .@i < 4; .@i++)
-			callfunc "F_PNT_Dummy", .@i, 0;
+		.@n = 0;
+		for (.@i = 0; .@i < 4; .@i++) {
+			if (callfunc("F_PNT_DummyLibero", .@i) && getvariableofnpc(.tipo[.@i], "ProjectNT_Dummy")) {
+				callfunc "F_PNT_Dummy", .@i, 0, 0;
+				.@n++;
+			}
+		}
 		mes "[Dummy Trainer]";
-		mes "All dummies are back to normal.";
+		mes (.@n ? "Done: " + .@n + " dummies are back to normal." : "There is nothing to reset: busy dummies belong to other players.");
 		close;
 	default:
 		close;
 	}
+	// Elenco con lo stato: [FREE] verde, [BUSY] rosso, e il mostro attuale
+	.@liberi = 0;
+	.@menu$ = "";
+	for (.@i = 0; .@i < 4; .@i++) {
+		.@libero[.@i] = callfunc("F_PNT_DummyLibero", .@i);
+		.@liberi += .@libero[.@i];
+		.@tipo = getvariableofnpc(.tipo[.@i], "ProjectNT_Dummy");
+		.@menu$ += .@nomi$[.@i] + (.@tipo ? " (" + getmonsterinfo(.@tipo, MOB_NAME) + ")" : "")
+			+ (.@libero[.@i] ? " ^00AA00[FREE]^000000" : " ^FF0000[BUSY]^000000") + ":";
+	}
+	.@menu$ += "All four" + (.@liberi == 4 ? " ^00AA00[FREE]^000000" : " ^FF0000[BUSY]^000000");
 	mes "[Dummy Trainer]";
 	mes "Which dummy?";
 	next;
-	.@d = select(implode(.@nomi$, ":") + ":All four") - 1;
+	.@d = select(.@menu$) - 1;
+	if ((.@d < 4 && !.@libero[.@d]) || (.@d == 4 && .@liberi < 4)) {
+		mes "[Dummy Trainer]";
+		mes "That dummy is ^FF0000busy^000000: another player is training with it.";
+		mes "Choose a free one, or wait: a dummy that no one attacks for @@RESET_MIN@@ goes back to normal.";
+		close;
+	}
 	mes "[Dummy Trainer]";
 	mes "Write the ID of the monster (for example 1002 for Poring).";
 	mes "Write 0 to turn it back into a normal dummy.";
@@ -193,9 +244,17 @@ function	script	F_PNT_Dummy	{
 		mes "I don't know any monster with ID " + .@mob + ".";
 		close;
 	}
+	// Di nuovo: qualcuno puo' averlo preso mentre scrivevi
+	for (.@i = 0; .@i < 4; .@i++) {
+		if ((.@d == 4 || .@d == .@i) && !callfunc("F_PNT_DummyLibero", .@i)) {
+			mes "[Dummy Trainer]";
+			mes "Too late: another player has just started using " + (.@d == 4 ? "one of the dummies" : "that dummy") + ".";
+			close;
+		}
+	}
 	for (.@i = 0; .@i < 4; .@i++)
 		if (.@d == 4 || .@d == .@i)
-			callfunc "F_PNT_Dummy", .@i, .@mob;
+			callfunc "F_PNT_Dummy", .@i, .@mob, getcharid(0);
 	mes "[Dummy Trainer]";
 	if (.@mob)
 		mes "Done: the " + (.@d == 4 ? "dummies now behave" : "dummy now behaves") + " like ^0000FF" + getmonsterinfo(.@mob, MOB_NAME) + "^000000 (level " + getmonsterinfo(.@mob, MOB_LV) + ").";
@@ -208,6 +267,14 @@ function	script	F_PNT_Dummy	{
 @@MAPPA@@,@@KAFRA@@	script	Kafra Employee#pnt_campo	113,{
 	cutin "kafra_05", 2;
 	callfunc "F_KafSet";
+	// Qui il campo stesso non serve: al suo posto la fontana di Prontera
+	for (.@k = 0; .@k < getarraysize(@wrpD$); .@k++) {
+		if (@wrpD$[.@k] == "@@DEST@@") {
+			@wrpD$[.@k] = "@@FONTANA@@";
+			@wrpP[.@k] = @@PREZZO_FONTANA@@;
+			@wrpC$[.@k] = @wrpD$[.@k] + " -> " + @wrpP[.@k] + " z";
+		}
+	}
 	mes "[Kafra Employee]";
 	mes "Welcome to the Prontera Training Ground!";
 	mes "How may I assist you?";
@@ -261,7 +328,8 @@ def funzioni_kafra():
     # dove porta
     a = '\telse if (@wrpD$[.@j] == "Umbala")'
     assert a in kaftele, "F_KafTele cambiata"
-    kaftele = kaftele.replace(a, f'\telse if (@wrpD$[.@j] == "{DESTINAZIONE}") warp "{MAPPA}", {ARRIVO[0]}, {ARRIVO[1]};\n' + a)
+    kaftele = kaftele.replace(a, f'\telse if (@wrpD$[.@j] == "{DESTINAZIONE}") warp "{MAPPA}", {ARRIVO[0]}, {ARRIVO[1]};\n'
+                              f'\telse if (@wrpD$[.@j] == "{FONTANA[0]}") warp "{MAPPA}", {FONTANA[1]}, {FONTANA[2]};\n' + a)
     return kaftele + "\n" + kafset
 
 
@@ -271,6 +339,9 @@ def npc():
                  "@@MAPPA@@": MAPPA, "@@ID@@": str(DUMMY_ID), "@@FINE@@": str(SECONDI_FINE),
                  "@@TRAINER@@": ",".join(map(str, TRAINER)), "@@KAFRA@@": ",".join(map(str, KAFRA)),
                  "@@SALVA@@": f"{KAFRA[0] - 1}, {KAFRA[1]}", "@@DEST@@": DESTINAZIONE,
+                 "@@FONTANA@@": FONTANA[0], "@@PREZZO_FONTANA@@": str(FONTANA[3]),
+                 "@@RESET@@": str(SECONDI_RESET),
+                 "@@RESET_MIN@@": f"{SECONDI_RESET // 60} minute" + ("s" if SECONDI_RESET >= 120 else ""),
                  "@@FUNZIONI@@": funzioni_kafra()}.items():
         s = s.replace(k, v)
     return s
