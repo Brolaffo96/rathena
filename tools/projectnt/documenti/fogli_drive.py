@@ -293,7 +293,7 @@ def dati_carte():
         for mid, q, rf in c["materiali"]:
             ric += f", {q} x " + (f"+{rf} " if rf else "") + f"oggetto {mid}"
         ev.append([c["evo_nome"], "Effetto", "(nuova)", "\n".join(c["descr"]), "", False, ""])
-        ev.append([c["evo_nome"], "Ricetta (Card Researcher)", "(nuova)", ric, "", False, ""])
+        ev.append(["", "Ricetta (Card Researcher)", "(nuova)", ric, "", False, ""])  # nome solo sulla prima riga
     schede["Evolved"] = ev
     fr = frammenti_carte.lista()
     schede["Frammenti"] = [
@@ -350,8 +350,11 @@ def dati_mappe():
         if righe:
             schede[f.stem] = righe
     hc = (RADICE / "npc/custom/projectnt/mappe_hardcore.txt").read_text(encoding="utf-8")
-    schede["hardcore"] = [[s[0], f"{s[1]} (ID {s[2]}), {s[3]}", "(nuova)", fmt_spawn(s[4], s[5], s[6]), "", False, ""]
-                          for s in spawn(hc)]
+    righe, ultima = [], None
+    for s in spawn(hc):  # nome della mappa solo sulla prima riga, come nelle altre schede
+        righe.append([s[0] if s[0] != ultima else "", f"{s[1]} ({s[2]}), {s[3]}", "(nuova)", fmt_spawn(s[4], s[5], s[6]), "", False, ""])
+        ultima = s[0]
+    schede["hardcore"] = righe
     return schede
 
 
