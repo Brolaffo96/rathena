@@ -1,0 +1,94 @@
+//===== Project NT ===========================================
+//= Mappe hardcore: generato da tools/projectnt/mappe_hardcore.py, non modificarlo a mano.
+//= Spawn: quelli della mappa normale x3 (MVP esclusi).
+//============================================================
+
+// Mapflag (copiati dalle mappe normali)
+thor_v01_hc	mapflag	nomemo
+thor_v02_hc	mapflag	nomemo
+thor_v03_hc	mapflag	nomemo
+
+// Warp (da npc/warps/dungeons/thor_v.txt)
+thor_v01_hc,21,224,0	warp	thor_v1-2_hc	1,1,ve_fild03,168,235
+thor_v01_hc,201,37,0	warp	thor_v2-1_hc	1,1,thor_v02_hc,78,203
+thor_v02_hc,192,60,0	warp	thor_v2-2_hc	1,1,thor_v03_hc,35,262
+thor_v02_hc,73,203,0	warp	thor_v3-1_hc	1,1,thor_v01_hc,196,37
+thor_v03_hc,30,262,0	warp	thor_v3-2_hc	1,1,thor_v02_hc,187,58
+
+// Spawn (da npc/custom/projectnt/mobs/thor_v.txt, x3)
+thor_v01_hc,0,0	monster	Magmaring	1836,30
+thor_v01_hc,0,0	monster	Fire Imp	1837,15
+thor_v01_hc,0,0	monster	Fire Imp	1837,36,1800000
+thor_v01_hc,80,255,65,35	monster	Fire Imp	1837,6
+thor_v01_hc,240,250,50,30	monster	Fire Imp	1837,6
+thor_v01_hc,90,100,50,50	monster	Fire Imp	1837,6
+thor_v01_hc,210,110,50,30	monster	Fire Imp	1837,6
+thor_v01_hc,0,0	monster	Kasa	1833,135
+thor_v01_hc,80,255,65,35	monster	Kasa	1833,15
+thor_v01_hc,240,250,50,30	monster	Kasa	1833,15
+thor_v01_hc,90,100,50,50	monster	Kasa	1833,15
+thor_v01_hc,210,110,50,30	monster	Kasa	1833,15
+thor_v01_hc,0,0	monster	Sword Master	1829,15,420000
+thor_v01_hc,0,0	monster	Bow Master	1830,15,420000
+thor_v01_hc,0,0	monster	Salamander	1831,15,3600000
+thor_v01_hc,0,0	monster	Byorgue	1839,3,3600000
+thor_v02_hc,0,0	monster	Magmaring	1836,30
+thor_v02_hc,0,0	monster	Fire Imp	1837,15
+thor_v02_hc,75,125,50,85	monster	Fire Imp	1837,9
+thor_v02_hc,168,162,50,50	monster	Fire Imp	1837,6
+thor_v02_hc,0,0	monster	Kaho	1072,15
+thor_v02_hc,75,125,50,85	monster	Kaho	1072,9
+thor_v02_hc,168,162,50,50	monster	Kaho	1072,6
+thor_v02_hc,0,0	monster	Knocker	1838,60
+thor_v02_hc,75,125,50,85	monster	Knocker	1838,60
+thor_v02_hc,168,162,50,50	monster	Knocker	1838,45
+thor_v02_hc,0,0	monster	Salamander	1831,3,18000000
+thor_v02_hc,0,0	monster	Sword Master	1829,3,7200000
+thor_v02_hc,0,0	monster	Bow Master	1830,3,7200000
+thor_v03_hc,0,0	monster	Kasa	1833,48
+thor_v03_hc,95,220,64,55	monster	Kasa	1833,18
+thor_v03_hc,223,224,65,60	monster	Kasa	1833,18
+thor_v03_hc,80,90,60,60	monster	Kasa	1833,18
+thor_v03_hc,218,81,60,60	monster	Kasa	1833,18
+thor_v03_hc,0,0	monster	Salamander	1831,120
+thor_v03_hc,95,220,64,55	monster	Salamander	1831,30
+thor_v03_hc,223,224,65,60	monster	Salamander	1831,30
+thor_v03_hc,80,90,60,60	monster	Salamander	1831,30
+thor_v03_hc,218,81,60,60	monster	Salamander	1831,30
+thor_v03_hc,0,0	monster	Sword Master	1829,15
+thor_v03_hc,0,0	monster	Sword Master	1829,15,1800000
+thor_v03_hc,0,0	monster	Bow Master	1830,24
+thor_v03_hc,0,0	monster	Bow Master	1830,15,1800000
+thor_v03_hc,0,0	monster	Byorgue	1839,15,1800000
+thor_v03_hc,0,0,0,0	boss_monster	Ifrit	1832,1,39600000,600000,0
+
+// NPC di passaggio (stesso punto nelle due mappe)
+-	script	Hardcore Guide#hc	-1,{
+	.@mappa$ = strnpcinfo(NPC_MAP);
+	.@hc = compare(.@mappa$, "_hc");
+	.@normale$ = .@hc ? replacestr(.@mappa$, "_hc", "") : .@mappa$;
+	getmapxy(.@m$, .@x, .@y, BL_NPC);
+	mes "[Hardcore Guide]";
+	if (.@hc) {
+		mes "Had enough? I can take you back to the ^0000FFnormal^000000 version of this place.";
+		next;
+		if (select("Go back to the normal map:Stay here") == 2)
+			close;
+		warp .@normale$, .@x, .@y + 1;
+		end;
+	}
+	mes "This is the ^FF0000Hardcore^000000 version of this map:";
+	mes "there are 3 times as many monsters.";
+	mes "Do you want to enter?";
+	next;
+	if (select("Enter the Hardcore map:Not now") == 2)
+		close;
+	warp .@mappa$ + "_hc", .@x, .@y + 1;
+	end;
+}
+thor_v01,24,231,4	duplicate(Hardcore Guide#hc)	Hardcore Guide#1n	4_M_TELEPORTER
+thor_v01_hc,24,231,4	duplicate(Hardcore Guide#hc)	Hardcore Guide#1h	4_M_TELEPORTER
+thor_v02,81,205,4	duplicate(Hardcore Guide#hc)	Hardcore Guide#2n	4_M_TELEPORTER
+thor_v02_hc,81,205,4	duplicate(Hardcore Guide#hc)	Hardcore Guide#2h	4_M_TELEPORTER
+thor_v03,38,264,4	duplicate(Hardcore Guide#hc)	Hardcore Guide#3n	4_M_TELEPORTER
+thor_v03_hc,38,264,4	duplicate(Hardcore Guide#hc)	Hardcore Guide#3h	4_M_TELEPORTER

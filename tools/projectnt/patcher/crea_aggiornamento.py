@@ -29,7 +29,7 @@ QUI = Path(__file__).resolve().parent
 STATO = SERVER / "stato_client.json"
 
 # File del client che possono cambiare (data.grf e rdata.grf sono di Gravity e non cambiano)
-SEGUITI = ["projectnt.grf", "traduzione.grf", "DATA.INI", "ProjectNT.exe", "opensetup.exe",
+SEGUITI = ["projectnt.grf", "mappe.grf", "traduzione.grf", "DATA.INI", "ProjectNT.exe", "opensetup.exe",
            "tipoftheday.txt", "SystemEN", "System/Font",
            "DDraw.dll", "D3DImm.dll", "dgVoodoo.conf",  # dgVoodoo2 (configura_dgvoodoo.py)
            "opensetup.ini",

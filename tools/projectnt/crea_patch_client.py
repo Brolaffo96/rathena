@@ -44,7 +44,8 @@ CLIENTINFO = """<?xml version="1.0" encoding="euc-kr" ?>
 DATA_INI = "[Data]\r\n0=projectnt.grf\r\n1=prerenewal.grf\r\n2=rdata.grf\r\n3=data.grf\r\n"
 # Client 2022: i nostri file, poi la traduzione, poi i GRF del kRO. data.grf (2022-07) va prima
 # di rdata.grf (2021-04, piu' vecchio): al contrario il client legge la lista dei mostri vecchia.
-DATA_INI_2022 = "[Data]\r\n0=projectnt.grf\r\n1=traduzione.grf\r\n2=data.grf\r\n3=rdata.grf\r\n"
+# mappe.grf: le mappe copiate (mappe hardcore), a parte perche' sono grandi e cambiano di rado
+DATA_INI_2022 = "[Data]\r\n0=projectnt.grf\r\n1=mappe.grf\r\n2=traduzione.grf\r\n3=data.grf\r\n4=rdata.grf\r\n"
 
 
 CLIENT_GRF = Path("client/3_Client/prerenewal.grf")
@@ -295,6 +296,15 @@ def main():
         cfg, n = re.subn(rb"(?m)^DisplayCustomServer = \d", b"DisplayCustomServer = 0", cfg)
         assert n == 1, "DisplayCustomServer non trovato in SystemEN/itemInfo.lua"
         (uscita / "SystemEN/itemInfo.lua").write_bytes(cfg)
+        # Mappe hardcore (mappe_hardcore.py): mappe copiate in mappe.grf, nome e musica in projectnt.grf
+        import mappe_hardcore
+        mappe, tabelle = mappe_hardcore.file_client(
+            leggi_grf, dati_client,
+            (traduzione / "data/mapnametable.txt").read_bytes(),
+            (traduzione / "data/mp3nametable.txt").read_bytes())
+        nostri.update(tabelle)
+        (uscita / "mappe.grf").write_bytes(crea_grf(mappe))
+        print(f"mappe.grf: {len(mappe)} file (mappe hardcore)")
         print(f"carte evolved: {len(carte)} voci in SystemEN/itemInfo_C.lua e nelle tabelle delle carte")
     grf = crea_grf(nostri)
     (uscita / "projectnt.grf").write_bytes(grf)
