@@ -416,14 +416,28 @@ def voci_client(carte, iteminfo_trad, prefissi_trad, illust_kro, postfissi_kro):
         if re.search(rb"(?m)^" + str(c["id"]).encode() + rb"#", postfissi_kro):
             post.append(b"%d#" % c["evo_id"])
     # Carte normali compagne di una evolved: la loro voce della traduzione con le note in piu'
+    # Carte normali cambiate: la loro voce della traduzione con l'effetto nuovo (carte_descrizioni.py,
+    # le 220 carte ribilanciate) e le note sulle combo con le evolved. I Card Set della traduzione restano.
+    from carte_descrizioni import DESCR, SET_SOSTITUZIONI
     lua.append(b"}\n\ntbl_override = {\n")
-    for id_, righe in sorted(note.items()):
+    for id_ in sorted(set(note) | set(DESCR)):
         b = blocco(id_)
         assert b, id_
         b = b.replace(b"\r\n", b"\n")
-        k = b.index(b'\t\t\t"Class:')
-        aggiunte = b"".join(b'\t\t\t"' + r.encode("ascii") + b'",\n' for r in righe)
-        lua.append(b[:k] + aggiunte + b[k:].rstrip(b",\n") + b",\n")
+        inizio = b.index(b"identifiedDescriptionName = {\n", b.index(b"identifiedDisplayName")) + len(b"identifiedDescriptionName = {\n")
+        fine = b.index(b"\n\t\t}", inizio) + 1
+        righe = b[inizio:fine].split(b"\n")[:-1]
+        # fine dell'effetto: il primo Card Set, Class o Compound on (Ragged Zombie non ha Class)
+        k = next(i for i, r in enumerate(righe) if re.match(rb'\t\t\t"(\^FFFFFF_|Class:|Compound on:)', r))
+        testa = [b'\t\t\t"' + r.encode("ascii") + b'",' for r in DESCR[id_]] if id_ in DESCR else righe[:k]
+        testa = [r if r.endswith(b",") else r + b"," for r in testa]
+        resto = b"\n".join(righe[k:])
+        for vecchio, nuovo in SET_SOSTITUZIONI.get(id_, []):
+            assert vecchio.encode() in resto, (id_, vecchio)
+            resto = resto.replace(vecchio.encode(), nuovo.encode())
+        aggiunte = [b'\t\t\t"' + r.encode("ascii") + b'",' for r in note.get(id_, [])]
+        corpo = b"\n".join(testa + aggiunte) + b"\n" + resto + b"\n"
+        lua.append((b[:inizio] + corpo + b[fine:]).rstrip(b",\n") + b",\n")
     lua.append(b"}\n")
 
     def unisci(base, nuove):
