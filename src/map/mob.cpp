@@ -1219,8 +1219,10 @@ int32 mob_spawn (mob_data *md)
 
 	if(map_addblock(md))
 		return 2;
-	if( map_getmapdata(md->m)->users )
+	if( map_getmapdata(md->m)->users ) {
 		clif_spawn(md);
+		projectnt::angry_show(md, nullptr); // Project NT: mostri Angry (aura e corpo rosso)
+	}
 	skill_unit_move(md,tick,1);
 	mobskill_use(md, tick, MSC_SPAWN);
 	return 0;

@@ -2,7 +2,7 @@
 //
 // Sulle mappe con il mapflag "angry" (oggi le mappe hardcore di Thor, npc/custom/projectnt/mappe_hardcore.txt)
 // ogni mostro che nasce da uno spawn fisso ha una probabilita' di essere Angry:
-// - nome "Angry <nome>", sprite grande e aura rossa (quella di Fury, Explosion Spirits);
+// - nome "Angry <nome>", sprite grande, aura di Fury e corpo rosso di Berserk (solo effetti visivi);
 // - HP, ATK, DEF e MDEF moltiplicati;
 // - alla morte piu' EXP e piu' probabilita' di drop.
 // Gli MVP non diventano mai Angry. Alla rinascita il tiro si rifa': un Angry puo' tornare normale.
@@ -17,17 +17,36 @@
 #include "common/utilities.hpp"
 #include "common/utils.hpp"
 #include "map/battle.hpp"
+#include "map/clif.hpp"
 #include "map/map.hpp"
 #include "map/mob.hpp"
+#include "map/pc.hpp"
 #include "map/script.hpp"
 #include "map/status.hpp"
 
+// Definita in map/clif.cpp ma non dichiarata in clif.hpp
+void clif_efst_status_change( const block_list& bl, const block_list& tbl, enum send_target target, efst_type type, t_tick tick, int32 val1, int32 val2, int32 val3 );
+
 namespace projectnt {
-	// Aura dei mostri Angry: l'aura rossa di Fury (Explosion Spirits). E' un effetto visivo di stato
-	// (opt3) che il server manda con ogni unita' e il client disegna anche sui mostri.
-	// Provato e scartato (28/11/2026): l'hat effect HAT_EF_LEVEL99_RED, che il client 2022 disegna
-	// solo sui personaggi.
-	inline constexpr uint32 ANGRY_AURA = OPT3_EXPLOSIONSPIRITS;
+	// Aspetto dei mostri Angry: gli effetti visivi di Fury (aura) e Berserk (corpo rosso), mandati al
+	// client come status (pacchetto EFST) senza dare davvero lo status al mostro. Il server li manda
+	// quando il mostro nasce (mob_spawn) e a ogni giocatore che lo vede arrivare (clif_getareachar_unit).
+	// Provati e scartati (28/11/2026), il client 2022 non li disegna sui mostri:
+	// l'hat effect HAT_EF_LEVEL99_RED e il campo opt3 (OPT3_EXPLOSIONSPIRITS) dei pacchetti di comparsa.
+	inline constexpr efst_type ANGRY_EFST[] = { EFST_EXPLOSIONSPIRITS, EFST_BERSERK };
+	inline constexpr t_tick ANGRY_EFST_DURATA = 24 * 60 * 60 * 1000;  // "per sempre": il mostro muore prima
+
+	// sd == nullptr: a tutti i giocatori vicini; altrimenti solo a sd
+	inline void angry_show(const mob_data* md, const map_session_data* sd) {
+		if (!md->angry)
+			return;
+		for (efst_type t : ANGRY_EFST) {
+			if (sd)
+				clif_efst_status_change(*sd, *md, SELF, t, ANGRY_EFST_DURATA, 1, 0, 0);
+			else
+				clif_efst_status_change(*md, *md, AREA, t, ANGRY_EFST_DURATA, 1, 0, 0);
+		}
+	}
 
 	// mob_spawn: decide se il mostro che sta nascendo e' Angry (prima del calcolo delle statistiche)
 	inline void angry_roll(mob_data* md) {
@@ -41,13 +60,10 @@ namespace projectnt {
 		if (md->angry) {
 			safesnprintf(md->name, NAME_LENGTH, "Angry %s", md->db->jname.c_str());
 			md->special_state.size = SZ_BIG;
-			// Aura rossa: parte con il mostro nei pacchetti di comparsa (la vede chi entra nella zona)
-			md->sc.opt3 |= ANGRY_AURA;
 		} else if (era_angry) {
-			// Torna normale: nome, taglia dello spawn e niente aura
+			// Torna normale: nome e taglia dello spawn (gli effetti visivi spariscono con la morte)
 			safestrncpy(md->name, md->spawn->name, NAME_LENGTH);
 			md->special_state.size = md->spawn->state.size;
-			md->sc.opt3 &= ~ANGRY_AURA;
 		}
 	}
 

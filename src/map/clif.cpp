@@ -3,6 +3,7 @@
 // For more information, see LICENCE in the main folder
 
 #include "clif.hpp"
+#include <custom/projectnt_angry.hpp> // Project NT: mostri Angry
 
 #include <cstdarg>
 #include <cstdio>
@@ -5113,6 +5114,7 @@ void clif_getareachar_unit( map_session_data* sd,block_list *bl ){
 				clif_specialeffect_single(bl,EF_GIANTBODY2,sd->fd);
 			else if(md->special_state.size==SZ_MEDIUM)
 				clif_specialeffect_single(bl,EF_BABYBODY2,sd->fd);
+			projectnt::angry_show(md, sd); // Project NT: mostri Angry (aura e corpo rosso)
 #if PACKETVER >= 20120404
 			if (battle_config.monster_hp_bars_info && !map_getmapflag(bl->m, MF_HIDEMOBHPBAR)) {
 				// Must show hp bar to all char who already hit the mob.
