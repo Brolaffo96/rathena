@@ -2,7 +2,7 @@
 //
 // Sulle mappe con il mapflag "angry" (oggi le mappe hardcore di Thor, npc/custom/projectnt/mappe_hardcore.txt)
 // ogni mostro che nasce da uno spawn fisso ha una probabilita' di essere Angry:
-// - nome "Angry <nome>", sprite grande e aura rossa (aura del livello 99 in rosso, hat effect);
+// - nome "Angry <nome>", sprite grande e aura rossa (quella di Fury, Explosion Spirits);
 // - HP, ATK, DEF e MDEF moltiplicati;
 // - alla morte piu' EXP e piu' probabilita' di drop.
 // Gli MVP non diventano mai Angry. Alla rinascita il tiro si rifa': un Angry puo' tornare normale.
@@ -23,8 +23,11 @@
 #include "map/status.hpp"
 
 namespace projectnt {
-	// Aura dei mostri Angry: l'aura del livello 99 in rosso (il client 2022 la conosce, HatEffectInfo 59)
-	inline constexpr e_hat_effects ANGRY_AURA = HAT_EF_LEVEL99_RED;
+	// Aura dei mostri Angry: l'aura rossa di Fury (Explosion Spirits). E' un effetto visivo di stato
+	// (opt3) che il server manda con ogni unita' e il client disegna anche sui mostri.
+	// Provato e scartato (28/11/2026): l'hat effect HAT_EF_LEVEL99_RED, che il client 2022 disegna
+	// solo sui personaggi.
+	inline constexpr uint32 ANGRY_AURA = OPT3_EXPLOSIONSPIRITS;
 
 	// mob_spawn: decide se il mostro che sta nascendo e' Angry (prima del calcolo delle statistiche)
 	inline void angry_roll(mob_data* md) {
@@ -38,14 +41,13 @@ namespace projectnt {
 		if (md->angry) {
 			safesnprintf(md->name, NAME_LENGTH, "Angry %s", md->db->jname.c_str());
 			md->special_state.size = SZ_BIG;
-			// Aura rossa: l'aura del livello 99 in rosso, come "hat effect" (la vede chi entra nella zona)
-			if (!rathena::util::vector_exists(md->ud.hatEffects, static_cast<int16>(ANGRY_AURA)))
-				md->ud.hatEffects.push_back(static_cast<int16>(ANGRY_AURA));
+			// Aura rossa: parte con il mostro nei pacchetti di comparsa (la vede chi entra nella zona)
+			md->sc.opt3 |= ANGRY_AURA;
 		} else if (era_angry) {
 			// Torna normale: nome, taglia dello spawn e niente aura
 			safestrncpy(md->name, md->spawn->name, NAME_LENGTH);
 			md->special_state.size = md->spawn->state.size;
-			rathena::util::vector_erase_if_exists(md->ud.hatEffects, static_cast<int16>(ANGRY_AURA));
+			md->sc.opt3 &= ~ANGRY_AURA;
 		}
 	}
 
