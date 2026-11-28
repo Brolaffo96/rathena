@@ -244,7 +244,7 @@ prontera,163,189,4	script	Evolutore di Carte	4_M_SAGE_C,{
 			.@mqt[.@j] = atoi(.@p$[1]);
 			.@mref[.@j] = atoi(.@p$[2]);
 			.@hai = callsub(S_Conta, .@mid[.@j], .@mref[.@j]);
-			mes "- " + .@mqt[.@j] + " x " + (.@mref[.@j] ? "+" + .@mref[.@j] + " " : "") + getitemname(.@mid[.@j]) + " (hai " + .@hai + ")";
+			mes "- " + .@mqt[.@j] + " x " + (.@mref[.@j] ? "+" + .@mref[.@j] + " " : "") + getitemname(.@mid[.@j]) + (getitemslots(.@mid[.@j]) ? " [" + getitemslots(.@mid[.@j]) + "]" : "") + " (hai " + .@hai + ")";
 			if (.@hai < .@mqt[.@j])
 				.@ok = 0;
 		}

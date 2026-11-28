@@ -95,7 +95,7 @@ NOTE = {
     "Solider Card": "DA CONFERMARE: tenuta MDEF 2.",
     "Sting Card": "Resta DEF 2. Tolto MDEF +5 a +9.",
     "Tower Keeper Card": "Carta invariata: cambia la combo (DEF +10 al posto di +3, MDEF +3).",
-    "Vagabond Wolf Card": "La combo con la Wolf evolved aspetta il sistema di evoluzione.",
+    "Vagabond Wolf Card": "La combo vale anche con la Evolved Wolf Card.",
     "Vitata Card": "Resta il costo in SP +25%.",
     "White Lady Card": "Resta il costo in SP +15%.",
     "Yao Jun Card": "Bonus dato da uno script (carte_exp.txt), per chi da' il colpo finale.",
@@ -132,6 +132,36 @@ def leggi_testo():
     return carte
 
 
+def doc_evolved():
+    sys.path.insert(0, str(QUI.parent))
+    import carte_evolved as ce
+    nomi = {}
+    for l in (REPO / "db/pre-re/item_db_equip.yml").read_text(encoding="utf-8").split("\n  - Id: ")[1:]:
+        m = re.match(r"(\d+)\n    AegisName: \S+\n    Name: (.+)", l)
+        if m:
+            slot = re.search(r"\n    Slots: (\d+)", l)
+            nomi[int(m.group(1))] = m.group(2).strip() + (f" [{slot.group(1)}]" if slot else "")
+    righe = []
+    for k in ce.carte_originali():
+        ric = [f"{k['copie']} x {k['nome']}"]
+        ric += [f"{q} x {'+' + str(r) + ' ' if r else ''}{nomi.get(i, i)}" for i, q, r in k["materiali"]]
+        ric.append(f"{k['zeny']:,} zeny".replace(",", "."))
+        righe.append([f"<b>{e(k['evo_nome'])}</b><br>ID {k['evo_id']}", e(", ".join(k["descr"])),
+                      "<br>".join(e(x) for x in ric)])
+    base = ce.RICETTA_BASE
+    return ["<h2>Carte evolved (52)</h2>",
+            "<p>Versioni piu' forti di 52 carte, create dall'NPC <b>Evolutore di Carte</b> a Prontera (163, 189). "
+            "L'evoluzione consuma tutte le copie richieste della carta, gli zeny e gli eventuali materiali, e non "
+            "fallisce mai. Le evolved si possono scambiare e vendere. La carta normale resta com'era.</p>",
+            f"<p><b>Ricetta provvisoria:</b> dove il file delle carte non indica una ricetta servono {base[0]} copie "
+            f"della carta e {base[1]:,} zeny. Si cambia in <i>tools/projectnt/carte_evolved.py</i>.</p>".replace(",", "."),
+            "<p>Quello che il file delle carte non nomina (immunita', penalita', bonus di classe) resta come nella "
+            "carta normale. Le combo della carta normale valgono anche con la evolved. Combo nuove: Evolved Chonchon "
+            "+ Dragon Fly (AGI +5, FLEE +20) ed Evolved Incubus + Evolved Succubus (INT +6, VIT +6, rigenerazione "
+            "+30%, cure degli oggetti +10%).</p>",
+            tabella(["Carta evolved", "Effetto", "Ricetta"], righe)]
+
+
 def doc_carte():
     t = leggi_testo()
     slot_it = {"Weapon": "Arma", "Armor": "Armatura", "Shield": "Scudo", "Garment": "Mantello",
@@ -139,9 +169,10 @@ def doc_carte():
     parziali = [n for n in N if NOTE.get(n, "").startswith("PARZIALE")]
     conferma = [n for n in N if NOTE.get(n, "").startswith("DA CONFERMARE")]
     c = ["<h1>Project NT: modifiche alle carte</h1>",
-         "<p>Aggiornato al 27 novembre 2026. Fonte: il file del gruppo \"Card_modificate\" (277 carte) e i file del server "
+         "<p>Aggiornato al 28 novembre 2026. Fonte: il file del gruppo \"Card_modificate\" (277 carte) e i file del server "
          "(<i>db/import/item_db.yml</i>, <i>db/import/item_combos.yml</i>, <i>npc/custom/projectnt/carte_exp.txt</i>).</p>",
-         f"<p><b>{len(N)} carte modificate, {len(SALTATE)} ancora come l'originale.</b> "
+         f"<p><b>{len(N)} carte modificate, 52 con una versione evolved, "
+         f"{sum(1 for w in SALTATE.values() if w != EVOLVED)} ancora come l'originale.</b> "
          "Dove il testo descrive un effetto nuovo, sostituisce quello originale, tranne quando dice \"in aggiunta\". "
          "Dove cambia solo un numero, il resto della carta resta com'era. Le note \"DA CONFERMARE\" sono scelte "
          "nostre dove il testo si poteva leggere in due modi.</p>",
@@ -157,9 +188,8 @@ def doc_carte():
     c += [f"<li><b>{e(n)}</b>: {e(NOTE[n][len('PARZIALE: '):])}</li>" for n in sorted(parziali)]
     c.append("</ul><h3>Scelte da confermare</h3><ul>")
     c += [f"<li><b>{e(n)}</b>: {e(NOTE[n][len('DA CONFERMARE: '):])}</li>" for n in sorted(conferma)]
-    ev = sorted(n for n, w in SALTATE.items() if w == EVOLVED or "evolved" in w)
-    c.append("</ul><h3>Carte evolved (aspettano il sistema di evoluzione)</h3>")
-    c.append("<p>" + e(", ".join(ev)) + ".</p>")
+    c.append("</ul>")
+    c += doc_evolved()
     c.append("<h2>Combo modificate</h2>")
     c.append(tabella(["Carte", "Effetto nuovo della combo"],
                      [[e(d), e(s.replace(";\n", "; "))] for _, s, d in COMBO]))
@@ -211,7 +241,7 @@ def doc_mappe():
     file = [f for _, f in coppie]
     orig = {f: o for o, f in coppie}
     c = ["<h1>Project NT: modifiche alle mappe</h1>",
-         "<p>Aggiornato al 27 novembre 2026. Per ora sono cambiati solo gli spawn dei dungeon: quantita' di mostri e "
+         "<p>Aggiornato al 28 novembre 2026. Per ora sono cambiati solo gli spawn dei dungeon: quantita' di mostri e "
          "tempi di respawn, dal foglio \"Dungeon\" del gruppo (righe con \"Si'\" in \"Modificato?\"). "
          "Nessuna mappa Renewal e' ancora stata aggiunta.</p>",
          "<p>Il server disattiva gli spawn originali di questi dungeon e carica le nostre copie in "
