@@ -115,11 +115,17 @@ EVOLVED = {
 UNEQUIP = {"Earth Deleter Card": "heal 0,-100;", "Laurell Weinder Card": "heal 0,-50;"}
 
 # Combo con uno script diverso da quello della carta normale (chiave: insieme dei nomi Aegis)
+# Combo con le evolved diverse dalla combo normale: carte -> (script, testo per il client)
 COMBO_NUOVE = {
-    frozenset({"Evolved_Chonchon_Card", "Dragon_Fly_Card"}): "bonus bAgi,5;\nbonus bFlee,20;",
+    frozenset({"Evolved_Chonchon_Card", "Dragon_Fly_Card"}):
+        ("bonus bAgi,5;\nbonus bFlee,20;", "AGI +5, FLEE +20"),
     frozenset({"Evolved_Succubus_Card", "Evolved_Incubus_Card"}):
-        "bonus bHPrecovRate,30;\nbonus bSPrecovRate,30;\nbonus bVit,6;\nbonus bInt,6;\n"
-        "bonus bAddItemHealRate,10;\nbonus bAddItemSPHealRate,10;",
+        ("bonus bHPrecovRate,30;\nbonus bSPrecovRate,30;\nbonus bVit,6;\nbonus bInt,6;\n"
+         "bonus bAddItemHealRate,10;\nbonus bAddItemSPHealRate,10;",
+         "VIT +6, INT +6, HP and SP recovery +30%, healing items +10%"),
+    # Vagabond Wolf: "combo with evolved wolf atk +15" (il FLEE +18 della combo resta)
+    frozenset({"Evolved_Wolf_Card", "Vagabond_Wolf_Card"}):
+        ("bonus bFlee,18;\nbonus bBaseAtk,15;", "FLEE +18, ATK +15"),
 }
 
 POSIZIONI = {"Right_Hand": "Weapon", "Left_Hand": "Shield", "Armor": "Armor", "Garment": "Garment",
@@ -165,10 +171,15 @@ def item_db(carte):
     return "".join(out)
 
 
-def combo_db(carte):
-    """Ogni combo che usa una delle 52 carte si rifa' con la evolved (anche insieme ad altre evolved)."""
-    evo = {c["aegis"]: c["evo_aegis"] for c in carte}
-    combo = {}  # insieme di carte -> script
+def tutte_le_carte():
+    """Nome Aegis -> Id di tutte le carte del database Pre-Renewal."""
+    testo = (RADICE / "db/pre-re/item_db_etc.yml").read_text(encoding="utf-8")
+    return {a: int(i) for i, a in re.findall(r"  - Id: (\d+)\n    AegisName: (\S+)\n    Name: .+\n    Type: Card\n", testo)}
+
+
+def combo_originali():
+    """Combo Pre-Renewal e del nostro import: carte (tupla ordinata) -> script."""
+    combo = {}
     for f in ["db/pre-re/item_combos.yml", "db/import/item_combos.yml"]:  # l'import vince
         testo = (RADICE / f).read_text(encoding="utf-8").replace("\r\n", "\n")
         for b in re.split(r"\n(?=  - Combos:)", testo):
@@ -178,23 +189,42 @@ def combo_db(carte):
             script = "\n".join(r[6:] for r in s.group(1).rstrip().split("\n"))
             for gruppo in re.findall(r"      - Combo:\n((?:          - \S+\n)+)", b):
                 combo[tuple(sorted(re.findall(r"- (\S+)", gruppo)))] = script
-    out = ["# Generato da tools/projectnt/carte_evolved.py: non modificarlo a mano.\n",
-           "Header:\n  Type: COMBO_DB\n  Version: 1\n\nBody:\n"]
-    fatte = set()
-    for carte_combo, script in combo.items():
+    return combo
+
+
+def varianti_combo(carte):
+    """Ogni combo che usa una delle 52 carte, in tutte le versioni (normale compresa, maschera 0):
+    (carte della versione, script, Id delle evolved che non devono essere indossate)."""
+    evo = {c["aegis"]: c for c in carte}
+    for carte_combo, script in combo_originali().items():
         idx = [i for i, a in enumerate(carte_combo) if a in evo]
-        for maschera in range(1, 2 ** len(idx)):  # ogni scelta di carte normali da sostituire
-            nuova = list(carte_combo)
+        if not idx:
+            continue
+        for maschera in range(2 ** len(idx)):  # ogni scelta di carte normali da sostituire
+            nuova, vietate = list(carte_combo), []
             for k, i in enumerate(idx):
                 if maschera >> k & 1:
-                    nuova[i] = evo[nuova[i]]
-            chiave = frozenset(nuova)
-            if chiave in fatte:
-                continue
-            fatte.add(chiave)
-            out.append("  - Combos:\n      - Combo:\n" + "".join(f"          - {a}\n" for a in nuova))
-            out.append("    Script: |\n" + rientra(COMBO_NUOVE.get(chiave, script), 6))
-    return "".join(out), len(fatte)
+                    nuova[i] = evo[nuova[i]]["evo_aegis"]
+                else:
+                    vietate.append(evo[nuova[i]]["evo_id"])
+            yield nuova, COMBO_NUOVE.get(frozenset(nuova), (script,))[0], vietate
+
+
+def combo_db(carte):
+    """Ogni combo che usa una delle 52 carte si rifa' con la evolved (anche insieme ad altre evolved).
+    Vale una sola versione per volta, quella con piu' evolved: una versione con una carta normale non
+    vale se e' indossata anche la evolved di quella carta (es. Wolf + Evolved Wolf + Vagabond Wolf
+    da' solo la combo della evolved). Anche la combo normale si ridichiara qui con questo controllo."""
+    out = ["# Generato da tools/projectnt/carte_evolved.py: non modificarlo a mano.\n",
+           "Header:\n  Type: COMBO_DB\n  Version: 1\n\nBody:\n"]
+    n = 0
+    for nuova, script, vietate in varianti_combo(carte):
+        if vietate:
+            script = f"if (!isequippedcnt({','.join(map(str, vietate))})) {{\n" + rientra(script, 1).rstrip("\n") + "\n}"
+        out.append("  - Combos:\n      - Combo:\n" + "".join(f"          - {a}\n" for a in nuova))
+        out.append("    Script: |\n" + rientra(script, 6))
+        n += 1
+    return "".join(out), n
 
 
 def npc(carte):
@@ -328,13 +358,49 @@ def voci_client(carte, iteminfo_trad, prefissi_trad, illust_kro, postfissi_kro):
     def voce(tabella, id_):
         m = re.search(rb"(?m)^" + str(id_).encode() + rb"#(.*?)#", tabella)
         return m.group(1) if m else None
+    def blocco(id_):  # la voce completa di una carta nella traduzione
+        m = re.search(rb"(?m)^\t\[" + str(id_).encode() + rb"\] = \{\r?\n.*?^\t\},?\r?\n", iteminfo_trad, re.S)
+        return m.group(0) if m else None
+    def nome(id_):
+        m = re.search(rb"identifiedDisplayName = \"([^\"]*)\"", blocco(id_) or b"")
+        return m.group(1).decode("ascii", "replace") if m else ""
+
+    # Note sulle combo: sulle carte compagne ("vale anche con la Evolved X") e sulle evolved
+    ids, per_evo = tutte_le_carte(), {c["evo_aegis"]: c for c in carte}
+    blu = lambda t: "^0000FF" + t + "^000000"
+    note = {}  # id della carta -> righe da aggiungere
+    def nota(id_, riga):
+        if riga not in note.setdefault(id_, []):
+            note[id_].append(riga)
+    for nuova, _, vietate in varianti_combo(carte):
+        evolute = [a for a in nuova if a in per_evo]
+        if not evolute:
+            continue
+        speciale = COMBO_NUOVE.get(frozenset(nuova))
+        nomi = lambda escludi: " + ".join(per_evo[a]["evo_nome"] if a in per_evo else nome(ids[a])
+                                          for a in nuova if a != escludi)
+        for a in nuova:
+            if a in per_evo:
+                c = per_evo[a]
+                if speciale:
+                    if not any(r.startswith("Set with") for r in c["descr"]):  # gia' scritta nella tabella
+                        nota(c["evo_id"], f"Combo with {blu(nomi(a))}: {speciale[1]}")
+                else:
+                    nota(c["evo_id"], f"Has the same combos as {blu(nome(c['id']))}.")
+            elif speciale:
+                nota(ids[a], f"Combo with {blu(nomi(a))}: {speciale[1]}")
+            else:
+                for e in evolute:
+                    nota(ids[a], f"The combo also works with {blu(per_evo[e]['evo_nome'])}.")
+
     lua = [b"-- Project NT: generato da tools/projectnt/carte_evolved.py (carte evolved)\n", b"tbl_custom = {\n"]
     pref, ill, post = [], [], []
     for c in carte:
         m = re.search(rb"\[" + str(c["id"]).encode() + rb"\] = \{.*?identifiedResourceName = (\"[^\"]*\")", iteminfo_trad, re.S)
         risorsa = m.group(1) if m else b'""'
         pos = POSIZIONI.get(c["loc"][0] if c["loc"] else "", "Headgear")
-        righe = c["descr"] + ["Class:^6666CC Card^000000", f"Compound on:^FF0000 {pos}^000000", "Weight:^009900 1^000000"]
+        righe = c["descr"] + note.pop(c["evo_id"], []) + \
+            ["Class:^6666CC Card^000000", f"Compound on:^FF0000 {pos}^000000", "Weight:^009900 1^000000"]
         descr = b",\n".join(b'\t\t\t"' + r.replace('"', '\\"').encode("ascii") + b'"' for r in righe)
         lua.append(b"\t[%d] = {\n\t\tunidentifiedDisplayName = \"%s\",\n\t\tunidentifiedResourceName = %s,\n"
                    b"\t\tunidentifiedDescriptionName = { \"...\" },\n\t\tidentifiedDisplayName = \"%s\",\n"
@@ -349,7 +415,16 @@ def voci_client(carte, iteminfo_trad, prefissi_trad, illust_kro, postfissi_kro):
             ill.append(b"%d#%s#" % (c["evo_id"], i))
         if re.search(rb"(?m)^" + str(c["id"]).encode() + rb"#", postfissi_kro):
             post.append(b"%d#" % c["evo_id"])
-    lua.append(b"}\n\ntbl_override = {\n}\n")
+    # Carte normali compagne di una evolved: la loro voce della traduzione con le note in piu'
+    lua.append(b"}\n\ntbl_override = {\n")
+    for id_, righe in sorted(note.items()):
+        b = blocco(id_)
+        assert b, id_
+        b = b.replace(b"\r\n", b"\n")
+        k = b.index(b'\t\t\t"Class:')
+        aggiunte = b"".join(b'\t\t\t"' + r.encode("ascii") + b'",\n' for r in righe)
+        lua.append(b[:k] + aggiunte + b[k:].rstrip(b",\n") + b",\n")
+    lua.append(b"}\n")
 
     def unisci(base, nuove):
         return base.rstrip(b"\r\n") + b"\r\n" + b"\r\n".join(nuove) + b"\r\n"

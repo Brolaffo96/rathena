@@ -290,6 +290,11 @@ def main():
         nostri.update(voci)
         (uscita / "SystemEN").mkdir(exist_ok=True)
         (uscita / "SystemEN/itemInfo_C.lua").write_bytes(lua)
+        # Niente "[ExampleRO]" dopo il nome delle carte evolved e delle voci modificate
+        cfg = (traduzione / "SystemEN/itemInfo.lua").read_bytes()
+        cfg, n = re.subn(rb"(?m)^DisplayCustomServer = \d", b"DisplayCustomServer = 0", cfg)
+        assert n == 1, "DisplayCustomServer non trovato in SystemEN/itemInfo.lua"
+        (uscita / "SystemEN/itemInfo.lua").write_bytes(cfg)
         print(f"carte evolved: {len(carte)} voci in SystemEN/itemInfo_C.lua e nelle tabelle delle carte")
     grf = crea_grf(nostri)
     (uscita / "projectnt.grf").write_bytes(grf)

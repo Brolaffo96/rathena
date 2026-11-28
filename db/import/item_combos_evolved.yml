@@ -7,9 +7,25 @@ Body:
   - Combos:
       - Combo:
           - Mastering_Card
+          - Poring_Card
+    Script: |
+      if (!isequippedcnt(490001)) {
+       bonus bFlee,18;
+      }
+  - Combos:
+      - Combo:
+          - Mastering_Card
           - Evolved_Poring_Card
     Script: |
       bonus bFlee,18;
+  - Combos:
+      - Combo:
+          - Chonchon_Card
+          - Dragon_Fly_Card
+    Script: |
+      if (!isequippedcnt(490009)) {
+       bonus bFlee,18;
+      }
   - Combos:
       - Combo:
           - Evolved_Chonchon_Card
@@ -19,10 +35,26 @@ Body:
       bonus bFlee,20;
   - Combos:
       - Combo:
+          - Roda_Frog_Card
+          - Toad_Card
+    Script: |
+      if (!isequippedcnt(490014)) {
+       bonus bFlee,18;
+      }
+  - Combos:
+      - Combo:
           - Evolved_Roda_Frog_Card
           - Toad_Card
     Script: |
       bonus bFlee,18;
+  - Combos:
+      - Combo:
+          - Rocker_Card
+          - Vocal_Card
+    Script: |
+      if (!isequippedcnt(490021)) {
+       bonus bFlee,18;
+      }
   - Combos:
       - Combo:
           - Evolved_Rocker_Card
@@ -32,9 +64,27 @@ Body:
   - Combos:
       - Combo:
           - Vagabond_Wolf_Card
+          - Wolf_Card
+    Script: |
+      if (!isequippedcnt(490029)) {
+       bonus bFlee,18;
+      }
+  - Combos:
+      - Combo:
+          - Vagabond_Wolf_Card
           - Evolved_Wolf_Card
     Script: |
       bonus bFlee,18;
+      bonus bBaseAtk,15;
+  - Combos:
+      - Combo:
+          - Grand_Peco_Card
+          - Pecopeco_Card
+    Script: |
+      if (!isequippedcnt(490031)) {
+       bonus bDef,3;
+       bonus bVit,3;
+      }
   - Combos:
       - Combo:
           - Grand_Peco_Card
@@ -42,6 +92,25 @@ Body:
     Script: |
       bonus bDef,3;
       bonus bVit,3;
+  - Combos:
+      - Combo:
+          - Shinobi_Card
+          - Stainer_Card
+          - Wander_Man_Card
+          - Whikebain_Card
+          - Wild_Rose_Card
+    Script: |
+      if (!isequippedcnt(490257)) {
+       bonus bStr,6;
+       bonus bAgi,4;
+       bonus2 bSkillAtk,"RG_BACKSTAP",10;
+       if (getskilllv("RG_STRIPARMOR") == 5)
+          bonus3 bAutoSpell,"RG_STRIPARMOR",5,50;
+          if (BaseJob == Job_Rogue) {
+             bonus bUseSPrate,-20;
+             bonus3 bAutoSpell,"RG_INTIMIDATE",1,-20;
+          }
+      }
   - Combos:
       - Combo:
           - Shinobi_Card
@@ -61,10 +130,35 @@ Body:
          }
   - Combos:
       - Combo:
+          - Nightmare_Card
+          - Nightmare_Terror_Card
+    Script: |
+      if (!isequippedcnt(490127)) {
+       bonus2 bAddEffWhenHit,Eff_Curse,600;
+      }
+  - Combos:
+      - Combo:
           - Evolved_Nightmare_Card
           - Nightmare_Terror_Card
     Script: |
       bonus2 bAddEffWhenHit,Eff_Curse,600;
+  - Combos:
+      - Combo:
+          - Dancing_Dragon_Card
+          - Shinobi_Card
+          - The_Paper_Card
+          - Wander_Man_Card
+          - Wild_Rose_Card
+    Script: |
+      if (!isequippedcnt(490257)) {
+       bonus bAgi,5;
+       bonus bStr,5;
+       bonus bAspdRate,5;
+       bonus bSpeedRate,25;
+       bonus bSPDrainValue,1;
+       if (BaseClass == Job_Thief)
+          bonus bNoGemStone;
+      }
   - Combos:
       - Combo:
           - Dancing_Dragon_Card
@@ -82,22 +176,37 @@ Body:
          bonus bNoGemStone;
   - Combos:
       - Combo:
+          - Incubus_Card
+          - Succubus_Card
+    Script: |
+      if (!isequippedcnt(490269,490218)) {
+       bonus bHPrecovRate,30;
+       bonus bSPrecovRate,30;
+       bonus bVit,4;
+       bonus bInt,4;
+      }
+  - Combos:
+      - Combo:
           - Evolved_Incubus_Card
           - Succubus_Card
     Script: |
-      bonus bHPrecovRate,30;
-      bonus bSPrecovRate,30;
-      bonus bVit,4;
-      bonus bInt,4;
+      if (!isequippedcnt(490218)) {
+       bonus bHPrecovRate,30;
+       bonus bSPrecovRate,30;
+       bonus bVit,4;
+       bonus bInt,4;
+      }
   - Combos:
       - Combo:
           - Incubus_Card
           - Evolved_Succubus_Card
     Script: |
-      bonus bHPrecovRate,30;
-      bonus bSPrecovRate,30;
-      bonus bVit,4;
-      bonus bInt,4;
+      if (!isequippedcnt(490269)) {
+       bonus bHPrecovRate,30;
+       bonus bSPrecovRate,30;
+       bonus bVit,4;
+       bonus bInt,4;
+      }
   - Combos:
       - Combo:
           - Evolved_Incubus_Card
@@ -109,6 +218,14 @@ Body:
       bonus bInt,6;
       bonus bAddItemHealRate,10;
       bonus bAddItemSPHealRate,10;
+  - Combos:
+      - Combo:
+          - Killer_Mantis_Card
+          - Mantis_Card
+    Script: |
+      if (!isequippedcnt(490079)) {
+       bonus bBaseAtk,20;
+      }
   - Combos:
       - Combo:
           - Killer_Mantis_Card
