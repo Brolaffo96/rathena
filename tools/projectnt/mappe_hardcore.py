@@ -38,6 +38,8 @@ SPAWN = ["npc/custom/projectnt/mobs/thor_v.txt", "npc/pre-re/mobs/dungeons/thor_
 WARP = ["npc/warps/dungeons/thor_v.txt"]
 MAPFLAG = "npc/mapflag"
 NPC_SPRITE = "4_M_TELEPORTER"
+# mapflag in piu' sulle copie: "angry" = mostri Angry (src/custom/projectnt_angry.hpp, valori in battle_conf)
+MAPFLAG_HARDCORE = ["angry"]
 
 INIZIO, FINE = "// Project NT: mappe hardcore (tools/projectnt/mappe_hardcore.py)", "// Project NT: fine mappe hardcore"
 
@@ -90,6 +92,9 @@ def script_npc():
             c = r.split("\t")
             if len(c) >= 3 and c[0] in MAPPE and c[1] == "mapflag":
                 out.append("\t".join([hc(c[0])] + c[1:]))
+    out.append("// Mapflag delle mappe hardcore")
+    for m in MAPPE:
+        out += [f"{hc(m)}\tmapflag\t{f}" for f in MAPFLAG_HARDCORE]
     # warp: le uscite tra mappe copiate portano nelle copie
     f, testo = leggi(WARP)
     out += ["", f"// Warp (da {f})"]

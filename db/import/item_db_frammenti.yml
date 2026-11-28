@@ -1,0 +1,686 @@
+# Generato da tools/projectnt/frammenti_carte.py: non modificarlo a mano.
+Header:
+  Type: ITEM_DB
+  Version: 3
+
+Body:
+  - Id: 491005
+    AegisName: Fragment_Poring__Card
+    Name: Santa Poring Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491047
+    AegisName: Fragment_Ghostring_Card
+    Name: Ghostring Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491054
+    AegisName: Fragment_Angeling_Card
+    Name: Angeling Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491121
+    AegisName: Fragment_Phreeoni_Card
+    Name: Phreeoni Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491123
+    AegisName: Fragment_Eddga_Card
+    Name: Eddga Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491128
+    AegisName: Fragment_Golden_Bug_Card
+    Name: Golden Thief Bug Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491131
+    AegisName: Fragment_Moonlight_Flower_Card
+    Name: Moonlight Flower Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491132
+    AegisName: Fragment_Mistress_Card
+    Name: Mistress Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491134
+    AegisName: Fragment_Dracula_Card
+    Name: Dracula Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491135
+    AegisName: Fragment_Orc_Load_Card
+    Name: Orc Lord Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491137
+    AegisName: Fragment_Drake_Card
+    Name: Drake Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491142
+    AegisName: Fragment_Doppelganger_Card
+    Name: Doppelganger Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491143
+    AegisName: Fragment_Orc_Hero_Card
+    Name: Orc Hero Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491144
+    AegisName: Fragment_Osiris_Card
+    Name: Osiris Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491145
+    AegisName: Fragment_Berzebub_Card
+    Name: Berzebub Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491146
+    AegisName: Fragment_Maya_Card
+    Name: Maya Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491147
+    AegisName: Fragment_Baphomet_Card
+    Name: Baphomet Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491148
+    AegisName: Fragment_Pharaoh_Card
+    Name: Pharaoh Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491163
+    AegisName: Fragment_Gryphon_Card
+    Name: Gryphon Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491168
+    AegisName: Fragment_Dark_Lord_Card
+    Name: Dark Lord Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491169
+    AegisName: Fragment_Dark_Illusion_Card
+    Name: Dark Illusion Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491171
+    AegisName: Fragment_Dark_Priest_Card
+    Name: Dark Priest Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491174
+    AegisName: Fragment_Deviling_Card
+    Name: Deviling Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491179
+    AegisName: Fragment_Dragon_Fly_Card
+    Name: Dragon Fly Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491183
+    AegisName: Fragment_Vagabond_Wolf_Card
+    Name: Vagabond Wolf Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491197
+    AegisName: Fragment_Mastering_Card
+    Name: Mastering Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491198
+    AegisName: Fragment_Maya_Puple_Card
+    Name: Maya Purple Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491203
+    AegisName: Fragment_Mutant_Dragon_Card
+    Name: Mutant Dragonoid Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491207
+    AegisName: Fragment_Mysteltainn_Card
+    Name: Mysteltainn Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491236
+    AegisName: Fragment_Amon_Ra_Card
+    Name: Amon Ra Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491237
+    AegisName: Fragment_Owl_Duke_Card
+    Name: Owl Duke Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491238
+    AegisName: Fragment_Owl_Baron_Card
+    Name: Owl Baron Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491241
+    AegisName: Fragment_Archangeling_Card
+    Name: Arc Angeling Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491250
+    AegisName: Fragment_Executioner_Card
+    Name: Executioner Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491254
+    AegisName: Fragment_Tirfing_Card
+    Name: Ogretooth Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491263
+    AegisName: Fragment_Incant_Samurai_Card
+    Name: Samurai Spector Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491266
+    AegisName: Fragment_Eclipse_Card
+    Name: Eclipse Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491276
+    AegisName: Fragment_Lord_Of_Death_Card
+    Name: Lord of The Dead Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491290
+    AegisName: Fragment_Cat_O_Nine_Tail_Card
+    Name: Cat O' Nine Tails Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491300
+    AegisName: Fragment_Chimera_Card
+    Name: Chimera Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491302
+    AegisName: Fragment_Tao_Gunka_Card
+    Name: Tao Gunka Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491305
+    AegisName: Fragment_Turtle_General_Card
+    Name: Turtle General Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491306
+    AegisName: Fragment_Toad_Card
+    Name: Toad Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491318
+    AegisName: Fragment_Knight_Windstorm_Card
+    Name: Stormy Knight Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491324
+    AegisName: Fragment_Garm_Card
+    Name: Hatii Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491330
+    AegisName: Fragment_Dark_Snake_Lord_Card
+    Name: Evil Snake Lord Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491342
+    AegisName: Fragment_Rsx_0806_Card
+    Name: RSX-0806 Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491352
+    AegisName: Fragment_B_Ygnizem_Card
+    Name: General Egnigem Cenia Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491354
+    AegisName: Fragment_Gemini_Card
+    Name: Gemini-S58 Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491357
+    AegisName: Fragment_B_Seyren_Card
+    Name: Lord Knight Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491359
+    AegisName: Fragment_B_Eremes_Card
+    Name: Assassin Cross Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491361
+    AegisName: Fragment_B_Harword_Card
+    Name: MasterSmith Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491363
+    AegisName: Fragment_B_Magaleta_Card
+    Name: High Priest Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491365
+    AegisName: Fragment_B_Katrinn_Card
+    Name: High Wizard Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491367
+    AegisName: Fragment_B_Shecil_Card
+    Name: Sniper Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491372
+    AegisName: Fragment_Bacsojin_Card
+    Name: White Lady Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491374
+    AegisName: Fragment_Apocalips_H_Card
+    Name: Vesper Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491376
+    AegisName: Fragment_Lady_Tanee_Card
+    Name: Lady Tanee Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491384
+    AegisName: Fragment_Hydro_Card
+    Name: Hydrolancer Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491386
+    AegisName: Fragment_Detale_Card
+    Name: Detardeurus Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491391
+    AegisName: Fragment_Retribution_Card
+    Name: Baroness of Retribution Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491392
+    AegisName: Fragment_Observation_Card
+    Name: Dame of Sentinel Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491393
+    AegisName: Fragment_Shelter_Card
+    Name: Mistress of Shelter Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491394
+    AegisName: Fragment_Solace_Card
+    Name: Lady Solace Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491395
+    AegisName: Fragment_Tha_Maero_Card
+    Name: Maero of Thanatos Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491396
+    AegisName: Fragment_Tha_Odium_Card
+    Name: Odium of Thanatos Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491397
+    AegisName: Fragment_Tha_Despero_Card
+    Name: Despero of Thanatos Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491398
+    AegisName: Fragment_Tha_Dolor_Card
+    Name: Dolor of Thanatos Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491399
+    AegisName: Fragment_Thanatos_Card
+    Name: Memory of Thanatos Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491403
+    AegisName: Fragment_Kiel_Card
+    Name: Kiel-D-01 Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491406
+    AegisName: Fragment_Skeggiold_Card
+    Name: Skeggiold Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491407
+    AegisName: Fragment_Randgris_Card
+    Name: Randgris Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491408
+    AegisName: Fragment_Gloom_Under_Night_Card
+    Name: Gloom Under Night Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491419
+    AegisName: Fragment_Ktullanux_Card
+    Name: Ktullanux Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491423
+    AegisName: Fragment_Galion_Card
+    Name: Galion Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491425
+    AegisName: Fragment_Atroce_Card
+    Name: Atroce Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491426
+    AegisName: Fragment_Byorgue_Card
+    Name: Byorgue Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491427
+    AegisName: Fragment_Sword_Guardian_Card
+    Name: Sword Guardian Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491428
+    AegisName: Fragment_Bow_Guardian_Card
+    Name: Bow Guardian Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491429
+    AegisName: Fragment_Salamander_Card
+    Name: Salamander Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491430
+    AegisName: Fragment_Ifrit_Card
+    Name: Ifrit Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491431
+    AegisName: Fragment_Kasa_Card
+    Name: Kasa Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491440
+    AegisName: Fragment_Necromancer_Card
+    Name: Necromancer Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491441
+    AegisName: Fragment_Fallen_Bishop_Card
+    Name: Fallen Bishop Hibram Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR
+  - Id: 491451
+    AegisName: Fragment_Ant_Buyanne_Card
+    Name: Entweihen Crothen Card Fragment
+    Type: Etc
+    Buy: 2
+    Weight: 1
+    Flags:
+      DropEffect: YELLOW_PILLAR

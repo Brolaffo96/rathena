@@ -4,6 +4,7 @@
 #include "status.hpp"
 
 #include <custom/projectnt_skills.hpp>
+#include <custom/projectnt_angry.hpp> // Project NT: mostri Angry
 
 #include <cmath>
 #include <cstdlib>
@@ -2811,6 +2812,9 @@ int32 status_calc_mob_(mob_data* md, uint8 opt)
 	if (md->master_id && battle_config.slaves_inherit_mode)
 		flag |= 32;
 
+	if (md->angry) // Project NT: mostri Angry
+		flag |= 64;
+
 	if (!flag) { // No special status required.
 		if (md->base_status) {
 			aFree(md->base_status);
@@ -2891,6 +2895,9 @@ int32 status_calc_mob_(mob_data* md, uint8 opt)
 			status->luk *= 2;
 		}
 	}
+
+	if (flag&64) // Project NT: mostri Angry
+		projectnt::angry_status(status);
 
 	status_calc_misc(md, status, md->level);
 

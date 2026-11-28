@@ -289,6 +289,9 @@ def main():
             leggi_grf(dati_client, "data\\cardpostfixnametable.txt"))
         lua = voci.pop("lua")
         nostri.update(voci)
+        # Frammenti delle carte (frammenti_carte.py): sprite, icona e immagine fatte dalla carta
+        import frammenti_carte
+        nostri.update(frammenti_carte.grafica(leggi_grf, dati_client))
         (uscita / "SystemEN").mkdir(exist_ok=True)
         (uscita / "SystemEN/itemInfo_C.lua").write_bytes(lua)
         # Niente "[ExampleRO]" dopo il nome delle carte evolved e delle voci modificate
@@ -303,6 +306,9 @@ def main():
             (traduzione / "data/mapnametable.txt").read_bytes(),
             (traduzione / "data/mp3nametable.txt").read_bytes())
         nostri.update(tabelle)
+        # Campo di addestramento (campo_addestramento.py): prontera.rsw senza i manichini 3D
+        import campo_addestramento
+        mappe.update(campo_addestramento.mappa_client(leggi_grf, dati_client))
         (uscita / "mappe.grf").write_bytes(crea_grf(mappe))
         print(f"mappe.grf: {len(mappe)} file (mappe hardcore)")
         print(f"carte evolved: {len(carte)} voci in SystemEN/itemInfo_C.lua e nelle tabelle delle carte")

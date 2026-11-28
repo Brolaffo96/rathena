@@ -2,6 +2,7 @@
 // For more information, see LICENCE in the main folder
 
 #include "mob.hpp"
+#include <custom/projectnt_angry.hpp> // Project NT: mostri Angry
 
 #include <algorithm>
 #include <cmath>
@@ -1167,6 +1168,8 @@ int32 mob_spawn (mob_data *md)
 			return 1;
 		}
 	}
+
+	projectnt::angry_roll(md); // Project NT: mostri Angry (prima delle statistiche)
 
 	memset(&md->state, 0, sizeof(md->state));
 	status_calc_mob(md, SCO_FIRST);
@@ -2827,6 +2830,9 @@ int32 mob_getdroprate(block_list *src, std::shared_ptr<s_mob_db> mob, int32 base
 			drop_rate *= 2;
 	}
 
+	if (md && md->angry) // Project NT: mostri Angry
+		drop_rate = static_cast<int32>(static_cast<int64>(drop_rate) * battle_config.projectnt_angry_drop_rate / 100);
+
 	if (src) {
 		if (battle_config.drops_by_luk) // Drops affected by luk as a fixed increase [Valaris]
 			drop_rate += (status_get_luk(src) * battle_config.drops_by_luk / 100) * factor;
@@ -3144,6 +3150,9 @@ int32 mob_dead(mob_data *md, block_list *src, int32 type)
 						break;
 				}
 			}
+
+			if (md->angry) // Project NT: mostri Angry
+				per *= battle_config.projectnt_angry_exp_rate / 100.;
 
 			if( entry.flag == MDLF_PET )
 				per *= battle_config.pet_attack_exp_rate/100.;

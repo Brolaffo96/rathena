@@ -12,3 +12,10 @@
  *	 <datatype> name;
  **/
 
+// Project NT: mostri Angry (custom/projectnt_angry.hpp)
+int32 projectnt_angry_chance; // probabilita' su 10000 (1000 = 10%)
+int32 projectnt_angry_hp_rate; // HP in %
+int32 projectnt_angry_atk_rate; // ATK in %
+int32 projectnt_angry_def_rate; // DEF e MDEF in %
+int32 projectnt_angry_exp_rate; // EXP in %
+int32 projectnt_angry_drop_rate; // probabilita' dei drop in %

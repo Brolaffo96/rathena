@@ -1,0 +1,21 @@
+# Generato da tools/projectnt/campo_addestramento.py: non modificarlo a mano.
+# Manichino del campo di addestramento: non si muove, non attacca, non da' EXP ne' drop.
+Header:
+  Type: MOB_DB
+  Version: 5
+
+Body:
+  - Id: 21065
+    AegisName: S_DUMMY_100_MEDIUM
+    Name: Training Dummy
+    Level: 1
+    Hp: 100000000
+    Size: Medium
+    Race: Formless
+    Element: Neutral
+    ElementLevel: 1
+    WalkSpeed: 1000
+    Ai: 06
+    Modes:
+      KnockBackImmune: true
+      TeleportBlock: true

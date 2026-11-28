@@ -985,3 +985,7 @@ Body:
 Footer:
   Imports:
   - Path: db/import/item_db_evolved.yml
+  # Project NT: frammenti delle carte (tools/projectnt/frammenti_carte.py)
+  - Path: db/import/item_db_frammenti.yml
+  # Project NT: beam sui drop (tools/projectnt/beam_drop.py), per ultimo: cambia solo i Flags
+  - Path: db/import/item_db_beam.yml

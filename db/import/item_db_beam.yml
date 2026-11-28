@@ -1,0 +1,7527 @@
+# Generato da tools/projectnt/beam_drop.py: non modificarlo a mano.
+Header:
+  Type: ITEM_DB
+  Version: 3
+
+Body:
+  - Id: 1101   # Sword
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1102   # Sword_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1103   # Sword__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1104   # Falchion
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1105   # Falchion_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1106   # Falchion__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1107   # Blade
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1108   # Blade_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1109   # Blade__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1110   # Lapier
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1111   # Lapier_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1112   # Lapier__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1113   # Scimiter
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1114   # Scimiter_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1115   # Scimiter__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1116   # Katana
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1117   # Katana_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1118   # Katana__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1119   # Tsurugi
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1120   # Tsurugi_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1121   # Tsurugi__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1122   # Ring_Pommel_Saber
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1123   # Haedonggum
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1124   # Orcish_Sword
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1125   # Ring_Pommel_Saber_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1126   # Saber
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1127   # Saber_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1128   # Hae_Dong_Gum_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1129   # Flamberge
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1130   # Nagan
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1131   # Ice_Falchon
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1132   # Edge
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1133   # Fire_Brand
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1134   # Scissores_Sword
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1135   # Cutlas
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1136   # Solar_Sword
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1137   # Excalibur
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1138   # Mysteltainn_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1139   # Tale_Fing_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1140   # Byeorrun_Gum
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1141   # Immaterial_Sword
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1142   # Jewel_Sword
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1143   # Gaia_Sword
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1144   # Sasimi
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1145   # Holy_Avenger
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1146   # Town_Sword
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1147   # Town_Sword_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1148   # Star_Dust_Blade
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1149   # Flamberge_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1151   # Slayer
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1152   # Slayer_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1153   # Slayer__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1154   # Bastard_Sword
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1155   # Bastard_Sword_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1156   # Bastard_Sword__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1157   # Two_Hand_Sword
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1158   # Two_Hand_Sword_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1159   # Two_Hand_Sword__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1160   # Broad_Sword
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1161   # Balmung
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1162   # Broad_Sword_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1163   # Claymore
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1164   # Muramasa
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1165   # Masamune
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1166   # Dragon_Slayer
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1167   # Schweizersabel
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1168   # Zweihander
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1169   # Executioner_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1170   # Katzbalger
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1171   # Zweihander_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1172   # Claymore_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1173   # Muramasa_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1174   # Executioner_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1175   # Altas_Weapon
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1176   # Muscle_Cutter
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1177   # Muramash
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1178   # Schweizersabel_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1179   # Executioner__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1180   # Dragon_Slayer_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1181   # Tae_Goo_Lyeon
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1182   # Bloody_Eater
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1183   # BF_Two_Handed_Sword1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1184   # BF_Two_Handed_Sword2
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1185   # Violet_Fear
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1186   # Death_Guidance
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1187   # Krieger_Twohand_Sword1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1188   # Veteran_Sword
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1189   # Krasnaya
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1190   # Claymore_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1201   # Knife
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1202   # Knife_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1203   # Knife__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1204   # Cutter
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1205   # Cutter_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1206   # Cutter__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1207   # Main_Gauche
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1208   # Main_Gauche_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1209   # Main_Gauche__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1210   # Dirk
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1211   # Dirk_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1212   # Dirk__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1213   # Dagger
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1214   # Dagger_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1215   # Dagger__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1216   # Stiletto
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1217   # Stiletto_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1218   # Stiletto__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1219   # Gladius
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1220   # Gladius_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1221   # Gladius__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1222   # Damascus
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1223   # Forturn_Sword
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1224   # Sword_Breaker
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1225   # Mail_Breaker
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1226   # Damascus_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1227   # Weeder_Knife
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1228   # Combat_Knife
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1229   # Mama's_Knife
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1230   # House_Auger
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1231   # Bazerald
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1232   # Assasin_Dagger
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1233   # Exercise
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1234   # Moonlight_Sword
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1235   # Azoth
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1236   # Sucsamad
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1237   # Grimtooth_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1238   # Zeny_Knife
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1239   # Poison_Knife
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1240   # Princess_Knife
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1241   # Cursed_Dagger
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1242   # Counter_Dagger
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1243   # Novice_Knife
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1244   # Holy_Dagger
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1245   # Cinquedea
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1246   # Cinquedea_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1247   # Kindling_Dagger
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1248   # Obsidian_Dagger
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1249   # Fisherman's_Dagger
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1250   # Jur
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1251   # Jur_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1252   # Katar
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1253   # Katar_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1254   # Jamadhar
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1255   # Jamadhar_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1256   # Katar_Of_Cold_Icicle
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1257   # Katar_Of_Thornbush
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1258   # Katar_Of_Raging_Blaze
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1259   # Katar_Of_Piercing_Wind
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1260   # Ghoul_Leg
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1261   # Infiltrator
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1262   # Nail_Of_Loki
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1263   # Unholy_Touch
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1264   # Various_Jur
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1265   # Bloody_Roar
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1266   # Infiltrator_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1267   # Infiltrator_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1268   # Wild_Beast_Claw
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1269   # Inverse_Scale
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1270   # Drill_Katar
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1271   # Blood_Tears
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1272   # Scratcher
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1273   # Bloody_Roar_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1274   # Unholy_Touch_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1275   # Katar_Of_Cold_Icicle_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1276   # Katar_Of_Thornbush_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1277   # Katar_Of_Raging_Blaze_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1278   # Katar_Of_Piercing_Wind_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1279   # BF_Katar1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1280   # BF_Katar2
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1281   # Krieger_Katar1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1282   # Krieger_Katar2
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1283   # Katar_Of_Speed
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1284   # Krishna
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1285   # Cakram
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1286   # Jamadhar_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1301   # Axe
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1302   # Axe_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1303   # Axe__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1304   # Orcish_Axe
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1305   # Cleaver
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1306   # War_Axe
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1307   # Windhawk
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1308   # Golden_Axe
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1309   # Orcish_Axe_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1310   # Krieger_Onehand_Axe1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1311   # Vecer_Axe
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1312   # Orcish_Axe_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1313   # Tourist_Axe
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1314   # F_Tomahawk_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1315   # F_Right_Epsilon_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1351   # Battle_Axe
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1352   # Battle_Axe_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1353   # Battle_Axe__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1354   # Hammer
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1355   # Hammer_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1356   # Hammer__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1357   # Buster
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1358   # Buster_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1359   # Buster__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1360   # Two_Handed_Axe
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1361   # Two_Handed_Axe_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1362   # Two_Handed_Axe__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1363   # Brood_Axe
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1364   # Great_Axe
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1365   # Sabbath
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1366   # Right_Epsilon
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1367   # Slaughter
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1368   # Tomahawk
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1369   # Guillotine
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1370   # Doom_Slayer
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1371   # Doom_Slayer_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1372   # Right_Epsilon_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1373   # Brood_Axe_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1374   # Tomahawk_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1375   # Berdysz
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1376   # Heart_Breaker
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1377   # Hurricane_Fury
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1378   # Great_Axe_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1379   # BF_Two_Handed_Axe1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1380   # BF_Two_Handed_Axe2
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1381   # N_Battle_Axe
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1382   # Krieger_Twohand_Axe1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1383   # Holy_Celestial_Axe
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1384   # Veteran_Axe
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1385   # Bradium_Stonehammer
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1386   # Doom_Slayer_I
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1387   # Giant_Axe
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1388   # Two_Handed_Axe_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1389   # E_Tomahawk_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1390   # E_Right_Epsilon_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1401   # Javelin
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1402   # Javelin_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1403   # Javelin__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1404   # Spear
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1405   # Spear_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1406   # Spear__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1407   # Pike
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1408   # Pike_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1409   # Pike__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1410   # Lance
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1411   # Lance_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1412   # Lance__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1413   # Gungnir
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1414   # Gelerdria
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1415   # Skewer
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1416   # Tjungkuletti
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1417   # Pole_Axe
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1418   # Gungnir_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1419   # Pole_Axe_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1420   # Long_Horn
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1421   # Battle_Hook
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1422   # Hunting_Spear
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1423   # Pole_XO
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1424   # Skewer_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1425   # BF_Spear1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1426   # Krieger_Onehand_Spear1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1427   # Spear_Of_Excellent
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1428   # Long_Horn_M
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1429   # Hunting_Spear_M
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1430   # Pike_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1431   # F_Pole_Axe_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1432   # E_Pole_Axe_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1451   # Guisarme
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1452   # Guisarme_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1453   # Guisarme__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1454   # Glaive
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1455   # Glaive_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1456   # Glaive__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1457   # Partizan
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1458   # Partizan_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1459   # Partizan__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1460   # Trident
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1461   # Trident_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1462   # Trident__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1463   # Halberd
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1464   # Halberd_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1465   # Halberd__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1466   # Crescent_Scythe
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1467   # Bill_Guisarme
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1468   # Zephyrus
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1469   # Longinus's_Spear
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1470   # Brionac
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1471   # Hell_Fire
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1472   # Staff_Of_Soul
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1473   # Wizardy_Staff
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1474   # Gae_Bolg
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1475   # Horseback_Lance
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1476   # Crescent_Scythe_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1477   # Spectral_Spear
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1478   # Ahlspiess
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1479   # Spectral_Spear_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1480   # Gae_Bolg_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1481   # Zephyrus_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1482   # BF_Lance1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1483   # Ivory_Lance
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1484   # Cardo
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1485   # Battle_Fork
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1486   # Krieger_Twohand_Spear1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1487   # Lance_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1488   # Ahlspiess_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1501   # Club
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1502   # Club_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1503   # Club__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1504   # Mace
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1505   # Mace_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1506   # Mace__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1507   # Smasher
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1508   # Smasher_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1509   # Smasher__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1510   # Flail
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1511   # Flail_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1512   # Flail__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1513   # Morning_Star
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1514   # Morning_Star_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1515   # Morning_Star__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1516   # Sword_Mace
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1517   # Sword_Mace_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1518   # Sword_Mace__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1519   # Chain
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1520   # Chain_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1521   # Chain__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1522   # Stunner
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1523   # Spike
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1524   # Golden_Mace
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1525   # Long_Mace
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1526   # Slash
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1527   # Quadrille
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1528   # Grand_Cross
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1529   # Iron_Driver
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1530   # Mjolnir
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1531   # Spanner
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1532   # Stunner_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1533   # Warrior_Balmung
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1534   # Spanner_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1535   # Hollgrehenn_Hammer
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1536   # Good_Morning_Star
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1537   # Quadrille_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1538   # Spike_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1539   # Golden_Mace_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1540   # Grand_Cross_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1541   # Nemesis
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1542   # BF_Morning_Star1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1543   # BF_Morning_Star2
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1544   # Lunakaligo
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1545   # N_Mace
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1546   # Krieger_Onehand_Mace1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1547   # Mace_Of_Madness
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1548   # Veteran_Hammer
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1549   # Pilebuncker
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1550   # Book
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1551   # Bible
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1552   # Tablet
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1553   # Book_Of_Billows
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1554   # Book_Of_Mother_Earth
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1555   # Book_Of_Blazing_Sun
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1556   # Book_Of_Gust_Of_Wind
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1557   # Book_Of_The_Apocalypse
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1558   # Girl's_Diary
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1559   # Legacy_Of_Dragon
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1560   # Diary_Of_Great_Sage
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1561   # Hardback
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1562   # Bible_Of_Battlefield
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1563   # Diary_Of_Great_Sage_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1564   # Encyclopedia
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1565   # Death_Note
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1566   # Diary_Of_Great_Basil
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1567   # Hardback_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1568   # Book_Of_Billows_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1569   # Book_Of_Mother_Earth_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1570   # Book_Of_Blazing_Sun_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1571   # Book_Of_Gust_Of_Wind_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1572   # Principles_Of_Magic
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1573   # Ancient_Magic
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1574   # BF_Book1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1575   # BF_Book2
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1576   # Krieger_Book1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1577   # Krieger_Book2
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1578   # Book_Of_Prayer
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1579   # Death_Note_M
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1580   # Encyclopedia_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1581   # F_Diary_Of_Great_Sage_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1582   # E_Diary_Of_Great_Sage_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1599   # Angra_Manyu
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1601   # Rod
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1602   # Rod_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1603   # Rod__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1604   # Wand
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1605   # Wand_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1606   # Wand__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1607   # Staff
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1608   # Staff_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1609   # Staff__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1610   # Arc_Wand
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1611   # Arc_Wand_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1612   # Arc_Wand__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1613   # Mighty_Staff
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1614   # Blessed_Wand
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1615   # Bone_Wand
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1616   # Staff_Of_Wing
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1617   # Survival_Rod
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1618   # Survival_Rod_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1619   # Survival_Rod2
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1620   # Survival_Rod2_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1621   # Hypnotist's_Staff
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1622   # Hypnotist's_Staff_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1623   # Mighty_Staff_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1624   # Lich_Bone_Wand
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1625   # Healing_Staff
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1626   # Piercing_Staff
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1627   # Staffy
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1628   # Survival_Rod_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1629   # Walking_Stick
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1630   # Release_Of_Wish
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1631   # Holy_Stick
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1632   # BF_Staff1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1633   # BF_Staff2
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1634   # BF_Staff3
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1635   # BF_Staff4
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1636   # Thorn_Staff
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1637   # Eraser
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1638   # Healing_Staff_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1639   # N_Rod
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1640   # Krieger_Onehand_Staff1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1641   # Krieger_Onehand_Staff2
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1642   # Staff_Of_Darkness
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1643   # Dead_Tree_Cane
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1644   # Piercing_Staff_M
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1645   # Lich_Bone_Wand_M
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1646   # La'cryma_Stick
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1647   # Croce_Staff
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1648   # Staff_Of_Bordeaux
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1701   # Bow
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1702   # Bow_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1703   # Bow__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1704   # Composite_Bow
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1705   # Composite_Bow_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1706   # Composite_Bow__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1707   # Great_Bow
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1708   # Great_Bow_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1709   # Great_Bow__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1710   # CrossBow
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1711   # CrossBow_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1712   # CrossBow__
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1713   # Arbalest
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1714   # Kakkung
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1715   # Arbalest_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1716   # Kakkung_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1718   # Hunter_Bow
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1719   # Bow_Of_Roguemaster
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1720   # Bow_Of_Rudra
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1721   # Repeting_CrossBow
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1722   # Balistar
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1723   # Luna_Bow
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1724   # Dragon_Wing
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1725   # Bow_Of_Minstrel
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1726   # Hunter_Bow_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1727   # Balistar_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1728   # Balistar_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1729   # Bow_Of_Rudra_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1730   # Burning_Bow
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1731   # Frozen_Bow
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1732   # Earth_Bow
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1733   # Gust_Bow
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1734   # Orc_Archer_Bow
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1735   # Kkakkung
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1736   # Double_Bound
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1737   # Ixion_Wing
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1738   # BF_Bow1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1739   # BF_Bow2
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1740   # Nepenthes_Bow
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1741   # Cursed_Lyre
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1742   # N_Composite_Bow
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1743   # Krieger_Bow1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1744   # Bow_Of_Evil
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1745   # Falken_Blitz
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1801   # Waghnakh
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1802   # Waghnakh_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1803   # Knuckle_Duster
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1804   # Knuckle_Duster_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1805   # Hora
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1806   # Hora_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1807   # Fist
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1808   # Fist_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1809   # Claw
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1810   # Claw_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1811   # Finger
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1812   # Finger_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1813   # Kaiser_Knuckle
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1814   # Berserk
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1815   # Claw_Of_Garm
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1816   # Berserk_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1817   # Kaiser_Knuckle_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1818   # Magma_Fist
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1819   # Icicle_Fist
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1820   # Electric_Fist
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1821   # Seismic_Fist
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1822   # Combo_Battle_Glove
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1823   # BF_Knuckle1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1824   # BF_Knuckle2
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1825   # Horn_Of_Hilthrion
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1826   # Krieger_Knuckle1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1827   # Krieger_Knuckle2
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1828   # Monk_Knuckle
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1829   # Fist_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1901   # Violin
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1902   # Violin_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1903   # Mandolin
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1904   # Mandolin_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1905   # Lute
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1906   # Lute_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1907   # Guitar
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1908   # Guitar_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1909   # Harp
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1910   # Harp_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1911   # Guh_Moon_Goh
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1912   # Guh_Moon_Goh_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1913   # Electronic_Guitar
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1914   # Guitar_Of_Passion
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1915   # Guitar_Of_Blue_Solo
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1916   # Guitar_Of_Vast_Land
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1917   # Guitar_Of_Gentle_Breeze
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1918   # Oriental_Lute
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1919   # Base_Guitar
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1920   # Berserk_Guitar
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1921   # Guh_Moon_Gom
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1922   # Oriental_Lute_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1923   # BF_Instrument1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1924   # BF_Instrument2
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1925   # Cello
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1926   # Harp_Of_Nepenthes
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1927   # Krieger_Instrument1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1928   # Berserk_Guitar_I
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1929   # Guitar_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1950   # Rope
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1951   # Rope_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1952   # Line
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1953   # Line_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1954   # Wire
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1955   # Wire_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1956   # Rante
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1957   # Rante_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1958   # Tail
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1959   # Tail_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1960   # Whip
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1961   # Whip_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1962   # Lariat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1963   # Rapture_Rose
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1964   # Chemeti
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1965   # Whip_Of_Red_Flame
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1966   # Whip_Of_Ice_Piece
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1967   # Whip_Of_Earth
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1968   # Jump_Rope
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1969   # Bladed_Whip
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1970   # Queen's_Whip
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1971   # Electric_Wire
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1972   # Electric_Eel
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1973   # Sea_Witch_Foot
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1974   # Carrot_Whip
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1975   # Queen_Is_Whip
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1976   # Queen's_Whip_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1977   # BF_Whip1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1978   # BF_Whip2
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1979   # Stem_Of_Nepenthes
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1980   # Whip_Of_Balance
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1981   # Krieger_Whip1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1982   # Phenomena_Whip
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 1983   # Rante_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2000   # Destruction_Rod
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2001   # Divine_Cross
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2002   # Krieger_Twohand_Staff1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2003   # Destruction_Rod_M
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2004   # Kronos
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2005   # Dea_Staff
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2101   # Guard
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2102   # Guard_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2103   # Buckler
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2104   # Buckler_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2105   # Shield
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2106   # Shield_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2107   # Mirror_Shield
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2108   # Mirror_Shield_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2109   # Memorize_Book
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2110   # Holy_Guard
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2111   # Herald_Of_GOD
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2112   # Novice_Guard
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2113   # Novice_Shield
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2114   # Stone_Buckler
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2115   # Valkyrja's_Shield
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2116   # Angel's_Safeguard
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2117   # Arm_Guard
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2118   # Arm_Guard_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2119   # Improved_Arm_Guard
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2120   # Improved_Arm_Guard_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2121   # Memorize_Book_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2122   # Platinum_Shield
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2123   # Orleans_Server
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2124   # Thorny_Buckler
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2125   # Strong_Shield
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2126   # Guyak_Shield
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2127   # Secular_Mission
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2128   # Herald_Of_GOD_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2129   # Exorcism_Bible
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2130   # Cross_Shield
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2131   # Magic_Study_Vol1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2132   # Shelter_Resistance
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2133   # Tournament_Shield
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2134   # Shield_Of_Naga
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2135   # Shadow_Guard
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2136   # Cracked_Buckler
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2137   # Valkyrja's_Shield_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2138   # Bradium_Shield
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2139   # Flame_Thrower
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2199   # Ahura_Mazda
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2201   # Sunglasses
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2202   # Sunglasses_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2203   # Glasses
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2204   # Glasses_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2205   # Diver's_Goggles
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2206   # Wedding_Veil
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2207   # Fancy_Flower
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2208   # Ribbon
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2209   # Ribbon_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2210   # Hair_Band
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2211   # Bandana
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2212   # Eye_Bandage
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2213   # Cat_Hairband
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2214   # Bunny_Band
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2215   # Flower_Hairband
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2216   # Biretta
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2217   # Biretta_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2218   # Flu_Mask
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2219   # Flu_Mask_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2220   # Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2221   # Hat_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2222   # Turban
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2223   # Turban_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2224   # Goggle
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2225   # Goggle_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2226   # Cap
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2227   # Cap_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2228   # Helm
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2229   # Helm_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2230   # Gemmed_Sallet
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2231   # Gemmed_Sallet_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2232   # Circlet
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2233   # Circlet_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2234   # Tiara
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2235   # Crown
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2236   # Santa's_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2237   # Weird_Goatee
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2239   # One_Eyed_Glass
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2240   # Beard
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2241   # Granpa_Beard
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2242   # Luxury_Sunglasses
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2243   # Spinning_Eyes
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2244   # Big_Sis'_Ribbon
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2245   # Sweet_Gents
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2246   # Golden_Gear
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2247   # Oldman's_Romance
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2248   # Western_Grace
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2249   # Coronet
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2250   # Fillet
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2251   # Holy_Bonnet
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2252   # Star_Sparkling
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2253   # Sunflower
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2254   # Angelic_Chain
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2255   # Satanic_Chain
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2256   # Magestic_Goat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2257   # Snowy_Horn
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2258   # Sharp_Gear
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2259   # Mini_Propeller
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2260   # Mini_Glasses
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2261   # Prontera_Army_Cap
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2262   # Pierrot_Nose
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2263   # Gangster_Patch
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2264   # Munak_Turban
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2265   # Ganster_Mask
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2266   # Iron_Cane
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2267   # Cigar
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2268   # Smoking_Pipe
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2269   # Centimental_Flower
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2270   # Centimental_Leaf
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2271   # Jack_A_Dandy
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2272   # Stop_Post
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2273   # Doctor_Cap
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2274   # Ghost_Bandana
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2275   # Red_Bandana
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2276   # Eagle_Eyes
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2277   # Nurse_Cap
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2278   # Mr_Smile
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2279   # Bomb_Wick
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2280   # Sahkkat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2281   # Phantom_Of_Opera
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2282   # Spirit_Chain
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2283   # Ear_Mufs
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2284   # Antler
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2285   # Apple_Of_Archer
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2286   # Elven_Ears
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2287   # Pirate_Bandana
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2288   # Mr_Scream
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2289   # Poo_Poo_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2290   # Funeral_Costume
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2291   # Masquerade
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2292   # Welding_Mask
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2293   # Pretend_Murdered
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2294   # Star_Dust
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2295   # Blinker
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2296   # Binoculars
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2297   # Goblini_Mask
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2298   # Green_Feeler
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2299   # Viking_Helm
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2301   # Cotton_Shirt
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2302   # Cotton_Shirt_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2303   # Leather_Jacket
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2304   # Leather_Jacket_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2305   # Adventure_Suit
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2306   # Adventurere's_Suit_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2307   # Mantle
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2308   # Mantle_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2309   # Coat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2310   # Coat_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2311   # Mink_Coat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2312   # Padded_Armor
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2313   # Padded_Armor_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2314   # Chain_Mail
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2315   # Chain_Mail_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2316   # Plate_Armor
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2317   # Plate_Armor_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2318   # Clothes_Of_The_Lord
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2319   # Glittering_Clothes
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2320   # Formal_Suit
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2321   # Silk_Robe
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2322   # Silk_Robe_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2323   # Scapulare
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2324   # Scapulare_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2325   # Saint_Robe
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2326   # Saint_Robe_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2327   # Holy_Robe
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2328   # Wooden_Mail
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2329   # Wooden_Mail_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2330   # Tights
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2331   # Tights_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2332   # Silver_Robe
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2333   # Silver_Robe_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2334   # Mage_Coat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2335   # Thief_Clothes
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2336   # Thief_Clothes_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2337   # Ninja_Suit
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2338   # Wedding_Dress
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2339   # G_Strings
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2340   # Novice_Breast
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2341   # Full_Plate_Armor
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2342   # Full_Plate_Armor_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2343   # Robe_Of_Casting
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2344   # Flame_Sprits_Armor
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2345   # Flame_Sprits_Armor_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2346   # Water_Sprits_Armor
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2347   # Water_Sprits_Armor_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2348   # Wind_Sprits_Armor
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2349   # Wind_Sprits_Armor_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2350   # Earth_Sprits_Armor
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2351   # Earth_Sprits_Armor_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2352   # Novice_Plate
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2353   # Odin's_Blessing
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2354   # Goibne's_Armor
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2355   # Angel's_Protection
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2356   # Vestment_Of_Grace
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2357   # Valkyrie_Armor
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2358   # Dress_Of_Angel
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2359   # Ninja_Suit_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2360   # Robe_Of_Casting_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2364   # Meteo_Plate_Armor
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2365   # Orleans_Gown
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2366   # Divine_Cloth
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2367   # Sniping_Suit
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2368   # Golden_Armor
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2369   # Freyja_Overcoat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2370   # Used_Mage_Coat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2371   # G_Strings_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2372   # Mage_Coat_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2373   # Holy_Robe_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2374   # Diabolus_Robe
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2375   # Diabolus_Armor
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2376   # Assaulter_Plate
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2377   # Elite_Engineer_Armor
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2378   # Assassin_Robe
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2379   # Warlock_Battle_Robe
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2380   # Medic_Robe
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2381   # Elite_Archer_Suit
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2382   # Elite_Shooter_Suit
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2383   # Brynhild
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2384   # Spritual_Tunic
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2385   # Recuperative_Armor
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2386   # Chameleon_Armor
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2387   # Sprint_Mail
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2388   # Kandura
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2389   # Armor_Of_Naga
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2390   # Improved_Tights
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2391   # Life_Link
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2392   # Old_Pant
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2393   # N_Adventurer's_Suit
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2394   # Krieger_Suit1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2395   # Krieger_Suit2
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2396   # Krieger_Suit3
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2397   # Incredible_Coat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2398   # Sniping_Suit_M
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2399   # Dragon_Vest
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2401   # Sandals
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2402   # Sandals_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2403   # Shoes
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2404   # Shoes_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2405   # Boots
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2406   # Boots_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2407   # Chrystal_Pumps
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2408   # Cuffs
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2409   # Spiky_Heel
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2410   # Sleipnir
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2411   # Grave
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2412   # Grave_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2413   # Safty_Boots
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2414   # Novice_Boots
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2415   # Slipper
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2416   # Novice_Shoes
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2417   # Fricco_Shoes
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2418   # Vidar's_Boots
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2419   # Goibne's_Combat_Boots
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2420   # Angel's_Arrival
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2421   # Valkyrie_Shoes
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2422   # High_Fashion_Sandals
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2423   # Variant_Shoes
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2424   # Tidal_Shoes
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2425   # Black_Leather_Boots
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2426   # Shadow_Walk
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2427   # Golden_Shoes
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2428   # Freyja_Boots
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2429   # Iron_Boots01
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2430   # Iron_Boots02
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2431   # Valley_Shoes
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2432   # Spiky_Heel_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2433   # Diabolus_Boots
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2434   # Black_Leather_Boots_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2435   # Battle_Greave
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2436   # Combat_Boots
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2437   # Battle_Boots
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2438   # Paw_Of_Cat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2439   # Refresh_Shoes
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2440   # Sprint_Shoes
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2441   # Beach_Sandal
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2442   # Boots_Perforated
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2443   # Fish_Shoes
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2444   # Krieger_Shoes1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2445   # Krieger_Shoes2
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2446   # Krieger_Shoes3
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2447   # Military_Boots
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2448   # Air_Boss
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2449   # Variant_Shoes_M
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2450   # Vital_Tree_Shoes
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2501   # Hood
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2502   # Hood_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2503   # Muffler
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2504   # Muffler_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2505   # Manteau
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2506   # Manteau_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2507   # Cape_Of_Ancient_Lord
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2508   # Ragamuffin_Cape
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2509   # Clack_Of_Servival
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2510   # Novice_Hood
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2511   # Skeleton's_Cape
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2512   # Novice_Manteau
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2513   # Celestial_Robe
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2514   # Pauldron
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2515   # Wing_Of_Eagle
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2516   # Falcon_Robe
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2517   # Vali's_Manteau
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2518   # Morpheus's_Shawl
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2519   # Morrigane's_Manteau
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2520   # Goibne's_Shoulder_Arms
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2521   # Angel's_Warmth
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2522   # Undershirt
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2523   # Undershirt_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2524   # Valkyrie_Manteau
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2525   # Cape_Of_Ancient_Lord_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2526   # Dragon_Scale_Coat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2527   # Dragon_Breath
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2528   # Wool_Scarf
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2529   # Rider_Insignia
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2530   # Rider_Insignia_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2531   # Ulfhedinn
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2532   # Mithril_Magic_Cape
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2533   # Freyja_Cape
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2534   # Ruffler
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2535   # Cloak_Of_Survival_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2536   # Skin_Of_Ventus
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2537   # Diabolus_Manteau
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2538   # Commander_Manteau
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2539   # Commander_Manteau_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2540   # Sheriff_Manteau
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2541   # Asprika
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2542   # Flame_Manteau
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2543   # Sylphid_Manteau
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2544   # Leather_Of_Tendrilion
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2545   # Musika
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2546   # Beach_Manteau
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2547   # Cheap_Running_Shirts
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2548   # Muffler_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2549   # Krieger_Muffler1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2550   # Fisher's_Muffler
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2551   # Rider_Insignia_M
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2552   # Mithril_Magic_Cape_M
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2553   # Dragon_Manteau
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2554   # Piece_Of_Angent_Skin
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2601   # Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2602   # Earring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2603   # Necklace
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2604   # Glove
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2605   # Brooch
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2607   # Clip
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2608   # Rosary
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2609   # Skul_Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2610   # Gold_Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2611   # Silver_Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2612   # Flower_Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2613   # Diamond_Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2614   # An_Eye_Of_Dullahan
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2615   # Safety_Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2616   # Critical_Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2617   # Mitten_Of_Presbyter
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2618   # Matyr's_Flea_Guard
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2619   # Thimble_Of_Archer
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2620   # Ring_Of_Rogue
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2621   # Ring_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2622   # Earring_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2623   # Necklace_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2624   # Glove_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2625   # Brooch_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2626   # Rosary_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2627   # Belt
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2628   # Novice_Armlet
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2629   # Magingiorde
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2630   # Brysinggamen
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2631   # First_Age_Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2634   # Bridegroom_Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2635   # Bride_Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2636   # Gold_Ring_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2637   # Silver_Ring_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2638   # Exorcize_Sachet
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2639   # Purification_Sachet
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2640   # Kafra_Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2641   # Fashionable_Sack
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2642   # Serin's_Gold_Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2643   # Serin's_Gold_Ring_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2644   # The_Sign_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2645   # Moonlight_Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2646   # Bunch_Of_Carnation
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2647   # Nile_Rose
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2648   # Morpheus's_Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2649   # Morpheus's_Armlet
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2650   # Morrigane's_Belt
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2651   # Morrigane's_Pendant
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2652   # Cursed_Lucky_Brooch
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2653   # Sacrifice_Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2654   # Shinobi's_Sash
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2655   # Bloody_Iron_Ball
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2656   # Hyper_Changer
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2657   # Lab_Passport
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2658   # Nile_Rose_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2659   # Vesper_Core01
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2660   # Vesper_Core02
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2661   # Vesper_Core03
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2662   # Vesper_Core04
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2663   # Gauntlet_Of_Accuracy
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2664   # Scarf_Belt
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2665   # Ring_Of_Exorcism
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2666   # Lamp_Of_Hope
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2667   # Glove_Of_Archer
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2668   # Women's_Glory
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2669   # Golden_Necklace_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2670   # Ring_Of_Longing
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2671   # Thimble_Of_Archer_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2672   # Anniversary_Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2673   # Shining_Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2674   # Honor_Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2675   # Lord_Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2676   # Hunter_Earring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2677   # Spiritual_Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2678   # Ring_Of_Flame_Lord
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2679   # Ring_Of_Resonance
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2680   # Lesser_Elemental_Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2681   # Republic_Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2682   # Ring_Of_Water
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2683   # Ring_Of_Fire
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2684   # Ring_Of_Wind
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2685   # Ring_Of_Earth
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2686   # Elven_Ears_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2687   # Steel_Flower_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2688   # Critical_Ring_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2689   # Earring_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2690   # Ring_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2691   # Necklace_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2692   # Glove_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2693   # Brooch_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2694   # Rosary_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2695   # Safety_Ring_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2696   # Vesper_Core01_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2697   # Vesper_Core02_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2698   # Vesper_Core03_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2699   # Vesper_Core04_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2700   # Red_Silk_Seal
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2701   # Orleans_Glove
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2702   # Bison_Horn
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2703   # Expert_Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2704   # Golden_Accessory
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2705   # Golden_Accessory2
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2706   # Handcuff
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2707   # Gusli
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2708   # Chinese_Handicraft
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2709   # 5_Anniversary_Coin
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2710   # Bloody_Iron_Ball_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2711   # Spiritual_Ring_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2712   # Ragnarok_Limited_Ed
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2713   # Certificate_TW
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2714   # Marvelous_Pandent
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2715   # Skul_Ring_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2716   # Librarian_Glove
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2717   # Pocket_Watch_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2718   # Lunatic_Brooch
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2719   # Iron_Wrist
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2720   # Medal_Swordman
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2721   # Medal_Thief
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2722   # Medal_Acolyte
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2723   # Medal_Mage
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2724   # Medal_Archer
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2725   # Medal_Merchant
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2726   # Icarus_Wing
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2727   # Bowman_Scarf
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2728   # Cursed_Hand
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2729   # Diabolus_Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2730   # Morroc_Seal
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2731   # Morroc_Charm_Stone
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2732   # Morroc_Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2733   # Medal_Gunner
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2734   # Directive_A
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2735   # Directive_B
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2736   # Navel_Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2737   # Foot_Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2738   # Shiny_Coin
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2739   # Ordinary_Coin
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2740   # Rusty_Coin
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2741   # All_In_One_Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2743   # Angelic_Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2744   # Sprint_Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2745   # Pinguicula_Corsage
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2746   # Cold_Heart
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2747   # Black_Cat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2748   # Cursed_Star
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2749   # Linen_Glove
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2751   # Academy_Badge
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2752   # Praxinus_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2753   # Beholder_Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2754   # Hallow_Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2755   # Clamorous_Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2756   # Chemical_Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2757   # Insecticide_Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2758   # Fisher_Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2759   # Decussate_Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2760   # Bloody_Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2761   # Satanic_Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2762   # Dragoon_Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2763   # Skul_Ring_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2764   # Small_Fishing_Rod
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2765   # Novice_Figure
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2766   # Swordman_Figure
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2767   # Acolyte_Figure
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2768   # Mage_Figure
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2769   # Archer_Figure
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2770   # Thief_Figure
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2771   # Merchant_Figure
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2772   # Krieger_Ring1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2773   # Krieger_Ring2
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2774   # Krieger_Ring3
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2775   # Lure
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2776   # Cool_Towel
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2777   # Shaman_Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2778   # Shaman_Earing
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2779   # Dark_Knight_Belt
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2780   # Dark_Knight_Glove
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2781   # Aumdura's_Grace
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2782   # Ring_Of_Wise_King
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2783   # Eyes_Stone_Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2784   # Oh_Holy_Night
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2785   # Orleans_Glove_M
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2786   # Spiritual_Ring_M
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2787   # Waterdrop_Brooch
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2788   # Bradium_Earing
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2789   # Bradium_Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2790   # Bradium_Brooch
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2791   # Just_Got_Fish
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2794   # Magic_Stone_Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2795   # Green_Apple_Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2796   # Magical_Stone
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2797   # Magical_Stone_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2798   # Will_Of_Exhausted_Angel
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2799   # Kuirpenring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2800   # Accelerator
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2801   # Hovering_Booster
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2802   # Suicidal_Device
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2803   # Shape_Shifter
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2804   # Cooling_Device
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2805   # Mag_Field_Generator
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2806   # Barrier_Builder
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2807   # Repair_Kit
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2808   # Camouflage_Generator
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2809   # High_Quality_Cooler
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2810   # Special_Cooler
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2819   # Swordman_Manual
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2820   # Thief_Manual
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2821   # Acolyte_Manual
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2822   # Archer_Manual
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2823   # Merchant_Manual
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 2824   # Mage_Manual
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5001   # Headset
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5002   # Gemmed_Crown
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5003   # Joker_Jester
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5004   # Oxygen_Mask
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5005   # Gas_Mask
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5006   # Machoman_Glasses
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5007   # Loard_Circlet
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5008   # Puppy_Love
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5009   # Safety_Helmet
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5010   # Indian_Hair_Piece
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5011   # Antenna
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5012   # Ph.D_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5013   # Horn_Of_Lord_Kaho
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5014   # Fin_Helm
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5015   # Egg_Shell
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5016   # Boy's_Cap
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5017   # Bone_Helm
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5018   # Feather_Bonnet
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5019   # Corsair
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5020   # Kafra_Band
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5021   # Bankruptcy_Of_Heart
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5022   # Helm_Of_Sun
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5023   # Hat_Of_Bundle
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5024   # Hat_Of_Cake
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5025   # Helm_Of_Angel
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5026   # Hat_Of_Cook
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5027   # Wizardry_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5028   # Candle
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5029   # Spore_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5030   # Panda_Cap
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5031   # Mine_Helm
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5032   # Picnic_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5033   # Smokie_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5034   # Light_Bulb_Band
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5035   # Poring_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5036   # Cross_Band
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5037   # Fruit_Shell
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5038   # Deviruchi_Cap
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5039   # Mottled_Egg_Shell
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5040   # Blush
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5041   # Heart_Hair_Pin
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5042   # Hair_Protector
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5043   # Opera_Ghost_Mask
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5044   # Devil's_Wing
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5045   # Magician_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5046   # Bongun_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5047   # Fashion_Sunglass
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5048   # First_Moon_Hair_Pin
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5049   # Stripe_Band
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5050   # Mystery_Fruit_Shell
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5051   # Kitty_Bell
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5052   # Blue_Hair_Band
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5053   # Spinx_Helm
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5054   # Assassin_Mask
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5055   # Novice_Egg_Cap
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5056   # Love_Berry
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5057   # Ear_Of_Black_Cat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5058   # Drooping_Kitty
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5059   # Brown_Bear_Cap
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5060   # Party_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5061   # Flower_Hairpin
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5062   # Straw_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5063   # Plaster
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5064   # Leaf_Headgear
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5065   # Fish_On_Head
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5066   # Horn_Of_Succubus
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5067   # Sombrero
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5068   # Ear_Of_Devil's_Wing
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5069   # Mask_Of_Fox
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5070   # Headband_Of_Power
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5071   # Indian_Headband
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5072   # Inccubus_Horn
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5073   # Cap_Of_Concentration
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5074   # Ear_Of_Angel's_Wing
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5075   # Cowboy_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5076   # Fur_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5077   # Tulip_Hairpin
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5078   # Sea_Otter_Cap
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5079   # Crossed_Hair_Band
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5080   # Headgear_Of_Queen
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5081   # Mistress_Crown
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5082   # Mushroom_Band
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5083   # Red_Tailed_Ribbon
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5084   # Lazy_Raccoon
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5085   # Pair_Of_Red_Ribbon
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5086   # Alarm_Mask
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5087   # Goblin_Mask_01
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5088   # Goblin_Mask_02
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5089   # Goblin_Mask_03
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5090   # Goblin_Mask_04
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5091   # Big_Golden_Bell
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5092   # Blue_Coif
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5093   # Blue_Coif_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5094   # Orc_Hero_Helm
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5096   # Assassin_Mask_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5097   # Cone_Hat_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5098   # Tiger_Mask
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5099   # Cat_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5100   # Sales_Signboard
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5101   # Takius_Blindfold
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5102   # Round_Eyes
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5103   # Sunflower_Hairpin
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5104   # Dark_Blindfold
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5105   # Hat_Of_Cake_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5106   # Cone_Hat_INA
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5107   # Well_Baked_Toast
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5108   # Detective_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5109   # Red_Bonnet
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5110   # Baby_Pacifier
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5111   # Galapago_Cap
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5112   # Super_Novice_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5113   # Angry_Mouth
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5114   # Fedora
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5115   # Winter_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5116   # Banana_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5117   # Mistic_Rose
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5118   # Ear_Of_Puppy
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5119   # Super_Novice_Hat_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5120   # Fedora_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5121   # Zherlthsh_Mask
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5122   # Magni_Cap
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5123   # Ulle_Cap
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5124   # Fricca_Circlet
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5125   # Kiss_Of_Angel
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5126   # Morpheus's_Hood
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5127   # Morrigane's_Helm
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5128   # Goibne's_Helmet
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5129   # Bird_Nest
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5130   # Lion_Mask
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5131   # Close_Helmet
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5132   # Angeling_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5133   # Sheep_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5134   # Pumpkin_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5135   # Cyclops_Visor
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5136   # Santa's_Hat_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5137   # Alice_Doll
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5138   # Magic_Eyes
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5139   # Hibiscus
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5140   # Charming_Ribbon
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5141   # Marionette_Doll
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5142   # Crescent_Helm
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5143   # Kabuki_Mask
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5144   # Gambler_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5145   # Carnival_Joker_Jester
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5146   # Elephant_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5147   # Baseball_Cap
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5148   # Phrygian_Cap
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5149   # Silver_Tiara
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5150   # Joker_Jester_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5151   # Headset_OST
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5152   # Chinese_Crown
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5153   # Angeling_Hairpin
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5154   # Sunglasses_F
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5155   # Granpa_Beard_F
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5156   # Flu_Mask_F
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5157   # Viking_Helm_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5158   # Holy_Bonnet_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5159   # Golden_Gear_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5160   # Magestic_Goat_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5161   # Sharp_Gear_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5162   # Bone_Helm_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5163   # Corsair_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5164   # Tiara_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5165   # Crown_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5166   # Spinx_Helm_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5167   # Munak_Turban_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5168   # Bongun_Hat_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5169   # Bride_Mask
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5170   # Feather_Beret
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5171   # Valkyrie_Helm
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5172   # Beret
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5173   # Satto_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5174   # Ayam
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5175   # Censor_Bar
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5176   # Hahoe_Mask
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5177   # Guardian_Lion_Mask
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5178   # Candle_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5179   # Gold_Tiara
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5180   # Phrygian_Cap_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5181   # Helm_Of_Darkness
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5182   # Puppy_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5183   # Bird_Nest_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5184   # Captain_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5185   # Laurel_Wreath
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5186   # Geographer_Band
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5187   # Twin_Ribbon
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5188   # Minstrel_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5189   # Fallen_Leaves
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5190   # Baseball_Cap_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5191   # Ribbon_Black
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5192   # Ribbon_Yellow
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5193   # Ribbon_Green
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5194   # Ribbon_Pink
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5195   # Ribbon_Red
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5196   # Ribbon_Orange
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5197   # Ribbon_White
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5198   # Drooping_Bunny
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5199   # Baseball_Cap_I
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5200   # Coppola
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5201   # Party_Hat_B
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5202   # Pumpkin_Hat_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5203   # Tongue_Mask
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5204   # Event_Pierrot_Nose
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5205   # Wreath
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5206   # Romantic_White_Flower
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5207   # Gold_Spirit_Chain
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5208   # Rideword_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5209   # Yellow_Baseball_Cap
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5210   # Flying_Angel
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5211   # Dress_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5212   # Satellite_Hairband
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5213   # Black_Bunny_Band
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5214   # Moonlight_Flower_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5215   # Angelic_Chain_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5216   # Satanic_Chain_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5217   # Magestic_Goat_TW
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5218   # Bunny_Band_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5219   # Drooping_Kitty_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5220   # Smoking_Pipe_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5221   # Pair_Of_Red_Ribbon_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5222   # Fish_On_Head_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5223   # Big_Golden_Bell_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5224   # Orc_Hero_Helm_TW
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5225   # Marcher_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5226   # Mini_Propeller_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5227   # Red_Deviruchi_Cap
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5228   # White_Deviruchi_Cap
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5229   # Gray_Deviruchi_Cap
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5230   # White_Drooping_Kitty
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5231   # Gray_Drooping_Kitty
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5232   # Pink_Drooping_Kitty
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5233   # Blue_Drooping_Kitty
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5234   # Yellow_Drooping_Kitty
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5235   # Gray_Fur_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5236   # Blue_Fur_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5237   # Pink_Fur_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5238   # Red_Wizardry_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5239   # White_Wizardry_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5240   # Gray_Wizardry_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5241   # Blue_Wizardry_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5242   # Yellow_Wizardry_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5243   # Chullos
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5244   # Elven_Blindfold
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5245   # Elven_Sunglasses
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5246   # Angelic_Helm
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5247   # Satanic_Helm
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5248   # Robotic_Blindfold
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5249   # Human_Blindfold
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5250   # Robotic_Ears
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5251   # Round_Ears
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5252   # Drooping_Nine_Tail
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5253   # Lif_Doll_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5254   # Deviling_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5255   # Triple_Poring_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5256   # Valkyrie_Feather_Band
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5257   # Soulless_Wing
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5258   # Afro_Wig
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5259   # Elephant_Hat_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5260   # Cookie_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5261   # Silver_Tiara_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5262   # Gold_Tiara_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5263   # Ati_Atihan_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5264   # Aussie_Flag_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5265   # Apple_Of_Archer_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5266   # Bunny_Band_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5267   # Sahkkat_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5268   # Lord_Circlet_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5269   # Flying_Angel_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5270   # Fallen_Leaves_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5271   # Chinese_Crown_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5272   # Tongue_Mask_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5273   # Happy_Wig
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5274   # Shiny_Wig
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5275   # Marvelous_Wig
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5276   # Fantastic_Wig
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5277   # Yellow_Bandana
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5278   # Yellow_Ribbon
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5279   # Drooping_Kitty_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5280   # Magestic_Goat_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5281   # Deviruchi_Cap_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5282   # euRO_Baseball_Cap
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5283   # Chick_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5284   # Water_Lily_Crown
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5285   # Vane_Hairpin
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5286   # Pecopeco_Hairband
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5287   # Vacation_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5288   # Red_Glasses
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5289   # Vanilmirth_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5290   # Drooping_Bunny_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5291   # Kettle_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5292   # Dragon_Skull
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5293   # Ramen_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5294   # Whisper_Mask
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5295   # Golden_Bandana
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5296   # Drooping_Nine_Tail_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5297   # Soulless_Wing_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5298   # Marvelous_Wig_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5299   # Ati_Atihan_Hat_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5300   # Bullock_Helm
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5301   # Russian_Ribbon
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5302   # Lotus_Flower_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5303   # Flower_Coronet
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5304   # Cap_Of_Blindness
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5305   # Pirate_Dagger
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5306   # Freyja_Crown
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5307   # Carmen_Miranda's_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5308   # Brazilian_Flag_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5309   # Mahican
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5310   # Bulb_Hairband
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5311   # Large_Hibiscus
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5312   # Ayothaya_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5313   # Diadem
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5314   # Hockey_Mask
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5315   # Observer
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5316   # Umbrella_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5317   # Fisherman_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5318   # Poring_Party_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5319   # Hellomother_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5320   # Champion_Wreath
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5321   # Indonesian_Bandana
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5322   # Scarf
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5323   # Misstrance_Crown
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5324   # Little_Angel_Doll
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5325   # Robo_Eye
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5326   # Masquerade_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5327   # Orc_Hero_Helm_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5328   # Evil_Wing_Ears_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5329   # Dark_Blindfold_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5330   # kRO_Drooping_Kitty_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5331   # Corsair_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5332   # Loki_Mask
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5333   # Radio_Antenna
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5334   # Angeling_Wanna_Fly
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5335   # Jumping_Poring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5336   # Guildsman_Recruiter
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5337   # Party_Recruiter_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5338   # Bf_Recruiter_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5339   # Friend_Recruiter_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5340   # Deprotai_Doll_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5341   # Claris_Doll_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5342   # Sorin_Doll_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5343   # Tayelin_Doll_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5344   # Binit_Doll_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5345   # Debril_Doll_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5346   # Gf_Recruiter_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5347   # Ph.D_Hat_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5348   # Big_Sis'_Ribbon_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5349   # Boy's_Cap_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5350   # Pirate_Bandana_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5351   # Sunflower_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5352   # Poporing_Cap
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5353   # Helm_Of_Sun_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5354   # Muslim_Hat_M
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5355   # Muslim_Hat_F
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5356   # Pumpkin_Hat_H
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5357   # Wings_Of_Victory
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5358   # Pecopeco_Wing_Ears
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5359   # J_Captain_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5360   # Whikebain_Ears
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5361   # Gang_Scarf
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5362   # Ninja_Scroll
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5363   # Helm_Of_Abyss
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5364   # Dark_Snake_Lord_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5365   # Fried_Egg
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5366   # Hat_0f_King
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5367   # Hyegun_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5368   # White_Wing
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5369   # Dark_Wing
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5370   # Orchid_Hairband
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5371   # Hat_Of_Judge
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5372   # Drooping_White_Kitty
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5373   # Darkness_Helm
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5374   # L_Magestic_Goat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5375   # L_Orc_Hero_Helm
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5376   # Satanic_Chain_P
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5377   # Antique_Pipe
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5378   # Rabbit_Ear_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5379   # Balloon_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5380   # Fish_Head_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5381   # Santa_Poring_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5382   # Bell_Ribbon
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5383   # Hunting_Cap
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5384   # Santa_Hat_1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5385   # Yoyo_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5386   # Ayam_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5387   # Neko_Mimi_Kafra
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5388   # Snake_Head
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5389   # Angel_Spirit
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5390   # Santa_Hat_2
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5391   # Toast_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5392   # Louyang_Cap
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5393   # Valentine_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5394   # Bubblegum_Lower
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5395   # Tiraya_Bonnet
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5396   # Jasper_Crest
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5397   # Scuba_Mask
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5398   # Bone_Head
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5399   # Mandragora_Cap
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5400   # Fox_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5401   # Black_Glasses
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5402   # Mischievous_Fairy
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5403   # Fish_In_Mouth
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5404   # Blue_Ribbon
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5405   # Filir_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5406   # Academy_Freshman_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5407   # Academy_Graduating_Cap
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5408   # Old_Bandanna
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5409   # New_Cowboy_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5410   # Bread_Bag2
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5411   # White_Snake_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5412   # Sweet_Candy
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5413   # Popcorn_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5414   # Campfire_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5415   # Poring_Cake_Cap
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5416   # Beer_Cap
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5417   # Crown_Parrot
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5418   # Soldier_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5419   # Evolved_Leaf
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5420   # Mask_Of_Ifrit
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5421   # Ifrit's_Ear
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5422   # Linguistic_Book_Cap
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5423   # Lovecap_China
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5424   # Fanta_Orange_Can
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5425   # Fanta_Grape_Can
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5426   # Karada_Meguri_Tea_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5427   # Royal_Milk_Tea_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5428   # Bread_Bag1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5429   # Bogy_Cap
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5430   # Sacred_Torch_Coronet
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5431   # Chicken_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5432   # Brazil_Baseball_Cap
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5433   # Golden_Wreath
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5435   # Coke_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5436   # Bride's_Corolla
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5437   # Flower_Of_Fairy
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5438   # Fillet_Green
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5439   # Fillet_Red
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5440   # Fillet_Blue
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5441   # Fillet_White
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5442   # Necktie
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5443   # Status_Of_Baby_Angel
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5444   # Hair_Brush
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5445   # Candy_Cane_In_The_Mouth
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5446   # Cat_Foot_Hairpin
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5447   # Frog_Cap
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5448   # Solo_Play_Box1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5449   # Solo_Play_Box2
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5450   # Sun_Cap
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5451   # Dragonhelm_Gold
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5452   # Dragonhelm_Silver
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5453   # Dragonhelm_Copper
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5454   # Dog_Cap_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5455   # Geographer_Band_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5456   # Vacation_Hat_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5457   # Spring_Rabbit_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5458   # Pinwheel_Cap
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5459   # Drooping_Bunny_Chusuk
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5460   # Adv_Dragon_Skull
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5461   # Adv_Whisper_Mask
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5462   # Spiked_Scarf
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5463   # Rainbow_Scarf
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5464   # Zaha_Doll_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5476   # Hairband_Of_Grandpeco
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5477   # Bro_Flag
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5478   # Classic_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5479   # Shaman's_Hair_Ornament
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5480   # Bizofnil_Wing_Deco
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5481   # Hermose_Cap
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5482   # Dark_Knight_Mask
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5483   # Odin_Mask
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5485   # Tiger_Face
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5486   # J_Anniversary_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5487   # J_Poringcake_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5488   # J_Twin_Santahat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5489   # Love_Daddy
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5490   # Anubis_Helm
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5491   # Hat_Of_Outlaw
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5492   # Boy's_Cap_I
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5493   # Ulle_Cap_I
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5494   # Spinx_Helm_I
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5495   # Power_Of_Thor
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5496   # Dice_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5497   # King_Tiger_Doll_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5498   # Wondering_Wolf_Helm
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5499   # Pizza_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5500   # Icecream_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5501   # Pirate's_Pride
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5502   # Necromencer's_Hood
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5503   # Rabbit_Magic_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5504   # China_Wedding_Veil
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5505   # Asara_Fairy_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5506   # Blue_Pajamas_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5507   # Pink_Pajamas_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5508   # Shark_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5509   # Sting_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5510   # Shower_Cap
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5511   # Samambaia
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5512   # Aquarius_Diadem
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5513   # Aquarius_Crown
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5514   # Pisces_Diadem
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5515   # Pisces_Crown
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5516   # Hawk_Eyes01
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5517   # Hawk_Eyes02
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5518   # L_Magestic_Goat2
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5519   # Peacock_Feather
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5520   # Rabbit_Earplug
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5521   # Angry_Mouth_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5522   # Fanta_Zero_Lemon_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5523   # Sakura_Mist_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5524   # Sakura_Milk_Tea_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5525   # First_Leaf_Tea_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5526   # Lady_Tanee_Doll
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5527   # Lunatic_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5528   # King_Frog_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5529   # Evil's_Bone_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5530   # Raven_Cap
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5531   # B_Dragon_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5532   # Pirate_Dagger_J
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5533   # Emperor_Wreath_J
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5535   # Side_Cap
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5536   # Spare_Card
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5537   # Quati_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5538   # Tucan_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5539   # Jaguar_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5540   # Freyja_SCirclet7
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5541   # Freyja_SCirclet30
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5542   # Freyja_SCirclet60
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5543   # Freyja_SCirclet90
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5544   # Time_Keeper_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5545   # Aries_Diadem
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5546   # Aries_Crown
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5547   # RJC_Katusa
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5548   # Scarlet_Rose
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5549   # Taurus_Diadem
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5550   # Taurus_Crown
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5552   # Fest_Lord_Circlet
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5553   # Fest_Bunny_Band
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5554   # Octopus_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5555   # Leaf_Cat_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5556   # Fur_Seal_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5557   # Wild_Rose_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5558   # Saci_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5559   # Piece_Of_White_Cloth_E
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5560   # Bullock_Helm_J
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5561   # Rabbit_Magic_Hat_J
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5562   # Good_Wedding_Veil_J
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5564   # Crown_Of_Deceit
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5565   # Dragon_Arhat_Mask
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5566   # Tiger_Arhat_Mask
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5567   # Bright_Fury
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5568   # Rabbit_Bonnet
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5569   # Gemini_Diadem
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5570   # Gemini_Crown
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5572   # Savage_Baby_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5573   # Bogy_Horn
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5574   # Pencil_In_Mouth
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5575   # Onigiri_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5577   # Dark_Knight_MaskB
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5578   # Voyage_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5579   # Wanderer's_Sakkat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5581   # Cancer_Diadem
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5582   # Cancer_Crown
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5583   # Para_Team_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5584   # Majestic_Evil_Horn
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5585   # Rune_Hairband
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5586   # Mosquito_Coil
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5587   # Mosquito_Coil_1Use
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5590   # K_Poring_Cake_Cap
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5592   # Sigrun's_Wing
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5593   # K_Rabbit_Bonnet
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5594   # Donut_In_Mouth
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5596   # 4Leaf_Clover_In_Mouth
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5597   # Bubble_Gum_In_Mouth
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5600   # Br_Twin_Ribbon
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5603   # RTC_Winner_Only
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5604   # RTC_Second_Best
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5605   # RTC_Third_Best
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5653   # Darkness_Helm_J
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5654   # Holy_Marching_Hat_J
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5658   # Imp_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5659   # Sleepr_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5660   # Gryphon_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5664   # Filir_Wing
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5665   # Shaman_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5666   # Golden_Crown
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5667   # Skull_Hood
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5668   # Weird_Pumpkin_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5671   # Drooping_Morocc_Minion
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5681   # F_Ribbon_Green
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5682   # Triangle_Rune_Cap
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5683   # Majestic_Goat_Repl
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5684   # Jewel_Crown_Repl
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5685   # Prontera_Army_Cap_Repl
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5686   # Feather_Bonnet_Repl
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5687   # Viking_Helm_Repl
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5690   # Red_Wing_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5691   # Catain_Bandanna
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5692   # Sea_Cat_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5738   # Snowman_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5741   # Im_Egg_Shell_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5742   # Rudolf_Santa_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5770   # Splash_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5771   # Family_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5775   # Choco_Donut_In_Mouth
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5781   # Persika
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5786   # Ancient_Elven_Ear
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5788   # 3D_Glasses
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5792   # Fish_Pin
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5793   # Ribbon_Of_Life
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5794   # 3D_Glasses_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5796   # Cheer_Scarf
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5797   # Cheer_Scarf2
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5798   # Cheer_Scarf3
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5799   # Cheer_Scarf4
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5800   # Blush_Of_Groom
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5801   # Ribbon_Of_Bride
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5802   # Upgrade_Elephant_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5803   # Flower_Love_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5804   # Pirate_Eyepatch
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5805   # Victorious_Coronet
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5806   # Poem_Natalia_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5807   # October_Fest_Cap
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5808   # Diabolus_Helmet
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5809   # Boom_Boom_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5810   # Ph.D_Hat_V
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5811   # Santa_Beard
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5812   # Hat_Of_Expert
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5815   # Classic_Hat_J
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5816   # Cowboy_Hat_J
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5817   # Valentine_Pledge
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5818   # Carnival_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5819   # Carnival_Circlet
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5821   # Gold_Tulip_Hairpin
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5822   # Love_Chick_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5824   # Fools_Day_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5826   # Valkyrie_Helmet
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5827   # Book_File_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5828   # Honor_Gold_Ring
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5844   # Loyal_Ring3
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5846   # Buzzy_Ball_Gum
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5851   # Summer_Knight
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5856   # Passion_FB_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5857   # Cool_FB_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5858   # Victory_FB_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 5859   # Glory_FB_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13000   # Jujube_Dagger
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13001   # Dragon_Killer
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13002   # Ginnungagap
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13003   # Coward
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13004   # Coward_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13005   # Angelwing_Short_Sword
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13006   # Khukri
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13007   # Jitte
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13008   # Jitte_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13009   # Kamaitachi
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13010   # Asura
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13011   # Asura_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13012   # Murasame
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13013   # Murasame_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13014   # Hakujin
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13015   # Hakujin_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13016   # Poison_Knife_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13017   # House_Auger_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13018   # Sucsamad_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13019   # Ginnungagap_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13020   # Warrior_Balmung_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13021   # Combat_Knife_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13022   # Counter_Dagger_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13023   # Asura_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13024   # Sword_Breaker_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13025   # Mail_Breaker_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13026   # Moonlight_Sword_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13027   # Scalpel
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13028   # Tooth_Blade
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13029   # Prinsence_Knife
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13030   # Dragon_Killer_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13031   # Sword_Breaker_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13032   # Mail_Breaker_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13033   # Assasin_Dagger_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13034   # Twilight_Desert
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13035   # Sandstorm
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13036   # BF_Dagger1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13037   # BF_Dagger2
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13038   # Dagger_Of_Hunter
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13039   # Ivory_Knife
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13040   # N_Cutter
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13041   # N_Main_Gauche
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13042   # Krieger_Dagger1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13043   # Fortune_Sword_I
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13044   # House_Auger_I
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13045   # Kamaitachi_I
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13046   # Krieg
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13047   # Weihna
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13048   # Damascus_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13100   # Six_Shooter
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13101   # Six_Shooter_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13102   # Crimson_Bolt
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13103   # Crimson_Bolt_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13104   # The_Garrison
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13105   # The_Garrison_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13106   # Gold_Lux
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13107   # Wasteland_Outlaw
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13108   # BF_Pistol1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13109   # Wasteland_Outlaw_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13110   # Krieger_Pistol1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13112   # P_Revolver1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13113   # P_Revolver2
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13150   # Branch
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13151   # The_Cyclone
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13152   # The_Cyclone_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13153   # Dusk
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13154   # Rolling_Stone
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13155   # Black_Rose
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13156   # Gate_Keeper
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13157   # Drifter
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13158   # Butcher
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13159   # Butcher_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13160   # Destroyer
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13161   # Destroyer_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13162   # Inferno
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13163   # Long_Barrel
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13164   # Long_Barrel_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13165   # Jungle_Carbine
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13166   # Jungle_Carbine_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13167   # Gate_KeeperDD
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13168   # Thunder_P
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13169   # Thunder_P_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13170   # Lever_Action_Rifle
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13171   # BF_Rifle1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13172   # BF_Gatling_Gun1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13173   # BF_Shotgun1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13174   # BF_Launcher1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13175   # Lever_Action_Rifle_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13176   # Krieger_Rifle1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13177   # Krieger_Gatling1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13178   # Krieger_Shotgun1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13179   # Krieger_Launcher1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13300   # Huuma_Bird_Wing
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13301   # Huuma_Giant_Wheel
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13302   # Huuma_Giant_Wheel_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13303   # Huuma_Blaze
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13304   # Huuma_Calm_Mind
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13305   # BF_Huuma_Shuriken1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13306   # BF_Huuma_Shuriken2
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13307   # Krieger_Huuma_Shuriken1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13308   # Huuma_Blaze_I
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13309   # Huuma_Giant_Wheel_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13400   # Cutlas_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13401   # Excalibur_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13402   # Cutlas_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13403   # Solar_Sword_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13404   # Platinum_Shotel
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13405   # Curved_Sword
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13406   # Edger
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13407   # Nagan_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13408   # Fire_Brand_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13409   # Immaterial_Sword_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13410   # BF_Sword1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13411   # BF_Sword2
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13412   # Twin_Edge_B
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13413   # Twin_Edge_R
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13414   # Elemental_Sword
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13415   # N_Falchion
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13416   # Krieger_Onehand_Sword1
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13417   # Krieger_Onehand_Sword2
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13418   # Krieger_Onehand_Sword3
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13419   # Holy_Saber
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13420   # Honglyun's_Sword
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13421   # Ruber
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 13422   # Flamberge_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 15000   # Bone_Plate
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 15001   # Odin's_Blessing_I
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 16000   # Erde
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 16001   # Red_Square_Bag
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 16002   # Stunner_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 16030   # Pilebuncker_S
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 16031   # Pilebuncker_P
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 16032   # Pilebuncker_T
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 18100   # Shooting_Star_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 18101   # F_Bow_Of_Rudra_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 18102   # E_Bow_Of_Rudra_C
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 18500   # Cheer_Scarf6
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 18501   # Cheer_Scarf8
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 18502   # Cheer_Scarf10
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 18503   # Small_Horn_Of_Devil
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 18505   # Umbala_Spirit
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 18506   # Hattah_Black
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 18507   # Elven_Ears_
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 18539   # Skull_Cap
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 18595   # Horn_Of_Ancient
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 18596   # Sprout_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 18597   # Mercury_Helm
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 18600   # Cat_Ears_Beret
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 18612   # White_Musang_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 18613   # Black_Musang_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 18620   # Heart_Eyepatch
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 18656   # Wit_Pumpkin_Hat
+    Flags:
+      DropEffect: PURPLE_PILLAR
+  - Id: 4001   # Poring_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4002   # Fabre_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4003   # Pupa_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4004   # Drops_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4005   # Poring__Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4006   # Lunatic_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4007   # Pecopeco_Egg_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4008   # Picky_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4009   # Chonchon_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4010   # Wilow_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4011   # Picky__Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4012   # Thief_Bug_Egg_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4013   # Andre_Egg_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4014   # Roda_Frog_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4015   # Condor_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4016   # Thief_Bug_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4017   # Savage_Babe_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4018   # Andre_Larva_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4019   # Hornet_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4020   # Farmiliar_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4021   # Rocker_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4022   # Spore_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4023   # Desert_Wolf_Babe_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4024   # Plankton_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4025   # Skeleton_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4026   # Thief_Bug_Female_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4027   # Kukre_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4028   # Tarou_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4029   # Wolf_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4030   # Mandragora_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4031   # Pecopeco_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4032   # Ambernite_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4033   # Poporing_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4034   # Worm_Tail_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4035   # Hydra_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4036   # Muka_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4037   # Snake_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4038   # Zombie_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4039   # Stainer_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4040   # Creamy_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4041   # Coco_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4042   # Steel_Chonchon_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4043   # Andre_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4044   # Smokie_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4045   # Horn_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4046   # Martin_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4047   # Ghostring_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4048   # Poison_Spore_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4049   # Vadon_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4050   # Thief_Bug_Male_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4051   # Yoyo_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4052   # Elder_Wilow_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4053   # Vitata_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4054   # Angeling_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4055   # Marina_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4056   # Dustiness_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4057   # Metaller_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4058   # Thara_Frog_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4059   # Soldier_Andre_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4060   # Goblin_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4061   # Cornutus_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4062   # Anacondaq_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4063   # Caramel_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4064   # Zerom_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4065   # Kaho_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4066   # Orc_Warrior_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4067   # Megalodon_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4068   # Scorpion_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4069   # Drainliar_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4070   # Eggyra_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4071   # Orc_Zombie_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4072   # Golem_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4073   # Pirate_Skel_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4074   # BigFoot_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4075   # Argos_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4076   # Magnolia_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4077   # Phen_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4078   # Savage_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4079   # Mantis_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4080   # Flora_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4081   # Hode_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4082   # Desert_Wolf_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4083   # Rafflesia_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4084   # Marine_Sphere_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4085   # Orc_Skeleton_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4086   # Soldier_Skeleton_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4087   # Giearth_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4088   # Frilldora_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4089   # Sword_Fish_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4090   # Munak_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4091   # Kobold_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4092   # Skel_Worker_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4093   # Obeaune_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4094   # Archer_Skeleton_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4095   # Marse_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4096   # Zenorc_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4097   # Matyr_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4098   # Dokebi_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4099   # Pasana_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4100   # Sohee_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4101   # Sand_Man_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4102   # Whisper_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4103   # Horong_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4104   # Requiem_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4105   # Marc_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4106   # Mummy_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4107   # Verit_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4108   # Myst_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4109   # Jakk_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4110   # Ghoul_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4111   # Strouf_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4112   # Marduk_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4113   # Marionette_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4114   # Argiope_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4115   # Hunter_Fly_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4116   # Isis_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4117   # Side_Winder_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4118   # Petit_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4119   # Bathory_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4120   # Petit__Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4121   # Phreeoni_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4122   # Deviruchi_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4123   # Eddga_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4124   # Medusa_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4125   # Deviace_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4126   # Minorous_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4127   # Nightmare_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4128   # Golden_Bug_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4129   # Baphomet__Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4130   # Scorpion_King_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4131   # Moonlight_Flower_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4132   # Mistress_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4133   # Daydric_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4134   # Dracula_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4135   # Orc_Load_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4136   # Khalitzburg_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4137   # Drake_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4138   # Anubis_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4139   # Joker_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4140   # Knight_Of_Abyss_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4141   # Evil_Druid_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4142   # Doppelganger_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4143   # Orc_Hero_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4144   # Osiris_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4145   # Berzebub_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4146   # Maya_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4147   # Baphomet_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4148   # Pharaoh_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4149   # Gargoyle_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4150   # Goat_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4151   # Gajomart_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4152   # Galapago_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4153   # Crab_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4154   # Rice_Cake_Boy_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4155   # Goblin_Leader_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4156   # Steam_Goblin_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4157   # Goblin_Archer_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4158   # Flying_Deleter_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4159   # Nine_Tail_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4160   # Antique_Firelock_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4161   # Grand_Peco_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4162   # Grizzly_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4163   # Gryphon_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4164   # Gullinbursti_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4165   # Gig_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4166   # Nightmare_Terror_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4167   # Neraid_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4168   # Dark_Lord_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4169   # Dark_Illusion_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4170   # Dark_Frame_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4171   # Dark_Priest_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4172   # The_Paper_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4173   # Demon_Pungus_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4174   # Deviling_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4175   # Poison_Toad_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4176   # Dullahan_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4177   # Dryad_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4178   # Dragon_Tail_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4179   # Dragon_Fly_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4180   # Driller_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4181   # Disguise_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4182   # Diabolic_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4183   # Vagabond_Wolf_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4184   # Lava_Golem_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4185   # Rideword_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4186   # Raggler_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4187   # Raydric_Archer_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4188   # Leib_Olmai_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4189   # Wraith_Dead_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4190   # Wraith_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4191   # Loli_Ruri_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4192   # Rotar_Zairo_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4193   # Lude_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4194   # Rybio_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4195   # Leaf_Cat_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4196   # Marin_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4197   # Mastering_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4198   # Maya_Puple_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4199   # Merman_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4200   # Megalith_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4201   # Majoruros_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4202   # Civil_Servant_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4203   # Mutant_Dragon_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4204   # Mini_Demon_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4205   # Mimic_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4206   # Mystcase_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4207   # Mysteltainn_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4208   # Miyabi_Ningyo_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4209   # Violy_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4210   # Wander_Man_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4211   # Vocal_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4212   # Bon_Gun_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4213   # Brilight_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4214   # Bloody_Murderer_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4215   # Blazzer_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4216   # Sasquatch_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4217   # Live_Peach_Tree_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4218   # Succubus_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4219   # Sageworm_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4220   # Solider_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4221   # Skeleton_General_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4222   # Skel_Prisoner_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4223   # Stalactic_Golem_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4224   # Stem_Worm_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4225   # Stone_Shooter_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4226   # Sting_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4227   # Spring_Rabbit_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4228   # Sleeper_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4229   # C_Tower_Manager_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4230   # Shinobi_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4231   # Increase_Soil_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4232   # Wild_Ginseng_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4233   # Baby_Leopard_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4234   # Anolian_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4235   # Cookie_XMAS_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4236   # Amon_Ra_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4237   # Owl_Duke_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4238   # Owl_Baron_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4239   # Iron_Fist_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4240   # Arclouse_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4241   # Archangeling_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4242   # Apocalips_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4243   # Antonio_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4244   # Alarm_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4245   # Am_Mut_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4246   # Assulter_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4247   # Aster_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4248   # Ancient_Mummy_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4249   # Ancient_Worm_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4250   # Executioner_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4251   # Elder_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4252   # Alligator_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4253   # Alice_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4254   # Tirfing_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4255   # Orc_Lady_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4256   # Orc_Archer_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4257   # Wild_Rose_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4258   # Wicked_Nymph_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4259   # Wooden_Golem_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4260   # Wootan_Shooter_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4261   # Wootan_Fighter_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4262   # Evil_Cloud_Hermit_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4263   # Incant_Samurai_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4264   # Wind_Ghost_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4265   # Li_Me_Mang_Ryang_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4266   # Eclipse_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4267   # Explosion_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4268   # Injustice_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4269   # Incubus_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4270   # Giant_Spider_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4271   # Giant_Honet_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4272   # Dancing_Dragon_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4273   # Shellfish_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4274   # Zombie_Master_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4275   # Zombie_Prisoner_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4276   # Lord_Of_Death_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4277   # Zherlthsh_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4278   # Gibbet_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4279   # Deleter_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4280   # Geographer_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4281   # Zipper_Bear_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4282   # Tengu_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4283   # Greatest_General_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4284   # Chepet_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4285   # Choco_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4286   # Karakasa_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4287   # Kapha_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4288   # Carat_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4289   # Caterpillar_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4290   # Cat_O_Nine_Tail_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4291   # Kobold_Leader_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4292   # Kobold_Archer_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4293   # Cookie_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4294   # Quve_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4295   # Kraben_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4296   # Cramp_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4297   # Cruiser_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4298   # Cremy_Fear_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4299   # Clock_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4300   # Chimera_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4301   # Killer_Mantis_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4302   # Tao_Gunka_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4303   # Whisper_Boss_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4304   # Tamruan_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4305   # Turtle_General_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4306   # Toad_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4307   # Kind_Of_Beetle_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4308   # Tri_Joint_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4309   # Parasite_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4310   # Panzer_Goblin_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4311   # Permeter_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4312   # Fur_Seal_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4313   # Punk_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4314   # Penomena_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4315   # Pest_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4316   # Fake_Angel_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4317   # Mobster_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4318   # Knight_Windstorm_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4319   # Freezer_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4320   # Bloody_Knight_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4321   # Hylozoist_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4322   # High_Orc_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4323   # Garm_Baby_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4324   # Garm_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4325   # Harpy_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4326   # See_Otter_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4327   # Blood_Butterfly_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4328   # Hyegun_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4329   # Phendark_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4330   # Dark_Snake_Lord_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4331   # Heater_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4332   # Waste_Stove_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4333   # Venomous_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4334   # Noxious_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4335   # Pitman_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4336   # Ungoliant_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4337   # Porcellio_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4338   # Obsidian_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4339   # Mineral_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4340   # Teddy_Bear_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4341   # Metaling_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4342   # Rsx_0806_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4343   # Mole_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4344   # Anopheles_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4345   # Hill_Wind_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4346   # Ygnizem_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4347   # Armaia_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4348   # Whikebain_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4349   # Erend_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4350   # Rawrel_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4351   # Kavac_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4352   # B_Ygnizem_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4353   # Removal_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4354   # Gemini_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4355   # Gremlin_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4356   # Beholder_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4357   # B_Seyren_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4358   # Seyren_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4359   # B_Eremes_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4360   # Eremes_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4361   # B_Harword_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4362   # Harword_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4363   # B_Magaleta_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4364   # Magaleta_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4365   # B_Katrinn_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4366   # Katrinn_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4367   # B_Shecil_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4368   # Shecil_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4369   # Venatu_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4370   # Dimik_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4371   # Archdam_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4372   # Bacsojin_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4373   # Chung_E_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4374   # Apocalips_H_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4375   # Orc_Baby_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4376   # Lady_Tanee_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4377   # Green_Iguana_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4378   # Acidus_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4379   # Acidus__Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4380   # Ferus_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4381   # Ferus__Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4382   # Novus__Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4383   # Novus_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4384   # Hydro_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4385   # Dragon_Egg_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4386   # Detale_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4387   # Ancient_Mimic_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4388   # Deathword_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4389   # Plasma_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4390   # Breeze_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4391   # Retribution_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4392   # Observation_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4393   # Shelter_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4394   # Solace_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4395   # Tha_Maero_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4396   # Tha_Odium_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4397   # Tha_Despero_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4398   # Tha_Dolor_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4399   # Thanatos_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4400   # Aliza_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4401   # Alicel_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4402   # Aliot_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4403   # Kiel_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4404   # Skogul_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4405   # Frus_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4406   # Skeggiold_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4407   # Randgris_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4408   # Gloom_Under_Night_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4409   # Agav_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4410   # Echio_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4411   # Vanberk_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4412   # Isilla_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4413   # Hodremlin_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4414   # Seeker_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4415   # Snowier_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4416   # Siroma_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4417   # Ice_Titan_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4418   # Gazeti_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4419   # Ktullanux_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4420   # Muscipular_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4421   # Drosera_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4422   # Roween_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4423   # Galion_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4424   # Stapo_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4425   # Atroce_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4426   # Byorgue_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4427   # Sword_Guardian_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4428   # Bow_Guardian_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4429   # Salamander_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4430   # Ifrit_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4431   # Kasa_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4432   # Magmaring_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4433   # Imp_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4434   # Knocker_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4435   # Zombie_Slaughter_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4436   # Ragged_Zombie_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4437   # Hell_Poodle_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4438   # Banshee_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4439   # Flame_Skull_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4440   # Necromancer_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4441   # Fallen_Bishop_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4442   # Tatacho_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4443   # Aqua_Elemental_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4444   # Draco_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4445   # Luciola_Vespa_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4447   # Centipede_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4448   # Cornus_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4449   # Dark_Shadow_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4450   # Banshee_Master_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4451   # Ant_Buyanne_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4452   # Centipede_Larva_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4453   # Hilsrion_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4700   # Strength1
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4701   # Strength2
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4702   # Strength3
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4703   # Strength4
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4704   # Strength5
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4705   # Strength6
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4706   # Strength7
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4707   # Strength8
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4708   # Strength9
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4709   # Strength10
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4710   # Inteligence1
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4711   # Inteligence2
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4712   # Inteligence3
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4713   # Inteligence4
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4714   # Inteligence5
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4715   # Inteligence6
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4716   # Inteligence7
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4717   # Inteligence8
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4718   # Inteligence9
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4719   # Inteligence10
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4720   # Dexterity1
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4721   # Dexterity2
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4722   # Dexterity3
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4723   # Dexterity4
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4724   # Dexterity5
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4725   # Dexterity6
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4726   # Dexterity7
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4727   # Dexterity8
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4728   # Dexterity9
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4729   # Dexterity10
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4730   # Agility1
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4731   # Agility2
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4732   # Agility3
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4733   # Agility4
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4734   # Agility5
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4735   # Agility6
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4736   # Agility7
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4737   # Agility8
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4738   # Agility9
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4739   # Agility10
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4740   # Vitality1
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4741   # Vitality2
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4742   # Vitality3
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4743   # Vitality4
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4744   # Vitality5
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4745   # Vitality6
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4746   # Vitality7
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4747   # Vitality8
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4748   # Vitality9
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4749   # Vitality10
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4750   # Luck1
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4751   # Luck2
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4752   # Luck3
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4753   # Luck4
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4754   # Luck5
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4755   # Luck6
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4756   # Luck7
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4757   # Luck8
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4758   # Luck9
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4759   # Luck10
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4760   # Matk1
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4761   # Matk2
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4762   # Evasion6
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4763   # Evasion12
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4764   # Critical5
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4765   # Critical7
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4766   # Atk2
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4767   # Atk3
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4768   # Str1_J
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4769   # Str2_J
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4770   # Str3_J
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4771   # Int1_J
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4772   # Int2_J
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4773   # Int3_J
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4774   # Vit1_J
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4775   # Vit2_J
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4776   # Vit3_J
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4777   # Agi1_J
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4778   # Agi2_J
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4779   # Agi3_J
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4780   # Dex1_J
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4781   # Dex2_J
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4782   # Dex3_J
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4783   # Luk1_J
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4784   # Luk2_J
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 4785   # Luk3_J
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490043   # Evolved_Andre_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490013   # Evolved_Andre_Egg_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490094   # Evolved_Archer_Skeleton_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490426   # Evolved_Byorgue_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490368   # Evolved_Shecil_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490015   # Evolved_Condor_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490009   # Evolved_Chonchon_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490082   # Evolved_Desert_Wolf_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490122   # Evolved_Deviruchi_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490004   # Evolved_Drops_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490279   # Evolved_Deleter_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490410   # Evolved_Echio_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490070   # Evolved_Eggyra_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490052   # Evolved_Elder_Wilow_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490002   # Evolved_Fabre_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490026   # Evolved_Thief_Bug_Female_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490019   # Evolved_Hornet_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490362   # Evolved_Harword_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490035   # Evolved_Hydra_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490269   # Evolved_Incubus_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490366   # Evolved_Katrinn_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490091   # Evolved_Kobold_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490027   # Evolved_Kukre_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490350   # Evolved_Rawrel_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490050   # Evolved_Thief_Bug_Male_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490079   # Evolved_Mantis_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490364   # Evolved_Magaleta_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490341   # Evolved_Metaling_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490440   # Evolved_Necromancer_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490127   # Evolved_Nightmare_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490031   # Evolved_Pecopeco_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490008   # Evolved_Picky_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490011   # Evolved_Picky__Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490337   # Evolved_Porcellio_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490001   # Evolved_Poring_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490003   # Evolved_Pupa_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490133   # Evolved_Daydric_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490021   # Evolved_Rocker_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490014   # Evolved_Roda_Frog_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490358   # Evolved_Seyren_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490100   # Evolved_Sohee_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490086   # Evolved_Soldier_Skeleton_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490022   # Evolved_Spore_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490218   # Evolved_Succubus_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490016   # Evolved_Thief_Bug_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490012   # Evolved_Thief_Bug_Egg_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490102   # Evolved_Whisper_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490257   # Evolved_Wild_Rose_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490010   # Evolved_Wilow_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490029   # Evolved_Wolf_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490051   # Evolved_Yoyo_Card
+    Flags:
+      DropEffect: RED_PILLAR
+  - Id: 490064   # Evolved_Zerom_Card
+    Flags:
+      DropEffect: RED_PILLAR

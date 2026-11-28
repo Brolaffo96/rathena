@@ -7,6 +7,10 @@
 thor_v01_hc	mapflag	nomemo
 thor_v02_hc	mapflag	nomemo
 thor_v03_hc	mapflag	nomemo
+// Mapflag delle mappe hardcore
+thor_v01_hc	mapflag	angry
+thor_v02_hc	mapflag	angry
+thor_v03_hc	mapflag	angry
 
 // Warp (da npc/warps/dungeons/thor_v.txt)
 thor_v01_hc,21,224,0	warp	thor_v1-2_hc	1,1,ve_fild03,168,235

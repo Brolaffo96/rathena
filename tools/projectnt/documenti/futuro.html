@@ -13,14 +13,14 @@
 <tr><td>Battleground da 7 minuti</td><td>Si'</td><td>Medio</td><td>Da progettare</td></tr>
 <tr><td>Tornei PvP e arena ranked</td><td>In parte</td><td>Grande</td><td>Da progettare</td></tr>
 <tr><td>Mercato</td><td>In parte (@autotrade)</td><td>Grande</td><td>Da progettare</td></tr>
-<tr><td>Frammenti di carte MVP e miniboss</td><td>Si' (drop e NPC)</td><td>Piccolo</td><td>Da progettare</td></tr>
+<tr><td>Frammenti di carte MVP e miniboss</td><td>Si' (drop e NPC)</td><td>Piccolo</td><td>In prova (28/11/2026)</td></tr>
 <tr><td>Quest giornaliere e settimanali</td><td>Si'</td><td>Medio</td><td>Da progettare</td></tr>
-<tr><td>Mappe hardcore e mostri Angry</td><td>In parte</td><td>Medio</td><td>Prova sulle mappe di Thor (28/11/2026)</td></tr>
-<tr><td>Beam sui drop rari</td><td>Si'</td><td>Piccolo</td><td>Da decidere quali oggetti</td></tr>
+<tr><td>Mappe hardcore e mostri Angry</td><td>In parte</td><td>Medio</td><td>In prova sulle mappe di Thor (28/11/2026)</td></tr>
+<tr><td>Beam sui drop rari</td><td>Si'</td><td>Piccolo</td><td>In prova: carte, frammenti, equipaggiamento (28/11/2026)</td></tr>
 <tr><td>Costumi, Peco nascosto, skin premium</td><td>In parte</td><td>Medio</td><td>Da progettare</td></tr>
 <tr><td>Dungeon custom</td><td>Si' (istanze)</td><td>Grande</td><td>Da progettare</td></tr>
 <tr><td>Achievement e titoli</td><td>Si'</td><td>Medio</td><td>Da progettare</td></tr>
-<tr><td>Dummy di prova</td><td>No</td><td>Piccolo</td><td>Da progettare</td></tr>
+<tr><td>Dummy di prova</td><td>No</td><td>Piccolo</td><td>In prova a Prontera (28/11/2026)</td></tr>
 <tr><td>Estensione del client "Project NT Settings"</td><td>No (progetti esterni)</td><td>Molto grande</td><td>Ricerca fatta</td></tr>
 <tr><td>Lancio pubblico</td><td>In parte</td><td>Grande</td><td>Piu' avanti</td></tr>
 </table>
@@ -82,7 +82,8 @@
 
 <h2>9. Frammenti di carte MVP e miniboss</h2>
 <p><b>Proposta.</b> Gli MVP e i miniboss lasciano dei <b>frammenti</b> della loro carta con una probabilita' piu' alta della carta stessa. Un NPC unisce N frammenti nella carta. Si fa con la tabella dei drop e un piccolo NPC.</p>
-<p><b>Da decidere.</b> Quanti frammenti per carta, probabilita' di drop, se i frammenti si possono scambiare.</p>
+<p><b>In prova (28/11/2026).</b> 85 frammenti, uno per ogni carta che cade da un MVP o da un mostro di classe Boss (elenco calcolato dal database). Cadono a terra dove muore il mostro, con il 10% di probabilita' e il beam dorato. Sprite: la carta tagliata e dorata. Il <b>Card Researcher</b> a Prontera (l'NPC delle evolved, rinominato) ha due servizi: evoluzione e fusione. Fusione provvisoria: 10 frammenti e 10.000.000 zeny; i frammenti si scambiano.</p>
+<p><b>Da decidere.</b> Quanti frammenti per carta, probabilita' di drop vera, zeny ed eventuali materiali della fusione, se i frammenti si possono scambiare.</p>
 
 <h2>10. Quest giornaliere e settimanali</h2>
 <p><b>Proposta.</b> Una bacheca (NPC) con quest a rotazione: uccidi N mostri, porta oggetti, completa un dungeon. Il server tiene il conto e azzera ogni giorno o settimana. Ricompense: EXP, zeny, monete da spendere in un negozio dedicato.</p>
@@ -90,12 +91,14 @@
 
 <h2>11. Mappe hardcore e mostri "Angry"</h2>
 <p><b>Proposta.</b> Mappe hardcore: versioni di mappe esistenti con mostri piu' forti e drop migliori, e regole speciali (per esempio niente teletrasporto, o penalita' di EXP piu' alta alla morte). Mostri "Angry": una piccola probabilita' che un mostro nasca in versione arrabbiata (piu' forte, piu' grande, nome diverso, drop extra).</p>
-<p><b>In prova (28/11/2026).</b> Le tre mappe di Thor Volcano hanno una copia hardcore (thor_v01_hc, thor_v02_hc, thor_v03_hc) con gli spawn triplicati (l'MVP Ifrit resta uno). Un NPC "Hardcore Guide" all'inizio di ogni mappa porta nella copia, e nello stesso punto della copia riporta nella mappa normale. I warp tra le copie restano tra le copie. Mostri, drop e regole sono ancora quelli normali.</p>
+<p><b>In prova (28/11/2026).</b> Le tre mappe di Thor Volcano hanno una copia hardcore (thor_v01_hc, thor_v02_hc, thor_v03_hc) con gli spawn triplicati (l'MVP Ifrit resta uno). Un NPC "Hardcore Guide" all'inizio di ogni mappa porta nella copia, e nello stesso punto della copia riporta nella mappa normale. I warp tra le copie restano tra le copie. Drop e regole sono ancora quelli normali.</p>
+<p><b>Mostri Angry, in prova (28/11/2026)</b> solo sulle mappe hardcore (mapflag <i>angry</i>): ogni mostro che nasce ha il 10% di probabilita' di essere Angry (gli MVP no). Valori provvisori: HP x3, ATK x1,5, DEF e MDEF x1,3, EXP x2, probabilita' dei drop x2, nome "Angry ..." e sprite grande. Si cambiano senza ricompilare (battle_conf, @reloadbattleconf).</p>
 <p><b>Da decidere.</b> Quali mappe, quanto piu' forti, regole e penalita', probabilita' degli Angry e i loro drop.</p>
 
 <h2>12. Beam sui drop rari</h2>
 <p><b>Proposta.</b> rAthena puo' gia' mostrare un effetto luminoso a terra quando cade un oggetto (DropEffect nella tabella degli oggetti). Basta scegliere gli oggetti e i colori. Piu' avanti l'estensione del client permettera' a ogni giocatore di accenderli o spegnerli per tipo.</p>
-<p><b>Da decidere.</b> Quali oggetti (carte, equipaggiamenti rari, MVP) e che colore per ogni categoria.</p>
+<p><b>In prova (28/11/2026).</b> Rosso su tutte le carte (anche le evolved), dorato sui frammenti delle carte, viola su armi e armature (esclusi i costumi).</p>
+<p><b>Da decidere.</b> Gli altri oggetti e colori (il client 2022 ha blu, giallo, viola, verde, rosso); se il viola su tutto l'equipaggiamento e' troppo.</p>
 
 <h2>13. Costumi, Peco nascosto, skin di terza e quarta classe</h2>
 <p><b>Proposta.</b> I costumi usano gli slot costume del client 2022 (ce ne sono gia' molti nei dati). Il Peco nascosto: il cavaliere resta a cavallo per le regole del gioco, ma il client lo mostra a piedi (opzione). Le skin di terza e quarta classe sono sprite premium mostrati al posto di quelli della propria classe, senza cambiare le skill; l'estensione del client potra' permettere di nasconderle.</p>
@@ -111,7 +114,8 @@
 
 <h2>16. Dummy di prova</h2>
 <p><b>Proposta.</b> In citta' dei manichini che non si muovono e non attaccano, per provare il proprio danno. Un NPC li "trasforma" in un mostro scelto (stessa taglia, elemento, razza e DEF), cosi' si prova il danno contro un mostro preciso. Il manichino mostra il danno al secondo.</p>
-<p><b>Da decidere.</b> Dove metterli, quali mostri si possono scegliere, se mostrano anche statistiche (DPS, critici).</p>
+<p><b>In prova (28/11/2026).</b> Nel campo di addestramento a sud-est di Prontera (intorno a 220,54) i 4 manichini della mappa sono tolti e al loro posto ci sono i nostri: sopra la testa mostrano DPS e danno totale; dopo 5 secondi senza colpi danno il riepilogo e tornano pieni. Il <b>Dummy Trainer</b> li trasforma in un mostro scelto per ID (livello, taglia, razza, elemento, DEF, MDEF, statistiche; non la classe Boss). Una Kafra del campo (salvataggio, deposito, deposito della gilda, teletrasporto, carretto) e la destinazione "Prontera Training Ground" nelle Kafra di Prontera (gratis).</p>
+<p><b>Da decidere.</b> Se mostrare anche critici o altre statistiche, prezzo del teletrasporto, se serve la classe Boss.</p>
 
 <h2>17. Estensione del client "Project NT Settings"</h2>
 <p><b>Obiettivo.</b> Un pannello di impostazioni dentro il gioco, come quello di MyRO: scala dell'interfaccia, dimensione del font della chat, nascondere effetti e costumi degli altri, autoloot comodo, beam dei drop e altro.</p>

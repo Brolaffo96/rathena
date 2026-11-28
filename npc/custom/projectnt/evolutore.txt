@@ -1,11 +1,28 @@
 //===== Project NT ===========================================
-//= Card Evolver (Evolutore di Carte): trasforma una carta normale nella sua versione Evolved.
-//= Generato da tools/projectnt/carte_evolved.py: le ricette si cambiano li', non qui.
-//= Servono N copie della carta (tutte consumate), gli zeny e gli eventuali materiali.
-//= L'evoluzione non fallisce. Materiali "+7": raffinati almeno a +7, non indossati.
+//= Card Researcher: due servizi.
+//= - Evoluzione: trasforma una carta normale nella sua versione Evolved. Servono N copie della carta
+//=   (tutte consumate), gli zeny e gli eventuali materiali. Non fallisce. Materiali "+7": raffinati
+//=   almeno a +7, non indossati. Ricette in tools/projectnt/carte_evolved.py.
+//= - Fusione: N frammenti della carta di un MVP o miniboss + zeny -> la carta.
+//=   Ricetta in tools/projectnt/frammenti_carte.py.
+//= Generato da tools/projectnt/carte_evolved.py: non modificarlo a mano.
 //============================================================
-prontera,163,189,4	script	Card Evolver	4_M_SAGE_C,{
-	mes "[Card Evolver]";
+prontera,163,189,4	script	Card Researcher	4_M_SAGE_C,{
+	mes "[Card Researcher]";
+	mes "I study the secrets of monster cards.";
+	mes "I can ^0000FFevolve^000000 a card into a stronger version, or ^0000FFfuse^000000 card fragments into a complete card.";
+	next;
+	switch (select("Evolve a card:Fuse card fragments:Leave")) {
+	case 1:
+		break;
+	case 2:
+		goto L_Fondi;
+	default:
+		mes "[Card Researcher]";
+		mes "Come back anytime.";
+		close;
+	}
+	mes "[Card Researcher]";
 	mes "Bring me several copies of the same card and I will fuse them into a stronger ^0000FFEvolved^000000 card.";
 	mes "I never fail.";
 	next;
@@ -15,13 +32,13 @@ prontera,163,189,4	script	Card Evolver	4_M_SAGE_C,{
 	.@menu$ += "Nothing, thanks";
 	.@s = select(.@menu$) - 1;
 	if (.@s >= .n) {
-		mes "[Card Evolver]";
+		mes "[Card Researcher]";
 		mes "Come back anytime.";
 		close;
 	}
 	.@carta = .carta[.@s];
 	.@evo = .evo[.@s];
-	mes "[Card Evolver]";
+	mes "[Card Researcher]";
 	mes "For ^0000FF" + getitemname(.@evo) + "^000000 you need:";
 	mes "- " + .copie[.@s] + " x " + getitemname(.@carta) + " (you have " + countitem(.@carta) + ")";
 	.@ok = (countitem(.@carta) >= .copie[.@s]);
@@ -50,12 +67,12 @@ prontera,163,189,4	script	Card Evolver	4_M_SAGE_C,{
 	}
 	next;
 	if (select("Evolve the card:Never mind") == 2) {
-		mes "[Card Evolver]";
+		mes "[Card Researcher]";
 		mes "As you wish.";
 		close;
 	}
 	if (!checkweight(.@evo, 1)) {
-		mes "[Card Evolver]";
+		mes "[Card Researcher]";
 		mes "You are carrying too much weight.";
 		close;
 	}
@@ -71,8 +88,65 @@ prontera,163,189,4	script	Card Evolver	4_M_SAGE_C,{
 	Zeny -= .zeny[.@s];
 	getitem .@evo, 1;
 	specialeffect2 EF_REFINEOK;
-	mes "[Card Evolver]";
+	mes "[Card Researcher]";
 	mes "Here you are: ^0000FF" + getitemname(.@evo) + "^000000!";
+	close;
+
+// Fusione dei frammenti: l'elenco mostra solo i frammenti che il giocatore ha
+L_Fondi:
+	.@menu$ = "";
+	.@n = 0;
+	for (.@i = 0; .@i < getarraysize(.fr); .@i++) {
+		if (countitem(.fr[.@i])) {
+			.@idx[.@n] = .@i;
+			.@n++;
+			.@menu$ += getitemname(.fc[.@i]) + " (you have " + countitem(.fr[.@i]) + "/" + .fn + "):";
+		}
+	}
+	mes "[Card Researcher]";
+	if (!.@n) {
+		mes "You have no card fragments.";
+		mes "MVPs and mini-bosses sometimes drop a fragment of their card: bring me " + .fn + " of the same kind.";
+		close;
+	}
+	mes "Which card do you want to restore?";
+	next;
+	.@s = select(.@menu$ + "Nothing, thanks") - 1;
+	if (.@s >= .@n) {
+		mes "[Card Researcher]";
+		mes "Come back anytime.";
+		close;
+	}
+	.@fr = .fr[.@idx[.@s]];
+	.@carta = .fc[.@idx[.@s]];
+	mes "[Card Researcher]";
+	mes "For ^0000FF" + getitemname(.@carta) + "^000000 you need:";
+	mes "- " + .fn + " x " + getitemname(.@fr) + " (you have " + countitem(.@fr) + ")";
+	mes "- " + F_InsertComma(.fz) + " zeny";
+	if (countitem(.@fr) < .fn || Zeny < .fz) {
+		mes "You are missing something: come back when you have everything.";
+		close;
+	}
+	next;
+	if (select("Fuse the fragments:Never mind") == 2) {
+		mes "[Card Researcher]";
+		mes "As you wish.";
+		close;
+	}
+	if (!checkweight(.@carta, 1)) {
+		mes "[Card Researcher]";
+		mes "You are carrying too much weight.";
+		close;
+	}
+	// Controllo di nuovo: l'inventario puo' essere cambiato mentre il dialogo era aperto
+	if (countitem(.@fr) < .fn || Zeny < .fz)
+		end;
+	delitem .@fr, .fn;
+	Zeny -= .fz;
+	getitem .@carta, 1;
+	specialeffect2 EF_REFINEOK;
+	mes "[Card Researcher]";
+	mes "Here you are: ^0000FF" + getitemname(.@carta) + "^000000!";
 	close;
 
 // Quanti oggetti getarg(0) non indossati e raffinati almeno a getarg(1) ha il giocatore
@@ -158,6 +232,25 @@ OnInit:
 	setarray .carta[49], 4029; setarray .evo[49], 490029; setarray .copie[49], 5; setarray .zeny[49], 100000; setarray .mat$[49], "";
 	setarray .carta[50], 4051; setarray .evo[50], 490051; setarray .copie[50], 5; setarray .zeny[50], 100000; setarray .mat$[50], "";
 	setarray .carta[51], 4064; setarray .evo[51], 490064; setarray .copie[51], 5; setarray .zeny[51], 100000; setarray .mat$[51], "";
+	.fn = 10; .fz = 10000000;
+	setarray .fr[0], 491005, 491047, 491054, 491121, 491123, 491128, 491131, 491132, 491134, 491135;
+	setarray .fc[0], 4005, 4047, 4054, 4121, 4123, 4128, 4131, 4132, 4134, 4135;
+	setarray .fr[10], 491137, 491142, 491143, 491144, 491145, 491146, 491147, 491148, 491163, 491168;
+	setarray .fc[10], 4137, 4142, 4143, 4144, 4145, 4146, 4147, 4148, 4163, 4168;
+	setarray .fr[20], 491169, 491171, 491174, 491179, 491183, 491197, 491198, 491203, 491207, 491236;
+	setarray .fc[20], 4169, 4171, 4174, 4179, 4183, 4197, 4198, 4203, 4207, 4236;
+	setarray .fr[30], 491237, 491238, 491241, 491250, 491254, 491263, 491266, 491276, 491290, 491300;
+	setarray .fc[30], 4237, 4238, 4241, 4250, 4254, 4263, 4266, 4276, 4290, 4300;
+	setarray .fr[40], 491302, 491305, 491306, 491318, 491324, 491330, 491342, 491352, 491354, 491357;
+	setarray .fc[40], 4302, 4305, 4306, 4318, 4324, 4330, 4342, 4352, 4354, 4357;
+	setarray .fr[50], 491359, 491361, 491363, 491365, 491367, 491372, 491374, 491376, 491384, 491386;
+	setarray .fc[50], 4359, 4361, 4363, 4365, 4367, 4372, 4374, 4376, 4384, 4386;
+	setarray .fr[60], 491391, 491392, 491393, 491394, 491395, 491396, 491397, 491398, 491399, 491403;
+	setarray .fc[60], 4391, 4392, 4393, 4394, 4395, 4396, 4397, 4398, 4399, 4403;
+	setarray .fr[70], 491406, 491407, 491408, 491419, 491423, 491425, 491426, 491427, 491428, 491429;
+	setarray .fc[70], 4406, 4407, 4408, 4419, 4423, 4425, 4426, 4427, 4428, 4429;
+	setarray .fr[80], 491430, 491431, 491440, 491441, 491451;
+	setarray .fc[80], 4430, 4431, 4440, 4441, 4451;
 	.n = getarraysize(.carta);
 	end;
 }

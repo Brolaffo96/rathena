@@ -234,17 +234,36 @@ def npc(carte):
         righe.append(f'\tsetarray .carta[{i}], {c["id"]}; setarray .evo[{i}], {c["evo_id"]}; '
                      f'setarray .copie[{i}], {c["copie"]}; setarray .zeny[{i}], {c["zeny"]}; '
                      f'setarray .mat$[{i}], "{mat}";')
+    import frammenti_carte  # fusione dei frammenti: stesso NPC
+    righe.append(frammenti_carte.dati_npc(frammenti_carte.lista()))
     return NPC.replace("@@DATI@@", "\n".join(righe))
 
 
 NPC = r"""//===== Project NT ===========================================
-//= Card Evolver (Evolutore di Carte): trasforma una carta normale nella sua versione Evolved.
-//= Generato da tools/projectnt/carte_evolved.py: le ricette si cambiano li', non qui.
-//= Servono N copie della carta (tutte consumate), gli zeny e gli eventuali materiali.
-//= L'evoluzione non fallisce. Materiali "+7": raffinati almeno a +7, non indossati.
+//= Card Researcher: due servizi.
+//= - Evoluzione: trasforma una carta normale nella sua versione Evolved. Servono N copie della carta
+//=   (tutte consumate), gli zeny e gli eventuali materiali. Non fallisce. Materiali "+7": raffinati
+//=   almeno a +7, non indossati. Ricette in tools/projectnt/carte_evolved.py.
+//= - Fusione: N frammenti della carta di un MVP o miniboss + zeny -> la carta.
+//=   Ricetta in tools/projectnt/frammenti_carte.py.
+//= Generato da tools/projectnt/carte_evolved.py: non modificarlo a mano.
 //============================================================
-prontera,163,189,4	script	Card Evolver	4_M_SAGE_C,{
-	mes "[Card Evolver]";
+prontera,163,189,4	script	Card Researcher	4_M_SAGE_C,{
+	mes "[Card Researcher]";
+	mes "I study the secrets of monster cards.";
+	mes "I can ^0000FFevolve^000000 a card into a stronger version, or ^0000FFfuse^000000 card fragments into a complete card.";
+	next;
+	switch (select("Evolve a card:Fuse card fragments:Leave")) {
+	case 1:
+		break;
+	case 2:
+		goto L_Fondi;
+	default:
+		mes "[Card Researcher]";
+		mes "Come back anytime.";
+		close;
+	}
+	mes "[Card Researcher]";
 	mes "Bring me several copies of the same card and I will fuse them into a stronger ^0000FFEvolved^000000 card.";
 	mes "I never fail.";
 	next;
@@ -254,13 +273,13 @@ prontera,163,189,4	script	Card Evolver	4_M_SAGE_C,{
 	.@menu$ += "Nothing, thanks";
 	.@s = select(.@menu$) - 1;
 	if (.@s >= .n) {
-		mes "[Card Evolver]";
+		mes "[Card Researcher]";
 		mes "Come back anytime.";
 		close;
 	}
 	.@carta = .carta[.@s];
 	.@evo = .evo[.@s];
-	mes "[Card Evolver]";
+	mes "[Card Researcher]";
 	mes "For ^0000FF" + getitemname(.@evo) + "^000000 you need:";
 	mes "- " + .copie[.@s] + " x " + getitemname(.@carta) + " (you have " + countitem(.@carta) + ")";
 	.@ok = (countitem(.@carta) >= .copie[.@s]);
@@ -289,12 +308,12 @@ prontera,163,189,4	script	Card Evolver	4_M_SAGE_C,{
 	}
 	next;
 	if (select("Evolve the card:Never mind") == 2) {
-		mes "[Card Evolver]";
+		mes "[Card Researcher]";
 		mes "As you wish.";
 		close;
 	}
 	if (!checkweight(.@evo, 1)) {
-		mes "[Card Evolver]";
+		mes "[Card Researcher]";
 		mes "You are carrying too much weight.";
 		close;
 	}
@@ -310,8 +329,65 @@ prontera,163,189,4	script	Card Evolver	4_M_SAGE_C,{
 	Zeny -= .zeny[.@s];
 	getitem .@evo, 1;
 	specialeffect2 EF_REFINEOK;
-	mes "[Card Evolver]";
+	mes "[Card Researcher]";
 	mes "Here you are: ^0000FF" + getitemname(.@evo) + "^000000!";
+	close;
+
+// Fusione dei frammenti: l'elenco mostra solo i frammenti che il giocatore ha
+L_Fondi:
+	.@menu$ = "";
+	.@n = 0;
+	for (.@i = 0; .@i < getarraysize(.fr); .@i++) {
+		if (countitem(.fr[.@i])) {
+			.@idx[.@n] = .@i;
+			.@n++;
+			.@menu$ += getitemname(.fc[.@i]) + " (you have " + countitem(.fr[.@i]) + "/" + .fn + "):";
+		}
+	}
+	mes "[Card Researcher]";
+	if (!.@n) {
+		mes "You have no card fragments.";
+		mes "MVPs and mini-bosses sometimes drop a fragment of their card: bring me " + .fn + " of the same kind.";
+		close;
+	}
+	mes "Which card do you want to restore?";
+	next;
+	.@s = select(.@menu$ + "Nothing, thanks") - 1;
+	if (.@s >= .@n) {
+		mes "[Card Researcher]";
+		mes "Come back anytime.";
+		close;
+	}
+	.@fr = .fr[.@idx[.@s]];
+	.@carta = .fc[.@idx[.@s]];
+	mes "[Card Researcher]";
+	mes "For ^0000FF" + getitemname(.@carta) + "^000000 you need:";
+	mes "- " + .fn + " x " + getitemname(.@fr) + " (you have " + countitem(.@fr) + ")";
+	mes "- " + F_InsertComma(.fz) + " zeny";
+	if (countitem(.@fr) < .fn || Zeny < .fz) {
+		mes "You are missing something: come back when you have everything.";
+		close;
+	}
+	next;
+	if (select("Fuse the fragments:Never mind") == 2) {
+		mes "[Card Researcher]";
+		mes "As you wish.";
+		close;
+	}
+	if (!checkweight(.@carta, 1)) {
+		mes "[Card Researcher]";
+		mes "You are carrying too much weight.";
+		close;
+	}
+	// Controllo di nuovo: l'inventario puo' essere cambiato mentre il dialogo era aperto
+	if (countitem(.@fr) < .fn || Zeny < .fz)
+		end;
+	delitem .@fr, .fn;
+	Zeny -= .fz;
+	getitem .@carta, 1;
+	specialeffect2 EF_REFINEOK;
+	mes "[Card Researcher]";
+	mes "Here you are: ^0000FF" + getitemname(.@carta) + "^000000!";
 	close;
 
 // Quanti oggetti getarg(0) non indossati e raffinati almeno a getarg(1) ha il giocatore
@@ -415,7 +491,10 @@ def voci_client(carte, iteminfo_trad, prefissi_trad, illust_kro, postfissi_kro):
             ill.append(b"%d#%s#" % (c["evo_id"], i))
         if re.search(rb"(?m)^" + str(c["id"]).encode() + rb"#", postfissi_kro):
             post.append(b"%d#" % c["evo_id"])
-    # Carte normali compagne di una evolved: la loro voce della traduzione con le note in piu'
+    # Frammenti delle carte degli MVP e dei miniboss (frammenti_carte.py), oggetti nuovi anche loro
+    import frammenti_carte
+    fr = frammenti_carte.lista()
+    lua.append(frammenti_carte.voci_client(fr, {c["id"]: nome(c["id"]) for c in fr}))
     # Carte normali cambiate: la loro voce della traduzione con l'effetto nuovo (carte_descrizioni.py,
     # le 220 carte ribilanciate) e le note sulle combo con le evolved. I Card Set della traduzione restano.
     from carte_descrizioni import DESCR, SET_SOSTITUZIONI

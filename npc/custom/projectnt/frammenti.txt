@@ -1,0 +1,37 @@
+//===== Project NT ===========================================
+//= Frammenti delle carte: drop alla morte degli MVP e dei miniboss.
+//= Generato da tools/projectnt/frammenti_carte.py: probabilita' e mostri si cambiano li'.
+//= Il frammento cade a terra dove e' morto il mostro, con il beam dorato.
+//= La fusione la fa il Card Researcher (evolutore.txt).
+//============================================================
+-	script	ProjectNT_Frammenti	-1,{
+OnNPCKillEvent:
+	.@i = inarray(.mob, killedrid);
+	if (.@i < 0 || rand(10000) >= .rate)
+		end;
+	getunitdata killedgid, .@u;
+	makeitem .frammento[.@i], 1, "this", .@u[UMOB_X], .@u[UMOB_Y], 1;
+	end;
+
+OnInit:
+	.rate = 1000;
+	setarray .mob[0], 1502, 1120, 1096, 1159, 1115, 1086, 1150, 1059, 1389, 1190;
+	setarray .frammento[0], 491005, 491047, 491054, 491121, 491123, 491128, 491131, 491132, 491134, 491135;
+	setarray .mob[10], 1112, 1046, 1087, 1038, 1874, 1147, 1039, 1929, 1157, 1259;
+	setarray .frammento[10], 491137, 491142, 491143, 491144, 491145, 491146, 491147, 491147, 491148, 491163;
+	setarray .mob[20], 1272, 1302, 1198, 1582, 1091, 1092, 1090, 1289, 1262, 1203;
+	setarray .frammento[20], 491168, 491169, 491171, 491174, 491179, 491183, 491197, 491198, 491203, 491207;
+	setarray .mob[30], 1511, 1320, 1295, 1388, 1205, 1204, 1492, 1093, 1373, 1307;
+	setarray .frammento[30], 491236, 491237, 491238, 491241, 491250, 491254, 491263, 491266, 491276, 491290;
+	setarray .mob[40], 1283, 1583, 1312, 1089, 1251, 1252, 1418, 1623, 1658, 1681;
+	setarray .frammento[40], 491300, 491302, 491305, 491306, 491318, 491324, 491330, 491342, 491352, 491354;
+	setarray .mob[50], 1646, 1647, 1648, 1649, 1651, 1650, 1630, 1685, 1688, 1720;
+	setarray .frammento[50], 491357, 491359, 491361, 491363, 491365, 491367, 491372, 491374, 491376, 491384;
+	setarray .mob[60], 1719, 1702, 1700, 1701, 1703, 1706, 1704, 1705, 1707, 1708;
+	setarray .frammento[60], 491386, 491391, 491392, 491393, 491394, 491395, 491396, 491397, 491398, 491399;
+	setarray .mob[70], 1734, 1754, 1755, 1751, 1768, 1779, 1783, 1785, 1839, 1829;
+	setarray .frammento[70], 491403, 491406, 491406, 491407, 491408, 491419, 491423, 491425, 491426, 491427;
+	setarray .mob[80], 1830, 1831, 1832, 1833, 1870, 1871, 1957;
+	setarray .frammento[80], 491428, 491429, 491430, 491431, 491440, 491441, 491451;
+	end;
+}

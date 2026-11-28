@@ -695,6 +695,7 @@ enum e_mapflag : int16 {
 	MF_SPECIALPOPUP,
 	MF_NOMACROCHECKER,
 	MF_INVINCIBLE_TIME,
+	MF_ANGRY, // Project NT: mostri Angry (custom/projectnt_angry.hpp)
 	MF_MAX
 };
 
