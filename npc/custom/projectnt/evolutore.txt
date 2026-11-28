@@ -1,29 +1,29 @@
 //===== Project NT ===========================================
-//= Evolutore di Carte: trasforma una carta normale nella sua versione Evolved.
+//= Card Evolver (Evolutore di Carte): trasforma una carta normale nella sua versione Evolved.
 //= Generato da tools/projectnt/carte_evolved.py: le ricette si cambiano li', non qui.
 //= Servono N copie della carta (tutte consumate), gli zeny e gli eventuali materiali.
 //= L'evoluzione non fallisce. Materiali "+7": raffinati almeno a +7, non indossati.
 //============================================================
-prontera,163,189,4	script	Evolutore di Carte	4_M_SAGE_C,{
-	mes "[Evolutore di Carte]";
-	mes "Portami piu' copie della stessa carta e io le fondero' in una carta ^0000FFEvolved^000000, piu' forte.";
-	mes "Non fallisco mai.";
+prontera,163,189,4	script	Card Evolver	4_M_SAGE_C,{
+	mes "[Card Evolver]";
+	mes "Bring me several copies of the same card and I will fuse them into a stronger ^0000FFEvolved^000000 card.";
+	mes "I never fail.";
 	next;
 	.@menu$ = "";
 	for (.@i = 0; .@i < .n; .@i++)
-		.@menu$ += getitemname(.carta[.@i]) + " (hai " + countitem(.carta[.@i]) + "/" + .copie[.@i] + ")" + ":";
-	.@menu$ += "Niente, grazie";
+		.@menu$ += getitemname(.carta[.@i]) + " (you have " + countitem(.carta[.@i]) + "/" + .copie[.@i] + ")" + ":";
+	.@menu$ += "Nothing, thanks";
 	.@s = select(.@menu$) - 1;
 	if (.@s >= .n) {
-		mes "[Evolutore di Carte]";
-		mes "Torna quando vuoi.";
+		mes "[Card Evolver]";
+		mes "Come back anytime.";
 		close;
 	}
 	.@carta = .carta[.@s];
 	.@evo = .evo[.@s];
-	mes "[Evolutore di Carte]";
-	mes "Per ^0000FF" + getitemname(.@evo) + "^000000 servono:";
-	mes "- " + .copie[.@s] + " x " + getitemname(.@carta) + " (hai " + countitem(.@carta) + ")";
+	mes "[Card Evolver]";
+	mes "For ^0000FF" + getitemname(.@evo) + "^000000 you need:";
+	mes "- " + .copie[.@s] + " x " + getitemname(.@carta) + " (you have " + countitem(.@carta) + ")";
 	.@ok = (countitem(.@carta) >= .copie[.@s]);
 	.@nmat = 0;
 	if (.mat$[.@s] != "") {
@@ -35,7 +35,7 @@ prontera,163,189,4	script	Evolutore di Carte	4_M_SAGE_C,{
 			.@mqt[.@j] = atoi(.@p$[1]);
 			.@mref[.@j] = atoi(.@p$[2]);
 			.@hai = callsub(S_Conta, .@mid[.@j], .@mref[.@j]);
-			mes "- " + .@mqt[.@j] + " x " + (.@mref[.@j] ? "+" + .@mref[.@j] + " " : "") + getitemname(.@mid[.@j]) + (getitemslots(.@mid[.@j]) ? " [" + getitemslots(.@mid[.@j]) + "]" : "") + " (hai " + .@hai + ")";
+			mes "- " + .@mqt[.@j] + " x " + (.@mref[.@j] ? "+" + .@mref[.@j] + " " : "") + getitemname(.@mid[.@j]) + (getitemslots(.@mid[.@j]) ? " [" + getitemslots(.@mid[.@j]) + "]" : "") + " (you have " + .@hai + ")";
 			if (.@hai < .@mqt[.@j])
 				.@ok = 0;
 		}
@@ -45,18 +45,18 @@ prontera,163,189,4	script	Evolutore di Carte	4_M_SAGE_C,{
 	if (Zeny < .zeny[.@s])
 		.@ok = 0;
 	if (!.@ok) {
-		mes "Ti manca qualcosa: torna quando hai tutto.";
+		mes "You are missing something: come back when you have everything.";
 		close;
 	}
 	next;
-	if (select("Evolvi la carta:Lascia stare") == 2) {
-		mes "[Evolutore di Carte]";
-		mes "Come vuoi.";
+	if (select("Evolve the card:Never mind") == 2) {
+		mes "[Card Evolver]";
+		mes "As you wish.";
 		close;
 	}
 	if (!checkweight(.@evo, 1)) {
-		mes "[Evolutore di Carte]";
-		mes "Porti troppo peso.";
+		mes "[Card Evolver]";
+		mes "You are carrying too much weight.";
 		close;
 	}
 	// Controllo di nuovo: l'inventario puo' essere cambiato mentre il dialogo era aperto
@@ -71,8 +71,8 @@ prontera,163,189,4	script	Evolutore di Carte	4_M_SAGE_C,{
 	Zeny -= .zeny[.@s];
 	getitem .@evo, 1;
 	specialeffect2 EF_REFINEOK;
-	mes "[Evolutore di Carte]";
-	mes "Ecco a te: ^0000FF" + getitemname(.@evo) + "^000000!";
+	mes "[Card Evolver]";
+	mes "Here you are: ^0000FF" + getitemname(.@evo) + "^000000!";
 	close;
 
 // Quanti oggetti getarg(0) non indossati e raffinati almeno a getarg(1) ha il giocatore
