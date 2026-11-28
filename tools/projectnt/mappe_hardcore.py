@@ -113,7 +113,7 @@ def script_npc():
     # NPC di passaggio: nella normale porta nella hardcore, nella hardcore riporta nella normale
     out += ["", "// NPC di passaggio (stesso punto nelle due mappe)",
             "-\tscript\tHardcore Guide#hc\t-1,{",
-            "\t.@mappa$ = strnpcinfo(NPC_MAP);",
+            "\t.@mappa$ = strnpcinfo(4);  // 4 = mappa dell'NPC",
             "\t.@hc = compare(.@mappa$, \"" + SUFFISSO + "\");",
             "\t.@normale$ = .@hc ? replacestr(.@mappa$, \"" + SUFFISSO + "\", \"\") : .@mappa$;",
             "\tgetmapxy(.@m$, .@x, .@y, BL_NPC);",
