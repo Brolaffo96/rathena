@@ -21,7 +21,8 @@ S_Crea:
 	.attivo[.@i] = 0;
 	if (.tipo[.@i])
 		callfunc "F_PNT_Dummy", .@i, .tipo[.@i];
-	.hp[.@i] = getunitdata(.gid[.@i], UMOB_HP);
+	getunitdata .gid[.@i], .@u;  // getunitdata riempie un array: .@u[UMOB_HP], .@u[UMOB_MAXHP]...
+	.hp[.@i] = .@u[UMOB_HP];
 	return;
 
 // Non dovrebbe succedere (si curano sempre), ma se un manichino muore si rifa'
@@ -37,7 +38,9 @@ OnTimer1000:
 		.@gid = .gid[.@i];
 		if (!unitexists(.@gid))
 			continue;
-		.@hp = getunitdata(.@gid, UMOB_HP);
+		getunitdata .@gid, .@u;
+		.@hp = .@u[UMOB_HP];
+		.@max = .@u[UMOB_MAXHP];
 		.@danno = .hp[.@i] - .@hp;
 		if (.@danno > 0) {
 			if (!.attivo[.@i]) {
@@ -54,14 +57,17 @@ OnTimer1000:
 			if (.@ora - .ultimo[.@i] >= 5 * 1000) {
 				unittalk .@gid, "Total: " + F_InsertComma(.totale[.@i]) + " damage in " + (.@durata / 1000) + " s (DPS " + F_InsertComma(.@dps) + ")";
 				.attivo[.@i] = 0;
-				setunitdata .@gid, UMOB_HP, getunitdata(.@gid, UMOB_MAXHP);
+				.@hp = .@max;
+				setunitdata .@gid, UMOB_HP, .@max;
 			} else if (.@danno > 0)
 				unittalk .@gid, "DPS " + F_InsertComma(.@dps) + " | Total " + F_InsertComma(.totale[.@i]);
 		}
 		// Sempre lontano dalla morte
-		if (getunitdata(.@gid, UMOB_HP) < getunitdata(.@gid, UMOB_MAXHP) / 2)
-			setunitdata .@gid, UMOB_HP, getunitdata(.@gid, UMOB_MAXHP);
-		.hp[.@i] = getunitdata(.@gid, UMOB_HP);
+		if (.@hp < .@max / 2) {
+			.@hp = .@max;
+			setunitdata .@gid, UMOB_HP, .@max;
+		}
+		.hp[.@i] = .@hp;
 	}
 	initnpctimer;
 	end;
@@ -88,7 +94,8 @@ function	script	F_PNT_Dummy	{
 	setunitdata .@gid, UMOB_INT, getmonsterinfo(.@mob, MOB_INT);
 	setunitdata .@gid, UMOB_DEX, getmonsterinfo(.@mob, MOB_DEX);
 	setunitdata .@gid, UMOB_LUK, getmonsterinfo(.@mob, MOB_LUK);
-	setunitdata .@gid, UMOB_HP, getunitdata(.@gid, UMOB_MAXHP);
+	getunitdata .@gid, .@u;
+	setunitdata .@gid, UMOB_HP, .@u[UMOB_MAXHP];
 	setunitname .@gid, (getarg(1) ? "Dummy: " + getmonsterinfo(.@mob, MOB_NAME) : "Training Dummy");
 	return;
 }
