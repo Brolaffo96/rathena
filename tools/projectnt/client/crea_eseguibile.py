@@ -72,6 +72,12 @@ def crea(uscita, font=None, altezza=0):
         dati[j] = altezza & 0xFF
         Path(uscita).write_bytes(bytes(dati))
         print(f"Altezza del font corretta a +{altezza}")
+    # Stella del critico anche sul totale del doppio colpo critico (Evolved Sidewinder)
+    import patch_doppio_critico
+    dati = bytearray(Path(uscita).read_bytes())
+    if patch_doppio_critico.applica(dati):
+        Path(uscita).write_bytes(bytes(dati))
+        print("Stella del critico sul totale del doppio colpo applicata")
 
 
 if __name__ == "__main__":

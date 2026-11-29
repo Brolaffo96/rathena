@@ -38,3 +38,16 @@ Prossimi passi:
 2. Capire come nasce la stella rossa del critico: un'azione diversa di `숫자.act` o un effetto separato.
 3. Patch: per il tipo 13 creare il totale con lo stile del critico (o aggiungere la stella dietro al totale).
    Va applicata in `crea_eseguibile.py` dopo WARP, come la correzione del font, cercando i byte e non gli indirizzi.
+
+## Patch fatta (29/11/2026): opzione B, `patch_doppio_critico.py`
+
+Applicata da `crea_eseguibile.py` dopo WARP (cerca i byte, si puo' rilanciare).
+1. Il colore del totale nel ramo del critico passa da 0xFFFFFF00 a 0xFFFFFF01 (a 0x753841): a vista uguale, ma fa da segnale.
+2. A 0x7671c2 (dentro 0x767010, prima del ciclo delle cifre) c'e' un salto al codice nuovo, nello spazio libero
+   in fondo a `.text`. La VirtualSize di `.text` e' allargata per coprirlo. Se il tipo e' 0x16 e il colore e' 0xFFFFFF01, il codice:
+   - crea la stella come il messaggio 0x5C: `0x7752b0(0x0C, attore+0x10, 0, 1)`, poi `0x761be0` (lista attore+0x3b4)
+     e SendMsg 0x32;
+   - le da' i valori del totale: tipo 0x16 in +0x1a8, posizione dell'attore con y-27 (+0x14 e +0x190),
+     tempo in +0x8c, scala 0,5 in +0x50.
+   La stella si muove come le cifre e viene tolta con il totale.
+Firma nel codice nuovo: `PNTCRIT1`.
