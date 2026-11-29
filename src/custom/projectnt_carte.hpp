@@ -3,7 +3,6 @@
 // - Evolved Sidewinder Card (490117, tools/projectnt/carte_evolved.py): i colpi di Double Attack possono essere
 //   critici. In Pre-Renewal battle.cpp (is_attack_critical) lo vieta a chi ha Double Attack; con questa carta
 //   nell'arma (mano destra o sinistra) il divieto non vale.
-//   Il colpo parte come DMG_CRITICAL (non DMG_MULTI_HIT_CRITICAL, che il client disegna giallo come un doppio normale).
 // Il codice nei file originali e' segnato con "Project NT: carte".
 #pragma once
 

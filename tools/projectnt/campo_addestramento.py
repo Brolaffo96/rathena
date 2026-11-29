@@ -54,6 +54,8 @@ Body:
     Element: Neutral
     ElementLevel: 1
     WalkSpeed: 1000
+    # Senza DamageMotion il client non mostra l'aspetto del critico (rathena/rathena#6639)
+    DamageMotion: 480
     Ai: 06
     Modes:
       KnockBackImmune: true
