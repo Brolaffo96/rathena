@@ -5445,7 +5445,9 @@ static struct Damage battle_calc_weapon_attack(block_list *src, block_list *targ
 	// crit check is next since crits always hit on official [helvetica]
 	if (is_attack_critical(&wd, src, target, skill_id, skill_lv, true)) {
 #if PACKETVER >= 20161207
-		if (wd.type&DMG_MULTI_HIT)
+		// Project NT: carte. Il client disegna DMG_MULTI_HIT_CRITICAL come un doppio colpo normale (giallo):
+		// con la Evolved Sidewinder il doppio colpo critico parte come DMG_CRITICAL, con l'aspetto del critico.
+		if (wd.type&DMG_MULTI_HIT && !projectnt::doppio_critico(sd))
 			wd.type = DMG_MULTI_HIT_CRITICAL;
 		else
 			wd.type = DMG_CRITICAL;
