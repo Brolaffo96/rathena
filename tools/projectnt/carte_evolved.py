@@ -91,6 +91,11 @@ EVOLVED = {
     "Rocker Card": ("bonus bDex,3;\nbonus bBaseAtk,10;", ["DEX +3", "ATK +10"], None),
     "Roda Frog Card": ("bonus bMaxHP,800;\nbonus bMaxSP,100;", ["MaxHP +800", "MaxSP +100"], None),
     "Seyren Windsor Card": ("bonus bStr,5;\nbonus bBaseAtk,10;", ["STR +5", "ATK +10", "(any refine level)"], None),
+    # Sidewinder: come la normale (Double Attack Lv 2) + i doppi colpi possono essere critici.
+    # Il critico non e' un bonus di rAthena: lo fa src/custom/projectnt_carte.hpp (guarda la carta nell'arma).
+    "Sidewinder Card": ('skill "TF_DOUBLE",2;', ["Enables Level 2 Double Attack.",
+                                                "If Double Attack is learned at a higher level, that level is used.",
+                                                "Double Attack hits can be critical."], None),
     "Sohee Card": ("bonus bMaxSPrate,25;\nbonus bSPrecovRate,3;", ["MaxSP +25%", "SP recovery +3%"], None),
     "Soldier Skeleton Card": ("bonus bCritical,10;\nbonus bCritAtkRate,10;", ["CRIT +10", "Critical damage +10%"], None),
     "Spore Card": ("bonus bVit,4;\nbonus bMaxHP,100;", ["VIT +4", "MaxHP +100"], None),
@@ -529,7 +534,7 @@ def voci_client(carte, iteminfo_trad, prefissi_trad, illust_kro, postfissi_kro):
 
 def main():
     carte = carte_originali()
-    assert len(carte) == 52, len(carte)
+    assert len(carte) == len(EVOLVED), len(carte)  # ogni carta della tabella esiste nel database
     scrivi = [("db/import/item_db_evolved.yml", item_db(carte))]
     combo, n_combo = combo_db(carte)
     scrivi.append(("db/import/item_combos_evolved.yml", combo))

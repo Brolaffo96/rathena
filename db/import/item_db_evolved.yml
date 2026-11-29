@@ -457,6 +457,16 @@ Body:
     Script: |
       bonus bStr,5;
       bonus bBaseAtk,10;
+  - Id: 490117
+    AegisName: Evolved_Side_Winder_Card
+    Name: Evolved Sidewinder Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Right_Hand: true
+    Script: |
+      skill "TF_DOUBLE",2;
   - Id: 490100
     AegisName: Evolved_Sohee_Card
     Name: Evolved Sohee Card

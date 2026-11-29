@@ -7489,6 +7489,9 @@ Body:
   - Id: 490358   # Evolved_Seyren_Card
     Flags:
       DropEffect: RED_PILLAR
+  - Id: 490117   # Evolved_Side_Winder_Card
+    Flags:
+      DropEffect: RED_PILLAR
   - Id: 490100   # Evolved_Sohee_Card
     Flags:
       DropEffect: RED_PILLAR

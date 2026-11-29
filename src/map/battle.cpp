@@ -4,6 +4,7 @@
 #include "battle.hpp"
 
 #include <custom/projectnt_skills.hpp>
+#include <custom/projectnt_carte.hpp> // Project NT: carte
 
 #include <cmath>
 #include <cstdlib>
@@ -3041,7 +3042,8 @@ static bool is_attack_critical(struct Damage* wd, block_list *src, const block_l
 			if(pc_checkskill(sd,GS_CHAINACTION) && !skill_get_nk(GS_CHAINACTION,NK_CRITICAL)) //Chain Action
 				return false;
 
-			if(pc_checkskill(sd,TF_DOUBLE) && !skill_get_nk(TF_DOUBLE,NK_CRITICAL)) //Double Attack
+			if(pc_checkskill(sd,TF_DOUBLE) && !skill_get_nk(TF_DOUBLE,NK_CRITICAL)
+				&& !projectnt::doppio_critico(sd)) //Double Attack (Project NT: carte, Evolved Sidewinder)
 				return false;
 		}
 
