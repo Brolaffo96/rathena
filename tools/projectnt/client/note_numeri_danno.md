@@ -1,0 +1,29 @@
+# Numeri di danno nel client 2022 (2022-04-06_Ragexe): appunti di reverse engineering
+
+Obiettivo (Simone, 29/11/2026): con la Evolved Sidewinder, quando un doppio colpo e' critico il server manda
+`DMG_MULTI_HIT_CRITICAL` (tipo 13). Il client disegna i due colpi con lo stile del critico (stella rossa), ma il
+**totale** che sale sopra il mostro resta con le cifre gialle del combo. Vogliamo il totale con lo stile del critico.
+
+Prova fatta: con `DMG_CRITICAL` il client mostra un solo numero da critico, senza animazione del doppio colpo.
+Prima di questa prova il manichino non aveva `DamageMotion`: senza, il client non mostra lo stile del critico
+(rathena/rathena#6639). Ora lo ha (`tools/projectnt/campo_addestramento.py`).
+
+Indirizzi nell'eseguibile **originale** (`C:/ProjectNT/Client2022/2022-04-06_Ragexe_1648707856.exe`, image base 0x400000).
+Gli strumenti usati: Python con `pefile` e `capstone` (script di lavoro nello scratchpad, non nel repository).
+
+| Cosa | Indirizzo | Note |
+| --- | --- | --- |
+| Grafica dei numeri | stringhe `이팩트\숫자.spr` 0xd32584, `.act` 0xd32574 | un solo file per tutti gli stili; lo stile e' l'azione dell'.act |
+| `CNumEffect` | vtable 0xd35ba4, costruttore 0x829040 | creato solo in 0x7763b0 (numeri fino a 9999, una cifra per oggetto) |
+| `CMsgEffect` | vtable 0xd3e1b8, costruttore 0x89aa00 | effetti di testo e numeri |
+| `CMsgEffect::SendMsg` | 0x8a1110 | msg 0x16 = inizializza: `[ebp+0x14]` -> +0x184 (valore), `[ebp+0x1c]` -> +0x1a8 (tipo). Per i tipi 0x0D-0x16 (tabella 0x8a1894/0x8a18a4) carica `숫자` e mette l'azione in +0x3c (0..11) |
+| Smistatore dei messaggi dell'attore | 0x751c70 | grande switch; i numeri di danno passano da 0x751fdc -> `call 0x767010` |
+| Creatore dei numeri di danno | 0x767010 | parametri: (?, valore, ?, **tipo**). Se tipo == 0x16 cancella i numeri 0x16 gia' presenti sull'attore: e' il **totale del combo** |
+| Creatore di numeri con tipo | 0x7752b0 | usato per messaggi di stato (tipi 2, 3, 6-10, 0x0D, 0x35, 0x45) |
+
+Prossimi passi:
+1. Trovare dove il client, ricevendo ZC_NOTIFY_ACT con tipo 13, manda all'attore il messaggio del totale (tipo
+   0x16) e quello dei singoli colpi critici (con la stella).
+2. Capire come nasce la stella rossa del critico: un'azione diversa di `숫자.act` o un effetto separato.
+3. Patch: per il tipo 13 creare il totale con lo stile del critico (o aggiungere la stella dietro al totale).
+   Va applicata in `crea_eseguibile.py` dopo WARP, come la correzione del font, cercando i byte e non gli indirizzi.
