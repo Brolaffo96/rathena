@@ -11,10 +11,10 @@ Come funziona (appunti completi: note_numeri_danno.md):
 - 2) Nella funzione dei numeri (0x767010), dopo la pulizia dei vecchi totali e prima del ciclo delle cifre,
   se tipo = 0x16 e colore = 0xFFFFFF01 si crea una stella come fa il colpo critico e le si danno i valori delle
   cifre del totale: tipo 0x16 (stesso movimento, viene cancellata con il totale), posizione dell'attore,
-  altezza -27, tempo di partenza e scala 1/6 (quella delle cifre, 0,5, divisa per 3).
+  altezza -27, tempo di partenza e scala 1/3 (quella delle cifre, 0,5, divisa per 1,5) e spostamento orizzontale SPOSTA_X (+0x78, come le cifre).
 - 3) Il totale (tipo 0x16) cresce fino a scala 3, la stella normale sta a scala 1: nell'aggiornamento di ogni
   fotogramma (0x89c800, ramo del tipo 0x16 a 0x89cfd0) la stella, riconosciuta dal segno MARCA_STELLA in +0x198,
-  cresce con la stessa regola ma divisa per 3 (fino a 1).
+  cresce con la stessa regola ma divisa per 1,5 (fino a 2).
 - Il codice nuovo sta nello spazio libero in fondo alla sezione .text.
 Le patch cercano i byte, non gli indirizzi: se l'eseguibile non e' quello atteso si fermano con un errore.
 """
@@ -30,8 +30,9 @@ CLIENT_EXE = Path("C:/ProjectNT/Client2022/ProjectNT.exe")
 MARCATORE = bytes.fromhex("c78500ffffff00ffffff" "eb2f")        # mov [ebp-0x100],0xFFFFFF00 ; jmp short (ramo 0x94)
 AGGANCIO = bytes.fromhex("8b75bcc745ec00000000" "3bf3")        # mov esi,[ebp-0x44] ; mov [ebp-0x14],0 ; cmp esi,ebx
 AGGANCIO_SCALA = bytes.fromhex("f30f105750" "f30f10053c5bd100")  # movss xmm2,[edi+0x50] ; movss xmm0,[3.0]
-FIRMA_CAVE = b"PNTCRIT2"
+FIRMA_CAVE = b"PNTCRIT3"
 MARCA_STELLA = 0x504E5453    # scritto in +0x198 della stella (campo usato solo dal tipo 0x0F)
+SPOSTA_X = 8                 # la stella si sposta a destra per stare al centro delle cifre (unita' dello sprite)
 
 # Funzioni e dati del client (indirizzi dell'eseguibile 2022-04-06, image base 0x400000)
 CREA_EFFETTO = 0x7752b0      # CGameMode-ish: crea un CMsgEffect per tipo (ret 0x10)
@@ -123,7 +124,9 @@ def codice_stella(va_cave, ritorno):
         movss dword ptr [esi+0x190], xmm0
         call dword ptr [{TIME_GET_TIME:#x}]
         mov dword ptr [esi+0x8c], eax
-        mov dword ptr [esi+0x50], 0x3E2AAAAB
+        mov dword ptr [esi+0x50], 0x3EAAAAAB
+        mov dword ptr [esi+0x78], {SPOSTA_X}
+        mov dword ptr [esi+0x1ac], {SPOSTA_X}
         mov dword ptr [esi+0x198], {MARCA_STELLA:#x}
     fine:
         popad
@@ -145,18 +148,18 @@ def codice_scala(ritorno):
     stella:
         movss xmm2, dword ptr [edi+0x50]
         movss xmm1, dword ptr [ebp-4]
-        mov eax, 0x3F800000
+        mov eax, 0x40000000
         movd xmm0, eax
         comiss xmm0, xmm2
         jbe massimo
-        mov eax, 0x3D75C28F
+        mov eax, 0x3DF5C28F
         movd xmm0, eax
         mulss xmm0, xmm1
         addss xmm0, xmm2
         movss dword ptr [edi+0x50], xmm0
         jmp tempo
     massimo:
-        mov dword ptr [edi+0x50], 0x3F800000
+        mov dword ptr [edi+0x50], 0x40000000
     tempo:
         comiss xmm1, dword ptr [{CENTOVENTI:#x}]
         jmp {FINE_AGGIORNAMENTO:#x}
@@ -167,7 +170,7 @@ def applica(dati):
     """Applica la patch a un eseguibile (bytearray). Restituisce True se l'ha applicata, False se c'era gia'."""
     if FIRMA_CAVE in dati:
         return False
-    assert b"PNTCRIT1" not in dati, "c'e' la prima versione della patch: rifai l'eseguibile con crea_eseguibile.py"
+    assert b"PNTCRIT1" not in dati and b"PNTCRIT2" not in dati, "c'e' la prima versione della patch: rifai l'eseguibile con crea_eseguibile.py"
     sez = _sezioni(dati)
     testo = next(s for s in sez if s["nome"] == ".text")
     ks = Ks(KS_ARCH_X86, KS_MODE_32)
