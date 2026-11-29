@@ -21,6 +21,17 @@ Gli strumenti usati: Python con `pefile` e `capstone` (script di lavoro nello sc
 | Creatore dei numeri di danno | 0x767010 | parametri: (?, valore, ?, **tipo**). Se tipo == 0x16 cancella i numeri 0x16 gia' presenti sull'attore: e' il **totale del combo** |
 | Creatore di numeri con tipo | 0x7752b0 | usato per messaggi di stato (tipi 2, 3, 6-10, 0x0D, 0x35, 0x45) |
 
+| Messaggio "numero di danno" all'attore | msg **0x58** (caso 0x751f38 dello smistatore, tabelle 0x75bdec/0x75bc98) | parametri: valore, colore ARGB, tipo |
+| Gestore del danno ricevuto | msg 0x1A, 0x27, 0x5D, 0x5E, 0x6F, 0x81, 0x84, 0x94 -> 0x752f91 | decide tipi e colori dei numeri (0x7536f6-0x753915) |
+| Colpo critico | msg **0x94** (ramo 0x7537d8) | manda 0x5C (stella), poi 0x58 tipo 0x10 giallo, poi il totale |
+| Stella rossa del critico | msg **0x5C** -> 0x7752b0 con tipo **0x0C** | effetto separato, nel punto del mostro |
+| Totale del combo | 0x58 con tipo **0x16** (0x753911) | colore in `[ebp-0x100]`; nel ramo critico e' la costante **0xFFFFFF00** (giallo) a 0x753841 |
+| Tipi di numero | 0x0E normale (bianco, rosso se colpito tu), 0x10 numero del critico, 0x15 colpi del combo, 0x16 totale | 0x0E/0x10/0x15/0x16 usano lo stesso codice di disegno (0x8a140e); 0x16 cambia solo la posizione |
+
+Opzioni discusse con Simone (29/11/2026):
+- A) totale rosso per i doppi critici: cambiare la costante a 0x753841 (solo ramo critico). Pochi byte.
+- B) stella dietro il totale: serve codice nuovo nell'eseguibile (stella che segue il totale). Lungo e incerto.
+
 Prossimi passi:
 1. Trovare dove il client, ricevendo ZC_NOTIFY_ACT con tipo 13, manda all'attore il messaggio del totale (tipo
    0x16) e quello dei singoli colpi critici (con la stella).
