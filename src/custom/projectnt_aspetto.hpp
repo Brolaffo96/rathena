@@ -78,14 +78,6 @@ namespace projectnt {
 		return (sd->sc.option & OPTION_RIDING) && pc_readglobalreg(sd, add_str("PNT_NOPECO")) != 0;
 	}
 
-	// Opzioni mandate ai client: con il Peco nascosto si toglie OPTION_RIDING (il client disegna il Peco anche da li')
-	inline int32 opzione_vista(const block_list* bl, int32 option) {
-		if (bl != nullptr && bl->type == BL_PC && (option & OPTION_RIDING)
-				&& peco_nascosto(const_cast<map_session_data*>(reinterpret_cast<const map_session_data*>(bl))))
-			return option & ~OPTION_RIDING;
-		return option;
-	}
-
 	inline int32 classe_a_piedi(int32 c) {
 		switch (c) {
 			case JOB_KNIGHT2: return JOB_KNIGHT;
@@ -138,6 +130,22 @@ namespace projectnt {
 			}
 		}
 		return c;
+	}
+
+	// Opzioni mandate ai client (clif.cpp, "Peco nascosto"):
+	// - Peco nascosto: si toglie OPTION_RIDING (il client disegna il Peco anche da li');
+	// - aspetto Rune Knight / Dragon Knight sul Peco: il client disegna il drago solo con un bit OPTION_DRAGON
+	//   (il grifone della Royal Guard invece usa OPTION_RIDING, per questo funzionava gia'): si manda il drago verde.
+	inline int32 opzione_vista(const block_list* bl, int32 option) {
+		if (bl == nullptr || bl->type != BL_PC || !(option & OPTION_RIDING))
+			return option;
+		map_session_data* sd = const_cast<map_session_data*>(reinterpret_cast<const map_session_data*>(bl));
+		if (peco_nascosto(sd))
+			return option & ~OPTION_RIDING;
+		int32 vista = aspetto_classe(sd, classe_vera_vista(sd));
+		if (vista == JOB_RUNE_KNIGHT2 || vista == JOB_DRAGON_KNIGHT2)
+			return (option & ~OPTION_RIDING) | OPTION_DRAGON1;
+		return option;
 	}
 
 	// Il proprio client usa la classe ricevuta con LOOK_BASE anche per le schede delle skill. Con val2 = MARCA_ASPETTO
