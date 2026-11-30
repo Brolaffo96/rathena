@@ -1,7 +1,8 @@
 //===== Project NT ===========================================
 //= Stylist: acconciatura, colore dei capelli, colore dei vestiti e aspetto della classe.
 //= - Capelli e vestiti: anteprima dal vivo (setlook), "Keep this" conferma, "Cancel" rimette com'era.
-//=   I limiti sono quelli di conf/battle/client.conf (max_hair_style, max_hair_color, max_cloth_color).
+//=   I limiti sono in conf/import/battle_conf.txt (max_hair_style, max_hair_color, max_cloth_color) e qui
+//=   (.acc_m, .acc_f): file del client fatti da tools/projectnt/stylist_palette.py (stylist.grf).
 //= - Aspetto della classe: una seconda classe (anche trascendente o baby) puo' apparire come la terza o la
 //=   quarta classe della sua linea (Knight -> Rune Knight, Dragon Knight). Cambia solo lo sprite.
 //=   Comandi pnt_aspetto_lista / pnt_aspetto e tabella delle classi in src/custom/projectnt_aspetto.hpp;
@@ -17,7 +18,8 @@ prontera,170,180,4	script	Stylist#pnt	122,{
 	next;
 	switch (select("Hairstyle:Hair color:Clothes color:Class appearance:Leave")) {
 	case 1:
-		callsub L_Sfoglia, LOOK_HAIR, 1, getbattleflag("max_hair_style"), "hairstyle";
+		// acconciature: 1-42 ufficiali, poi quelle del pacchetto (maschi fino a .acc_m, femmine fino a .acc_f)
+		callsub L_Sfoglia, LOOK_HAIR, 1, min(getbattleflag("max_hair_style"), (Sex == SEX_MALE) ? .acc_m : .acc_f), "hairstyle";
 		break;
 	case 2:
 		callsub L_Sfoglia, LOOK_HAIR_COLOR, getbattleflag("min_hair_color"), getbattleflag("max_hair_color"), "hair color";
@@ -51,8 +53,8 @@ L_Sfoglia:
 		setlook .@look, .@s;
 		mes "[Stylist]";
 		mes "This is " + .@nome$ + " ^0000FF#" + .@s + "^000000 (from " + .@min + " to " + .@max + ").";
-		if (.@look == LOOK_CLOTHES_COLOR)
-			mes "^777777Some classes have only a few colors: if nothing changes, that color does not exist for your class.^000000";
+		if (.@look == LOOK_CLOTHES_COLOR && .@s > 133)
+			mes "^777777Colors above 133 exist only for first and second classes: if nothing changes, that color does not exist for your class.^000000";
 		.@succ = (.@s >= .@max) ? .@min : .@s + 1;
 		.@prec = (.@s <= .@min) ? .@max : .@s - 1;
 		switch (select("Next (" + .@succ + "):Previous (" + .@prec + "):Jump to a number:Keep this one:Cancel")) {
@@ -142,6 +144,9 @@ L_Classe:
 
 OnInit:
 	.zeny = 0;
+	// ultime acconciature del client (stylist_palette.py: acconciatura_maschi, acconciatura_femmine)
+	.acc_m = 105;
+	.acc_f = 110;
 	end;
 
 // Le variabili del personaggio arrivano dopo il primo calcolo dello sprite: si rimette l'aspetto al login

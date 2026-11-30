@@ -45,7 +45,9 @@ DATA_INI = "[Data]\r\n0=projectnt.grf\r\n1=prerenewal.grf\r\n2=rdata.grf\r\n3=da
 # Client 2022: i nostri file, poi la traduzione, poi i GRF del kRO. data.grf (2022-07) va prima
 # di rdata.grf (2021-04, piu' vecchio): al contrario il client legge la lista dei mostri vecchia.
 # mappe.grf: le mappe copiate (mappe hardcore), a parte perche' sono grandi e cambiano di rado
-DATA_INI_2022 = "[Data]\r\n0=projectnt.grf\r\n1=mappe.grf\r\n2=traduzione.grf\r\n3=data.grf\r\n4=rdata.grf\r\n"
+# stylist.grf: acconciature e colori dello Stylist (stylist_palette.py), anche questo grande
+DATA_INI_2022 = ("[Data]\r\n0=projectnt.grf\r\n1=stylist.grf\r\n2=mappe.grf\r\n3=traduzione.grf\r\n4=data.grf\r\n"
+                 "5=rdata.grf\r\n")
 
 
 CLIENT_GRF = Path("client/3_Client/prerenewal.grf")
@@ -301,11 +303,11 @@ def main():
                                (traduzione / nome.replace("\\", "/")).read_bytes())
             assert n == 1, f"AssistAddr non trovato in {nome}"
             nostri[nome] = testo
-        # NPC Stylist (stylist_palette.py): colori nuovi dei capelli e dei vestiti
+        # NPC Stylist (stylist_palette.py): acconciature e colori in stylist.grf (a parte: e' grande e cambia di rado)
         import stylist_palette
-        palette_nuove, _ = stylist_palette.palette(dati_client)
-        nostri.update(palette_nuove)
-        print(f"projectnt.grf: {len(palette_nuove)} palette dello Stylist")
+        file_stylist, massimi, _ = stylist_palette.file_client(dati_client)
+        (uscita / "stylist.grf").write_bytes(crea_grf(file_stylist))
+        print(f"stylist.grf: {len(file_stylist)} file; nel server e nell'NPC servono {massimi}")
         # Frammenti delle carte (frammenti_carte.py): sprite, icona e immagine fatte dalla carta
         import frammenti_carte
         nostri.update(frammenti_carte.grafica(leggi_grf, dati_client))

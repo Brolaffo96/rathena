@@ -1,68 +1,78 @@
-"""Colori nuovi per l'NPC Stylist: palette dei capelli e dei vestiti create dai colori ufficiali.
+"""File del client per l'NPC Stylist (stylist.grf): acconciature e colori di capelli e vestiti.
 
-I dati kRO hanno 9 colori dei capelli (0-8) e 4-5 colori dei vestiti per classe (0-3 o 0-4). Qui se ne creano
-altri, uguali per tutte le classi:
+Colori creati da noi (dai colori ufficiali):
 - si confrontano i colori ufficiali di una classe (o di un'acconciatura): gli indici della palette che cambiano
   sono quelli che si possono tingere (stoffa, ciocche); pelle e contorni restano uguali;
-- un colore nuovo prende la palette 0 e ricolora solo quegli indici, tenendo la luminosita' (le ombre) e
-  cambiando la tinta. Le tinte sono in COLORI.
+- un colore nuovo prende la palette 0 e ricolora solo quegli indici, tenendo la luminosita' (le ombre).
+  Capelli: tutti gli indici prendono la tinta scelta. Vestiti: tutte le tinte girano della stessa quantita',
+  cosi' finiture e cinture restano diverse dalla stoffa.
+Pacchetti scaricati da Simone (C:/ProjectNT/Pacchetti Stylist, forum di rAthena, licenza CC BY-NC-SA):
+- "Hairstyle Package 1.0" (Emistry): le acconciature 1-31 sono le ufficiali; le sue 32-94 (maschi) e 32-99
+  (femmine) sono diverse dalle ufficiali 32-42 e diventano le nostre 43-105 e 43-110. Per i loro colori gli indici
+  da tingere sono quelli usati dallo sprite meno quelli di viso e contorni (presi dalle acconciature ufficiali).
+  Serve la patch WARP Allow65kHairs (ProjectNT_2022.yml): senza, il client usa una tabella interna fino alla 42.
+- "palettes updated" (553 colori dei vestiti, 251 dei capelli): i colori dei vestiti funzionano sulle classi
+  1st/2nd (provati con anteprima), sulle terze classi no (sprite nuovi): si usano solo per le classi PACCHETTO_VESTITI.
+  I suoi colori dei capelli sono sbiaditi e cambiano anche gli occhi: non si usano.
 
-Numeri: capelli dal 9 in poi (CAPELLI_PRIMO), vestiti dall'8 in poi (VESTITI_PRIMO: le quarte classi hanno colori
-ufficiali fino al 7); alle classi con meno colori ufficiali i numeri mancanti fino al 7 si danno con EXTRA.
-Se manca la palette 0 (alcune acconciature) la base e' la palette dentro lo sprite (.spr, ultimi 1024 byte).
-I nomi nel GRF hanno maiuscole e minuscole miste: si raggruppano senza distinguerle. Il server deve avere max_hair_color e max_cloth_color
-uguali all'ultimo numero (MAX_CAPELLI, MAX_VESTITI: conf/import/battle_conf.txt).
-Usato da crea_patch_client.py (file in projectnt.grf). Si puo' provare da solo:
+Numeri (uguali per tutte le classi e acconciature dove esistono):
+- capelli: 0-8 ufficiali (per le acconciature del pacchetto: simili agli ufficiali), 9-33 COLORI, 34-134 TONI;
+- vestiti: 0-7 ufficiali (o EXTRA dove mancano), 8-32 COLORI, poi 33-585 dal pacchetto (classi del pacchetto)
+  oppure 33-133 TONI (tutte le altre).
+Il server deve avere max_hair_style, max_hair_color e max_cloth_color uguali ai massimi (conf/import/battle_conf.txt)
+e l'NPC (npc/custom/projectnt/stylist.txt) i massimi delle acconciature per sesso.
+Usato da crea_patch_client.py. Si puo' provare da solo:
     python tools/projectnt/stylist_palette.py C:/ProjectNT/Client2022/data.grf
 """
 import colorsys
+import math
+import os
 import re
 import struct
+import subprocess
 import sys
+import zipfile
 import zlib
+from pathlib import Path
 
-# (nome, tinta in gradi o None, saturazione, luminosita': "s"/"l" = moltiplicatore o valore fisso)
-COLORI = [
-    ("red", 0, 0.75, 1.0),
-    ("orange", 25, 0.8, 1.0),
-    ("gold", 45, 0.85, 1.1),
-    ("yellow", 58, 0.8, 1.2),
-    ("lime", 85, 0.7, 1.05),
-    ("green", 120, 0.6, 0.95),
-    ("emerald", 150, 0.65, 0.95),
-    ("teal", 175, 0.6, 0.95),
-    ("cyan", 190, 0.7, 1.1),
-    ("sky blue", 205, 0.7, 1.15),
-    ("blue", 225, 0.75, 0.95),
-    ("navy", 230, 0.6, 0.6),
-    ("indigo", 255, 0.6, 0.85),
-    ("violet", 275, 0.6, 0.95),
-    ("purple", 295, 0.65, 0.85),
-    ("magenta", 315, 0.7, 1.0),
-    ("pink", 335, 0.6, 1.25),
-    ("crimson", 350, 0.75, 0.75),
-    ("brown", 25, 0.45, 0.7),
-    ("black", 220, 0.08, 0.35),
-    ("white", 0, 0.0, 1.6),
-    ("silver", 210, 0.08, 1.15),
-    ("pastel blue", 210, 0.45, 1.45),
-    ("pastel green", 130, 0.4, 1.4),
-    ("lavender", 270, 0.4, 1.4),
+COLORI = [  # (nome, tinta in gradi, saturazione, luminosita' come moltiplicatore)
+    ("red", 0, 0.75, 1.0), ("orange", 25, 0.8, 1.0), ("gold", 45, 0.85, 1.1), ("yellow", 58, 0.8, 1.2),
+    ("lime", 85, 0.7, 1.05), ("green", 120, 0.6, 0.95), ("emerald", 150, 0.65, 0.95), ("teal", 175, 0.6, 0.95),
+    ("cyan", 190, 0.7, 1.1), ("sky blue", 205, 0.7, 1.15), ("blue", 225, 0.75, 0.95), ("navy", 230, 0.6, 0.6),
+    ("indigo", 255, 0.6, 0.85), ("violet", 275, 0.6, 0.95), ("purple", 295, 0.65, 0.85), ("magenta", 315, 0.7, 1.0),
+    ("pink", 335, 0.6, 1.25), ("crimson", 350, 0.75, 0.75), ("brown", 25, 0.45, 0.7), ("black", 220, 0.08, 0.35),
+    ("white", 0, 0.0, 1.6), ("silver", 210, 0.08, 1.15), ("pastel blue", 210, 0.45, 1.45),
+    ("pastel green", 130, 0.4, 1.4), ("lavender", 270, 0.4, 1.4),
 ]
+# 24 tinte ogni 15 gradi in 4 toni, piu' 5 grigi: 101 colori
+TONI = [(f"{t} {h}", h, s, l) for t, s, l in (("vivid", 0.75, 1.0), ("light", 0.5, 1.35), ("dark", 0.65, 0.6),
+                                               ("deep", 0.95, 0.8)) for h in range(0, 360, 15)]
+TONI += [("ash", 30, 0.12, 0.9), ("dark gray", 0, 0.0, 0.6), ("charcoal", 220, 0.1, 0.45),
+         ("pearl", 40, 0.15, 1.45), ("platinum", 200, 0.1, 1.35)]
 EXTRA = [  # per i numeri 1-7 che una classe non ha
-    ("dark gray", 0, 0.0, 0.6),
-    ("dark red", 355, 0.55, 0.6),
-    ("dark green", 140, 0.45, 0.55),
-    ("beige", 35, 0.35, 1.3),
-    ("steel blue", 210, 0.35, 0.85),
-    ("plum", 300, 0.35, 0.75),
-    ("olive", 65, 0.45, 0.75),
+    ("dark gray", 0, 0.0, 0.6), ("dark red", 355, 0.55, 0.6), ("dark green", 140, 0.45, 0.55),
+    ("beige", 35, 0.35, 1.3), ("steel blue", 210, 0.35, 0.85), ("plum", 300, 0.35, 0.75), ("olive", 65, 0.45, 0.75),
 ]
 CAPELLI_PRIMO = 9
 VESTITI_PRIMO = 8
-MAX_CAPELLI = CAPELLI_PRIMO + len(COLORI) - 1
-MAX_VESTITI = VESTITI_PRIMO + len(COLORI) - 1
+TONI_CAPELLI = CAPELLI_PRIMO + len(COLORI)        # 34
+TONI_VESTITI = VESTITI_PRIMO + len(COLORI)        # 33
+PACCHETTO_PRIMO = VESTITI_PRIMO + len(COLORI)     # 33: colore n del pacchetto -> 32 + n
+MAX_CAPELLI = TONI_CAPELLI + len(TONI) - 1        # 134
+ACCONCIATURE_UFFICIALI = 42
+ACCONCIATURA_PACCHETTO_PRIMA = 32                 # le 1-31 del pacchetto sono le ufficiali
 
+PACCHETTI = Path("C:/ProjectNT/Pacchetti Stylist")
+ESTRATTI = PACCHETTI / "estratti"
+SETTE_ZIP = Path("C:/Program Files/7-Zip/7z.exe")
+# Classi del pacchetto dei vestiti da usare (1st, 2nd e alcune trascendenti): le terze classi non funzionano
+PACCHETTO_VESTITI = {"초보자", "검사", "마법사", "궁수", "성직자", "상인", "도둑", "기사", "위저드", "헌터", "프리스트",
+                     "제철공", "어세신", "크루", "세이지", "바드", "댄서", "몽크", "연금술사", "로그", "슈퍼노비스",
+                     "태권소년", "권성", "소울링커", "닌자", "하이위저드", "페코페코_기사"}  # 건너: quasi tutto nero
+ALIAS_PACCHETTO = {"댄서": "무희"}  # nome nel pacchetto -> nome delle palette nei dati kRO
+SPRITE_DI = {"크루": "크루세이더"}  # palette con un nome diverso dallo sprite del corpo
+
+BS = "\\"
 RE_CAPELLI = re.compile(r"^data\\palette\\머리\\머리(\d+)_(남|여)_(\d+)\.pal$", re.I)
 RE_VESTITI = re.compile(r"^data\\palette\\몸\\([^\\]+)_(남|여)_(\d+)\.pal$", re.I)
 
@@ -88,10 +98,14 @@ class Grf:
             lung, _, reale, flag, pos = struct.unpack("<IIIBI", tabella[j + 1:j + 18])
             self.voci[nome] = (lung, reale, flag, pos)
             i = j + 18
+        self.minuscole = {n.lower(): n for n in self.voci}
         self.f = open(percorso, "rb")
 
+    def ha(self, nome):
+        return nome.lower() in self.minuscole
+
     def leggi(self, nome):
-        lung, reale, flag, pos = self.voci[nome]
+        lung, reale, flag, pos = self.voci[self.minuscole.get(nome.lower(), nome)]
         assert flag == 1, f"{nome}: file cifrato"
         self.f.seek(pos + 46)
         dati = zlib.decompress(self.f.read(lung))
@@ -99,48 +113,126 @@ class Grf:
         return dati
 
 
-def _colori(pal):
-    return [tuple(pal[k * 4:k * 4 + 4]) for k in range(256)]
-
-
 def _tingibili(palette):
     """Indici che cambiano tra i colori ufficiali (lo 0 e' il trasparente)."""
-    cols = [_colori(p) for p in palette]
-    return [k for k in range(1, 256) if len({c[k][:3] for c in cols}) > 1]
+    return {k for k in range(1, 256) if len({p[k * 4:k * 4 + 3] for p in palette}) > 1}
+
+
+def _usati(spr):
+    """Indici della palette usati dai pixel di uno sprite (.spr, tutti i frame)."""
+    ver = struct.unpack_from("<H", spr, 2)[0]
+    n = struct.unpack_from("<H", spr, 4)[0]
+    off = 8 if ver >= 0x200 else 6
+    usati = set()
+    for _ in range(n):
+        w, h = struct.unpack_from("<HH", spr, off)
+        off += 4
+        if ver >= 0x201:
+            size = struct.unpack_from("<H", spr, off)[0]
+            off += 2
+            raw = spr[off:off + size]
+            off += size
+            j = 0
+            while j < len(raw):
+                if raw[j] == 0:
+                    j += 2
+                else:
+                    usati.add(raw[j])
+                    j += 1
+        else:
+            usati.update(spr[off:off + w * h])
+            off += w * h
+    usati.discard(0)
+    return usati
+
+
+def _hls_medio(pal, indici):
+    hls = [colorsys.rgb_to_hls(*(c / 255 for c in pal[k * 4:k * 4 + 3])) for k in indici]
+    x = sum(s * math.cos(h * 2 * math.pi) for h, _, s in hls)
+    y = sum(s * math.sin(h * 2 * math.pi) for h, _, s in hls)
+    return (math.degrees(math.atan2(y, x)) % 360, sum(s for _, _, s in hls) / len(hls),
+            sum(l for _, l, _ in hls) / len(hls))
 
 
 def _ricolora(base, indici, colore, ruota=False):
     """ruota=False (capelli): tutti gli indici prendono la stessa tinta.
-    ruota=True (vestiti): tutte le tinte girano della stessa quantita', cosi' finiture e cinture restano
-    diverse dalla stoffa; per i colori quasi grigi (bianco, nero, argento) si toglie il colore a tutto."""
+    ruota=True (vestiti): tutte le tinte girano della stessa quantita'; per i colori quasi grigi si toglie il
+    colore a tutto."""
     _, tinta, sat, lum = colore
-    hls = {}
-    for k in indici:
-        r, g, b = base[k * 4:k * 4 + 3]
-        hls[k] = colorsys.rgb_to_hls(r / 255, g / 255, b / 255)
-    if ruota and sat > 0.15:
-        # tinta principale: media delle tinte pesata per la saturazione (media circolare)
-        import math
-        x = sum(s * math.cos(h * 2 * math.pi) for h, _, s in hls.values())
-        y = sum(s * math.sin(h * 2 * math.pi) for h, _, s in hls.values())
-        principale = (math.atan2(y, x) / (2 * math.pi)) % 1.0
-        s_media = sum(s for _, _, s in hls.values()) / len(hls) or 1.0
+    hls = {k: colorsys.rgb_to_hls(*(c / 255 for c in base[k * 4:k * 4 + 3])) for k in indici}
+    gira = ruota and sat > 0.15
+    if gira:
+        principale, s_media, _ = _hls_medio(base, indici)
         scala = sat / max(s_media, 0.2)
     out = bytearray(base)
     for k, (h, l, s) in hls.items():
         l2 = min(0.95, l * lum)
-        if ruota and sat > 0.15:
-            h2 = (h + tinta / 360 - principale) % 1.0
-            s2 = min(1.0, s * scala)
+        if gira:
+            h2, s2 = (h + (tinta - principale) / 360) % 1.0, min(1.0, s * scala)
         else:
             h2, s2 = tinta / 360, sat
-        r2, g2, b2 = colorsys.hls_to_rgb(h2, l2, s2)
-        out[k * 4:k * 4 + 3] = bytes(round(x * 255) for x in (r2, g2, b2))
+        out[k * 4:k * 4 + 3] = bytes(round(x * 255) for x in colorsys.hls_to_rgb(h2, l2, s2))
     return bytes(out)
 
 
-def palette(percorso_grf):
-    """Dizionario {nome nel grf: dati} con le palette nuove dei capelli e dei vestiti."""
+def _nome_spr(cartella, sesso, nome):
+    return BS.join(["data", "sprite", "인간족", cartella, sesso, f"{nome}_{sesso}"])
+
+
+def prepara_pacchetti():
+    """Estrae una volta sola i pacchetti scaricati in ESTRATTI. Restituisce (grf acconciature, cartella colori)."""
+    grf = ESTRATTI / "hairstyle_0-99.grf"
+    if not grf.exists():
+        ESTRATTI.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(PACCHETTI / "Hairstyle Package 1.0.zip") as z:
+            grf.write_bytes(z.read("Hairstyle Package 1.0/hairstyle_0-99.grf"))
+    colori = ESTRATTI / "colori"
+    if not colori.exists():
+        subprocess.run([str(SETTE_ZIP), "x", "-y", "-bd", f"-o{colori}", str(PACCHETTI / "palettes updated.rar"),
+                        "*.pal", "-r"], check=True, stdout=subprocess.DEVNULL)
+    return grf, colori
+
+
+def _colori_pacchetto(cartella):
+    """({(classe, sesso): {numero: percorso}} vestiti, {(acconciatura, sesso): {numero: percorso}} capelli) del
+    pacchetto. I nomi coreani escono dal .rar come caratteri occidentali: si rimettono a posto."""
+    out = {}
+    capelli = {}
+    for radice, _, files in os.walk(cartella):
+        for f in files:
+            rel = os.path.relpath(os.path.join(radice, f), cartella)
+            nome = None
+            for enc in ("latin-1", "cp1252"):
+                try:
+                    nome = rel.encode(enc).decode("cp949")
+                    break
+                except UnicodeError:
+                    pass
+            if nome is None:
+                continue
+            parti = nome.replace("/", BS).split(BS)
+            m = re.match(r"(.+)_(남|여)_(\d+)\.pal$", parti[-1])
+            if m and len(parti) >= 2 and parti[-2] == "몸":
+                classe = ALIAS_PACCHETTO.get(m.group(1), m.group(1))
+                out.setdefault((classe, m.group(2)), {})[int(m.group(3))] = os.path.join(radice, f)
+            m = re.match(r"머리(\d+)_(남|여)_(\d+)\.pal$", parti[-1])
+            if m and len(parti) >= 2 and parti[-2] == "머리":
+                capelli.setdefault((int(m.group(1)), m.group(2)), {})[int(m.group(3))] = os.path.join(radice, f)
+    return out, capelli
+
+
+def _rotta(pal, base, fissi):
+    """True se la palette scurisce molto le parti che i colori ufficiali non toccano (pelle, contorni):
+    alcune palette del pacchetto rendono lo sprite tutto nero."""
+    if not fissi:
+        return False
+    def lum(p, k):
+        return colorsys.rgb_to_hls(*(c / 255 for c in p[k * 4:k * 4 + 3]))[1]
+    return sum(1 for k in fissi if lum(base, k) - lum(pal, k) > 0.25) / len(fissi) > 0.3
+
+
+def file_client(percorso_grf):
+    """({nome nel grf: dati} per stylist.grf, {massimi per il server e l'NPC})."""
     grf = Grf(percorso_grf)
     gruppi = {}
     for nome in grf.voci:
@@ -151,16 +243,19 @@ def palette(percorso_grf):
         m = RE_VESTITI.match(nome)
         if m:
             gruppi.setdefault(("vestiti", m.group(1).lower(), m.group(2)), {})[int(m.group(3))] = nome
-    minuscole = {n.lower(): n for n in grf.voci}
+    grf_acconciature, cartella_colori = prepara_pacchetti()
+    pacchetto, capelli_pacchetto = _colori_pacchetto(cartella_colori)
     out = {}
     saltati = []
+    max_vestiti = TONI_VESTITI + len(TONI) - 1
+    viso = {"남": None, "여": None}               # indici non tingibili usati da TUTTE le acconciature ufficiali (viso)
+    simili = {"남": [], "여": []}                 # colori 1-8 ufficiali (acconciatura 1) per le acconciature nuove
     for (tipo, chi, sesso), numeri in sorted(gruppi.items()):
         pal = {n: grf.leggi(nome) for n, nome in numeri.items()}
-        if 0 not in pal:
-            cartella_spr = "머리통" if tipo == "capelli" else "몸통"
-            spr = "\\".join(["data", "sprite", "인간족", cartella_spr, sesso, f"{chi}_{sesso}.spr"])
-            if spr.lower() in minuscole:
-                pal[0] = grf.leggi(minuscole[spr.lower()])[-1024:]
+        cartella_spr = "머리통" if tipo == "capelli" else "몸통"
+        spr = _nome_spr(cartella_spr, sesso, SPRITE_DI.get(chi, chi)) + ".spr"
+        if 0 not in pal and grf.ha(spr):
+            pal[0] = grf.leggi(spr)[-1024:]
         if 0 not in pal or len(pal) < 2:
             saltati.append(f"{tipo} {chi} {sesso}")
             continue
@@ -169,20 +264,77 @@ def palette(percorso_grf):
             saltati.append(f"{tipo} {chi} {sesso}")
             continue
         if tipo == "capelli":
-            cartella, nome_file, primo = "data\\palette\\머리\\", f"머리{chi}_{sesso}_{{}}.pal", CAPELLI_PRIMO
+            if grf.ha(spr):
+                fissi = _usati(grf.leggi(spr)) - indici
+                viso[sesso] = fissi if viso[sesso] is None else viso[sesso] & fissi
+            if chi == "1":
+                _, _, l0 = _hls_medio(pal[0], indici)
+                for c in range(1, 9):
+                    h, s, l = _hls_medio(pal[c], indici)
+                    simili[sesso].append((f"official {c}", h, s, l / l0))
+            nome_file = f"data\\palette\\머리\\머리{chi}_{sesso}_{{}}.pal"
+            for i, colore in enumerate(COLORI + TONI):
+                out[nome_file.format(CAPELLI_PRIMO + i)] = _ricolora(pal[0], indici, colore)
         else:
-            cartella, nome_file, primo = "data\\palette\\몸\\", f"{chi}_{sesso}_{{}}.pal", VESTITI_PRIMO
-        for i, colore in enumerate(COLORI):
-            out[cartella + nome_file.format(primo + i)] = _ricolora(pal[0], indici, colore, tipo == "vestiti")
-        if tipo == "vestiti":
+            nome_file = f"data\\palette\\몸\\{chi}_{sesso}_{{}}.pal"
+            for i, colore in enumerate(COLORI):
+                out[nome_file.format(VESTITI_PRIMO + i)] = _ricolora(pal[0], indici, colore, True)
             for n in range(1, VESTITI_PRIMO):
                 if n not in pal:
-                    out[cartella + nome_file.format(n)] = _ricolora(pal[0], indici, EXTRA[n - 1], True)
-    return out, saltati
+                    out[nome_file.format(n)] = _ricolora(pal[0], indici, EXTRA[n - 1], True)
+            usabili = PACCHETTO_VESTITI | set(ALIAS_PACCHETTO.values())
+            nostri = pacchetto.get((chi, sesso)) if chi in usabili else None
+            if nostri:
+                # palette che fanno lo sprite quasi tutto nero (alcune del pacchetto): al loro posto un colore nostro
+                fissi = (_usati(grf.leggi(spr)) - indici) if grf.ha(spr) else set()
+                rotte = 0
+                for n, percorso in sorted(nostri.items()):
+                    if n < 1:
+                        continue
+                    dati = Path(percorso).read_bytes()
+                    if _rotta(dati, pal[0], fissi):
+                        dati = _ricolora(pal[0], indici, TONI[rotte % len(TONI)], True)
+                        rotte += 1
+                    out[nome_file.format(PACCHETTO_PRIMO + n - 1)] = dati
+                    max_vestiti = max(max_vestiti, PACCHETTO_PRIMO + n - 1)
+                if rotte:
+                    saltati.append(f"{chi} {sesso}: {rotte} colori del pacchetto sostituiti")
+            else:
+                for i, colore in enumerate(TONI):
+                    out[nome_file.format(TONI_VESTITI + i)] = _ricolora(pal[0], indici, colore, True)
+    # Acconciature del pacchetto: dalla 32 in poi diventano 43, 44, ...
+    acc = Grf(grf_acconciature)
+    max_acconciatura = {}
+    # zone tingibili dei capelli secondo il pacchetto dei colori (per acconciatura, e l'unione per le altre)
+    zone = {}
+    for (n, sesso), pals in capelli_pacchetto.items():
+        zone[(n, sesso)] = _tingibili([Path(pals[c]).read_bytes() for c in sorted(pals)[:40]])
+    unione = {s: set().union(*(z for (n, s2), z in zone.items() if s2 == s)) for s in ("남", "여")}
+    for sesso in ("남", "여"):
+        numeri = sorted(int(n.split(BS)[-1].split("_")[0]) for n in acc.voci
+                        if n.lower().startswith(f"data\\sprite\\인간족\\머리통\\{sesso}\\") and n.lower().endswith(".spr"))
+        nuovo = ACCONCIATURE_UFFICIALI
+        for vecchio in numeri:
+            if vecchio < ACCONCIATURA_PACCHETTO_PRIMA:
+                continue
+            nuovo += 1
+            spr = acc.leggi(_nome_spr("머리통", sesso, vecchio) + ".spr")
+            out[_nome_spr("머리통", sesso, nuovo) + ".spr"] = spr
+            out[_nome_spr("머리통", sesso, nuovo) + ".act"] = acc.leggi(_nome_spr("머리통", sesso, vecchio) + ".act")
+            base = spr[-1024:]
+            indici = (_usati(spr) & zone.get((vecchio, sesso), unione[sesso])) - viso[sesso]
+            nome_file = f"data\\palette\\머리\\머리{nuovo}_{sesso}_{{}}.pal"
+            for i, colore in enumerate(simili[sesso] + COLORI + TONI):
+                out[nome_file.format(1 + i)] = _ricolora(base, indici, colore)
+        max_acconciatura[sesso] = nuovo
+    massimi = {"max_hair_style": max(max_acconciatura.values()), "max_hair_color": MAX_CAPELLI,
+               "max_cloth_color": max_vestiti, "acconciatura_maschi": max_acconciatura["남"],
+               "acconciatura_femmine": max_acconciatura["여"]}
+    return out, massimi, saltati
 
 
 if __name__ == "__main__":
-    nuove, saltati = palette(sys.argv[1])
     sys.stdout.reconfigure(encoding="utf-8")
-    print(f"{len(nuove)} palette nuove; capelli fino al {MAX_CAPELLI}, vestiti fino al {MAX_VESTITI}")
+    nuovi, massimi, saltati = file_client(sys.argv[1])
+    print(f"{len(nuovi)} file; {massimi}")
     print(f"saltati ({len(saltati)}):", ", ".join(saltati[:40]))

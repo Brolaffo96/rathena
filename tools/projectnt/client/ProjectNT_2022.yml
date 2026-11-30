@@ -1,6 +1,7 @@
 # Project NT: sessione WARP per 2022-04-06_Ragexe_1648707856 (client Pre-Renewal).
 # Base: ROenglishRE/Addons/WARP Sessions/2019-06_Translation.yml, piu' le patch consigliate
 # NoGGuard e CustomWinTitle ("Project NT"). TranslateTaekwon viene saltata: vale solo per exe < 2021-10.
+# Allow65kHairs (30/11/2026, NPC Stylist): toglie la tabella interna delle acconciature: la N usa lo sprite N.
 # Uso: WARP_console.exe -using ProjectNT_2022.yml -from <Ragexe originale> -to ProjectNT.exe
 inputs:
     $customWindowTitle:
@@ -122,3 +123,4 @@ patches:
     - FixLatestNCWin
     - NoGGuard
     - CustomWinTitle
+    - Allow65kHairs
