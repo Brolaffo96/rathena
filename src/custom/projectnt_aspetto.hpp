@@ -78,6 +78,14 @@ namespace projectnt {
 		return (sd->sc.option & OPTION_RIDING) && pc_readglobalreg(sd, add_str("PNT_NOPECO")) != 0;
 	}
 
+	// Opzioni mandate ai client: con il Peco nascosto si toglie OPTION_RIDING (il client disegna il Peco anche da li')
+	inline int32 opzione_vista(const block_list* bl, int32 option) {
+		if (bl != nullptr && bl->type == BL_PC && (option & OPTION_RIDING)
+				&& peco_nascosto(const_cast<map_session_data*>(reinterpret_cast<const map_session_data*>(bl))))
+			return option & ~OPTION_RIDING;
+		return option;
+	}
+
 	inline int32 classe_a_piedi(int32 c) {
 		switch (c) {
 			case JOB_KNIGHT2: return JOB_KNIGHT;
@@ -165,5 +173,6 @@ namespace projectnt {
 		clif_changelook(sd, LOOK_HAIR, sd->vd.look[LOOK_HAIR]);
 		clif_changelook(sd, LOOK_HAIR_COLOR, sd->vd.look[LOOK_HAIR_COLOR]);
 		clif_changelook(sd, LOOK_CLOTHES_COLOR, sd->vd.look[LOOK_CLOTHES_COLOR]);
+		clif_changeoption(sd);  // Peco nascosto o visibile (opzione_vista)
 	}
 }

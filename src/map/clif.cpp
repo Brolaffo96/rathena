@@ -1060,7 +1060,7 @@ static void clif_set_unit_idle( const block_list* bl, bool walking, send_target 
 		p.speed = status_get_speed( bl );
 		p.bodyState = ( sc ) ? sc->opt1 : 0;
 		p.healthState = ( sc ) ? sc->opt2 : 0;
-		p.effectState = ( sc ) ? sc->option : 0;
+		p.effectState = ( sc ) ? projectnt::opzione_vista(bl, sc->option) : 0; // Project NT: Peco nascosto
 		p.job = vd->look[LOOK_BASE];
 		p.head = vd->look[LOOK_HAIR];
 		p.weapon = vd->look[LOOK_WEAPON];
@@ -1116,7 +1116,7 @@ static void clif_set_unit_idle( const block_list* bl, bool walking, send_target 
 	if( tbl && tbl->type == BL_PC && bl->type == BL_NPC ){
 		map_session_data* sd = (map_session_data*)tbl;
 		npc_data* nd = (npc_data*)bl;
-		int32 option = (sc) ? sc->option : 0;
+		int32 option = (sc) ? projectnt::opzione_vista(bl, sc->option) : 0; // Project NT: Peco nascosto
 
 		if( !nd->vd.dead_sit ){
 			if( std::find( sd->cloaked_npc.begin(), sd->cloaked_npc.end(), nd->id ) != sd->cloaked_npc.end() ){
@@ -1126,7 +1126,7 @@ static void clif_set_unit_idle( const block_list* bl, bool walking, send_target 
 
 		p.effectState = option;
 	}else{
-		p.effectState = (sc) ? sc->option : 0;
+		p.effectState = (sc) ? projectnt::opzione_vista(bl, sc->option) : 0; // Project NT: Peco nascosto
 	}
 	p.job = vd->look[LOOK_BASE];
 	p.head = vd->look[LOOK_HAIR];
@@ -1231,7 +1231,7 @@ static void clif_spawn_unit( const block_list* bl, enum send_target target ){
 		p.speed = status_get_speed( bl );
 		p.bodyState = ( sc ) ? sc->opt1 : 0;
 		p.healthState = ( sc ) ? sc->opt2 : 0;
-		p.effectState = ( sc ) ? sc->option : 0;
+		p.effectState = ( sc ) ? projectnt::opzione_vista(bl, sc->option) : 0; // Project NT: Peco nascosto
 		p.head = vd->look[LOOK_HAIR];
 		p.weapon = vd->look[LOOK_WEAPON];
 		p.accessory = vd->look[LOOK_HEAD_BOTTOM];
@@ -1275,7 +1275,7 @@ static void clif_spawn_unit( const block_list* bl, enum send_target target ){
 	p.speed = status_get_speed( bl );
 	p.bodyState = (sc) ? sc->opt1 : 0;
 	p.healthState = (sc) ? sc->opt2 : 0;
-	p.effectState = (sc) ? sc->option : 0;
+	p.effectState = (sc) ? projectnt::opzione_vista(bl, sc->option) : 0; // Project NT: Peco nascosto
 	p.job = vd->look[LOOK_BASE];
 	p.head = vd->look[LOOK_HAIR];
 	p.weapon = vd->look[LOOK_WEAPON];
@@ -1388,7 +1388,7 @@ static void clif_set_unit_walking( const block_list& bl, const map_session_data*
 	const status_change* sc = status_get_sc( &bl );
 	p.bodyState = (sc) ? sc->opt1 : 0;
 	p.healthState = (sc) ? sc->opt2 : 0;
-	p.effectState = (sc) ? sc->option : 0;
+	p.effectState = (sc) ? projectnt::opzione_vista(&bl, sc->option) : 0; // Project NT: Peco nascosto
 	const view_data* vd = status_get_viewdata( &bl );
 	p.job = vd->look[LOOK_BASE];
 	p.head = vd->look[LOOK_HAIR];
@@ -4399,7 +4399,7 @@ void clif_changeoption_target( const block_list* bl, const block_list* target ){
 	p.AID = bl->id;
 	p.bodyState = sc->opt1;
 	p.healthState = sc->opt2;
-	p.effectState = sc->option;
+	p.effectState = projectnt::opzione_vista(bl, sc->option); // Project NT: Peco nascosto
 	p.isPKModeON = sd ? sd->status.karma : false;
 
 	if( target == nullptr ){
@@ -4446,7 +4446,7 @@ void clif_changeoption2( const block_list& bl ){
 
 	packet.packetType = HEADER_ZC_NPC_SHOWEFST_UPDATE;
 	packet.gid = bl.id;
-	packet.effectState = sc->option;
+	packet.effectState = projectnt::opzione_vista(&bl, sc->option); // Project NT: Peco nascosto
 	packet.level = clif_setlevel(&bl);
 	packet.showEFST = sc->opt3;
 
