@@ -4105,6 +4105,8 @@ void clif_changelook(block_list *bl,int32 type,int32 val) {
 			clif_sprite_change(bl, disguised_bl_id(bl->id), type, val, val2, SELF);
 		} else if (sd && type == LOOK_BASE && projectnt::e_aspetto(sd, val)) // Project NT: aspetto
 			projectnt::manda_aspetto(sd, val, target);
+		else if (sd && type == LOOK_BASE && projectnt::manda_classe_a_cavallo(sd, val, target)) // Project NT: aspetto
+			;
 		else
 			clif_sprite_change(bl, bl->id, type, val, val2, target);
 	} else

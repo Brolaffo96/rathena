@@ -163,11 +163,25 @@ namespace projectnt {
 	}
 
 	// clif_changelook, LOOK_BASE con l'aspetto attivo
+	// Al proprio client la classe vera va sempre mandata a piedi (sd->status.class_): rAthena normale non gli
+	// manda mai la classe a cavallo (JOB_KNIGHT2 ecc.: il Peco lo disegna dalle opzioni), e con quella il client
+	// cerca l'albero delle skill di una "classe" che non ne ha (livelli "10/0", poi schede vuote).
 	inline void manda_aspetto(map_session_data* sd, int32 val, send_target target) {
-		clif_sprite_change(sd, sd->id, LOOK_BASE, classe_vera_vista(sd), 0, SELF);
+		clif_sprite_change(sd, sd->id, LOOK_BASE, sd->status.class_, 0, SELF);
 		clif_sprite_change(sd, sd->id, LOOK_BASE, val, MARCA_ASPETTO, SELF);
 		if (target != SELF)
 			clif_sprite_change(sd, sd->id, LOOK_BASE, val, MARCA_ASPETTO, AREA_WOS);
+	}
+
+	// clif_changelook, LOOK_BASE senza aspetto ma con la classe a cavallo (cambio di aspetto o di Peco nascosto
+	// mentre si cavalca): gli altri ricevono la classe a cavallo, il proprio client quella a piedi.
+	inline bool manda_classe_a_cavallo(map_session_data* sd, int32 val, send_target target) {
+		if (val == sd->status.class_ || classe_a_piedi(val) != sd->status.class_)
+			return false;
+		clif_sprite_change(sd, sd->id, LOOK_BASE, sd->status.class_, 0, SELF);
+		if (target != SELF)
+			clif_sprite_change(sd, sd->id, LOOK_BASE, val, 0, AREA_WOS);
+		return true;
 	}
 
 	// Dopo un cambio mappa il client ridisegna il personaggio con la classe vera: si rimanda l'aspetto
