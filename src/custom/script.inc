@@ -49,7 +49,7 @@ BUILDIN_FUNC(pnt_aspetto)
 		if (a == id)
 			ok = true;
 	if (ok) {
-		pc_setglobalreg(sd, add_str("PNT_ASPETTO"), id);
+		pc_setglobalreg(sd, add_str("PNT_LOOK"), id);
 		projectnt::aggiorna_aspetto(sd);
 	}
 	script_pushint(st, ok ? 1 : 0);

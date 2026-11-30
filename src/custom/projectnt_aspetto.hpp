@@ -3,7 +3,7 @@
 // Un personaggio di seconda classe (normale, trascendente o baby) puo' apparire come la terza o la quarta classe
 // della sua linea: Knight e Lord Knight come Rune Knight o Dragon Knight, mai come Royal Guard. Cambia solo lo
 // sprite del corpo: statistiche, skill ed equipaggiamento restano quelli della classe vera.
-// - variabile del personaggio PNT_ASPETTO = id della classe da mostrare (0 = classe vera);
+// - variabile del personaggio PNT_LOOK = id della classe da mostrare (0 = classe vera);
 // - status_set_viewdata (status.cpp) usa aspetto_classe() al posto della classe vera;
 // - comandi di script: pnt_aspetti(<array>) elenca gli aspetti permessi, pnt_aspetto(<id>) lo imposta
 //   (0 = togli) e aggiorna lo sprite; l'NPC lo richiama anche al login (OnPCLoginEvent), perche' le variabili
@@ -69,7 +69,7 @@ namespace projectnt {
 	}
 
 	inline int32 aspetto_salvato(map_session_data* sd) {
-		return static_cast<int32>(pc_readglobalreg(sd, add_str("PNT_ASPETTO")));
+		return static_cast<int32>(pc_readglobalreg(sd, add_str("PNT_LOOK")));
 	}
 
 	// Classe da disegnare: class_ e' quella che status_set_viewdata sta per usare (gia' adattata al Peco)

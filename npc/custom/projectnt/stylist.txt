@@ -5,7 +5,7 @@
 //= - Aspetto della classe: una seconda classe (anche trascendente o baby) puo' apparire come la terza o la
 //=   quarta classe della sua linea (Knight -> Rune Knight, Dragon Knight). Cambia solo lo sprite.
 //=   Comandi pnt_aspetto_lista / pnt_aspetto e tabella delle classi in src/custom/projectnt_aspetto.hpp;
-//=   l'aspetto scelto sta nella variabile del personaggio PNT_ASPETTO.
+//=   l'aspetto scelto sta nella variabile del personaggio PNT_LOOK.
 //= Servizio gratuito: costo in .zeny (0 = gratis).
 //============================================================
 prontera,170,180,4	script	Stylist#pnt	122,{
@@ -96,7 +96,7 @@ L_Sfoglia:
 
 // Aspetto della classe
 L_Classe:
-	.@att = PNT_ASPETTO;
+	.@att = PNT_LOOK;
 	.@menu$ = "My real class (" + jobname(Class) + ")";
 	.@n = 0;
 	while ((.@id = pnt_aspetto_lista(.@n))) {
@@ -146,7 +146,7 @@ OnInit:
 
 // Le variabili del personaggio arrivano dopo il primo calcolo dello sprite: si rimette l'aspetto al login
 OnPCLoginEvent:
-	if (PNT_ASPETTO && !pnt_aspetto(PNT_ASPETTO))
-		PNT_ASPETTO = 0;
+	if (PNT_LOOK && !pnt_aspetto(PNT_LOOK))
+		PNT_LOOK = 0;
 	end;
 }
