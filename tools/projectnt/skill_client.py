@@ -35,8 +35,12 @@ INFO = {
     "KN_SPEARSTAB": {"AttackRange": "{ 6, 6, 6, 6, 6, 6, 6, 6, 6, 6 }"},
     "CR_HOLYCROSS": {"SpAmount": "{ 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 }"},
     "CR_GRANDCROSS": {"SpAmount": "{ 25, 31, 37, 44, 50, 55, 60, 66, 72, 79 }"},
-    "CR_PROVIDENCE": {"MaxLv": "1", "SpAmount": "{ 30 }", "AttackRange": "{ 9 }"},
-    "PA_GOSPEL": {"MaxLv": "1", "SpAmount": "{ 100 }", "AttackRange": "{ 1 }"},
+    # Un livello solo, ma SP e portata restano per tutti i vecchi livelli: chi aveva gia' imparato Providence 5
+    # o Gospel 10 li ha ancora (finche' non fa il reset), e se la lista e' piu' corta del livello lo script della
+    # finestra delle skill si ferma (spariscono le schede dopo quella della prima classe).
+    "CR_PROVIDENCE": {"MaxLv": "1", "SpAmount": "{ 30, 30, 30, 30, 30 }", "AttackRange": "{ 9, 9, 9, 9, 9 }"},
+    "PA_GOSPEL": {"MaxLv": "1", "SpAmount": "{ 100, 100, 100, 100, 100, 100, 100, 100, 100, 100 }",
+                  "AttackRange": "{ 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 }"},
 }
 
 
