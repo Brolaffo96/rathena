@@ -11,14 +11,19 @@ Pacchetti scaricati da Simone (C:/ProjectNT/Pacchetti Stylist, forum di rAthena,
   (femmine) sono diverse dalle ufficiali 32-42 e diventano le nostre 43-105 e 43-110. Per i loro colori gli indici
   da tingere sono quelli usati dallo sprite meno quelli di viso e contorni (presi dalle acconciature ufficiali).
   Serve la patch WARP Allow65kHairs (ProjectNT_2022.yml): senza, il client usa una tabella interna fino alla 42.
-- "palettes updated" (553 colori dei vestiti, 251 dei capelli): i colori dei vestiti funzionano sulle classi
-  1st/2nd (provati con anteprima), sulle terze classi no (sprite nuovi): si usano solo per le classi PACCHETTO_VESTITI.
-  I suoi colori dei capelli sono sbiaditi e cambiano anche gli occhi: non si usano.
+- Kamishi (Kamishi700Palettes, KAMISHI): 700 colori dei vestiti (0-699) per 1st, 2nd, trans e 3rd, provati con
+  anteprima sugli sprite ufficiali 2022: vanno bene. Si usano 1-699 come nostri 33-731. Per Star Emperor e Soul Reaper
+  servono i loro sprite corretti (newclasses.grf, "Third Job Costumes & New Classes: Corrected" di Haziel): con gli
+  sprite ufficiali i colori vengono male. I colori dei capelli di Kamishi sono sbiaditi e cambiano gli occhi: non si
+  usano come colori, ma dicono quali indici tingere nelle acconciature del pacchetto (stessa numerazione).
+  Gli sprite "CorrectedSprites" di Kamishi non si usano: sulle classi normali la differenza e' minima.
+- Il pacchetto "palettes updated" (553/251) non si usa piu': Kamishi e' migliore e copre anche le terze classi.
+Un colore che una classe non ha non fa chiudere il gioco: patch_palette.py (client) usa il colore 0.
 
 Numeri (uguali per tutte le classi e acconciature dove esistono):
 - capelli: 0-8 ufficiali (per le acconciature del pacchetto: simili agli ufficiali), 9-33 COLORI, 34-134 TONI;
-- vestiti: 0-7 ufficiali (o EXTRA dove mancano), 8-32 COLORI, poi 33-585 dal pacchetto (classi del pacchetto)
-  oppure 33-133 TONI (tutte le altre).
+- vestiti: 0-7 ufficiali (o EXTRA dove mancano), 8-32 COLORI, poi 33-731 di Kamishi (classi fino alle terze)
+  oppure 33-133 TONI (quarte classi e le altre senza Kamishi).
 Il server deve avere max_hair_style, max_hair_color e max_cloth_color uguali ai massimi (conf/import/battle_conf.txt)
 e l'NPC (npc/custom/projectnt/stylist.txt) i massimi delle acconciature per sesso.
 Usato da crea_patch_client.py. Si puo' provare da solo:
@@ -26,10 +31,8 @@ Usato da crea_patch_client.py. Si puo' provare da solo:
 """
 import colorsys
 import math
-import os
 import re
 import struct
-import subprocess
 import sys
 import zipfile
 import zlib
@@ -57,20 +60,21 @@ CAPELLI_PRIMO = 9
 VESTITI_PRIMO = 8
 TONI_CAPELLI = CAPELLI_PRIMO + len(COLORI)        # 34
 TONI_VESTITI = VESTITI_PRIMO + len(COLORI)        # 33
-PACCHETTO_PRIMO = VESTITI_PRIMO + len(COLORI)     # 33: colore n del pacchetto -> 32 + n
 MAX_CAPELLI = TONI_CAPELLI + len(TONI) - 1        # 134
 ACCONCIATURE_UFFICIALI = 42
 ACCONCIATURA_PACCHETTO_PRIMA = 32                 # le 1-31 del pacchetto sono le ufficiali
 
 PACCHETTI = Path("C:/ProjectNT/Pacchetti Stylist")
 ESTRATTI = PACCHETTI / "estratti"
-SETTE_ZIP = Path("C:/Program Files/7-Zip/7z.exe")
-# Classi del pacchetto dei vestiti da usare (1st, 2nd e alcune trascendenti): le terze classi non funzionano
-PACCHETTO_VESTITI = {"초보자", "검사", "마법사", "궁수", "성직자", "상인", "도둑", "기사", "위저드", "헌터", "프리스트",
-                     "제철공", "어세신", "크루", "세이지", "바드", "댄서", "몽크", "연금술사", "로그", "슈퍼노비스",
-                     "태권소년", "권성", "소울링커", "닌자", "하이위저드", "페코페코_기사"}  # 건너: quasi tutto nero
-ALIAS_PACCHETTO = {"댄서": "무희"}  # nome nel pacchetto -> nome delle palette nei dati kRO
+KAMISHI = PACCHETTI / "Kamishi700Palettes"
+KAMISHI_PALETTE = [KAMISHI / "Palettes/KamishiPalettes-All.grf",
+                   KAMISHI / "Palettes/StarEmperorAndSoulReaperUpdate.grf"]   # il secondo corregge il primo
+KAMISHI_SPRITE = KAMISHI / "Kamishi downloaded from readme/newclasses.grf"  # Star Emperor e Soul Reaper corretti
+KAMISHI_PRIMO = VESTITI_PRIMO + len(COLORI)       # 33: colore n di Kamishi -> 32 + n
 SPRITE_DI = {"크루": "크루세이더"}  # palette con un nome diverso dallo sprite del corpo
+# Gunslinger: lo sprite 2022 ha il cappotto nero, i colori di Kamishi (fatti per quello vecchio) vengono quasi tutti
+# uguali e alcuni lo fanno tutto nero: si usano i colori generati
+KAMISHI_ESCLUSI = {"건너"}
 
 BS = "\\"
 RE_CAPELLI = re.compile(r"^data\\palette\\머리\\머리(\d+)_(남|여)_(\d+)\.pal$", re.I)
@@ -179,46 +183,34 @@ def _nome_spr(cartella, sesso, nome):
     return BS.join(["data", "sprite", "인간족", cartella, sesso, f"{nome}_{sesso}"])
 
 
-def prepara_pacchetti():
-    """Estrae una volta sola i pacchetti scaricati in ESTRATTI. Restituisce (grf acconciature, cartella colori)."""
+def prepara_acconciature():
+    """Estrae una volta sola il GRF dell'Hairstyle Package in ESTRATTI."""
     grf = ESTRATTI / "hairstyle_0-99.grf"
     if not grf.exists():
         ESTRATTI.mkdir(parents=True, exist_ok=True)
         with zipfile.ZipFile(PACCHETTI / "Hairstyle Package 1.0.zip") as z:
             grf.write_bytes(z.read("Hairstyle Package 1.0/hairstyle_0-99.grf"))
-    colori = ESTRATTI / "colori"
-    if not colori.exists():
-        subprocess.run([str(SETTE_ZIP), "x", "-y", "-bd", f"-o{colori}", str(PACCHETTI / "palettes updated.rar"),
-                        "*.pal", "-r"], check=True, stdout=subprocess.DEVNULL)
-    return grf, colori
+    return grf
 
 
-def _colori_pacchetto(cartella):
-    """({(classe, sesso): {numero: percorso}} vestiti, {(acconciatura, sesso): {numero: percorso}} capelli) del
-    pacchetto. I nomi coreani escono dal .rar come caratteri occidentali: si rimettono a posto."""
-    out = {}
+def _kamishi():
+    """({(classe, sesso): {numero: (grf, nome)}} vestiti, {(acconciatura, sesso): {numero: (grf, nome)}} capelli)."""
+    corpo = {}
     capelli = {}
-    for radice, _, files in os.walk(cartella):
-        for f in files:
-            rel = os.path.relpath(os.path.join(radice, f), cartella)
-            nome = None
-            for enc in ("latin-1", "cp1252"):
-                try:
-                    nome = rel.encode(enc).decode("cp949")
-                    break
-                except UnicodeError:
-                    pass
-            if nome is None:
+    for percorso in KAMISHI_PALETTE:
+        g = Grf(percorso)
+        for nome in g.voci:
+            parti = nome.split(BS)
+            if len(parti) < 2:
                 continue
-            parti = nome.replace("/", BS).split(BS)
             m = re.match(r"(.+)_(남|여)_(\d+)\.pal$", parti[-1])
-            if m and len(parti) >= 2 and parti[-2] == "몸":
-                classe = ALIAS_PACCHETTO.get(m.group(1), m.group(1))
-                out.setdefault((classe, m.group(2)), {})[int(m.group(3))] = os.path.join(radice, f)
+            if m and parti[-2] == "몸":
+                corpo.setdefault((m.group(1).lower(), m.group(2)), {})[int(m.group(3))] = (g, nome)
+                continue
             m = re.match(r"머리(\d+)_(남|여)_(\d+)\.pal$", parti[-1])
-            if m and len(parti) >= 2 and parti[-2] == "머리":
-                capelli.setdefault((int(m.group(1)), m.group(2)), {})[int(m.group(3))] = os.path.join(radice, f)
-    return out, capelli
+            if m and parti[-2] == "머리":
+                capelli.setdefault((int(m.group(1)), m.group(2)), {})[int(m.group(3))] = (g, nome)
+    return corpo, capelli
 
 
 def _rotta(pal, base, fissi):
@@ -228,7 +220,8 @@ def _rotta(pal, base, fissi):
         return False
     def lum(p, k):
         return colorsys.rgb_to_hls(*(c / 255 for c in p[k * 4:k * 4 + 3]))[1]
-    return sum(1 for k in fissi if lum(base, k) - lum(pal, k) > 0.25) / len(fissi) > 0.3
+    # soglie alte: i vestiti scuri voluti (pantaloni neri, contorni piu scuri) non sono rotti
+    return sum(1 for k in fissi if lum(base, k) - lum(pal, k) > 0.35) / len(fissi) > 0.7
 
 
 def file_client(percorso_grf):
@@ -243,9 +236,19 @@ def file_client(percorso_grf):
         m = RE_VESTITI.match(nome)
         if m:
             gruppi.setdefault(("vestiti", m.group(1).lower(), m.group(2)), {})[int(m.group(3))] = nome
-    grf_acconciature, cartella_colori = prepara_pacchetti()
-    pacchetto, capelli_pacchetto = _colori_pacchetto(cartella_colori)
+    grf_acconciature = prepara_acconciature()
+    kamishi_corpo, kamishi_capelli = _kamishi()
     out = {}
+    # Star Emperor e Soul Reaper corretti: sostituiscono gli sprite ufficiali (con quelli i colori vengono male)
+    corretti = Grf(KAMISHI_SPRITE)
+    for nome in corretti.voci:
+        out[nome] = corretti.leggi(nome)
+
+    def sprite(nome):
+        if corretti.ha(nome):
+            return corretti.leggi(nome)
+        return grf.leggi(nome) if grf.ha(nome) else None
+
     saltati = []
     max_vestiti = TONI_VESTITI + len(TONI) - 1
     viso = {"남": None, "여": None}               # indici non tingibili usati da TUTTE le acconciature ufficiali (viso)
@@ -254,8 +257,9 @@ def file_client(percorso_grf):
         pal = {n: grf.leggi(nome) for n, nome in numeri.items()}
         cartella_spr = "머리통" if tipo == "capelli" else "몸통"
         spr = _nome_spr(cartella_spr, sesso, SPRITE_DI.get(chi, chi)) + ".spr"
-        if 0 not in pal and grf.ha(spr):
-            pal[0] = grf.leggi(spr)[-1024:]
+        dati_spr = sprite(spr)
+        if 0 not in pal and dati_spr:
+            pal[0] = dati_spr[-1024:]
         if 0 not in pal or len(pal) < 2:
             saltati.append(f"{tipo} {chi} {sesso}")
             continue
@@ -264,8 +268,8 @@ def file_client(percorso_grf):
             saltati.append(f"{tipo} {chi} {sesso}")
             continue
         if tipo == "capelli":
-            if grf.ha(spr):
-                fissi = _usati(grf.leggi(spr)) - indici
+            if dati_spr:
+                fissi = _usati(dati_spr) - indici
                 viso[sesso] = fissi if viso[sesso] is None else viso[sesso] & fissi
             if chi == "1":
                 _, _, l0 = _hls_medio(pal[0], indici)
@@ -286,33 +290,32 @@ def file_client(percorso_grf):
             for n in range(1, VESTITI_PRIMO):
                 if n not in pal:
                     out[nome_file.format(n)] = _ricolora(pal[0], indici, EXTRA[n - 1], True)
-            usabili = PACCHETTO_VESTITI | set(ALIAS_PACCHETTO.values())
-            nostri = pacchetto.get((chi, sesso)) if chi in usabili else None
-            if nostri:
-                # palette che fanno lo sprite quasi tutto nero (alcune del pacchetto): al loro posto un colore nostro
-                fissi = (_usati(grf.leggi(spr)) - indici) if grf.ha(spr) else set()
+            nostri = None if chi in KAMISHI_ESCLUSI else kamishi_corpo.get((chi, sesso))
+            if nostri and len(nostri) > 100:
+                # palette che fanno lo sprite quasi tutto nero: al loro posto un colore nostro
+                fissi = (_usati(dati_spr) - indici) if dati_spr else set()
                 rotte = 0
-                for n, percorso in sorted(nostri.items()):
+                for n, (g, nome) in sorted(nostri.items()):
                     if n < 1:
                         continue
-                    dati = Path(percorso).read_bytes()
+                    dati = g.leggi(nome)
                     if _rotta(dati, pal[0], fissi):
                         dati = _ricolora(pal[0], indici, TONI[rotte % len(TONI)], True)
                         rotte += 1
-                    out[nome_file.format(PACCHETTO_PRIMO + n - 1)] = dati
-                    max_vestiti = max(max_vestiti, PACCHETTO_PRIMO + n - 1)
+                    out[nome_file.format(KAMISHI_PRIMO + n - 1)] = dati
+                    max_vestiti = max(max_vestiti, KAMISHI_PRIMO + n - 1)
                 if rotte:
-                    saltati.append(f"{chi} {sesso}: {rotte} colori del pacchetto sostituiti")
+                    saltati.append(f"{chi} {sesso}: {rotte} colori di Kamishi sostituiti")
             else:
                 for i, colore in enumerate(TONI):
                     out[nome_file.format(TONI_VESTITI + i)] = _ricolora(pal[0], indici, colore, True)
     # Acconciature del pacchetto: dalla 32 in poi diventano 43, 44, ...
     acc = Grf(grf_acconciature)
     max_acconciatura = {}
-    # zone tingibili dei capelli secondo il pacchetto dei colori (per acconciatura, e l'unione per le altre)
+    # zone tingibili dei capelli secondo i colori dei capelli di Kamishi (per acconciatura, e l'unione per le altre)
     zone = {}
-    for (n, sesso), pals in capelli_pacchetto.items():
-        zone[(n, sesso)] = _tingibili([Path(pals[c]).read_bytes() for c in sorted(pals)[:40]])
+    for (n, sesso), pals in kamishi_capelli.items():
+        zone[(n, sesso)] = _tingibili([g.leggi(nome) for c, (g, nome) in sorted(pals.items())[:40]])
     unione = {s: set().union(*(z for (n, s2), z in zone.items() if s2 == s)) for s in ("남", "여")}
     for sesso in ("남", "여"):
         numeri = sorted(int(n.split(BS)[-1].split("_")[0]) for n in acc.voci

@@ -54,7 +54,7 @@ L_Sfoglia:
 		mes "[Stylist]";
 		mes "This is " + .@nome$ + " ^0000FF#" + .@s + "^000000 (from " + .@min + " to " + .@max + ").";
 		if (.@look == LOOK_CLOTHES_COLOR && .@s > 133)
-			mes "^777777Colors above 133 exist only for first and second classes: if nothing changes, that color does not exist for your class.^000000";
+			mes "^777777Colors above 133 exist for classes up to the third ones (not for fourth-class looks): if nothing changes, your class does not have that color.^000000";
 		.@succ = (.@s >= .@max) ? .@min : .@s + 1;
 		.@prec = (.@s <= .@min) ? .@max : .@s - 1;
 		switch (select("Next (" + .@succ + "):Previous (" + .@prec + "):Jump to a number:Keep this one:Cancel")) {
