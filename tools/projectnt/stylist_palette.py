@@ -75,6 +75,11 @@ SPRITE_DI = {"크루": "크루세이더"}  # palette con un nome diverso dallo s
 # Gunslinger: lo sprite 2022 ha il cappotto nero, i colori di Kamishi (fatti per quello vecchio) vengono quasi tutti
 # uguali e alcuni lo fanno tutto nero: si usano i colori generati
 KAMISHI_ESCLUSI = {"건너"}
+# Sprite 2022 ridisegnati senza aggiornare le palette: i file ufficiali (e quelli di Kamishi) sono fatti per lo sprite
+# vecchio e colorano in modo diverso la stessa parte a seconda della direzione (scarpe gialle davanti e rosse di lato).
+# Il client kRO 2023 ha le palette ufficiali giuste per questi sprite: si usano quelle, e niente Kamishi.
+CLIENT_2023 = Path("C:/Users/sanzo/OneDrive/Documenti/ProgettiMiei/ProjectNT/Client2023_Nuovo/client/data.grf")
+PALETTE_2023 = {("룬나이트", "여"), ("건너", "남"), ("건너", "여")}
 
 BS = "\\"
 RE_CAPELLI = re.compile(r"^data\\palette\\머리\\머리(\d+)_(남|여)_(\d+)\.pal$", re.I)
@@ -213,6 +218,13 @@ def _kamishi():
     return corpo, capelli
 
 
+def _diversa(spr, pal):
+    """Frazione degli indici usati dallo sprite in cui la palette e' molto diversa dai colori dello sprite stesso."""
+    usati = _usati(spr)
+    emb = spr[-1024:]
+    return sum(1 for k in usati if sum(abs(emb[k * 4 + i] - pal[k * 4 + i]) for i in range(3)) > 60) / max(1, len(usati))
+
+
 def _rotta(pal, base, fissi):
     """True se la palette scurisce molto le parti che i colori ufficiali non toccano (pelle, contorni):
     alcune palette del pacchetto rendono lo sprite tutto nero."""
@@ -250,11 +262,20 @@ def file_client(percorso_grf):
         return grf.leggi(nome) if grf.ha(nome) else None
 
     saltati = []
+    nuove = Grf(CLIENT_2023) if CLIENT_2023.exists() else None
+    if not nuove:
+        saltati.append(f"manca {CLIENT_2023}: Rune Knight (F) e Gunslinger con le palette vecchie")
     max_vestiti = TONI_VESTITI + len(TONI) - 1
     viso = {"남": None, "여": None}               # indici non tingibili usati da TUTTE le acconciature ufficiali (viso)
     simili = {"남": [], "여": []}                 # colori 1-8 ufficiali (acconciatura 1) per le acconciature nuove
     for (tipo, chi, sesso), numeri in sorted(gruppi.items()):
         pal = {n: grf.leggi(nome) for n, nome in numeri.items()}
+        aggiornate = tipo == "vestiti" and nuove and (chi, sesso) in PALETTE_2023
+        if aggiornate:
+            pal = {n: nuove.leggi(nome) for n, nome in numeri.items() if nuove.ha(nome)}
+            for n, nome in numeri.items():
+                if n in pal:
+                    out[nome] = pal[n]     # sostituisce il file sbagliato di data.grf
         cartella_spr = "머리통" if tipo == "capelli" else "몸통"
         spr = _nome_spr(cartella_spr, sesso, SPRITE_DI.get(chi, chi)) + ".spr"
         dati_spr = sprite(spr)
@@ -264,6 +285,15 @@ def file_client(percorso_grf):
             saltati.append(f"{tipo} {chi} {sesso}")
             continue
         indici = _tingibili(list(pal.values()))
+        if (tipo == "vestiti" and not aggiornate and dati_spr and 0 in numeri
+                and _diversa(dati_spr, pal[0]) > 0.5 and len(kamishi_corpo.get((chi, sesso), {})) > 100):
+            # palette ufficiali che non c'entrano con lo sprite (Rebellion maschio: tutte magenta): base = i colori
+            # dello sprite, parti da tingere = quelle che cambiano nei colori di Kamishi; 1-7 rifatti da noi
+            campione = sorted(kamishi_corpo[(chi, sesso)].items())[:40]
+            indici = _tingibili([g.leggi(nome) for _, (g, nome) in campione]) & _usati(dati_spr)
+            pal = {0: dati_spr[-1024:]}
+            numeri = {}
+            saltati.append(f"{chi} {sesso}: palette ufficiali sbagliate, rifatte dallo sprite")
         if not indici:
             saltati.append(f"{tipo} {chi} {sesso}")
             continue
@@ -290,7 +320,7 @@ def file_client(percorso_grf):
             for n in range(1, VESTITI_PRIMO):
                 if n not in pal:
                     out[nome_file.format(n)] = _ricolora(pal[0], indici, EXTRA[n - 1], True)
-            nostri = None if chi in KAMISHI_ESCLUSI else kamishi_corpo.get((chi, sesso))
+            nostri = None if chi in KAMISHI_ESCLUSI or aggiornate else kamishi_corpo.get((chi, sesso))
             if nostri and len(nostri) > 100:
                 # palette che fanno lo sprite quasi tutto nero: al loro posto un colore nostro
                 fissi = (_usati(dati_spr) - indici) if dati_spr else set()
