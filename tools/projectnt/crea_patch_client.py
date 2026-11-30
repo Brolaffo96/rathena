@@ -301,6 +301,11 @@ def main():
                                (traduzione / nome.replace("\\", "/")).read_bytes())
             assert n == 1, f"AssistAddr non trovato in {nome}"
             nostri[nome] = testo
+        # NPC Stylist (stylist_palette.py): colori nuovi dei capelli e dei vestiti
+        import stylist_palette
+        palette_nuove, _ = stylist_palette.palette(dati_client)
+        nostri.update(palette_nuove)
+        print(f"projectnt.grf: {len(palette_nuove)} palette dello Stylist")
         # Frammenti delle carte (frammenti_carte.py): sprite, icona e immagine fatte dalla carta
         import frammenti_carte
         nostri.update(frammenti_carte.grafica(leggi_grf, dati_client))

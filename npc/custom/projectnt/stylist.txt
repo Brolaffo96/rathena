@@ -1,0 +1,152 @@
+//===== Project NT ===========================================
+//= Stylist: acconciatura, colore dei capelli, colore dei vestiti e aspetto della classe.
+//= - Capelli e vestiti: anteprima dal vivo (setlook), "Keep this" conferma, "Cancel" rimette com'era.
+//=   I limiti sono quelli di conf/battle/client.conf (max_hair_style, max_hair_color, max_cloth_color).
+//= - Aspetto della classe: una seconda classe (anche trascendente o baby) puo' apparire come la terza o la
+//=   quarta classe della sua linea (Knight -> Rune Knight, Dragon Knight). Cambia solo lo sprite.
+//=   Comandi pnt_aspetto_lista / pnt_aspetto e tabella delle classi in src/custom/projectnt_aspetto.hpp;
+//=   l'aspetto scelto sta nella variabile del personaggio PNT_ASPETTO.
+//= Servizio gratuito: costo in .zeny (0 = gratis).
+//============================================================
+prontera,170,180,4	script	Stylist#pnt	122,{
+	mes "[Stylist]";
+	mes "Welcome to my salon, " + strcharinfo(0) + "!";
+	mes "I can change your ^0000FFhair^000000, the ^0000FFcolors^000000 of your clothes, and even make you look like a more ^0000FFadvanced class^000000.";
+	if (.zeny)
+		mes "Each change costs ^FF0000" + F_InsertComma(.zeny) + " zeny^000000.";
+	next;
+	switch (select("Hairstyle:Hair color:Clothes color:Class appearance:Leave")) {
+	case 1:
+		callsub L_Sfoglia, LOOK_HAIR, 1, getbattleflag("max_hair_style"), "hairstyle";
+		break;
+	case 2:
+		callsub L_Sfoglia, LOOK_HAIR_COLOR, getbattleflag("min_hair_color"), getbattleflag("max_hair_color"), "hair color";
+		break;
+	case 3:
+		callsub L_Sfoglia, LOOK_CLOTHES_COLOR, getbattleflag("min_cloth_color"), getbattleflag("max_cloth_color"), "clothes color";
+		break;
+	case 4:
+		callsub L_Classe;
+		break;
+	default:
+		mes "[Stylist]";
+		mes "Come back whenever you want a new look!";
+		close;
+	}
+	mes "[Stylist]";
+	mes "Come back whenever you want a new look!";
+	close;
+
+// Sfoglia gli stili di un aspetto: getarg(0) tipo di look, (1) minimo, (2) massimo, (3) nome
+L_Sfoglia:
+	.@look = getarg(0);
+	.@min = getarg(1);
+	.@max = getarg(2);
+	.@nome$ = getarg(3);
+	.@orig = getlook(.@look);
+	.@s = .@orig;
+	if (.@s < .@min || .@s > .@max)
+		.@s = .@min;
+	while (1) {
+		setlook .@look, .@s;
+		mes "[Stylist]";
+		mes "This is " + .@nome$ + " ^0000FF#" + .@s + "^000000 (from " + .@min + " to " + .@max + ").";
+		if (.@look == LOOK_CLOTHES_COLOR)
+			mes "^777777Some classes have only a few colors: if nothing changes, that color does not exist for your class.^000000";
+		.@succ = (.@s >= .@max) ? .@min : .@s + 1;
+		.@prec = (.@s <= .@min) ? .@max : .@s - 1;
+		switch (select("Next (" + .@succ + "):Previous (" + .@prec + "):Jump to a number:Keep this one:Cancel")) {
+		case 1:
+			.@s = .@succ;
+			break;
+		case 2:
+			.@s = .@prec;
+			break;
+		case 3:
+			clear;
+			mes "[Stylist]";
+			mes "Which number? (" + .@min + " - " + .@max + ")";
+			input .@n, .@min, .@max;
+			.@s = .@n;
+			clear;
+			break;
+		case 4:
+			if (.@s == .@orig)
+				return;
+			if (.zeny && Zeny < .zeny) {
+				setlook .@look, .@orig;
+				clear;
+				mes "[Stylist]";
+				mes "Sorry, you need " + F_InsertComma(.zeny) + " zeny.";
+				next;
+				return;
+			}
+			Zeny -= .zeny;
+			clear;
+			mes "[Stylist]";
+			mes "Wonderful, it really suits you!";
+			next;
+			return;
+		default:
+			setlook .@look, .@orig;
+			return;
+		}
+		clear;
+	}
+
+// Aspetto della classe
+L_Classe:
+	.@att = PNT_ASPETTO;
+	.@menu$ = "My real class (" + jobname(Class) + ")";
+	.@n = 0;
+	while ((.@id = pnt_aspetto_lista(.@n))) {
+		.@ids[.@n] = .@id;
+		.@menu$ += ":" + jobname(.@id) + ((.@id == .@att) ? " (current)" : "");
+		.@n++;
+	}
+	if (.@n == 0) {
+		mes "[Stylist]";
+		mes "Sorry, I can only change the appearance of ^0000FFsecond classes^000000 (normal, transcendent or baby):";
+		mes "they can look like the third or fourth class of their own line.";
+		next;
+		return;
+	}
+	mes "[Stylist]";
+	mes "You can look like the third or fourth class of your line. Only your look changes: stats, skills and equipment stay the same.";
+	next;
+	.@scelta = select(.@menu$) - 1;
+	.@nuovo = (.@scelta == 0) ? 0 : .@ids[.@scelta - 1];
+	if (.@nuovo == .@att)
+		return;
+	pnt_aspetto .@nuovo;
+	mes "[Stylist]";
+	mes "How do you like it?";
+	if (select("Keep it:Go back to how I was") == 2) {
+		pnt_aspetto .@att;
+		return;
+	}
+	if (.zeny && Zeny < .zeny) {
+		pnt_aspetto .@att;
+		clear;
+		mes "[Stylist]";
+		mes "Sorry, you need " + F_InsertComma(.zeny) + " zeny.";
+		next;
+		return;
+	}
+	Zeny -= .zeny;
+	clear;
+	mes "[Stylist]";
+	mes "Wonderful, it really suits you!";
+	next;
+	return;
+
+OnInit:
+	.zeny = 0;
+	end;
+
+// Le variabili del personaggio arrivano dopo il primo calcolo dello sprite: si rimette l'aspetto al login
+OnPCLoginEvent:
+	if (PNT_ASPETTO && !pnt_aspetto(PNT_ASPETTO))
+		PNT_ASPETTO = 0;
+	end;
+}

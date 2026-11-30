@@ -5,6 +5,7 @@
 
 #include <custom/projectnt_skills.hpp>
 #include <custom/projectnt_angry.hpp> // Project NT: mostri Angry
+#include <custom/projectnt_aspetto.hpp> // Project NT: aspetto
 
 #include <cmath>
 #include <cstdlib>
@@ -9451,7 +9452,7 @@ void status_set_viewdata(block_list *bl, int32 class_)
 							break;
 					}
 				}
-				sd->vd.look[LOOK_BASE] = class_;
+				sd->vd.look[LOOK_BASE] = projectnt::aspetto_classe(sd, class_); // Project NT: aspetto (era class_)
 				sd->update_look( LOOK_WEAPON );
 				sd->update_look( LOOK_SHIELD );
 				sd->vd.look[LOOK_HEAD_TOP] = sd->status.head_top;
