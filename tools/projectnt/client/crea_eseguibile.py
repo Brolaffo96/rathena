@@ -78,6 +78,12 @@ def crea(uscita, font=None, altezza=0):
     if patch_doppio_critico.applica(dati):
         Path(uscita).write_bytes(bytes(dati))
         print("Stella del critico sul totale del doppio colpo applicata")
+    # Aspetto dello Stylist (terza/quarta classe) solo come sprite, senza cambiare le schede delle skill
+    import patch_aspetto
+    dati = bytearray(Path(uscita).read_bytes())
+    if patch_aspetto.applica(dati):
+        Path(uscita).write_bytes(bytes(dati))
+        print("Aspetto dello Stylist solo come sprite applicato")
 
 
 if __name__ == "__main__":

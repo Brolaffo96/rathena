@@ -4,6 +4,7 @@
 
 #include "clif.hpp"
 #include <custom/projectnt_angry.hpp> // Project NT: mostri Angry
+#include <custom/projectnt_aspetto.hpp> // Project NT: aspetto
 
 #include <cstdarg>
 #include <cstdio>
@@ -4102,7 +4103,9 @@ void clif_changelook(block_list *bl,int32 type,int32 val) {
 		if (disguised(bl)) {
 			clif_sprite_change(bl, bl->id, type, val, val2, AREA_WOS);
 			clif_sprite_change(bl, disguised_bl_id(bl->id), type, val, val2, SELF);
-		} else
+		} else if (sd && type == LOOK_BASE && projectnt::e_aspetto(sd, val)) // Project NT: aspetto
+			projectnt::manda_aspetto(sd, val, target);
+		else
 			clif_sprite_change(bl, bl->id, type, val, val2, target);
 	} else
 		unit_refresh(bl);
@@ -10767,6 +10770,8 @@ void clif_parse_LoadEndAck(int32 fd,map_session_data *sd)
 	}
 
 	sd->state.warping = 0;
+
+	projectnt::aspetto_dopo_mappa(sd); // Project NT: aspetto (sprite di terza/quarta classe solo come sprite)
 
 	// look
 #if PACKETVER < 4

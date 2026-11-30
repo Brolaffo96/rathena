@@ -97,6 +97,47 @@ namespace projectnt {
 		return aspetto;
 	}
 
+	// Classe vera come la disegnerebbe rAthena (sul Peco la versione a cavallo), senza l'aspetto
+	inline int32 classe_vera_vista(const map_session_data* sd) {
+		int32 c = sd->status.class_;
+		if (sd->sc.option & OPTION_RIDING) {
+			switch (c) {
+				case JOB_KNIGHT: return JOB_KNIGHT2;
+				case JOB_CRUSADER: return JOB_CRUSADER2;
+				case JOB_LORD_KNIGHT: return JOB_LORD_KNIGHT2;
+				case JOB_PALADIN: return JOB_PALADIN2;
+				case JOB_BABY_KNIGHT: return JOB_BABY_KNIGHT2;
+				case JOB_BABY_CRUSADER: return JOB_BABY_CRUSADER2;
+			}
+		}
+		return c;
+	}
+
+	// Il proprio client usa la classe ricevuta con LOOK_BASE anche per le schede delle skill. Con val2 = MARCA_ASPETTO
+	// il client patchato (tools/projectnt/client/patch_aspetto.py) cambia solo lo sprite: al proprio client si manda
+	// prima la classe vera (senza segno), poi l'aspetto con il segno; agli altri solo l'aspetto.
+	inline constexpr int32 MARCA_ASPETTO = 0x00504E54;  // "TNP"
+
+	// true se val (LOOK_BASE che si sta per mandare) e' un aspetto diverso dalla classe vera
+	inline bool e_aspetto(map_session_data* sd, int32 val) {
+		int32 vera = classe_vera_vista(sd);
+		return val != vera && aspetto_classe(sd, vera) == val;
+	}
+
+	// clif_changelook, LOOK_BASE con l'aspetto attivo
+	inline void manda_aspetto(map_session_data* sd, int32 val, send_target target) {
+		clif_sprite_change(sd, sd->id, LOOK_BASE, classe_vera_vista(sd), 0, SELF);
+		clif_sprite_change(sd, sd->id, LOOK_BASE, val, MARCA_ASPETTO, SELF);
+		if (target != SELF)
+			clif_sprite_change(sd, sd->id, LOOK_BASE, val, MARCA_ASPETTO, AREA_WOS);
+	}
+
+	// Dopo un cambio mappa il client ridisegna il personaggio con la classe vera: si rimanda l'aspetto
+	inline void aspetto_dopo_mappa(map_session_data* sd) {
+		if (e_aspetto(sd, sd->vd.look[LOOK_BASE]))
+			clif_sprite_change(sd, sd->id, LOOK_BASE, sd->vd.look[LOOK_BASE], MARCA_ASPETTO, SELF);
+	}
+
 	// Ricalcola lo sprite e lo manda a chi vede il personaggio
 	inline void aggiorna_aspetto(map_session_data* sd) {
 		status_set_viewdata(sd, sd->status.class_);
