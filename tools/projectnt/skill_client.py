@@ -1,0 +1,506 @@
+"""Project NT: cosa il client deve sapere delle skill che abbiamo cambiato.
+
+Usato da crea_patch_client.py, che mette i due file corretti in projectnt.grf:
+- skillinfolist.lub (INFO): livello massimo, SP, portata. La portata serve al client per sapere da quanto
+  lontano lanciare (senza AttackRange giusto il personaggio si avvicina troppo o da' "GetSkillAttackRange").
+- skilldescript.lub (DESCRIZIONI): il testo della finestra delle skill, in inglese come il resto del client.
+
+REGOLA: ogni volta che si cambia una skill (C++, db/import/skill_db.yml, skill_tree.yml) si aggiorna anche
+qui, poi crea_patch_client.py e una patch con crea_aggiornamento.py. I valori devono coincidere con il server.
+
+Descrizioni: si tiene l'intestazione originale (nome, livello massimo, requisiti, tipo, bersaglio) e si
+riscrive tutto da "Description:" in giu' (i vecchi "Comments" spariscono: spesso erano sbagliati per noi).
+Il testo si scrive senza codici colore e senza a capo: li aggiunge descrizione().
+"""
+
+# ---------------------------------------------------------------------------------------------------------
+# skillinfolist.lub: valori da cambiare (uno per livello). Devono coincidere con il server.
+INFO = {
+    "NC_AXEBOOMERANG": {"AttackRange": "{ 5, 6, 7, 8, 9 }", "SpAmount": "{ 20, 20, 20, 20, 20 }",
+                        "_NeedSkillList": "{\n\t\t\t{ SKID.BS_WEAPONRESEARCH,1 }\n\t\t}"},
+    "NC_AXETORNADO": {"AttackRange": "{ 1, 1, 1, 1, 1 }", "SpAmount": "{ 25, 25, 25, 25, 25 }",
+                      "_NeedSkillList": "{\n\t\t\t{ SKID.BS_WEAPONRESEARCH,1 }\n\t\t}"},
+    "LK_SPIRALPIERCE": {"AttackRange": "{ 6, 6, 6, 6, 6 }"},
+    "PA_SHIELDCHAIN": {"AttackRange": "{ 6, 6, 6, 6, 6 }"},
+    "MO_FINGEROFFENSIVE": {"AttackRange": "{ 10, 10, 10, 10, 10 }"},
+    "RG_RAID": {"SpAmount": "{ 15, 15, 15, 15, 15 }"},
+    # Proposte del foglio delle skill (30/11/2026)
+    "SM_BASH": {"SpAmount": "{ 5, 5, 5, 5, 5, 10, 10, 10, 10, 10 }"},
+    "AL_HEAL": {"SpAmount": "{ 8, 11, 14, 18, 21, 26, 30, 33, 37, 40 }"},
+    "AL_INCAGI": {"SpAmount": "{ 9, 12, 15, 18, 21, 30, 37, 45, 55, 70 }"},
+    "AL_BLESSING": {"SpAmount": "{ 18, 22, 27, 33, 38, 45, 52, 62, 80, 102 }"},
+    "AC_CONCENTRATION": {"SpAmount": "{ 20, 20, 20, 30, 30, 30, 40, 40, 50, 50 }"},
+    "AC_SHOWER": {"SpAmount": "{ 18, 18, 18, 18, 18, 18, 18, 18, 18, 18 }"},
+    "KN_BRANDISHSPEAR": {"SpAmount": "{ 13, 14, 15, 16, 17, 18, 19, 20, 21, 22 }"},
+    "KN_SPEARSTAB": {"AttackRange": "{ 6, 6, 6, 6, 6, 6, 6, 6, 6, 6 }"},
+    "CR_HOLYCROSS": {"SpAmount": "{ 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 }"},
+    "CR_GRANDCROSS": {"SpAmount": "{ 25, 31, 37, 44, 50, 55, 60, 66, 72, 79 }"},
+    "CR_PROVIDENCE": {"MaxLv": "1", "SpAmount": "{ 30 }", "AttackRange": "{ 9 }"},
+    "PA_GOSPEL": {"MaxLv": "1", "SpAmount": "{ 100 }", "AttackRange": "{ 1 }"},
+}
+
+
+def _lv(valori, testo):
+    """Righe dei livelli da un modello: testo con {} al posto del valore del livello."""
+    return [testo.format(*(v if isinstance(v, tuple) else (v,))) for v in valori]
+
+
+SONG_PARTY = ("Project NT: the song is a party buff, not an area. It goes to you and your party members on screen "
+              "and lasts its full duration even if you move. A new song of the same group (Bard, Dancer or "
+              "ensemble) replaces the previous one.")
+
+# ---------------------------------------------------------------------------------------------------------
+# skilldescript.lub: per skill "desc" (testo), "lv" (righe dei livelli), facoltativi "max" (nuovo livello
+# massimo), "note" (testo dopo i livelli), "testa" (intestazione, per le skill che nel file non ne hanno),
+# "tieni_livelli" (True: restano le righe [Lv] originali, si cambia solo il testo).
+DESCRIZIONI = {
+    # ----- Swordman -----
+    "SM_SWORD": {
+        "desc": "Increases ATK while using a One-Handed Sword or a Dagger. The bonus is part of your ATK "
+                "(shown in the status window), so skills multiply it.",
+        "lv": _lv(range(3, 31, 3), "ATK +{}"),
+    },
+    "SM_TWOHAND": {
+        "desc": "Increases ATK while using a Two-Handed Sword. The bonus is part of your ATK (shown in the "
+                "status window), so skills multiply it.",
+        "lv": _lv(range(3, 31, 3), "ATK +{}"),
+    },
+    "SM_RECOVERY": {
+        "desc": "Restores HP every 10 seconds while idle; Max HP affects the amount. Also increases the HP "
+                "you receive from Heal and Sanctuary.",
+        "lv": _lv([(5 * i, f"{0.2 * i:.1f}", 2 * i) for i in range(1, 11)],
+                  "HP +{} +{}% Max HP, Heal received +{}%"),
+    },
+    "SM_BASH": {
+        "desc": "Hits an enemy with crushing force. If Fatal Blow is learned, Bash can Stun the target from "
+                "Level 6. Costs 5 SP up to Level 5, then 10 SP.",
+        "lv": _lv([(d, 5 * i) for i, d in enumerate([200, 260, 320, 380, 440, 500, 560, 620, 650, 700], 1)],
+                  "{}% damage, +{}% HIT"),
+    },
+    "SM_MAGNUM": {
+        "desc": "Drains a small amount of HP to deal Fire damage to all enemies in a 5x5 area around you, with "
+                "the same damage on every target, and pushes them 2 cells back. For 10 seconds your weapon "
+                "gets 20% extra Fire damage.",
+        "lv": _lv([(d, 100 + 10 * i) for i, d in enumerate([200, 240, 280, 320, 360, 400, 440, 480, 520, 560], 1)],
+                  "{}% damage, {}% Accuracy Bonus"),
+    },
+    "SM_ENDURE": {
+        "desc": "Removes the attack and movement delay caused by receiving damage. For players it does not "
+                "end after a number of hits. Disabled in War of Emperium, but still gives the MDEF bonus.",
+        "lv": _lv([(i, i) for i in range(1, 11)], "{} sec, MDEF +{}"),
+    },
+    # ----- Mage -----
+    "MG_FIREBALL": {
+        "desc": "Fire damage on the target and on all enemies in a 5x5 area around it. Cast Time and After "
+                "Cast Delay are reduced from Level 6.",
+        "lv": _lv([(d, "1.5" if i <= 5 else "1.0") for i, d in
+                   enumerate([120, 150, 180, 210, 240, 270, 300, 330, 360, 390], 1)],
+                  "{}% MATK, {} sec Cast Time and Delay"),
+    },
+    "MG_FIREWALL": {
+        "desc": "Creates a fire barrier that deals Fire magic damage to enemies who touch it and pushes them "
+                "back 2 cells (Undead are not pushed). Lasts 4 seconds +1 per level.",
+        "lv": _lv([50, 56, 61, 67, 72, 78, 83, 89, 94, 100], "{}% MATK per hit"),
+    },
+    # ----- Archer -----
+    "AC_CONCENTRATION": {
+        "desc": "Temporarily increases AGI and DEX and reveals hidden characters in a 3x3 area around you.",
+        "lv": _lv([(3 + i, 60 + 20 * i) for i in range(10)], "AGI and DEX +{}% for {} sec"),
+        "note": "SP: 20 / 20 / 20 / 30 / 30 / 30 / 40 / 40 / 50 / 50.",
+    },
+    "AC_SHOWER": {
+        "desc": "Hits all enemies in a 5x5 area around the target, without pushing them back. Requires a Bow "
+                "and consumes 1 Arrow. Costs 18 SP.",
+        "lv": _lv([70, 80, 90, 100, 105, 115, 130, 155, 170, 205], "{}% damage"),
+    },
+    # ----- Acolyte -----
+    "AL_DEMONBANE": {
+        "desc": "Increases ATK against Undead and Demon monsters. The bonus is added at the start of the "
+                "damage formula, so skills multiply it.",
+        "lv": _lv(range(3, 31, 3), "ATK +{}"),
+    },
+    "AL_RUWACH": {
+        "desc": "Summons a Holy Spirit that reveals hidden characters in a 5x5 area around you for 10 seconds. "
+                "It does not damage the revealed enemies.",
+        "lv": [],
+    },
+    "AL_INCAGI": {
+        "desc": "Increases Movement and Attack Speed and AGI. Cast it on yourself or on a party member and it "
+                "goes to every party member on screen; on anyone else it works on the target only. Drains "
+                "15 HP from the caster and fails with less than 16 HP.",
+        "lv": _lv([(2 + i, d) for i, d in enumerate([90, 110, 130, 150, 170, 190, 210, 230, 270, 300], 1)],
+                  "AGI +{}, {} sec"),
+    },
+    "AL_HOLYWATER": {
+        "desc": "Turns every Empty Bottle in your inventory into Holy Water, all at once. You must stand in "
+                "water.",
+        "lv": [],
+    },
+    "AL_BLESSING": {
+        "desc": "Increases STR, DEX and INT and removes Curse and Stone Curse (only on the second stage). Cast "
+                "it on yourself or on a party member and it goes to every party member on screen; on anyone "
+                "else (and on monsters) it works on the target only.",
+        "lv": _lv([(i, d) for i, d in enumerate([90, 110, 130, 150, 170, 190, 210, 230, 270, 300], 1)],
+                  "STR, DEX, INT +{}, {} sec"),
+    },
+    "AL_CRUCIS": {
+        "desc": "Reduces the DEF of Undead element and Demon monsters around you.",
+        "lv": _lv([(14 + 4 * i, c) for i, c in enumerate([24, 27, 30, 34, 37, 40, 45, 50, 69, 80])],
+                  "DEF -{}%, {}% chance"),
+    },
+    "AL_ANGELUS": {
+        "desc": "Reduces the damage you and your party members on screen receive, and increases Max HP. Lasts "
+                "30 seconds per level.",
+        "lv": _lv([(i, 50 * i, 30 * i) for i in range(1, 11)], "Damage taken -{}%, Max HP +{}, {} sec"),
+    },
+    "AL_HOLYLIGHT": {
+        "desc": "Holy magic damage on the target and on all enemies in a 5x5 area around it: 250% MATK, 0.75 "
+                "sec Cast Time. Cancels Kyrie Eleison on the target.",
+        "lv": [],
+    },
+    # ----- Merchant -----
+    "MC_IDENTIFY": {
+        "desc": "Identifies an unknown item. Platinum skill: it costs no skill points, the Platinum Skill NPC "
+                "in Prontera gives it to every Merchant class.",
+        "lv": [],
+    },
+    "MC_MAMMONITE": {
+        "desc": "Strikes a single target with a strong blow that costs some Zeny.",
+        "lv": _lv([(300 + 50 * i, 100 * (i + 1)) for i in range(10)], "{}% damage, {} Zeny"),
+    },
+    "MC_CARTREVOLUTION": {
+        "desc": "Smashes the Pushcart into the target, hitting all enemies in a 5x5 area around it without "
+                "pushing them back. 250% ATK, plus up to +100% with a full cart (350% at most).",
+        "lv": [],
+    },
+    # ----- Thief -----
+    "TF_POISON": {
+        "desc": "Poison damage on the target and on all enemies in a 5x5 area around it, with a chance to "
+                "Poison them.",
+        "lv": _lv([(14 + 4 * i, a) for i, a in enumerate([60, 75, 90, 105, 120, 135, 150, 165, 180, 195])],
+                  "{}% chance, 100% ATK +{} ATK"),
+    },
+    "TF_PICKSTONE": {
+        "desc": "Picks up a Stone from the ground. Stones weigh 2.",
+        "lv": [],
+    },
+    # ----- Knight -----
+    "KN_SPEARMASTERY": {
+        "desc": "Increases ATK while using a Spear, on foot or riding. The bonus is part of your ATK (shown "
+                "in the status window), so skills multiply it.",
+        "lv": _lv(range(3, 31, 3), "ATK +{}"),
+    },
+    "KN_PIERCE": {
+        "desc": "Thrusts the spear into an enemy with extra hits depending on its size: 1 hit on small, 2 on "
+                "medium, 3 on large monsters. Requires a Spear.",
+        "lv": _lv([(100 + 20 * i, 5 * i) for i in range(1, 11)], "{}% damage, +{}% Accuracy"),
+    },
+    "KN_BRANDISHSPEAR": {
+        "desc": "A powerful sweep made while riding a Peco Peco. Every enemy in the area takes the same damage; "
+                "the area gets deeper with the level (cells beyond the first row). Requires a Spear.",
+        "lv": _lv([(d, c) for d, c in zip(range(400, 671, 30), [2, 2, 2, 3, 3, 3, 4, 4, 4, 5])],
+                  "{}% damage, {} cells deep"),
+    },
+    "KN_SPEARSTAB": {
+        "desc": "Attacks an enemy up to 6 cells away with a forceful spear stab that also hits the enemies "
+                "in between and knocks them back. Requires a Spear.",
+        "lv": _lv(range(120, 301, 20), "{}% damage"),
+    },
+    "KN_SPEARBOOMERANG": {
+        "desc": "Attacks an enemy from a distance by hurling a spear. Requires a Spear.",
+        "lv": _lv([195, 260, 325, 390, 455], "{}% damage"),
+    },
+    "KN_BOWLINGBASH": {
+        "desc": "Strikes an enemy so hard that it tumbles away and damages the enemies in its path. No gutter "
+                "lines: the chain works anywhere around you.",
+        "lv": _lv(range(154, 551, 44), "{}% damage"),
+    },
+    "KN_RIDING": {
+        "desc": "Enables riding a Peco Peco. At the Stylist in Prontera you can hide the Peco Peco: you look "
+                "like you are on foot, but you are still riding (speed, weight, skills and penalties).",
+        "lv": [],
+    },
+    "KN_CAVALIERMASTERY": {
+        "desc": "Reduces the Attack Speed penalty while riding a Peco Peco (none at Level 5) and reduces "
+                "After Cast Delay by 2% per level.",
+        "lv": _lv([(40 - 10 * i, 2 * (i + 1)) for i in range(5)], "{}% ASPD penalty, -{}% After Cast Delay"),
+    },
+    # ----- Crusader -----
+    "CR_SHIELDBOOMERANG": {
+        "desc": "Throws the Shield at an enemy. The Shield's weight and refine add to the damage: Shield ATK = "
+                "Base ATK + 4 x Refine + Shield weight. Requires a Shield.",
+        "lv": _lv([(d, r) for d, r in zip([169, 208, 247, 286, 325], [3, 5, 7, 9, 11])], "{}% ATK, {} cells range"),
+    },
+    "CR_REFLECTSHIELD": {
+        "desc": "Reflects part of the melee physical damage you receive back to the attacker. It does not "
+                "reflect the attacks of MVPs and Mini Bosses. Requires a Shield.",
+        "lv": _lv(range(13, 41, 3), "{}% damage reflected"),
+    },
+    "CR_HOLYCROSS": {
+        "desc": "A double hit of Holy physical damage that can Blind the target. Double damage with a "
+                "Two-Handed Spear. It can be a critical hit, shown with the critical numbers.",
+        "lv": _lv([(d, 3 * i) for i, d in enumerate([120, 150, 180, 210, 240, 270, 300, 330, 360, 400], 1)],
+                  "{}% ATK, {}% Blind chance"),
+        "note": "SP: 3 at Level 1, +1 per level (12 at Level 10).",
+    },
+    "CR_SPEARQUICKEN": {
+        "desc": "Increases Attack Speed with a Two-Handed Spear, and also CRIT and FLEE, for the duration.",
+        "lv": _lv([(30 * i, 20 + i, 2 * i, 2 * i) for i in range(1, 11)], "{} sec, ASPD +{}%, CRIT +{}, FLEE +{}"),
+    },
+    "CR_PROVIDENCE": {
+        "max": 1,
+        "desc": "Increases the resistance to Demon and Holy attacks of all your party members on screen. It "
+                "does not work on yourself and on other Crusaders and Paladins.",
+        "lv": ["25% Resist, 180 sec"],
+    },
+    # ----- Hunter -----
+    "HT_BEASTBANE": {
+        "desc": "Increases ATK against Brute and Insect monsters. The bonus is added at the start of the "
+                "damage formula, so skills multiply it.",
+        "lv": _lv(range(3, 31, 3), "ATK +{}"),
+    },
+    "HT_BLITZBEAT": {
+        "desc": "The Falcon attacks the target and the enemies around it. With a Bow, normal attacks can "
+                "trigger it automatically (chance from LUK): the automatic Blitz Beat hits every target "
+                "with full damage, it is not split. Falcon range: Vulture's Eye level +5.",
+        "lv": _lv(range(1, 6), "{} hits"),
+    },
+    # ----- Bard -----
+    "BA_MUSICALLESSON": {
+        "desc": "Increases ATK while using a Musical Instrument and improves the effects of the songs. The "
+                "bonus is part of your ATK (shown in the status window). It no longer reduces the walking "
+                "penalty while performing.",
+        "lv": _lv(range(3, 31, 3), "ATK +{}"),
+    },
+    "BA_MUSICALSTRIKE": {
+        "desc": "Fires 2 powerful arrows at the enemy, ignoring part of its DEF. Can be used while singing. "
+                "The Arrow gives the element. Requires a Musical Instrument.",
+        "lv": _lv([(d, 10 * i) for i, d in enumerate([150, 190, 230, 270, 310], 1)],
+                  "{}% ATK per hit x 2, ignores {}% DEF"),
+    },
+    "BA_POEMBRAGI": {
+        "desc": "Reduces Cast Time and After Cast Delay. Cast Time is affected by DEX, After Cast Delay by INT, "
+                "both by Musical Lesson. Lasts 30 seconds. Requires a Musical Instrument.",
+        "tieni_livelli": True,
+        "note": SONG_PARTY,
+    },
+    # ----- Dancer -----
+    "DC_SERVICEFORYOU": {
+        "desc": "Increases Max SP and reduces the SP cost of skills. Both scale with INT and Dancing Lesson. "
+                "Lasts 30 seconds. Requires a Whip.",
+        "tieni_livelli": True,
+        "note": SONG_PARTY,
+    },
+    # ----- Priest -----
+    "PR_IMPOSITIO": {
+        "desc": "Increases ATK and MATK of you and your party members on screen for 120 seconds.",
+        "lv": _lv(range(5, 26, 5), "ATK and MATK +{}"),
+    },
+    # ----- Monk -----
+    "MO_FINGEROFFENSIVE": {
+        "desc": "Fires Spirit Spheres at an enemy up to 10 cells away. Consumes at least 1 Spirit Sphere.",
+        "lv": _lv([(d, i, i + 1) for i, d in enumerate([158, 210, 263, 315, 368], 1)],
+                  "{}% ATK per sphere, up to {} spheres, {} sec cast"),
+    },
+    # ----- Assassin -----
+    "AS_GRIMTOOTH": {
+        "desc": "Strikes an enemy from Hiding with a Katar. Requires a Katar.",
+        "lv": _lv([(d, i + 2) for i, d in enumerate([156, 182, 208, 234, 260], 1)], "{}% ATK, {} cells range"),
+    },
+    # ----- Rogue -----
+    "RG_BACKSTAP": {
+        "desc": "A strike that never misses. Players can use it from any direction. Damage is halved with a "
+                "Bow. Usable from Hiding, but it cancels Hiding.",
+        "lv": _lv(range(374, 771, 44), "{}% ATK"),
+    },
+    "RG_RAID": {
+        "desc": "Usable only from Hiding (cancels it): hits the enemies in a 3x3 area around you, with a "
+                "chance to Stun and Blind them. Costs 15 SP.",
+        "lv": _lv([(d, s, b) for d, s, b in zip([280, 360, 440, 520, 600], [8, 11, 14, 17, 20],
+                                                [13, 16, 19, 22, 25])], "{}% ATK, {}% Stun, {}% Blind"),
+    },
+    # ----- Blacksmith / Whitesmith -----
+    "NC_AXEBOOMERANG": {
+        "testa": ["Max Level: 5", "^CC3399Requirement: Weapon Research 1^000000",
+                  "Skill Form: ^3F0099Active^000000", "Type: ^FF0000Physical Ranged^000000",
+                  "Target: ^6666CC1 Character^000000"],
+        "desc": "Throws the Axe at an enemy and knocks it back. The weight of the weapon adds to the damage. "
+                "Requires an Axe. Costs 20 SP.",
+        "lv": _lv([(d, r) for d, r in zip([240, 280, 320, 360, 400], [5, 6, 7, 8, 9])],
+                  "{}% + weapon weight, {} cells range"),
+    },
+    "NC_AXETORNADO": {
+        "testa": ["Max Level: 5", "^CC3399Requirement: Weapon Research 1^000000",
+                  "Skill Form: ^3F0099Active^000000", "Type: ^FF0000Physical Melee^000000",
+                  "Target: ^6666CCEnemies around the caster^000000"],
+        "desc": "Spins the Axe to hit all enemies around you. Damage: (level value + 2 x VIT)% of ATK, "
+                "multiplied by Base Level / 100. Requires an Axe. Costs 25 SP.",
+        "lv": _lv([200, 300, 400, 500, 600], "{}% + 2 x VIT"),
+    },
+    # ----- Lord Knight -----
+    "LK_SPIRALPIERCE": {
+        "desc": "Five spiraling strikes that stop the enemy for a moment, from up to 6 cells away. Works with "
+                "Spears and Two-Handed Swords. Damage depends only on DEX, the weapon weight and the level: "
+                "refine does not count (Star Crumbs do). Formula (temporary): 80% of weapon weight x "
+                "factor + (DEX / 10)^2.",
+        "lv": _lv([180, 240, 300, 360, 420], "{}% factor x 5 hits"),
+    },
+    # ----- Paladin -----
+    "PA_SHIELDCHAIN": {
+        "desc": "Strikes an enemy 5 times with the Shield, from up to 6 cells away, with a +20% HIT bonus. "
+                "Shield ATK = Base ATK + 4 x Refine + Shield weight. Requires a Shield.",
+        "lv": _lv([143, 176, 209, 242, 275], "{}% damage per hit"),
+    },
+    "PA_GOSPEL": {
+        "max": 1,
+        "desc": "Sings a hymn that every 10 seconds gives one of 10 positive effects to party members and one "
+                "of 10 negative effects to enemies around you. Silence cancels it.",
+        "lv": ["100% activation chance, drains 45 HP / 35 SP every 10 seconds"],
+        "note": "Positive: Heal 1000~9999 HP, removes negative effects, Lv 10 Increase AGI and Blessing, "
+                "Holy armor, Holy weapon, +20 all stats, double HP, double SP, DEF +25% (10 sec), double ATK, "
+                "HIT and FLEE +50, immunity to negative effects. Negative: 1500~8000 damage, Curse, Blind, "
+                "Poison, Lv 10 Provoke, DEF 0, ATK -100%, HP -100%, FLEE 0, Stun, Sleep, Stone.",
+    },
+    # ----- Sniper -----
+    "SN_SHARPSHOOTING": {
+        "desc": "Shoots an arrow that hits all enemies on its path to the target, with +20 CRIT and possible "
+                "critical damage. Clowns (Instrument) and Gypsies (Whip) can use it too. Needs 1 Arrow, which "
+                "gives the element.",
+        "lv": _lv([250, 300, 350, 400, 450], "{}% ATK"),
+    },
+    # ----- Assassin Cross -----
+    "ASC_BREAKER": {
+        "desc": "A ranged attack made of two parts: physical damage from ATK and misc damage from INT. It also "
+                "hits the enemies in a 3x3 area around the target with full damage.",
+        "tieni_livelli": True,
+    },
+    # ----- Clown / Gypsy -----
+    "CG_ARROWVULCAN": {
+        "desc": "Fires a flurry of arrows at an enemy. You can move again as soon as the first hit animation "
+                "ends, and Poem of Bragi reduces its After Cast Delay. Requires a Musical Instrument (Clown) "
+                "or a Whip (Gypsy).",
+        "tieni_livelli": True,
+    },
+}
+
+# Canzoni che sono diventate buff di party (src/custom/projectnt_song.hpp): resta il testo originale, si
+# toglie la riga "Range" e si aggiunge la nota.
+for _s in ("BA_WHISTLE", "BA_ASSASSINCROSS", "BA_APPLEIDUN", "DC_HUMMING", "DC_FORTUNEKISS",
+           "BD_DRUMBATTLEFIELD", "BD_RINGNIBELUNGEN", "BD_INTOABYSS", "BD_SIEGFRIED"):
+    DESCRIZIONI.setdefault(_s, {"tieni_testo": True, "tieni_livelli": True, "note": SONG_PARTY})
+DESCRIZIONI.setdefault("BD_RICHMANKIM", {
+    "tieni_testo": True, "tieni_livelli": True,
+    "note": "Project NT: party buff, not an area: it goes to you and your party members on screen and lasts "
+            "45 seconds. It does not replace other songs."})
+
+
+# ---------------------------------------------------------------------------------------------------------
+LARGHEZZA = 46  # caratteri per riga nella finestra delle skill (come i testi originali)
+
+
+def _a_capo(testo, larghezza=LARGHEZZA, prima=None):
+    """Divide in righe; la prima puo' essere piu' corta (c'e' il prefisso "Description: " o "[Lv n]: ")."""
+    righe, riga = [], ""
+    for parola in testo.split():
+        limite = larghezza if righe or prima is None else prima
+        if riga and len(riga) + 1 + len(parola) > limite:
+            righe.append(riga)
+            riga = parola
+        else:
+            riga = f"{riga} {parola}" if riga else parola
+    if riga:
+        righe.append(riga)
+    return righe
+
+
+def _colorato(prefisso, testo, larghezza=LARGHEZZA):
+    """Righe con il testo grigio: prefisso sulla prima, ^000000 sull'ultima (il colore vale fino a li')."""
+    righe = _a_capo(testo, larghezza, larghezza - len(prefisso))
+    righe[0] = f"{prefisso}^777777{righe[0]}"
+    righe[-1] += "^000000"
+    return righe
+
+
+def descrizione(originale, spec):
+    """Nuove righe del blocco di una skill (senza virgolette) da quelle originali e dalla voce di DESCRIZIONI."""
+    if "testa" in spec:
+        testa = [originale[0]] + spec["testa"]
+        corpo = []
+    else:
+        k = next((i for i, r in enumerate(originale) if r.startswith("Description:")), len(originale))
+        testa, corpo = originale[:k], originale[k:]
+    if "max" in spec:
+        testa = [f"Max Level: {spec['max']}" if r.startswith("Max Level:") else r for r in testa]
+    if spec.get("tieni_testo"):
+        testa = [r for r in testa if not r.startswith("Range:")]
+        if "Target:" in "".join(testa):
+            testa = [("Target: ^6666CCCaster and Party Members on screen^000000" if r.startswith("Target:") else r)
+                     for r in testa]
+    # parti del corpo originale: descrizione, livelli (da "[" fino alla prima riga vuota), commenti
+    i_lv = next((i for i, r in enumerate(corpo) if r.startswith("[")), len(corpo))
+    i_fine = next((i for i in range(i_lv, len(corpo)) if corpo[i] == ""), len(corpo))
+    nuovo = list(testa)
+    if spec.get("tieni_testo"):
+        nuovo += corpo[:i_lv]
+    else:
+        nuovo += _colorato("Description: ", spec["desc"])
+    if spec.get("tieni_livelli"):
+        nuovo += corpo[i_lv:i_fine]
+    else:
+        for n, testo in enumerate(spec.get("lv", []), 1):
+            nuovo += _colorato(f"[Lv {n}]: ", testo)
+    if spec.get("note"):
+        nuovo += [""] + _colorato("Comments: ", spec["note"])
+    return nuovo
+
+
+def correggi_skillinfo(testo):
+    """skillinfolist.lub con i valori di INFO."""
+    crlf = "\r\n" in testo
+    testo = testo.replace("\r\n", "\n")
+    for skill, campi in INFO.items():
+        testa = f"\t[SKID.{skill}] = {{\n"
+        assert testo.count(testa) == 1, skill
+        a = testo.index(testa) + len(testa)
+        b = testo.index("\n\t},", a)
+        righe = testo[a:b].split("\n")
+        for campo, valore in campi.items():
+            nuova = f"\t\t{campo} = {valore},"
+            k = next((k for k, r in enumerate(righe) if r.startswith(f"\t\t{campo} =")), None)
+            if k is None:  # campo assente: va dopo MaxLv
+                k = next(k for k, r in enumerate(righe) if r.startswith("\t\tMaxLv =")) + 1
+                assert righe[k - 1].endswith(","), skill
+                righe.insert(k, nuova)
+                continue
+            # un campo su piu' righe finisce quando le graffe si chiudono
+            aperte = 0
+            for fine in range(k, len(righe)):
+                aperte += righe[fine].count("{") - righe[fine].count("}")
+                if aperte <= 0:
+                    break
+            ultima = fine == len(righe) - 1 or not righe[fine].rstrip().endswith(",")
+            righe[k:fine + 1] = [nuova[:-1] if ultima else nuova]
+        testo = testo[:a] + "\n".join(righe) + testo[b:]
+    return testo.replace("\n", "\r\n") if crlf else testo
+
+
+def _stringa(r):
+    # le righe originali restano come sono (anche i loro \n); le nostre non hanno virgolette ne' barre
+    return '"' + r + '"'
+
+
+def correggi_skilldescript(testo):
+    """skilldescript.lub con i testi di DESCRIZIONI. Ogni blocco e' una lista di stringhe Lua tra graffe,
+    su una riga sola ({ "Nome" }) o su piu' righe."""
+    import re
+    crlf = "\r\n" in testo
+    testo = testo.replace("\r\n", "\n")
+    for skill, spec in DESCRIZIONI.items():
+        m = re.search(r"\t\[SKID\." + skill + r"\] = \{(.*?)\n?\t?\},?\n", testo, re.S)
+        assert m, skill
+        dentro = m.group(1)
+        originale = re.findall(r'"((?:[^"\\]|\\.)*)"', dentro)
+        righe = descrizione(originale, spec)
+        blocco = f"\t[SKID.{skill}] = {{\n" + ",\n".join("\t\t" + _stringa(r) for r in righe) + "\n\t},\n"
+        testo = testo[:m.start()] + blocco + testo[m.end():]
+    return testo.replace("\n", "\r\n") if crlf else testo

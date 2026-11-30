@@ -11,16 +11,23 @@ Uso, client 2022 (crea anche traduzione.grf dalla cartella della traduzione):
 
 Su Git c'e' solo questo script, nessun file di Gravity. La lista delle skill
 (skillinfolist.lub) si legge dal client (o dalla traduzione) e si corregge
-qui sotto (SKILL_FIX), perche' il client conosca le portate delle nostre skill.
+in skill_client.py (livello massimo, SP, portate e descrizioni delle nostre skill).
+I GRF grandi (stylist.grf, traduzione.grf) si rifanno solo se i loro ingressi sono cambiati;
+--tutto li rifa' comunque.
 La traduzione si genera con tools/projectnt/client/genera_traduzione.py.
 """
+import hashlib
 import ipaddress
+import json
 import os
 import re
 import struct
 import sys
 import zlib
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from skill_client import correggi_skilldescript, correggi_skillinfo  # noqa: E402
 
 CLIENTINFO = """<?xml version="1.0" encoding="euc-kr" ?>
 <clientinfo>
@@ -57,53 +64,8 @@ WEB_PORT = 8888
 EXTERNAL_SETTINGS = ["data\\luafiles514\\lua files\\service_korea\\ExternalSettings_kr.lub",
                      "data\\luafiles514\\lua files\\service_korea\\ExternalSettings_kr_sak.lub"]
 
-# Valori che il client deve conoscere, uno per livello. Devono coincidere con il server
-# (db/import/skill_db.yml). Senza AttackRange il client da' l'errore "GetSkillAttackRange".
-SKILL_FIX = {
-    "NC_AXEBOOMERANG": {"AttackRange": "{ 5, 6, 7, 8, 9 }", "SpAmount": "{ 20, 20, 20, 20, 20 }",
-                        "_NeedSkillList": "{\n\t\t\t{ SKID.BS_WEAPONRESEARCH,1 }\n\t\t}"},
-    "NC_AXETORNADO": {"AttackRange": "{ 1, 1, 1, 1, 1 }", "SpAmount": "{ 25, 25, 25, 25, 25 }",
-                      "_NeedSkillList": "{\n\t\t\t{ SKID.BS_WEAPONRESEARCH,1 }\n\t\t}"},
-    "LK_SPIRALPIERCE": {"AttackRange": "{ 6, 6, 6, 6, 6 }"},
-    "PA_SHIELDCHAIN": {"AttackRange": "{ 6, 6, 6, 6, 6 }"},
-    "MO_FINGEROFFENSIVE": {"AttackRange": "{ 10, 10, 10, 10, 10 }"},
-    # Proposte del foglio delle skill (30/11/2026)
-    "SM_BASH": {"SpAmount": "{ 5, 5, 5, 5, 5, 10, 10, 10, 10, 10 }"},
-    "AL_HEAL": {"SpAmount": "{ 8, 11, 14, 18, 21, 26, 30, 33, 37, 40 }"},
-    "AL_INCAGI": {"SpAmount": "{ 9, 12, 15, 18, 21, 30, 37, 45, 55, 70 }"},
-    "AL_BLESSING": {"SpAmount": "{ 18, 22, 27, 33, 38, 45, 52, 62, 80, 102 }"},
-    "AC_CONCENTRATION": {"SpAmount": "{ 20, 20, 20, 30, 30, 30, 40, 40, 50, 50 }"},
-    "AC_SHOWER": {"SpAmount": "{ 18, 18, 18, 18, 18, 18, 18, 18, 18, 18 }"},
-    "KN_BRANDISHSPEAR": {"SpAmount": "{ 13, 14, 15, 16, 17, 18, 19, 20, 21, 22 }"},
-    "KN_SPEARSTAB": {"AttackRange": "{ 6, 6, 6, 6, 6, 6, 6, 6, 6, 6 }"},
-    "CR_HOLYCROSS": {"SpAmount": "{ 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 }"},
-    "CR_GRANDCROSS": {"SpAmount": "{ 25, 31, 37, 44, 50, 55, 60, 66, 72, 79 }"},
-    "CR_PROVIDENCE": {"MaxLv": "1", "SpAmount": "{ 30 }", "AttackRange": "{ 9 }"},
-    "PA_GOSPEL": {"MaxLv": "1", "SpAmount": "{ 100 }", "AttackRange": "{ 1 }"},
-}
-
-# Descrizioni delle skill (skilldescript.lub della traduzione): righe da cambiare, per skill.
-# (vecchia riga, nuova riga); nuova = None toglie la riga. Le righe vanno scritte esattamente come nel file.
+# Livello massimo, SP, portate e descrizioni delle skill: tools/projectnt/skill_client.py
 SKILLDESCRIPT = "data\\luafiles514\\lua files\\skillinfoz\\skilldescript.lub"
-DESC_FIX = {
-    "CR_PROVIDENCE": [
-        ("Max Level: 5", "Max Level: 1"),
-        ("Description: ^777777Temporarily increases party", "Description: ^777777Temporarily increases the"),
-        ("member's resistance to ^00A100Demon^777777 and ^009999Holy^777777",
-         "resistance to ^00A100Demon^777777 and ^009999Holy^777777 of all"),
-        ("elemental attacks. It cannot be used on", "party members on screen. It cannot be used on"),
-        ("[Lv 1]: ^7777775% Resist^000000", None),
-        ("[Lv 2]: ^77777710% Resist^000000", None),
-        ("[Lv 3]: ^77777715% Resist^000000", None),
-        ("[Lv 4]: ^77777720% Resist^000000", None),
-        ("[Lv 5]: ^77777725% Resist^000000", "[Lv 1]: ^77777725% Resist^000000"),
-    ],
-    "PA_GOSPEL": [("Max Level: 10", "Max Level: 1")]
-    + [(f"[Lv {lv}]: ^777777{50 + 5 * lv}% activation chance,", None) for lv in range(1, 10)]
-    + [("drains 30/20 HP/SP every 10 seconds^000000", None)] * 5
-    + [("drains 45/35 HP/SP every 10 seconds^000000", None)] * 4
-    + [("[Lv 10]: ^777777100% activation chance,", "[Lv 1]: ^777777100% activation chance,")],
-}
 
 
 def leggi_grf(percorso, nome):
@@ -129,55 +91,6 @@ def leggi_grf(percorso, nome):
                 assert len(dati) == reale
                 return dati
     sys.exit(f"{nome} non trovato in {percorso}")
-
-
-def correggi_skillinfo(testo):
-    crlf = "\r\n" in testo
-    testo = testo.replace("\r\n", "\n")
-    for skill, campi in SKILL_FIX.items():
-        testa = f"\t[SKID.{skill}] = {{\n"
-        assert testo.count(testa) == 1, skill
-        a = testo.index(testa) + len(testa)
-        b = testo.index("\n\t},", a)
-        righe = testo[a:b].split("\n")
-        for campo, valore in campi.items():
-            nuova = f"\t\t{campo} = {valore},"
-            k = next((k for k, r in enumerate(righe) if r.startswith(f"\t\t{campo} =")), None)
-            if k is None:  # campo assente: va dopo MaxLv
-                k = next(k for k, r in enumerate(righe) if r.startswith("\t\tMaxLv =")) + 1
-                assert righe[k - 1].endswith(","), skill
-                righe.insert(k, nuova)
-                continue
-            # un campo su piu' righe finisce quando le graffe si chiudono
-            aperte = 0
-            for fine in range(k, len(righe)):
-                aperte += righe[fine].count("{") - righe[fine].count("}")
-                if aperte <= 0:
-                    break
-            ultima = fine == len(righe) - 1 or not righe[fine].rstrip().endswith(",")
-            righe[k:fine + 1] = [nuova[:-1] if ultima else nuova]
-        testo = testo[:a] + "\n".join(righe) + testo[b:]
-    return testo.replace("\n", "\r\n") if crlf else testo
-
-
-def correggi_skilldescript(testo):
-    """Applica DESC_FIX: ogni riga vecchia deve esistere nel blocco della skill (una volta per voce)."""
-    crlf = "\r\n" in testo
-    testo = testo.replace("\r\n", "\n")
-    for skill, cambi in DESC_FIX.items():
-        testa = f"\t[SKID.{skill}] = {{\n"
-        assert testo.count(testa) == 1, skill
-        a = testo.index(testa) + len(testa)
-        b = testo.index("\n\t},", a)
-        righe = testo[a:b].split("\n")
-        for vecchia, nuova in cambi:
-            k = righe.index(f'\t\t"{vecchia}",')
-            if nuova is None:
-                del righe[k]
-            else:
-                righe[k] = f'\t\t"{nuova}",'
-        testo = testo[:a] + "\n".join(righe) + testo[b:]
-    return testo.replace("\n", "\r\n") if crlf else testo
 
 
 # File della traduzione da NON usare: sono le liste di ricette coreane (incantamenti,
@@ -300,10 +213,56 @@ def crea_grf(files):
     return testata + corpo + struct.pack("<II", len(zt), len(tabella)) + zt
 
 
+IMPRONTE = ".impronte_projectnt.json"   # nella cartella di uscita: da cosa e' stato fatto ogni GRF grande
+
+
+def impronta(*sorgenti):
+    """Impronta degli ingressi di un GRF: contenuto degli script .py, dimensione e data degli altri file
+    (le cartelle si guardano tutte, i GRF dei dati sono troppo grandi per leggerli)."""
+    h = hashlib.sha256()
+    for s in sorgenti:
+        s = Path(s)
+        if not s.exists():
+            h.update(f"manca {s}".encode())
+            continue
+        for f in sorted(s.rglob("*")) if s.is_dir() else [s]:
+            if not f.is_file():
+                continue
+            h.update(str(f).encode())
+            if f.suffix == ".py":
+                h.update(f.read_bytes())
+            else:
+                st = f.stat()
+                h.update(f"{st.st_size} {st.st_mtime_ns}".encode())
+    return h.hexdigest()
+
+
+class GrfGrandi:
+    """Salta i GRF grandi (stylist, traduzione) se i loro ingressi non sono cambiati dall'ultima volta."""
+
+    def __init__(self, uscita, tutto):
+        self.uscita, self.tutto = uscita, tutto
+        self.file = uscita / IMPRONTE
+        self.dati = json.loads(self.file.read_text()) if self.file.exists() else {}
+
+    def da_rifare(self, nome, imp):
+        if self.tutto or self.dati.get(nome) != imp or not (self.uscita / nome).exists():
+            return True
+        print(f"{nome}: invariato, non lo rifaccio (--tutto per rifarlo comunque)")
+        return False
+
+    def fatto(self, nome, imp):
+        self.dati[nome] = imp
+        self.file.write_text(json.dumps(self.dati, indent=1))
+
+
 def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     args = sys.argv[1:]
+    tutto = "--tutto" in args  # rifa' anche i GRF grandi che non sono cambiati
+    if tutto:
+        args.remove("--tutto")
     traduzione = None
     if "--traduzione" in args:
         k = args.index("--traduzione")
@@ -323,6 +282,8 @@ def main():
     uscita = Path(args[1] if len(args) > 1 else "client/patch_amici")
     uscita.mkdir(parents=True, exist_ok=True)
     dati_client = dati_client or uscita / "data.grf"
+    grandi = GrfGrandi(uscita, tutto)
+    cartella_script = Path(__file__).resolve().parent
     immagini = "\n".join(f"\t\t\t<image>loading{i:02}.jpg</image>" for i in range(9))
     # langtype 0 (coreano) e' quello previsto dalla traduzione del client 2022
     xml = CLIENTINFO.format(ip=ip, loading=immagini, langtype=0 if traduzione else 1)
@@ -364,9 +325,13 @@ def main():
             nostri[nome] = testo
         # NPC Stylist (stylist_palette.py): acconciature e colori in stylist.grf (a parte: e' grande e cambia di rado)
         import stylist_palette
-        file_stylist, massimi, _ = stylist_palette.file_client(dati_client)
-        (uscita / "stylist.grf").write_bytes(crea_grf(file_stylist))
-        print(f"stylist.grf: {len(file_stylist)} file; nel server e nell'NPC servono {massimi}")
+        imp = impronta(cartella_script / "stylist_palette.py", dati_client, stylist_palette.PACCHETTI,
+                       stylist_palette.CLIENT_2023)
+        if grandi.da_rifare("stylist.grf", imp):
+            file_stylist, massimi, _ = stylist_palette.file_client(dati_client)
+            (uscita / "stylist.grf").write_bytes(crea_grf(file_stylist))
+            grandi.fatto("stylist.grf", imp)
+            print(f"stylist.grf: {len(file_stylist)} file; nel server e nell'NPC servono {massimi}")
         # Frammenti delle carte (frammenti_carte.py): sprite, icona e immagine fatte dalla carta
         import frammenti_carte
         nostri.update(frammenti_carte.grafica(leggi_grf, dati_client))
@@ -393,7 +358,7 @@ def main():
     grf = crea_grf(nostri)
     (uscita / "projectnt.grf").write_bytes(grf)
     (uscita / "DATA.INI").write_bytes((DATA_INI_2022 if traduzione else DATA_INI).encode("ascii"))
-    if traduzione:
+    if traduzione and grandi.da_rifare("traduzione.grf", imp := impronta(Path(__file__), traduzione, dati_client)):
         files = leggi_cartella(traduzione)
         for nome in [n for n in files if n.lower() in ESCLUSI]:
             del files[nome]
@@ -401,6 +366,7 @@ def main():
         togli_voci_mancanti(files, dati_client)
         aggiungi_icone(files)
         (uscita / "traduzione.grf").write_bytes(crea_grf(files))
+        grandi.fatto("traduzione.grf", imp)
         print(f"traduzione.grf: {len(files)} file")
     print(f"Patch creata in {uscita} per il server {ip}")
 
