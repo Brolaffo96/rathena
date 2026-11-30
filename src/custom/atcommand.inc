@@ -98,3 +98,24 @@ ACMD_FUNC(buffs)
 		return -1;
 	return 0;
 }
+
+// Project NT: @achieve <id achievement>
+// Completa subito un achievement (ricompense e titolo compresi), come il comando di script achievementcomplete.
+// Serve per provare i titoli: es. @achieve 200000 da' il titolo 1000 "Junction of life".
+ACMD_FUNC(achieve)
+{
+	nullpo_retr(-1, sd);
+
+	int32 id = 0;
+	if (!message || sscanf(message, "%11d", &id) < 1 || !achievement_db.exists(id)) {
+		clif_displaymessage(fd, "Uso: @achieve <id> (un achievement che esiste in achievement_db)");
+		return -1;
+	}
+	int32 i;
+	ARR_FIND(0, sd->achievement_data.count, i, sd->achievement_data.achievements[i].achievement_id == id);
+	if (i == sd->achievement_data.count)
+		achievement_add(sd, id);
+	achievement_update_achievement(sd, id, true);
+	clif_displaymessage(fd, "Achievement completato: prendi la ricompensa dalla finestra degli achievement.");
+	return 0;
+}

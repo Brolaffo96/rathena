@@ -90,6 +90,12 @@ def crea(uscita, font=None, altezza=0):
     if patch_palette.applica(dati):
         Path(uscita).write_bytes(bytes(dati))
         print("Colore mancante = colore normale applicato")
+    # Titolo su una riga sua sopra il nome (invece di "[Titolo] Nome")
+    import patch_titolo
+    dati = bytearray(Path(uscita).read_bytes())
+    if patch_titolo.applica(dati):
+        Path(uscita).write_bytes(bytes(dati))
+        print("Titolo sopra il nome applicato")
 
 
 if __name__ == "__main__":
