@@ -476,14 +476,14 @@ Body:
         - Level: 10
           Amount: 79
   # Providence: un solo livello con l'effetto del livello 5, per il party a schermo (resistantsouls.cpp)
+  # (il livello massimo 1 e' in db/import/skill_tree.yml: qui resta 5, cosi' l'albero originale non da' avvisi)
   - Id: 256
-    MaxLevel: 1
+    Duration1: 180000
   # Musical Strike: 2 colpi (danno e DEF ignorata in melodystrike.cpp e battle.cpp)
   - Id: 316
     Hit: Multi_Hit
     HitCount: 2
   # Gospel: un solo livello con l'effetto del livello 10 (battlechant.cpp), SP del livello 10
   - Id: 369
-    MaxLevel: 1
     Requires:
       SpCost: 100
