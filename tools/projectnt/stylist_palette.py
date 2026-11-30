@@ -334,6 +334,9 @@ def file_client(percorso_grf):
                         rotte += 1
                     out[nome_file.format(KAMISHI_PRIMO + n - 1)] = dati
                     max_vestiti = max(max_vestiti, KAMISHI_PRIMO + n - 1)
+                # numeri che Kamishi non ha per questa classe: un colore nostro, cosi' l'NPC non ha buchi
+                for i, n in enumerate(sorted(set(range(1, max(nostri) + 1)) - set(nostri))):
+                    out[nome_file.format(KAMISHI_PRIMO + n - 1)] = _ricolora(pal[0], indici, TONI[i % len(TONI)], True)
                 if rotte:
                     saltati.append(f"{chi} {sesso}: {rotte} colori di Kamishi sostituiti")
             else:

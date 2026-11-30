@@ -25,7 +25,7 @@ prontera,170,180,4	script	Stylist#pnt	122,{
 		callsub L_Sfoglia, LOOK_HAIR_COLOR, getbattleflag("min_hair_color"), getbattleflag("max_hair_color"), "hair color";
 		break;
 	case 3:
-		callsub L_Sfoglia, LOOK_CLOTHES_COLOR, getbattleflag("min_cloth_color"), getbattleflag("max_cloth_color"), "clothes color";
+		callsub L_Sfoglia, LOOK_CLOTHES_COLOR, getbattleflag("min_cloth_color"), callsub(L_MaxVestiti), "clothes color";
 		break;
 	case 4:
 		callsub L_Classe;
@@ -53,8 +53,6 @@ L_Sfoglia:
 		setlook .@look, .@s;
 		mes "[Stylist]";
 		mes "This is " + .@nome$ + " ^0000FF#" + .@s + "^000000 (from " + .@min + " to " + .@max + ").";
-		if (.@look == LOOK_CLOTHES_COLOR && .@s > 133)
-			mes "^777777Colors above 133 exist for classes up to the third ones (not for fourth-class looks): if nothing changes, your class does not have that color.^000000";
 		.@succ = (.@s >= .@max) ? .@min : .@s + 1;
 		.@prec = (.@s <= .@min) ? .@max : .@s - 1;
 		switch (select("Next (" + .@succ + "):Previous (" + .@prec + "):Jump to a number:Keep this one:Cancel")) {
@@ -121,14 +119,22 @@ L_Classe:
 	if (.@nuovo == .@att)
 		return;
 	pnt_aspetto .@nuovo;
+	.@colore = getlook(LOOK_CLOTHES_COLOR);
 	mes "[Stylist]";
+	if (.@colore > callsub(L_MaxVestiti)) {
+		// il nuovo aspetto ha meno colori: si torna al colore normale
+		setlook LOOK_CLOTHES_COLOR, 0;
+		mes "Your clothes color ^0000FF#" + .@colore + "^000000 does not exist for this look, so it goes back to the normal one.";
+	}
 	mes "How do you like it?";
 	if (select("Keep it:Go back to how I was") == 2) {
 		pnt_aspetto .@att;
+		setlook LOOK_CLOTHES_COLOR, .@colore;
 		return;
 	}
 	if (.zeny && Zeny < .zeny) {
 		pnt_aspetto .@att;
+		setlook LOOK_CLOTHES_COLOR, .@colore;
 		clear;
 		mes "[Stylist]";
 		mes "Sorry, you need " + F_InsertComma(.zeny) + " zeny.";
@@ -141,6 +147,18 @@ L_Classe:
 	mes "Wonderful, it really suits you!";
 	next;
 	return;
+
+// Ultimo colore dei vestiti per lo sprite che il personaggio mostra (classe vera o aspetto):
+// 731 con i colori di Kamishi, 133 solo i colori nostri (stylist_palette.py): quarte classi, Gunslinger e
+// Rune Knight femmina. Le cavalcature con meno colori (Mado Gear, struzzo, ecc.) mostrano il colore normale.
+L_MaxVestiti:
+	.@j = PNT_LOOK ? PNT_LOOK : Class;
+	.@max = 731;
+	if (.@j >= JOB_DRAGON_KNIGHT || .@j == JOB_GUNSLINGER || .@j == JOB_BABY_GUNSLINGER)
+		.@max = 133;
+	if (Sex == SEX_FEMALE && (.@j == JOB_RUNE_KNIGHT || .@j == JOB_RUNE_KNIGHT_T || .@j == JOB_BABY_RUNE_KNIGHT))
+		.@max = 133;
+	return min(.@max, getbattleflag("max_cloth_color"));
 
 OnInit:
 	.zeny = 0;
