@@ -273,10 +273,14 @@ def file_client(percorso_grf):
                     h, s, l = _hls_medio(pal[c], indici)
                     simili[sesso].append((f"official {c}", h, s, l / l0))
             nome_file = f"data\\palette\\머리\\머리{chi}_{sesso}_{{}}.pal"
+            if 0 not in numeri:  # serve il file "_0": patch_palette.py ripiega sul colore 0 se un colore manca
+                out[nome_file.format(0)] = pal[0]
             for i, colore in enumerate(COLORI + TONI):
                 out[nome_file.format(CAPELLI_PRIMO + i)] = _ricolora(pal[0], indici, colore)
         else:
             nome_file = f"data\\palette\\몸\\{chi}_{sesso}_{{}}.pal"
+            if 0 not in numeri:
+                out[nome_file.format(0)] = pal[0]
             for i, colore in enumerate(COLORI):
                 out[nome_file.format(VESTITI_PRIMO + i)] = _ricolora(pal[0], indici, colore, True)
             for n in range(1, VESTITI_PRIMO):
@@ -324,6 +328,7 @@ def file_client(percorso_grf):
             base = spr[-1024:]
             indici = (_usati(spr) & zone.get((vecchio, sesso), unione[sesso])) - viso[sesso]
             nome_file = f"data\\palette\\머리\\머리{nuovo}_{sesso}_{{}}.pal"
+            out[nome_file.format(0)] = base
             for i, colore in enumerate(simili[sesso] + COLORI + TONI):
                 out[nome_file.format(1 + i)] = _ricolora(base, indici, colore)
         max_acconciatura[sesso] = nuovo

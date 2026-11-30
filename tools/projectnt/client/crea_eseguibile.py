@@ -84,6 +84,12 @@ def crea(uscita, font=None, altezza=0):
     if patch_aspetto.applica(dati):
         Path(uscita).write_bytes(bytes(dati))
         print("Aspetto dello Stylist solo come sprite applicato")
+    # Colore (palette) che non esiste: si usa il colore 0 invece di chiudere il gioco
+    import patch_palette
+    dati = bytearray(Path(uscita).read_bytes())
+    if patch_palette.applica(dati):
+        Path(uscita).write_bytes(bytes(dati))
+        print("Colore mancante = colore normale applicato")
 
 
 if __name__ == "__main__":
