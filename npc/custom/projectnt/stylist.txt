@@ -119,7 +119,10 @@ L_Classe:
 	mes "You can look like the third or fourth class of your line. Only your look changes: stats, skills and equipment stay the same.";
 	next;
 	.@scelta = select(.@menu$) - 1;
-	.@nuovo = (.@scelta == 0) ? 0 : .@ids[.@scelta - 1];
+	// (niente "?:" qui: rAthena calcola tutti e due i lati e .@ids[-1] blocca lo script)
+	.@nuovo = 0;
+	if (.@scelta > 0)
+		.@nuovo = .@ids[.@scelta - 1];
 	if (.@nuovo == .@att)
 		return;
 	pnt_aspetto .@nuovo;
