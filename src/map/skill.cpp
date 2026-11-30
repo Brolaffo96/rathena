@@ -653,6 +653,11 @@ int32 skill_calc_heal(block_list *src, block_list *target, uint16 skill_id, uint
 #else
 		hp += hp * skill / 100;
 #endif
+#ifndef RENEWAL
+	// Project NT: Increase HP Recovery aumenta Heal e Sanctuary ricevuti
+	if (tsd && (skill_id == AL_HEAL || skill_id == PR_SANCTUARY) && (skill = pc_checkskill(tsd, SM_RECOVERY)) > 0)
+		hp += hp * skill * projectnt::RECOVERY_HEAL_PER_LV / 100;
+#endif
 
 	if (sc != nullptr && !sc->empty()) {
 		if (sc->getSCE(SC_OFFERTORIUM) && (skill_id == AB_HIGHNESSHEAL || skill_id == AB_CHEAL || skill_id == NPC_CHEAL || skill_id == PR_SANCTUARY || skill_id == AL_HEAL ||
@@ -2906,6 +2911,9 @@ int64 skill_attack (int32 attack_type, block_list* src, block_list *dsrc, block_
 
 	//Skill hit type
 	dmg_type = (skill_id == 0) ? DMG_SPLASH : skill_get_hit(skill_id);
+	// Project NT: Holy Cross critico mostra il critico (numeri gialli con la stella)
+	if (skill_id == CR_HOLYCROSS && (dmg.type == DMG_CRITICAL || dmg.type == DMG_MULTI_HIT_CRITICAL))
+		dmg_type = dmg.type;
 
 	switch( skill_id ) {
 		case SC_TRIANGLESHOT:

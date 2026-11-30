@@ -7,6 +7,8 @@
 #include "../../party.hpp"
 #include "../../pc.hpp"
 
+#include <custom/projectnt_skills.hpp>
+
 SkillBlessing::SkillBlessing() : SkillImpl(AL_BLESSING)
 {
 }
@@ -17,6 +19,9 @@ void SkillBlessing::castendNoDamageId(block_list *src, block_list *bl, uint16 sk
 	status_change *tsc = status_get_sc(bl);
 	sc_type type = skill_get_sc(getSkillId());
 
+	// Project NT: buff per tutto il party a schermo
+	if (projectnt::buff_party(src, bl, getSkillId(), skill_lv, tick, flag))
+		return;
 	clif_skill_nodamage(src, *bl, getSkillId(), skill_lv);
 	if (dstsd != nullptr && tsc && tsc->getSCE(SC_CHANGEUNDEAD))
 	{

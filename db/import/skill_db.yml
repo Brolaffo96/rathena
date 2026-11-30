@@ -229,3 +229,261 @@ Body:
     # Bragi (e gli altri buff) riducono l'After Cast Delay, come per le altre skill
     CastDelayFlags:
       IgnoreStatus: false
+  # ----- Project NT: proposte accettate del foglio delle skill (30/11/2026) -----
+  # Bash: SP ridotti
+  - Id: 5
+    Requires:
+      SpCost:
+        - Level: 1
+          Amount: 5
+        - Level: 2
+          Amount: 5
+        - Level: 3
+          Amount: 5
+        - Level: 4
+          Amount: 5
+        - Level: 5
+          Amount: 5
+        - Level: 6
+          Amount: 10
+        - Level: 7
+          Amount: 10
+        - Level: 8
+          Amount: 10
+        - Level: 9
+          Amount: 10
+        - Level: 10
+          Amount: 10
+  # Endure: dura 1-10 s ma non finisce piu' dopo un numero di colpi (battle/status.cpp)
+  - Id: 8
+    Duration1:
+      - Level: 1
+        Time: 1000
+      - Level: 2
+        Time: 2000
+      - Level: 3
+        Time: 3000
+      - Level: 4
+        Time: 4000
+      - Level: 5
+        Time: 5000
+      - Level: 6
+        Time: 6000
+      - Level: 7
+        Time: 7000
+      - Level: 8
+        Time: 8000
+      - Level: 9
+        Time: 9000
+      - Level: 10
+        Time: 10000
+  # Heal: SP ridotti
+  - Id: 28
+    Requires:
+      SpCost:
+        - Level: 1
+          Amount: 8
+        - Level: 2
+          Amount: 11
+        - Level: 3
+          Amount: 14
+        - Level: 4
+          Amount: 18
+        - Level: 5
+          Amount: 21
+        - Level: 6
+          Amount: 26
+        - Level: 7
+          Amount: 30
+        - Level: 8
+          Amount: 33
+        - Level: 9
+          Amount: 37
+        - Level: 10
+          Amount: 40
+  # Increase AGI: SP e durata; buff per il party a schermo (incagi.cpp)
+  - Id: 29
+    Duration1:
+      - Level: 1
+        Time: 90000
+      - Level: 2
+        Time: 110000
+      - Level: 3
+        Time: 130000
+      - Level: 4
+        Time: 150000
+      - Level: 5
+        Time: 170000
+      - Level: 6
+        Time: 190000
+      - Level: 7
+        Time: 210000
+      - Level: 8
+        Time: 230000
+      - Level: 9
+        Time: 270000
+      - Level: 10
+        Time: 300000
+    Requires:
+      SpCost:
+        - Level: 1
+          Amount: 9
+        - Level: 2
+          Amount: 12
+        - Level: 3
+          Amount: 15
+        - Level: 4
+          Amount: 18
+        - Level: 5
+          Amount: 21
+        - Level: 6
+          Amount: 30
+        - Level: 7
+          Amount: 37
+        - Level: 8
+          Amount: 45
+        - Level: 9
+          Amount: 55
+        - Level: 10
+          Amount: 70
+  # Blessing: SP e durata; buff per il party a schermo (blessing.cpp)
+  - Id: 34
+    Duration1:
+      - Level: 1
+        Time: 90000
+      - Level: 2
+        Time: 110000
+      - Level: 3
+        Time: 130000
+      - Level: 4
+        Time: 150000
+      - Level: 5
+        Time: 170000
+      - Level: 6
+        Time: 190000
+      - Level: 7
+        Time: 210000
+      - Level: 8
+        Time: 230000
+      - Level: 9
+        Time: 270000
+      - Level: 10
+        Time: 300000
+    Requires:
+      SpCost:
+        - Level: 1
+          Amount: 18
+        - Level: 2
+          Amount: 22
+        - Level: 3
+          Amount: 27
+        - Level: 4
+          Amount: 33
+        - Level: 5
+          Amount: 38
+        - Level: 6
+          Amount: 45
+        - Level: 7
+          Amount: 52
+        - Level: 8
+          Amount: 62
+        - Level: 9
+          Amount: 80
+        - Level: 10
+          Amount: 102
+  # Item Appraisal: platinum skill (Platinum Skill NPC), non costa punti skill
+  - Id: 40
+    Flags:
+      AllowOnMado: true
+      IsQuest: true
+  # Improve Concentration: SP ridotti
+  - Id: 45
+    Requires:
+      SpCost:
+        - Level: 1
+          Amount: 20
+        - Level: 2
+          Amount: 20
+        - Level: 3
+          Amount: 20
+        - Level: 4
+          Amount: 30
+        - Level: 5
+          Amount: 30
+        - Level: 6
+          Amount: 30
+        - Level: 7
+          Amount: 40
+        - Level: 8
+          Amount: 40
+        - Level: 9
+          Amount: 50
+        - Level: 10
+          Amount: 50
+  # Arrow Shower: 18 SP
+  - Id: 47
+    Requires:
+      SpCost: 18
+  # Brandish Spear: SP 13-22 (danno e area in brandishspear.cpp)
+  - Id: 57
+    Requires:
+      SpCost:
+        - Level: 1
+          Amount: 13
+        - Level: 2
+          Amount: 14
+        - Level: 3
+          Amount: 15
+        - Level: 4
+          Amount: 16
+        - Level: 5
+          Amount: 17
+        - Level: 6
+          Amount: 18
+        - Level: 7
+          Amount: 19
+        - Level: 8
+          Amount: 20
+        - Level: 9
+          Amount: 21
+        - Level: 10
+          Amount: 22
+  # Spear Stab: portata 6
+  - Id: 58
+    Range: -6
+  # Grand Cross: SP ridotti
+  - Id: 254
+    Requires:
+      SpCost:
+        - Level: 1
+          Amount: 25
+        - Level: 2
+          Amount: 31
+        - Level: 3
+          Amount: 37
+        - Level: 4
+          Amount: 44
+        - Level: 5
+          Amount: 50
+        - Level: 6
+          Amount: 55
+        - Level: 7
+          Amount: 60
+        - Level: 8
+          Amount: 66
+        - Level: 9
+          Amount: 72
+        - Level: 10
+          Amount: 79
+  # Providence: un solo livello con l'effetto del livello 5, per il party a schermo (resistantsouls.cpp)
+  - Id: 256
+    MaxLevel: 1
+  # Musical Strike: 2 colpi (danno e DEF ignorata in melodystrike.cpp e battle.cpp)
+  - Id: 316
+    Hit: Multi_Hit
+    HitCount: 2
+  # Gospel: un solo livello con l'effetto del livello 10 (battlechant.cpp), SP del livello 10
+  - Id: 369
+    MaxLevel: 1
+    Requires:
+      SpCost: 100

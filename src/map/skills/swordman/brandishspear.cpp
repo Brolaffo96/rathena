@@ -8,6 +8,8 @@
 #include "map/pc.hpp"
 #include "map/status.hpp"
 
+#include <custom/projectnt_skills.hpp>
+
 SkillBrandishSpear::SkillBrandishSpear() : SkillImpl(KN_BRANDISHSPEAR) {
 }
 
@@ -21,6 +23,15 @@ void SkillBrandishSpear::castendNoDamageId(block_list* src, block_list* target, 
 	map_session_data* sd = BL_CAST(BL_PC, src);
 
 	skill_area_temp[1] = target->id;
+
+	// Project NT: per i giocatori un'area sola (stesso danno per tutti), profonda BRANDISH_DEPTH celle oltre la prima fila
+	if (sd != nullptr) {
+		map_foreachindir(skill_area_sub, src->m, src->x, src->y, target->x, target->y,
+			skill_get_splash(getSkillId(), skill_lv), projectnt::by_level(projectnt::BRANDISH_DEPTH, skill_lv) + 1, 0, splash_target(src),
+			src, getSkillId(), skill_lv, tick, flag | BCT_ENEMY | 0,
+			skill_castend_damage_id);
+		return;
+	}
 
 	if(skill_lv >= 10)
 		map_foreachindir(skill_area_sub, src->m, src->x, src->y, target->x, target->y,
@@ -62,6 +73,10 @@ void SkillBrandishSpear::calculateSkillRatio(const Damage* wd, const block_list*
 
 	base_skillratio += -100 + 400 + 100 * skill_lv + sstatus->str * 3;
 #else
+	if (projectnt::is_player(src)) { // Project NT
+		base_skillratio += projectnt::by_level(projectnt::BRANDISH_RATIO, skill_lv) - 100;
+		return;
+	}
 	int32 ratio = 100 + 20 * skill_lv;
 
 	base_skillratio += -100 + ratio;

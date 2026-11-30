@@ -72,21 +72,40 @@ namespace projectnt {
 		return static_cast<int32>(pc_readglobalreg(sd, add_str("PNT_LOOK")));
 	}
 
+	// Peco nascosto (foglio delle skill, 30/11/2026): variabile PNT_NOPECO = 1. Si vede la classe a piedi,
+	// ma il personaggio resta sul Peco (velocita', peso, skill e malus della cavalcatura).
+	inline bool peco_nascosto(map_session_data* sd) {
+		return (sd->sc.option & OPTION_RIDING) && pc_readglobalreg(sd, add_str("PNT_NOPECO")) != 0;
+	}
+
+	inline int32 classe_a_piedi(int32 c) {
+		switch (c) {
+			case JOB_KNIGHT2: return JOB_KNIGHT;
+			case JOB_CRUSADER2: return JOB_CRUSADER;
+			case JOB_LORD_KNIGHT2: return JOB_LORD_KNIGHT;
+			case JOB_PALADIN2: return JOB_PALADIN;
+			case JOB_BABY_KNIGHT2: return JOB_BABY_KNIGHT;
+			case JOB_BABY_CRUSADER2: return JOB_BABY_CRUSADER;
+		}
+		return c;
+	}
+
 	// Classe da disegnare: class_ e' quella che status_set_viewdata sta per usare (gia' adattata al Peco)
 	inline int32 aspetto_classe(map_session_data* sd, int32 class_) {
 		int32 aspetto = aspetto_salvato(sd);
+		bool nascosto = peco_nascosto(sd);
 		if (aspetto == 0)
-			return class_;
+			return nascosto ? classe_a_piedi(class_) : class_;
 		// vestiti speciali (matrimonio, Natale, estate, hanbok, Oktoberfest): resta il vestito
 		if (sd->sc.option & (OPTION_WEDDING | OPTION_XMAS | OPTION_SUMMER | OPTION_SUMMER2 | OPTION_HANBOK | OPTION_OKTOBERFEST))
-			return class_;
+			return class_;  // (i vestiti speciali non hanno il Peco)
 		bool permesso = false;
 		for (int32 a : aspetti_permessi(sd))
 			if (a == aspetto)
 				permesso = true;
 		if (!permesso)
-			return class_;
-		if (sd->sc.option & OPTION_RIDING) {  // sul Peco: la versione a cavallo della terza o quarta classe
+			return nascosto ? classe_a_piedi(class_) : class_;
+		if ((sd->sc.option & OPTION_RIDING) && !nascosto) {  // sul Peco: la versione a cavallo della terza o quarta classe
 			switch (aspetto) {
 				case JOB_RUNE_KNIGHT: return JOB_RUNE_KNIGHT2;
 				case JOB_DRAGON_KNIGHT: return JOB_DRAGON_KNIGHT2;

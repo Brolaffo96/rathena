@@ -6,6 +6,8 @@
 #include "map/clif.hpp"
 #include "map/status.hpp"
 
+#include <custom/projectnt_skills.hpp>
+
 SkillBattleChant::SkillBattleChant() : SkillImpl(PA_GOSPEL) {
 }
 
@@ -22,6 +24,9 @@ void SkillBattleChant::castendPos2(block_list* src, int32 x, int32 y, uint16 ski
 	}
 	else
 	{
+		// Project NT: un solo livello per i giocatori, con l'effetto del vecchio livello 10
+		if (src->type == BL_PC)
+			skill_lv = projectnt::GOSPEL_LV;
 		std::shared_ptr<s_skill_unit_group> sg = skill_unitsetting(src,getSkillId(),skill_lv,src->x,src->y,0);
 		if (!sg) return;
 		if (sce)

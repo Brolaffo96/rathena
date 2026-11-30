@@ -981,7 +981,10 @@ Body:
       bonus bInt,1;
       bonus bMatk,8;
 
-# Project NT: carte evolved (generate da tools/projectnt/carte_evolved.py)
+# Project NT: carte evolved (generate da tools/projectnt/carte_evolved.py)# Project NT (30/11/2026, foglio delle skill): le Stone di Pick Stone pesano 2 invece di 3
+  - Id: 7049   # Stone
+    Weight: 20
+
 Footer:
   Imports:
   - Path: db/import/item_db_evolved.yml

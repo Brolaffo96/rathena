@@ -74,3 +74,24 @@ Body:
             Level: 10
           - Name: AC_DOUBLE
             Level: 5
+  # Project NT (30/11/2026): Providence e Gospel hanno un solo livello
+  - Job: Crusader
+    Tree:
+      - Name: CR_PROVIDENCE
+        MaxLevel: 1
+        Requires:
+          - Name: AL_DP
+            Level: 5
+          - Name: AL_HEAL
+            Level: 5
+  - Job: Paladin
+    Tree:
+      - Name: PA_GOSPEL
+        MaxLevel: 1
+        Requires:
+          - Name: CR_TRUST
+            Level: 8
+          - Name: AL_DP
+            Level: 3
+          - Name: AL_DEMONBANE
+            Level: 5

@@ -26,7 +26,7 @@ void SkillSpearStab::castendDamageId(block_list* src, block_list* target, uint16
 		// all the enemies between the caster and the target are hit, as well as the target
 		if (skill_attack(BF_WEAPON,src,src,target, getSkillId(),skill_lv,tick,0))
 			skill_blown(src,target,skill_area_temp[2],-1,BLOWN_NONE);
-		for (i=0;i<4;i++) {
+		for (i=0;i<6;i++) { // Project NT: portata 6 (era 4)
 			map_foreachincell(skill_area_sub,target->m,x,y,BL_CHAR,
 				src, getSkillId(),skill_lv,tick,flag|BCT_ENEMY|1,skill_castend_damage_id);
 			x += dirx[dir];

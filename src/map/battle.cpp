@@ -2295,10 +2295,14 @@ int64 battle_addmastery(map_session_data *sd,block_list *target,int64 dmg,int32 
 
 	nullpo_ret(sd);
 
+	// Project NT: Demon Bane, Beast Bane e le mastery delle armi (Sword, Two-Handed Sword, Spear, Musical Lesson)
+	// danno ATK all'inizio della formula: projectnt::mastery_razza (qui sotto) e status_calc_pc
+#ifdef RENEWAL
 	if((skill = pc_checkskill(sd,AL_DEMONBANE)) > 0 &&
 		target->type == BL_MOB && //This bonus doesn't work against players.
 		(battle_check_undead(status->race,status->def_ele) || status->race == RC_DEMON) )
 		damage += static_cast<decltype(damage)>(skill * (sd->status.base_level / 20.0 + 3.0));
+#endif
 	if( (skill = pc_checkskill(sd, RA_RANGERMAIN)) > 0 && (status->race == RC_BRUTE || status->race == RC_PLAYER_DORAM || status->race == RC_PLANT || status->race == RC_FISH) )
 		damage += (skill * 5);
 	if( (skill = pc_checkskill(sd,NC_RESEARCHFE)) > 0 && (status->def_ele == ELE_FIRE || status->def_ele == ELE_EARTH) )
@@ -2307,7 +2311,9 @@ int64 battle_addmastery(map_session_data *sd,block_list *target,int64 dmg,int32 
 	damage += (15 * pc_checkskill(sd, NC_MADOLICENCE)); // Attack bonus is granted even without the Madogear
 
 	if((skill = pc_checkskill(sd,HT_BEASTBANE)) > 0 && (status->race == RC_INSECT || status->race == RC_BRUTE || status->race == RC_PLAYER_DORAM) ) {
+#ifdef RENEWAL
 		damage += (skill * 4);
+#endif
 		if (sd->sc.getSCE(SC_SPIRIT) && sd->sc.getSCE(SC_SPIRIT)->val2 == SL_HUNTER)
 			damage += sd->status.str;
 	}
@@ -2342,22 +2348,28 @@ int64 battle_addmastery(map_session_data *sd,block_list *target,int64 dmg,int32 
 				damage += (skill * 3);
 #endif
 		case W_DAGGER:
+#ifdef RENEWAL // Project NT: ATK in status_calc_pc
 			if((skill = pc_checkskill(sd,SM_SWORD)) > 0)
 				damage += (skill * 4);
+#endif
 			if((skill = pc_checkskill(sd,GN_TRAINING_SWORD)) > 0)
 				damage += skill * 10;
 			break;
 		case W_2HSWORD:
+#ifdef RENEWAL // Project NT: ATK in status_calc_pc
 			if((skill = pc_checkskill(sd,SM_TWOHAND)) > 0)
 				damage += (skill * 4);
+#endif
 			break;
 		case W_1HSPEAR:
 		case W_2HSPEAR:
 			if((skill = pc_checkskill(sd,KN_SPEARMASTERY)) > 0) {
+#ifdef RENEWAL // Project NT: ATK in status_calc_pc
 				if(!pc_isriding(sd) && !pc_isridingdragon(sd))
 					damage += (skill * 4);
 				else
 					damage += (skill * 5);
+#endif
 				// Increase damage by level of KN_SPEARMASTERY * 10
 				if(pc_checkskill(sd,RK_DRAGONTRAINING) > 0)
 					damage += (skill * 10);
@@ -2386,8 +2398,10 @@ int64 battle_addmastery(map_session_data *sd,block_list *target,int64 dmg,int32 
 				damage += (skill * 3);
 			break;
 		case W_MUSICAL:
+#ifdef RENEWAL // Project NT: ATK in status_calc_pc
 			if((skill = pc_checkskill(sd,BA_MUSICALLESSON)) > 0)
 				damage += (skill * 3);
+#endif
 			break;
 		case W_WHIP:
 			if((skill = pc_checkskill(sd,DC_DANCINGLESSON)) > 0)
@@ -4185,6 +4199,12 @@ static void battle_calc_skill_base_damage(struct Damage* wd, block_list *src,blo
 			wd->damage = battle_calc_base_damage(src, sstatus, &sstatus->rhw, sc, tstatus->size, bflag);
 			if (is_attack_left_handed(src, skill_id))
 				wd->damage2 = battle_calc_base_damage(src, sstatus, &sstatus->lhw, sc, tstatus->size, bflag);
+			if (sd) { // Project NT: Demon Bane e Beast Bane come ATK all'inizio della formula
+				int32 bane = projectnt::mastery_razza(sd, target);
+				wd->damage += bane;
+				if (is_attack_left_handed(src, skill_id))
+					wd->damage2 += bane;
+			}
 #endif
 			if (nk[NK_SPLASHSPLIT]){ // Divide ATK among targets
 				if(wd->miscflag > 0) {
@@ -4748,6 +4768,13 @@ static void battle_calc_defense_reduction( Damage* wd, block_list* src, block_li
 			i = min(i,100); //cap it to 100 for 0 def min
 			def1 -= def1 * i / 100;
 			def2 -= def2 * i / 100;
+		}
+
+		// Project NT: Musical Strike ignora il 10% della DEF per livello
+		if (skill_id == BA_MUSICALSTRIKE) {
+			int32 ign = min(100, projectnt::MUSICALSTRIKE_IGNOREDEF_PER_LV * skill_lv);
+			def1 -= def1 * ign / 100;
+			def2 -= def2 * ign / 100;
 		}
 
 		//Kagerou/Oboro Earth Charm effect +10% eDEF
@@ -6393,7 +6420,7 @@ struct Damage battle_calc_misc_attack(block_list *src,block_list *target,uint16 
 				md.damage = skill_lv * 20 + skill * 6 + ((sstatus->agi / 2) *2) + ((sstatus->dex / 10) *2);
 #else
 				md.damage = (sstatus->dex / 10 + sstatus->int_ / 2 + skill * 3 + 40) * 2;
-				if(mflag > 1) //Autocasted Blitz
+				if(mflag > 1 && !sd) //Autocasted Blitz (Project NT: per i giocatori ogni bersaglio prende il danno pieno)
 					nk.set(NK_SPLASHSPLIT);
 #endif
 				if (skill_id == SN_FALCONASSAULT) {
@@ -6848,7 +6875,9 @@ int64 battle_calc_return_damage(block_list* tbl, block_list *src, int64 *dmg, in
 						return 0;
 				}
 			}
-			if ( tsc->getSCE(SC_REFLECTSHIELD) && skill_id != WS_CARTTERMINATION && skill_id != NPC_MAXPAIN_ATK ) {
+			// Project NT: Reflect Shield non riflette i colpi di MVP e Mini Boss
+			if ( tsc->getSCE(SC_REFLECTSHIELD) && skill_id != WS_CARTTERMINATION && skill_id != NPC_MAXPAIN_ATK
+				&& !(src->type == BL_MOB && status_get_class_(src) == CLASS_BOSS) ) {
 				// Don't reflect non-skill attack if has SC_REFLECTSHIELD from Devotion bonus inheritance
 				if (!skill_id && battle_config.devotion_rdamage_skill_only && tsc->getSCE(SC_REFLECTSHIELD)->val4)
 					rdamage = 0;

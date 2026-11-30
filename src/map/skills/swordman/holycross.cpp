@@ -16,9 +16,11 @@ SkillHolyCross::SkillHolyCross() : WeaponSkillImpl(CR_HOLYCROSS) {
 void SkillHolyCross::calculateSkillRatio(const Damage* wd, const block_list* src, const block_list* target, uint16 skill_lv, int32& base_skillratio, int32 mflag) const {
 	// Project NT: danno doppio con lancia a due mani
 	if (const map_session_data* psd = BL_CAST(BL_PC, src); psd != nullptr) {
-		const auto& table = psd->status.weapon == W_2HSPEAR ? projectnt::HOLYCROSS_2H_RATIO : projectnt::HOLYCROSS_RATIO;
-
-		base_skillratio += projectnt::by_level(table, skill_lv) - 100;
+		// valori del 30/11/2026: 120% ... 400%, il doppio con lancia a due mani
+		int32 ratio = projectnt::by_level(projectnt::HOLYCROSS2_RATIO, skill_lv);
+		if (psd->status.weapon == W_2HSPEAR)
+			ratio *= 2;
+		base_skillratio += ratio - 100;
 		return;
 	}
 

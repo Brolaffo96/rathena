@@ -8,6 +8,11 @@
 #include <common/cbasetypes.hpp>
 
 #include "map/map.hpp"
+#include "map/battle.hpp"
+#include "map/party.hpp"
+#include "map/pc.hpp"
+#include "map/skill.hpp"
+#include "map/status.hpp"
 
 namespace projectnt {
 	// Danno in % per livello (1-10)
@@ -37,9 +42,6 @@ namespace projectnt {
 	inline constexpr int32 BOWLINGBASH_RATIO[10] = { 154, 198, 242, 286, 330, 374, 418, 462, 506, 550 };
 	inline constexpr int32 SHIELDBOOMERANG_RATIO[5] = { 169, 208, 247, 286, 325 };
 	inline constexpr int32 SHIELDCHAIN_RATIO[5] = { 143, 176, 209, 242, 275 };
-	// Holy Cross: 141,75 ... 472,5; con lancia a due mani il doppio
-	inline constexpr int32 HOLYCROSS_RATIO[10] = { 142, 179, 215, 252, 289, 326, 362, 399, 436, 473 };
-	inline constexpr int32 HOLYCROSS_2H_RATIO[10] = { 284, 357, 431, 504, 578, 651, 725, 798, 872, 945 };
 	inline constexpr int32 GRIMTOOTH_RATIO[5] = { 156, 182, 208, 234, 260 };
 	inline constexpr int32 FINGEROFFENSIVE_RATIO[5] = { 158, 210, 263, 315, 368 };
 	inline constexpr int32 RAID_RATIO[5] = { 280, 360, 440, 520, 600 };
@@ -67,11 +69,81 @@ namespace projectnt {
 	inline constexpr int32 ANGELUS_REDUCTION_MAX = 10;
 	inline constexpr int32 ANGELUS_HP_PER_LV = 50;
 
+	// ----- Proposte del foglio "Project NT - Skill" accettate (30/11/2026) -----
+	// Mastery: ATK aggiunto all'inizio della formula (moltiplicato dalle skill), non piu' danno alla fine.
+	// Sword, Two-Handed Sword, Spear Mastery e Musical Lesson: ATK del personaggio con l'arma giusta;
+	// Demon Bane e Beast Bane: solo contro le razze giuste (sommato al danno base).
+	inline constexpr int32 MASTERY_ATK_PER_LV = 3;
+	// Increase HP Recovery: % in piu' di Heal e Sanctuary ricevuti, per livello
+	inline constexpr int32 RECOVERY_HEAL_PER_LV = 2;
+	// Mammonite: +150% su ogni livello (300% ... 750%)
+	inline constexpr int32 MAMMONITE_BONUS = 150;
+	// Brandish Spear: danno e profondita' dell'area (celle oltre la prima fila) per livello
+	inline constexpr int32 BRANDISH_RATIO[10] = { 400, 430, 460, 490, 520, 550, 580, 610, 640, 670 };
+	inline constexpr int32 BRANDISH_DEPTH[10] = { 2, 2, 2, 3, 3, 3, 4, 4, 4, 5 };
+	// Holy Cross (cambia i valori precedenti); con lancia a due mani resta il doppio
+	inline constexpr int32 HOLYCROSS2_RATIO[10] = { 120, 150, 180, 210, 240, 270, 300, 330, 360, 400 };
+	// Musical Strike: +50% per livello, ignora il 10% di DEF per livello
+	inline constexpr int32 MUSICALSTRIKE_BONUS_PER_LV = 50;
+	inline constexpr int32 MUSICALSTRIKE_IGNOREDEF_PER_LV = 10;
+	// Providence e Gospel hanno un solo livello, con l'effetto del vecchio livello massimo
+	inline constexpr uint16 PROVIDENCE_LV = 5;
+	inline constexpr uint16 GOSPEL_LV = 10;
+
 	template <size_t N> inline int32 by_level(const int32 (&table)[N], int32 skill_lv) {
 		return table[std::clamp<int32>(skill_lv, 1, N) - 1];
 	}
 
 	inline bool is_player(const block_list* src) {
 		return src != nullptr && src->type == BL_PC;
+	}
+
+	// Mastery delle armi: ATK del personaggio (status_calc_pc), solo con l'arma giusta nella mano destra
+	inline int32 mastery_arma(map_session_data* sd) {
+		int32 lv = 0;
+		switch (sd->status.weapon) {
+			case W_DAGGER:
+			case W_1HSWORD:
+				lv = pc_checkskill(sd, SM_SWORD);
+				break;
+			case W_2HSWORD:
+				lv = pc_checkskill(sd, SM_TWOHAND);
+				break;
+			case W_1HSPEAR:
+			case W_2HSPEAR:
+				lv = pc_checkskill(sd, KN_SPEARMASTERY);
+				break;
+			case W_MUSICAL:
+				lv = pc_checkskill(sd, BA_MUSICALLESSON);
+				break;
+		}
+		return MASTERY_ATK_PER_LV * lv;
+	}
+
+	// Demon Bane (non morti e demoni, solo mostri come prima) e Beast Bane (insetti e bruti)
+	inline int32 mastery_razza(map_session_data* sd, block_list* target) {
+		const status_data* ts = status_get_status_data(*target);
+		int32 atk = 0, lv;
+		if ((lv = pc_checkskill(sd, AL_DEMONBANE)) > 0 && target->type == BL_MOB
+				&& (battle_check_undead(ts->race, ts->def_ele) || ts->race == RC_DEMON))
+			atk += MASTERY_ATK_PER_LV * lv;
+		if ((lv = pc_checkskill(sd, HT_BEASTBANE)) > 0
+				&& (ts->race == RC_INSECT || ts->race == RC_BRUTE || ts->race == RC_PLAYER_DORAM))
+			atk += MASTERY_ATK_PER_LV * lv;
+		return atk;
+	}
+
+	// Buff di party "a schermo" (Increase AGI, Blessing, Providence): se il bersaglio e' chi lancia o un
+	// membro del suo party, la skill si rilancia (flag & 1) su tutti i membri del party vicini (AREA_SIZE).
+	// Ritorna false quando va applicata come prima al solo bersaglio (mostri, giocatori fuori dal party).
+	inline bool buff_party(block_list* src, block_list* target, uint16 skill_id, uint16 skill_lv, t_tick tick, int32 flag) {
+		map_session_data* sd = BL_CAST(BL_PC, src);
+		if (sd == nullptr || (flag & 1) || sd->status.party_id == 0)
+			return false;
+		map_session_data* tsd = BL_CAST(BL_PC, target);
+		if (target != src && (tsd == nullptr || tsd->status.party_id != sd->status.party_id))
+			return false;
+		party_foreachsamemap(skill_area_sub, sd, AREA_SIZE, src, skill_id, skill_lv, tick, flag | BCT_PARTY | 1, skill_castend_nodamage_id);
+		return true;
 	}
 }

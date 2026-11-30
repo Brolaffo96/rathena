@@ -7,6 +7,7 @@
 //=   quarta classe della sua linea (Knight -> Rune Knight, Dragon Knight). Cambia solo lo sprite.
 //=   Comandi pnt_aspetto_lista / pnt_aspetto e tabella delle classi in src/custom/projectnt_aspetto.hpp;
 //=   l'aspetto scelto sta nella variabile del personaggio PNT_LOOK.
+//= - Peco Peco look: PNT_NOPECO = 1 nasconde il Peco (solo l'aspetto, projectnt_aspetto.hpp).
 //= Servizio gratuito: costo in .zeny (0 = gratis).
 //============================================================
 prontera,170,180,4	script	Stylist#pnt	122,{
@@ -16,7 +17,7 @@ prontera,170,180,4	script	Stylist#pnt	122,{
 	if (.zeny)
 		mes "Each change costs ^FF0000" + F_InsertComma(.zeny) + " zeny^000000.";
 	next;
-	switch (select("Hairstyle:Hair color:Clothes color:Class appearance:Leave")) {
+	switch (select("Hairstyle:Hair color:Clothes color:Class appearance:" + (getskilllv("KN_RIDING") ? "Peco Peco look" : "") + ":Leave")) {
 	case 1:
 		// acconciature: 1-42 ufficiali, poi quelle del pacchetto (maschi fino a .acc_m, femmine fino a .acc_f)
 		callsub L_Sfoglia, LOOK_HAIR, 1, min(getbattleflag("max_hair_style"), (Sex == SEX_MALE) ? .acc_m : .acc_f), "hairstyle";
@@ -29,6 +30,9 @@ prontera,170,180,4	script	Stylist#pnt	122,{
 		break;
 	case 4:
 		callsub L_Classe;
+		break;
+	case 5:
+		callsub L_Peco;
 		break;
 	default:
 		mes "[Stylist]";
@@ -148,6 +152,24 @@ L_Classe:
 	next;
 	return;
 
+// Peco nascosto (PNT_NOPECO): sul Peco si vede a piedi, ma restano velocita', peso e malus della cavalcatura
+L_Peco:
+	mes "[Stylist]";
+	if (PNT_NOPECO)
+		mes "Right now your Peco Peco is ^0000FFhidden^000000: when you ride, you look like you are on foot.";
+	else
+		mes "Right now your Peco Peco is ^0000FFvisible^000000.";
+	mes "Hiding it changes only your look: riding still works as usual.";
+	next;
+	if (select((PNT_NOPECO ? "Show my Peco Peco" : "Hide my Peco Peco") + ":Leave it as it is") == 2)
+		return;
+	PNT_NOPECO = !PNT_NOPECO;
+	pnt_aspetto PNT_LOOK;
+	mes "[Stylist]";
+	mes "Done!";
+	next;
+	return;
+
 // Ultimo colore dei vestiti per lo sprite che il personaggio mostra (classe vera o aspetto):
 // 731 con i colori di Kamishi, 133 solo i colori nostri (stylist_palette.py): quarte classi, Gunslinger e
 // Rune Knight femmina. Le cavalcature con meno colori (Mado Gear, struzzo, ecc.) mostrano il colore normale.
@@ -171,5 +193,7 @@ OnInit:
 OnPCLoginEvent:
 	if (PNT_LOOK && !pnt_aspetto(PNT_LOOK))
 		PNT_LOOK = 0;
+	else if (!PNT_LOOK && PNT_NOPECO)
+		pnt_aspetto 0;
 	end;
 }

@@ -1589,7 +1589,8 @@ int32 status_damage(block_list *src,block_list *target,int64 dhp, int64 dsp, int
 				* Endure count is only reduced by non-players on non-gvg maps.
 				* val4 signals infinite endure.
 				**/
-				if (src && src->type != BL_PC && !map_flag_gvg2(target->m) && !map_getmapflag(target->m, MF_BATTLEGROUND) && --(sce->val2) <= 0)
+				// Project NT: per i giocatori Endure non finisce piu' dopo un numero di colpi
+				if (src && src->type != BL_PC && target->type != BL_PC && !map_flag_gvg2(target->m) && !map_getmapflag(target->m, MF_BATTLEGROUND) && --(sce->val2) <= 0)
 					status_change_end(target, SC_ENDURE);
 			}
 #ifndef RENEWAL
@@ -4360,6 +4361,8 @@ int32 status_calc_pc_sub(map_session_data* sd, uint8 opt)
 	// Absolute modifiers from passive skills
 	if((skill=pc_checkskill(sd,BS_HILTBINDING))>0)
 		base_status->batk += 4;
+	// Project NT: Sword, Two-Handed Sword, Spear Mastery e Musical Lesson danno ATK (3 per livello)
+	base_status->batk += projectnt::mastery_arma(sd);
 #else
 	base_status->watk = status_weapon_atk(base_status->rhw);
 	base_status->watk2 = status_weapon_atk(base_status->lhw);
@@ -8107,7 +8110,8 @@ static uint16 status_calc_speed(block_list *bl, status_change *sc, int32 speed)
 #endif
 			else
 			if( sd && sc->getSCE(SC_DANCING) )
-				val = max( val, 500 - (40 + 10 * (sc->getSCE(SC_SPIRIT) && sc->getSCE(SC_SPIRIT)->val2 == SL_BARDDANCER)) * pc_checkskill(sd,(sd->status.sex?BA_MUSICALLESSON:DC_DANCINGLESSON)) );
+				// Project NT: Musical Lesson non riduce piu' il rallentamento del Bard (Dancing Lesson si')
+				val = max( val, 500 - (40 + 10 * (sc->getSCE(SC_SPIRIT) && sc->getSCE(SC_SPIRIT)->val2 == SL_BARDDANCER)) * (sd->status.sex ? 0 : pc_checkskill(sd,DC_DANCINGLESSON)) );
 
 			if( sc->getSCE(SC_DECREASEAGI) )
 				val = max( val, 25 );
@@ -15299,7 +15303,8 @@ int32 status_change_timer_sub(block_list* bl, va_list ap)
 			status_change_end(bl, SC_CAMOUFLAGE);
 			status_change_end(bl, SC_CLOAKINGEXCEED);
 			status_change_end(bl, SC_NEWMOON);
-			if(battle_check_target( src, bl, BCT_ENEMY ) > 0)
+			// Project NT: Ruwach dei giocatori scopre senza fare danno
+			if(src->type != BL_PC && battle_check_target( src, bl, BCT_ENEMY ) > 0)
 				skill_attack(BF_MAGIC,src,src,bl,AL_RUWACH,1,tick,0);
 		}
 		if (tsc && tsc->getSCE(SC__SHADOWFORM) && (sce && sce->val4 > 0 && sce->val4%2000 == 0) && // For every 2 seconds do the checking

@@ -5,6 +5,8 @@
 
 #include <config/core.hpp>
 
+#include <custom/projectnt_skills.hpp>
+
 SkillMelodyStrike::SkillMelodyStrike() : WeaponSkillImpl(BA_MUSICALSTRIKE) {
 }
 
@@ -13,5 +15,8 @@ void SkillMelodyStrike::calculateSkillRatio(const Damage *wd, const block_list *
 	base_skillratio += 10 + 40 * skill_lv;
 #else
 	base_skillratio += -40 + 40 * skill_lv;
+	// Project NT: +50% a ogni livello per i giocatori
+	if (projectnt::is_player(src))
+		base_skillratio += projectnt::MUSICALSTRIKE_BONUS_PER_LV;
 #endif
 }

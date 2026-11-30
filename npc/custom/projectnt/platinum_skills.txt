@@ -1,0 +1,23 @@
+//===== Project NT ===========================================
+//= Platinum Skill NPC: come npc/custom/platinum_skills.txt di rAthena (che non si carica piu'), piu'
+//= le skill che abbiamo reso "platinum" (foglio "Project NT - Skill"):
+//= - Item Appraisal (MC_IDENTIFY) per tutta la linea del Merchant (30/11/2026).
+//============================================================
+
+prontera,128,200,6	script	Platinum Skill NPC	94,{
+	mes "[Platinum Skill NPC]";
+	mes "I can give you the special skills available to your job.";
+	mes "Would you like these skills now?";
+	next;
+	if (select("Yes Please:No") == 2) {
+		mes "[Platinum Skill NPC]";
+		mes "Have a nice day... >.>";
+		close;
+	}
+	callfunc "F_GetPlatinumSkills";
+	if (BaseClass == Job_Merchant)
+		skill "MC_IDENTIFY", 1, SKILL_PERM;
+	mes "[Platinum Skill NPC]";
+	mes "There you go!";
+	close;
+}
