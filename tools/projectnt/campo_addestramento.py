@@ -77,8 +77,12 @@ NPC = r"""//===== Project NT ===========================================
 OnInit:
 	setarray .x, @@X@@;
 	setarray .y, @@Y@@;
-	for (.@i = 0; .@i < getarraysize(.x); .@i++)
+	for (.@i = 0; .@i < getarraysize(.x); .@i++) {
+		// le celle dei vecchi manichini 3D (la sua e quelle a ovest, sud e sud-ovest) erano muri
+		setcell "@@MAPPA@@", .x[.@i] - 1, .y[.@i] - 1, .x[.@i], .y[.@i], cell_walkable, true;
+		setcell "@@MAPPA@@", .x[.@i] - 1, .y[.@i] - 1, .x[.@i], .y[.@i], cell_shootable, true;
 		callsub S_Crea, .@i;
+	}
 	initnpctimer;
 	end;
 
@@ -354,7 +358,7 @@ MODELLO_MANICHINO = "목각인형"  # "bambola di legno" nella cartella dei mode
 
 
 def mappa_client(leggi_grf, dati_grf, larghezza=312, altezza=392):
-    """prontera.rsw del client senza i modelli 3D dei manichini vicini ai nostri. Restituisce {nome: dati}."""
+    """prontera.rsw senza i modelli 3D dei manichini vicini ai nostri e prontera.gat con le loro celle libere."""
     d = bytearray(leggi_grf(dati_grf, f"data\\{MAPPA}.rsw"))
     assert d[:4] == b"GRSW" and (d[4], d[5]) == (2, 1), "versione di prontera.rsw inattesa"
     p = 6 + 40 * 4 + 24 + 36 + 16  # nomi dei file, acqua, luce, terreno (versione 2.1)
@@ -384,7 +388,19 @@ def mappa_client(leggi_grf, dati_grf, larghezza=312, altezza=392):
     for inizio, fine in reversed(togli):
         del d[inizio:fine]
     d[pos_n:pos_n + 4] = struct.pack("<i", n - len(togli))
-    return {f"data\\{MAPPA}.rsw": bytes(d)}
+    # prontera.gat: le celle dei vecchi manichini 3D (la sua e quelle a ovest, sud e sud-ovest) erano muri
+    # (tipo 1): libere, come fa il server con setcell, altrimenti il client non fa attaccare da quei lati
+    g = bytearray(leggi_grf(dati_grf, f"data\\{MAPPA}.gat"))
+    assert g[:4] == b"GRAT", "prontera.gat inatteso"
+    w, h = struct.unpack_from("<ii", g, 6)
+    assert (w, h) == (larghezza, altezza), (w, h)
+    for mx, my in MANICHINI:
+        for x in (mx - 1, mx):
+            for y in (my - 1, my):
+                k = 14 + (y * w + x) * 20 + 16
+                assert struct.unpack_from("<i", g, k)[0] in (0, 1), (x, y)
+                struct.pack_into("<i", g, k, 0)
+    return {f"data\\{MAPPA}.rsw": bytes(d), f"data\\{MAPPA}.gat": bytes(g)}
 
 
 def main():

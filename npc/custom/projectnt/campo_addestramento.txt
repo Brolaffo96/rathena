@@ -12,8 +12,12 @@
 OnInit:
 	setarray .x, 216, 224, 216, 224;
 	setarray .y, 60, 60, 48, 48;
-	for (.@i = 0; .@i < getarraysize(.x); .@i++)
+	for (.@i = 0; .@i < getarraysize(.x); .@i++) {
+		// le celle dei vecchi manichini 3D (la sua e quelle a ovest, sud e sud-ovest) erano muri
+		setcell "prontera", .x[.@i] - 1, .y[.@i] - 1, .x[.@i], .y[.@i], cell_walkable, true;
+		setcell "prontera", .x[.@i] - 1, .y[.@i] - 1, .x[.@i], .y[.@i], cell_shootable, true;
 		callsub S_Crea, .@i;
+	}
 	initnpctimer;
 	end;
 
