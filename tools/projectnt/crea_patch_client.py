@@ -50,6 +50,10 @@ DATA_INI_2022 = "[Data]\r\n0=projectnt.grf\r\n1=mappe.grf\r\n2=traduzione.grf\r\
 
 CLIENT_GRF = Path("client/3_Client/prerenewal.grf")
 SKILLINFO = "data\\luafiles514\\lua files\\skillinfoz\\skillinfolist.lub"
+# Indirizzo del web-server di rAthena (web_port in conf/web_athena.conf)
+WEB_PORT = 8888
+EXTERNAL_SETTINGS = ["data\\luafiles514\\lua files\\service_korea\\ExternalSettings_kr.lub",
+                     "data\\luafiles514\\lua files\\service_korea\\ExternalSettings_kr_sak.lub"]
 
 # Valori che il client deve conoscere, uno per livello. Devono coincidere con il server
 # (db/import/skill_db.yml). Senza AttackRange il client da' l'errore "GetSkillAttackRange".
@@ -289,6 +293,14 @@ def main():
             leggi_grf(dati_client, "data\\cardpostfixnametable.txt"))
         lua = voci.pop("lua")
         nostri.update(voci)
+        # Indirizzo del web-server (impostazioni dell'account, emblemi di gilda): la traduzione ha
+        # AssistAddr = "0.0.0.0:3000" e il client scrive in chat "There was an error when loading the
+        # data account settings". Lo leggono le funzioni 0x851b90 e 0x8acef0 dell'eseguibile.
+        for nome in EXTERNAL_SETTINGS:
+            testo, n = re.subn(rb'(?m)^AssistAddr = "[^"]*"', f'AssistAddr = "{ip}:{WEB_PORT}"'.encode(),
+                               (traduzione / nome.replace("\\", "/")).read_bytes())
+            assert n == 1, f"AssistAddr non trovato in {nome}"
+            nostri[nome] = testo
         # Frammenti delle carte (frammenti_carte.py): sprite, icona e immagine fatte dalla carta
         import frammenti_carte
         nostri.update(frammenti_carte.grafica(leggi_grf, dati_client))
