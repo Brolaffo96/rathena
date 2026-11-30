@@ -117,9 +117,11 @@ namespace projectnt {
 	}
 
 	// Classe vera come la disegnerebbe rAthena (sul Peco la versione a cavallo), senza l'aspetto
+	// Con il Peco nascosto la classe vera e' quella a piedi: il proprio client deve ricevere una coppia coerente
+	// (classe a piedi + opzioni senza OPTION_RIDING), altrimenti la finestra delle skill non trova l'albero.
 	inline int32 classe_vera_vista(const map_session_data* sd) {
 		int32 c = sd->status.class_;
-		if (sd->sc.option & OPTION_RIDING) {
+		if ((sd->sc.option & OPTION_RIDING) && !peco_nascosto(const_cast<map_session_data*>(sd))) {
 			switch (c) {
 				case JOB_KNIGHT: return JOB_KNIGHT2;
 				case JOB_CRUSADER: return JOB_CRUSADER2;
@@ -135,7 +137,8 @@ namespace projectnt {
 	// Opzioni mandate ai client (clif.cpp, "Peco nascosto"):
 	// - Peco nascosto: si toglie OPTION_RIDING (il client disegna il Peco anche da li');
 	// - aspetto Rune Knight / Dragon Knight sul Peco: il client disegna il drago solo con un bit OPTION_DRAGON
-	//   (il grifone della Royal Guard invece usa OPTION_RIDING, per questo funzionava gia'): si manda il drago verde.
+	//   (il grifone della Royal Guard invece usa OPTION_RIDING, per questo funzionava gia'): si AGGIUNGE il drago
+	//   verde. OPTION_RIDING resta: senza, il proprio client (classe vera = Knight a cavallo) perde le skill.
 	inline int32 opzione_vista(const block_list* bl, int32 option) {
 		if (bl == nullptr || bl->type != BL_PC || !(option & OPTION_RIDING))
 			return option;
@@ -144,7 +147,7 @@ namespace projectnt {
 			return option & ~OPTION_RIDING;
 		int32 vista = aspetto_classe(sd, classe_vera_vista(sd));
 		if (vista == JOB_RUNE_KNIGHT2 || vista == JOB_DRAGON_KNIGHT2)
-			return (option & ~OPTION_RIDING) | OPTION_DRAGON1;
+			return option | OPTION_DRAGON1;
 		return option;
 	}
 
