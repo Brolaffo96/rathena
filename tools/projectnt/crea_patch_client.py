@@ -67,6 +67,42 @@ SKILL_FIX = {
     "LK_SPIRALPIERCE": {"AttackRange": "{ 6, 6, 6, 6, 6 }"},
     "PA_SHIELDCHAIN": {"AttackRange": "{ 6, 6, 6, 6, 6 }"},
     "MO_FINGEROFFENSIVE": {"AttackRange": "{ 10, 10, 10, 10, 10 }"},
+    # Proposte del foglio delle skill (30/11/2026)
+    "SM_BASH": {"SpAmount": "{ 5, 5, 5, 5, 5, 10, 10, 10, 10, 10 }"},
+    "AL_HEAL": {"SpAmount": "{ 8, 11, 14, 18, 21, 26, 30, 33, 37, 40 }"},
+    "AL_INCAGI": {"SpAmount": "{ 9, 12, 15, 18, 21, 30, 37, 45, 55, 70 }"},
+    "AL_BLESSING": {"SpAmount": "{ 18, 22, 27, 33, 38, 45, 52, 62, 80, 102 }"},
+    "AC_CONCENTRATION": {"SpAmount": "{ 20, 20, 20, 30, 30, 30, 40, 40, 50, 50 }"},
+    "AC_SHOWER": {"SpAmount": "{ 18, 18, 18, 18, 18, 18, 18, 18, 18, 18 }"},
+    "KN_BRANDISHSPEAR": {"SpAmount": "{ 13, 14, 15, 16, 17, 18, 19, 20, 21, 22 }"},
+    "KN_SPEARSTAB": {"AttackRange": "{ 6, 6, 6, 6, 6, 6, 6, 6, 6, 6 }"},
+    "CR_HOLYCROSS": {"SpAmount": "{ 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 }"},
+    "CR_GRANDCROSS": {"SpAmount": "{ 25, 31, 37, 44, 50, 55, 60, 66, 72, 79 }"},
+    "CR_PROVIDENCE": {"MaxLv": "1", "SpAmount": "{ 30 }", "AttackRange": "{ 9 }"},
+    "PA_GOSPEL": {"MaxLv": "1", "SpAmount": "{ 100 }", "AttackRange": "{ 1 }"},
+}
+
+# Descrizioni delle skill (skilldescript.lub della traduzione): righe da cambiare, per skill.
+# (vecchia riga, nuova riga); nuova = None toglie la riga. Le righe vanno scritte esattamente come nel file.
+SKILLDESCRIPT = "data\\luafiles514\\lua files\\skillinfoz\\skilldescript.lub"
+DESC_FIX = {
+    "CR_PROVIDENCE": [
+        ("Max Level: 5", "Max Level: 1"),
+        ("Description: ^777777Temporarily increases party", "Description: ^777777Temporarily increases the"),
+        ("member's resistance to ^00A100Demon^777777 and ^009999Holy^777777",
+         "resistance to ^00A100Demon^777777 and ^009999Holy^777777 of all"),
+        ("elemental attacks. It cannot be used on", "party members on screen. It cannot be used on"),
+        ("[Lv 1]: ^7777775% Resist^000000", None),
+        ("[Lv 2]: ^77777710% Resist^000000", None),
+        ("[Lv 3]: ^77777715% Resist^000000", None),
+        ("[Lv 4]: ^77777720% Resist^000000", None),
+        ("[Lv 5]: ^77777725% Resist^000000", "[Lv 1]: ^77777725% Resist^000000"),
+    ],
+    "PA_GOSPEL": [("Max Level: 10", "Max Level: 1")]
+    + [(f"[Lv {lv}]: ^777777{50 + 5 * lv}% activation chance,", None) for lv in range(1, 10)]
+    + [("drains 30/20 HP/SP every 10 seconds^000000", None)] * 5
+    + [("drains 45/35 HP/SP every 10 seconds^000000", None)] * 4
+    + [("[Lv 10]: ^777777100% activation chance,", "[Lv 1]: ^777777100% activation chance,")],
 }
 
 
@@ -120,6 +156,26 @@ def correggi_skillinfo(testo):
                     break
             ultima = fine == len(righe) - 1 or not righe[fine].rstrip().endswith(",")
             righe[k:fine + 1] = [nuova[:-1] if ultima else nuova]
+        testo = testo[:a] + "\n".join(righe) + testo[b:]
+    return testo.replace("\n", "\r\n") if crlf else testo
+
+
+def correggi_skilldescript(testo):
+    """Applica DESC_FIX: ogni riga vecchia deve esistere nel blocco della skill (una volta per voce)."""
+    crlf = "\r\n" in testo
+    testo = testo.replace("\r\n", "\n")
+    for skill, cambi in DESC_FIX.items():
+        testa = f"\t[SKID.{skill}] = {{\n"
+        assert testo.count(testa) == 1, skill
+        a = testo.index(testa) + len(testa)
+        b = testo.index("\n\t},", a)
+        righe = testo[a:b].split("\n")
+        for vecchia, nuova in cambi:
+            k = righe.index(f'\t\t"{vecchia}",')
+            if nuova is None:
+                del righe[k]
+            else:
+                righe[k] = f'\t\t"{nuova}",'
         testo = testo[:a] + "\n".join(righe) + testo[b:]
     return testo.replace("\n", "\r\n") if crlf else testo
 
@@ -278,6 +334,9 @@ def main():
     # latin-1 lascia intatti i byte coreani del file originale
     skillinfo = correggi_skillinfo(orig.decode("latin-1")).encode("latin-1")
     nostri = {"data\\clientinfo.xml": xml, "data\\sclientinfo.xml": xml, SKILLINFO: skillinfo}
+    if traduzione:  # descrizioni delle skill cambiate (projectnt.grf viene prima della traduzione)
+        desc = (traduzione / SKILLDESCRIPT.replace("\\", "/")).read_bytes()
+        nostri[SKILLDESCRIPT] = correggi_skilldescript(desc.decode("latin-1")).encode("latin-1")
     if extra:
         aggiunti = leggi_cartella(extra)
         nostri.update(aggiunti)
