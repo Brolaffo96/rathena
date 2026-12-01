@@ -571,6 +571,18 @@ Body:
     Script: |
       bonus bMaxSP,120;
       bonus bCastrate,-5;
+  - Id: 490260
+    AegisName: Evolved_Wootan_Shooter_Card
+    Name: Evolved Wootan Shooter Card
+    Type: Card
+    Buy: 20
+    Weight: 10
+    Locations:
+      Head_Low: true
+      Head_Mid: true
+      Head_Top: true
+    Script: |
+      skill "GS_CHAINACTION",2;
   - Id: 490029
     AegisName: Evolved_Wolf_Card
     Name: Evolved Wolf Card

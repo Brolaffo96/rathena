@@ -82,3 +82,15 @@ Body:
       NoSave: true
       NoRemoveOnDead: true
       NoClearance: true
+  # Project NT (01/12/2026): Madness Canceller da' anche CRIT (status_calc_critical)
+  - Status: Madnesscancel
+    CalcFlags:
+      Cri: true
+  # Project NT (01/12/2026): Magical Bullet in Pre-Renewal e' un buff a interruttore (proiettili Ghost)
+  - Status: Magicalbullet
+    Icon: EFST_GS_MAGICAL_BULLET
+    DurationLookup: GS_MAGICALBULLET
+    Flags:
+      NoDispell: true
+      NoBanishingBuster: true
+      NoClearance: true

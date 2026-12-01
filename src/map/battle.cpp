@@ -3053,7 +3053,8 @@ static bool is_attack_critical(struct Damage* wd, block_list *src, const block_l
 		map_session_data *sd = BL_CAST(BL_PC, src);
 
 		if(wd->type == DMG_MULTI_HIT){	//Multiple Hit Attack Skills.
-			if(pc_checkskill(sd,GS_CHAINACTION) && !skill_get_nk(GS_CHAINACTION,NK_CRITICAL)) //Chain Action
+			if(pc_checkskill(sd,GS_CHAINACTION) && !skill_get_nk(GS_CHAINACTION,NK_CRITICAL)
+				&& !projectnt::chain_critico(sd)) //Chain Action (Project NT: carte, Evolved Wootan Shooter)
 				return false;
 
 			if(pc_checkskill(sd,TF_DOUBLE) && !skill_get_nk(TF_DOUBLE,NK_CRITICAL)
@@ -3497,6 +3498,9 @@ int32 battle_get_weapon_element(const Damage& wd, const block_list& src, const b
 
 		if(is_skill_using_arrow(&src, skill_id) && sd && sd->bonus.arrow_ele && weapon_position == EQI_HAND_R)
 			element = sd->bonus.arrow_ele;
+		// Project NT: Magical Bullet attivo, gli attacchi con i proiettili sono Ghost
+		if (sd && sc != nullptr && sc->hasSCE(SC_MAGICALBULLET) && is_skill_using_arrow(&src, skill_id) && weapon_position == EQI_HAND_R)
+			element = ELE_GHOST;
 		if(sd && sd->spiritcharm_type != CHARM_TYPE_NONE && sd->spiritcharm >= MAX_SPIRITCHARM)
 			element = sd->spiritcharm_type; // Summoning 10 spiritcharm will endow your weapon
 

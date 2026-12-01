@@ -113,6 +113,22 @@ namespace projectnt {
 	// Triple Attack: probabilita' 20% + 1% per livello (21% ... 30%); rAthena Pre-Renewal: 30% - livello
 	inline constexpr int32 TRIPLEATTACK_RATE_BASE = 20;
 
+	// ----- Proposte accettate il 01/12/2026 (Gunslinger) -----
+	// Flip the Coin: un solo livello (skill_tree.yml), probabilita' fissa; se fallisce non toglie monete
+	inline constexpr int32 GLITTERING_RATE = 80;
+	// Triple Action: % di ATK per ognuno dei 3 colpi (rAthena: 150%)
+	inline constexpr int32 TRIPLEACTION_RATIO = 200;
+	// Piercing Shot: 200% + 80% per livello (280% ... 600%); rAthena Pre-Renewal: 100% + 20% per livello
+	inline constexpr int32 PIERCINGSHOT_BASE = 200;
+	inline constexpr int32 PIERCINGSHOT_PER_LV = 80;
+	// Madness Canceller: CRIT in piu' (si puo' gia' usare le skill; resta fermo)
+	inline constexpr int32 MADNESSCANCEL_CRIT = 10;
+	// Rapid Shower: After Cast Delay = ritardo dell'attacco normale (1 s ad ASPD 100), che smette di
+	// scendere a questa ASPD (180 = 0,2 s)
+	inline constexpr int32 RAPIDSHOWER_ASPD_MAX = 180;
+	// Magical Bullet: interruttore (status SC_MAGICALBULLET, db/import), gli attacchi con proiettili
+	// diventano Ghost (battle_get_weapon_element)
+
 	template <size_t N> inline int32 by_level(const int32 (&table)[N], int32 skill_lv) {
 		return table[std::clamp<int32>(skill_lv, 1, N) - 1];
 	}

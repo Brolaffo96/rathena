@@ -10448,6 +10448,10 @@ int32 skill_delayfix(block_list *bl, uint16 skill_id, uint16 skill_lv)
 				time = 1000;
 			time -= (4 * status_get_agi(bl) + 2 * status_get_dex(bl));
 			break;
+		case GS_RAPIDSHOWER: // Project NT: il ritardo segue l'ASPD (come l'attacco normale) fino ad ASPD 180
+			if (bl->type == BL_PC)
+				time = std::max<int32>(status_get_amotion(bl), (200 - projectnt::RAPIDSHOWER_ASPD_MAX) * 10);
+			break;
 #ifndef RENEWAL
 		case HP_BASILICA:
 			if (sc && !sc->getSCE(SC_BASILICA))

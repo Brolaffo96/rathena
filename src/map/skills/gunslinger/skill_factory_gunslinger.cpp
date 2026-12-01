@@ -87,11 +87,8 @@ std::unique_ptr<const SkillImpl> SkillFactoryGunslinger::create(const e_skill sk
 		case GS_MADNESSCANCEL:
 			return std::make_unique<StatusSkillImpl>(skill_id);
 		case GS_MAGICALBULLET:
-#ifdef RENEWAL
-			return std::make_unique<StatusSkillImpl>(skill_id);
-#else
-			return std::make_unique<WeaponSkillImpl>(skill_id);
-#endif
+			// Project NT: anche in Pre-Renewal e' un buff (interruttore: rilanciata si spegne)
+			return std::make_unique<StatusSkillImpl>(skill_id, true);
 		case GS_PIERCINGSHOT:
 			return std::make_unique<SkillPiercingShot>();
 		case GS_RAPIDSHOWER:

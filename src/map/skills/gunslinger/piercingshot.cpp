@@ -6,6 +6,8 @@
 #include "map/pc.hpp"
 #include "map/status.hpp"
 
+#include <custom/projectnt_skills.hpp>
+
 SkillPiercingShot::SkillPiercingShot() : WeaponSkillImpl(GS_PIERCINGSHOT) {
 }
 
@@ -18,7 +20,10 @@ void SkillPiercingShot::calculateSkillRatio(const Damage *wd, const block_list *
 	else
 		base_skillratio += 100 + 20 * skill_lv;
 #else
-	base_skillratio += 20 * skill_lv;
+	if (projectnt::is_player(src)) // Project NT: 200% + 80% per livello
+		base_skillratio += projectnt::PIERCINGSHOT_BASE + projectnt::PIERCINGSHOT_PER_LV * skill_lv - 100;
+	else
+		base_skillratio += 20 * skill_lv;
 #endif
 }
 

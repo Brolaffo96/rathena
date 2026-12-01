@@ -111,6 +111,11 @@ EVOLVED = {
                        "if (BaseClass == Job_Thief)\n   bonus bFlee2,5;",
                        ["AGI +3", "FLEE +20", "Sonic Blow damage +5%", "Thief classes: Perfect Dodge +5"], None),
     "Willow Card": ("bonus bMaxSP,120;\nbonus bCastrate,-5;", ["MaxSP +120", "Cast time -5%"], None),
+    # Wootan Shooter (01/12/2026): come la normale (Chain Action Lv 2) + i doppi colpi possono essere critici,
+    # come la Sidewinder; carta del copricapo. Il critico lo fa src/custom/projectnt_carte.hpp (chain_critico).
+    "Wootan Shooter Card": ('skill "GS_CHAINACTION",2;', ["Enables Level 2 Chain Action.",
+                                                         "If Chain Action is learned at a higher level, that level is used.",
+                                                         "Chain Action hits can be critical."], None),
     "Wolf Card": ("bonus bBaseAtk,30;\nbonus bCritical,1;", ["ATK +30", "CRIT +1"], None),
     "Yoyo Card": ("bonus bFlee2,10;\nbonus bAgi,1;", ["Perfect Dodge +10", "AGI +1"], None),
     "Zerom Card": ("bonus bDex,5;", ["DEX +5"], None),

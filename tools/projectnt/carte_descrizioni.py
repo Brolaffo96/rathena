@@ -163,7 +163,8 @@ DESCR = {
            f"{sk('Sharp Shooting')} damage +3%"],  # Orc Archer
     4258: ["INT +2", "MaxSP +90"],  # Evil Nymph
     4259: ["DEF +1", "Healing items restore 10% more HP and SP"],  # Wooden Golem
-    4260: [f"{sk('Acid Terror')} damage +20%"],  # Wootan Shooter
+    4260: [f"Enables Level 2 {sk('Chain Action')}.",
+           f"If {sk('Chain Action')} is learned at a higher level, that level is used."],  # Wootan Shooter
     4261: [f"{sk('Holy Light')} damage +10%", f"{sk('Holy Light')} cast time -10%"],  # Wootan Fighter
     4264: [f"5% chance of auto casting Level 5 {sk('Jupitel Thunder')} when attacking physically."],  # Wind Ghost
     4266: ["Healing received +15%", "Healing items restore 15% more HP", combo(sk("Lunatic Card"), "VIT +5")],  # Eclipse

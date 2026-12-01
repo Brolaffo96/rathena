@@ -7535,6 +7535,8 @@ static int16 status_calc_critical(block_list *bl, status_change *sc, int32 criti
 
 	if (sc->getSCE(SC_EXPLOSIONSPIRITS))
 		critical += sc->getSCE(SC_EXPLOSIONSPIRITS)->val2;
+	if (sc->getSCE(SC_MADNESSCANCEL) && bl->type == BL_PC) // Project NT: Madness Canceller da' CRIT
+		critical += 10 * projectnt::MADNESSCANCEL_CRIT;
 	if (sc->getSCE(SC_FORTUNE))
 		critical += sc->getSCE(SC_FORTUNE)->val2;
 	if (sc->getSCE(SC_TRUESIGHT))

@@ -518,7 +518,7 @@ Body:
       bonus bAddItemSPHealRate,10;
   - Id: 4260   # Wootan Shooter Card (Wootan_Shooter_Card)
     Script: |
-      bonus2 bSkillAtk,"AM_ACIDTERROR",20;
+      skill "GS_CHAINACTION",2;
   - Id: 4261   # Wootan Fighter Card (Wootan_Fighter_Card)
     Script: |
       bonus2 bSkillAtk,"AL_HOLYLIGHT",10;

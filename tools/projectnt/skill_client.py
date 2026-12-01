@@ -43,6 +43,14 @@ INFO = {
     "MO_STEELBODY": {"MaxLv": "1", "SpAmount": "{ 200, 200, 200, 200, 200 }", "AttackRange": "{ 1, 1, 1, 1, 1 }"},
     "MO_BODYRELOCATION": {"_NeedSkillList": "{\n\t\t\t{ SKID.MO_SPIRITSRECOVERY,2 },\n\t\t\t{ SKID.MO_EXTREMITYFIST,3 },"
                                             "\n\t\t\t{ SKID.MO_STEELBODY,1 }\n\t\t}"},
+    # Gunslinger (01/12/2026): Flip the Coin a un livello (SP e portata per i vecchi livelli, come sopra); le skill
+    # che la chiedevano a 2-5 la chiedono a 1; Desperado con meno SP
+    "GS_GLITTERING": {"MaxLv": "1"},
+    "GS_BULLSEYE": {"_NeedSkillList": "{\n\t\t\t{ SKID.GS_GLITTERING,1 },\n\t\t\t{ SKID.GS_TRACKING,10 }\n\t\t}"},
+    "GS_MADNESSCANCEL": {"_NeedSkillList": "{\n\t\t\t{ SKID.GS_GATLINGFEVER,10 },\n\t\t\t{ SKID.GS_GLITTERING,1 }\n\t\t}"},
+    "GS_ADJUSTMENT": {"_NeedSkillList": "{\n\t\t\t{ SKID.GS_GLITTERING,1 },\n\t\t\t{ SKID.GS_DISARM,5 }\n\t\t}"},
+    "GS_INCREASING": {"_NeedSkillList": "{\n\t\t\t{ SKID.GS_GLITTERING,1 },\n\t\t\t{ SKID.GS_SNAKEEYE,10 }\n\t\t}"},
+    "GS_DESPERADO": {"SpAmount": "{ 20, 22, 24, 26, 28, 30, 32, 34, 36, 38 }"},
     "PA_GOSPEL": {"MaxLv": "1", "SpAmount": "{ 100, 100, 100, 100, 100, 100, 100, 100, 100, 100 }",
                   "AttackRange": "{ 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 }"},
 }
@@ -60,7 +68,8 @@ SONG_PARTY = ("Project NT: the song is a party buff, not an area. It goes to you
 # ---------------------------------------------------------------------------------------------------------
 # skilldescript.lub: per skill "desc" (testo), "lv" (righe dei livelli), facoltativi "max" (nuovo livello
 # massimo), "target" (nuova riga Target), "note" (testo dopo i livelli), "testa" (intestazione, per le skill che nel file non ne hanno),
-# "tieni_livelli" (True: restano le righe [Lv] originali, si cambia solo il testo).
+# "tieni_livelli" (True: restano le righe [Lv] originali, si cambia solo il testo),
+# "req" (nuova riga dei requisiti, senza "Requirement: "), "tipo" (nuova riga Type, con i colori).
 DESCRIZIONI = {
     # ----- Swordman -----
     "SM_SWORD": {
@@ -438,6 +447,76 @@ DESCRIZIONI = {
 for _s in ("BA_WHISTLE", "BA_ASSASSINCROSS", "BA_APPLEIDUN", "DC_HUMMING", "DC_FORTUNEKISS",
            "BD_DRUMBATTLEFIELD", "BD_RINGNIBELUNGEN", "BD_INTOABYSS", "BD_SIEGFRIED"):
     DESCRIZIONI.setdefault(_s, {"tieni_testo": True, "tieni_livelli": True, "note": SONG_PARTY})
+# ----- Gunslinger: proposte accettate il 01/12/2026 -----
+DESCRIZIONI.update({
+    "GS_GLITTERING": {
+        "max": 1,
+        "desc": "Consumes 1 Zeny to flip a coin: 80% chance to gain 1 Coin. If it fails, you do not lose a "
+                "Coin. You can have up to 10 Coins, each lasts 600 seconds. Coins are shown as glowing orbs "
+                "around the caster.",
+        "lv": ["80% success chance"],
+    },
+    "GS_TRIPLEACTION": {
+        "desc": "Shoots an enemy 3 times in one attack: 200% ATK per hit (600% in total). One accuracy check "
+                "for all 3 hits. Works with any firearm. Consumes 1 Coin and 1 Bullet.",
+        "lv": ["3 hits of 200% ATK"],
+    },
+    "GS_BULLSEYE": {
+        "req": "Flip the Coin 1, Tracking 10",
+        "desc": "500% ATK against Brute and Demi-Human monsters and players (100% against the others). 0.1% "
+                "chance to inflict Coma on Brute and Demi-Human targets, except Boss monsters. Can be used with "
+                "any gun. Consumes 1 Coin and 1 Bullet.",
+    },
+    "GS_ADJUSTMENT": {
+        "req": "Flip the Coin 1, Disarm 5",
+        "desc": "For 30 seconds: FLEE +30, HIT -30, and 20% less damage from ranged physical attacks. Ends "
+                "Madness Canceller. Consumes 2 Coins.",
+    },
+    "GS_MADNESSCANCEL": {
+        "req": "Flip the Coin 1, Gatling Fever 10",
+        "desc": "For 15 seconds: ATK +100, ASPD +20%, CRIT +10. You cannot move, but you can attack and use "
+                "skills. Using it again ends it early (the Coins are still consumed). Ends Adjustment. "
+                "Consumes 4 Coins.",
+        "lv": ["15 sec, ATK +100, ASPD +20%, CRIT +10"],
+    },
+    "GS_INCREASING": {
+        "req": "Flip the Coin 1, Snake's Eye 10",
+        "desc": "Adds +20 HIT, +4 DEX and +4 AGI for 180 seconds. Consumes 2 Coins.",
+        "lv": ["180 sec, HIT +20, DEX +4, AGI +4"],
+    },
+    "GS_MAGICALBULLET": {
+        "target": "Caster",
+        "tipo": "^339900Supportive^000000",
+        "desc": "Toggle. While it is on, your attacks with bullets (normal attacks and skills) are of the "
+                "Ghost element. Use it again to turn it off (no cost). Consumes 3 Coins when turned on.",
+        "lv": ["Bullets become Ghost element until turned off"],
+    },
+    "GS_TRACKING": {
+        "desc": "Carefully aims at a target to inflict devastating damage. Can be critical. The cast time is "
+                "not reduced by DEX, but Poem of Bragi, Suffragium and cards reduce it. Requires a Revolver "
+                "or Rifle.",
+        "lv": _lv([(200 + 100 * i, c) for i, c in enumerate(["0.5", "0.61", "0.72", "0.83", "0.94", "1.06", "1.17",
+                                                              "1.28", "1.39", "1.5"], 1)],
+                  "{}% ATK, cast time {} sec"),
+    },
+    "GS_PIERCINGSHOT": {
+        "desc": "Inflicts damage that ignores the target's DEF and has a chance of causing Bleeding. Requires "
+                "a Revolver or Rifle.",
+        "lv": _lv([(200 + 80 * i, 3 * i) for i in range(1, 6)], "{}% ATK, Bleeding chance {}%"),
+    },
+    "GS_RAPIDSHOWER": {
+        "desc": "Attacks an enemy with 5 rapid fire shots (the damage is split into 5 hits). The delay after "
+                "the skill is the same as your normal attack delay (1 sec at ASPD 100), down to 0.2 sec at "
+                "ASPD 180. Consumes 5 Bullets. Requires a Revolver.",
+        "tieni_livelli": True,
+    },
+    "GS_DESPERADO": {
+        "desc": "Consumes 10 Bullets to perform a haphazard attack that may damage enemies within a 7x7 area "
+                "around the caster, up to 10 strikes per enemy. Requires a Revolver.",
+        "tieni_livelli": True,
+        "note": "SP: 20 at Level 1, +2 per level (38 at Level 10).",
+    },
+})
 DESCRIZIONI.setdefault("BD_RICHMANKIM", {
     "tieni_testo": True, "tieni_livelli": True,
     "note": "Project NT: party buff, not an area: it goes to you and your party members on screen and lasts "
@@ -542,6 +621,11 @@ def descrizione(originale, spec):
         testa, corpo = originale[:k], originale[k:]
     if "max" in spec:
         testa = [f"Max Level: {spec['max']}" if r.startswith("Max Level:") else r for r in testa]
+    if "req" in spec:
+        testa = [f"^CC3399Requirement: {spec['req']}^000000" if r.startswith("^CC3399Requirement:") else r
+                 for r in testa]
+    if "tipo" in spec:
+        testa = [f"Type: {spec['tipo']}" if r.startswith("Type:") else r for r in testa]
     if "target" in spec:
         testa = [f"Target: ^6666CC{spec['target']}^000000" if r.startswith("Target:") else r for r in testa]
     if spec.get("tieni_testo"):

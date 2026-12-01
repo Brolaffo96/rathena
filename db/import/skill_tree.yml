@@ -119,3 +119,36 @@ Body:
         MaxLevel: 1
       - Name: MO_RELOCATIONATTACK
         MaxLevel: 1
+  # Project NT (01/12/2026): Flip the Coin ha un solo livello, le skill che la chiedevano a 2-5 la chiedono a 1
+  - Job: Gunslinger
+    Tree:
+      - Name: GS_GLITTERING
+        MaxLevel: 1
+      - Name: GS_BULLSEYE
+        MaxLevel: 1
+        Requires:
+          - Name: GS_GLITTERING
+            Level: 1
+          - Name: GS_TRACKING
+            Level: 10
+      - Name: GS_MADNESSCANCEL
+        MaxLevel: 1
+        Requires:
+          - Name: GS_GLITTERING
+            Level: 1
+          - Name: GS_GATLINGFEVER
+            Level: 10
+      - Name: GS_ADJUSTMENT
+        MaxLevel: 1
+        Requires:
+          - Name: GS_GLITTERING
+            Level: 1
+          - Name: GS_DISARM
+            Level: 5
+      - Name: GS_INCREASING
+        MaxLevel: 1
+        Requires:
+          - Name: GS_GLITTERING
+            Level: 1
+          - Name: GS_SNAKEEYE
+            Level: 10

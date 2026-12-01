@@ -532,3 +532,76 @@ Body:
       IsQuest: true
     Hit: Single
     HitCount: 1
+  # ----- Proposte accettate il 01/12/2026 (Gunslinger): logica in src/custom/projectnt_skills.hpp -----
+  # Flip the Coin: un solo livello (skill_tree.yml), 80% e nessuna moneta persa (glittering.cpp)
+  # Increasing Accuracy: 180 s, 2 monete
+  - Id: 506
+    Duration1: 180000
+    Requires:
+      SpiritSphereCost: 2
+  # Magical Bullet: buff su se stessi a interruttore (rilanciata si spegne, senza costi), 3 monete,
+  # gli attacchi con i proiettili diventano Ghost (battle.cpp)
+  - Id: 507
+    TargetType: Self
+    Range: 0
+    DamageFlags:
+      NoDamage: true
+    Flags:
+      Toggleable: true
+    Element: Neutral
+    Duration1: -1
+    Requires:
+      SpiritSphereCost: 3
+    Status: MagicalBullet
+  # Tracking: puo' fare critico; lancio da 0,5 a 1,5 s, non ridotto dalla DEX ma si' da Bragi,
+  # Suffragium (IgnoreStatus tolto) e carte
+  - Id: 512
+    DamageFlags:
+      Critical: true
+    CastTime:
+      - Level: 1
+        Time: 500
+      - Level: 2
+        Time: 610
+      - Level: 3
+        Time: 720
+      - Level: 4
+        Time: 830
+      - Level: 5
+        Time: 940
+      - Level: 6
+        Time: 1060
+      - Level: 7
+        Time: 1170
+      - Level: 8
+        Time: 1280
+      - Level: 9
+        Time: 1390
+      - Level: 10
+        Time: 1500
+    CastTimeFlags:
+      IgnoreStatus: false
+  # Desperado: SP ridotti (20 ... 38)
+  - Id: 516
+    Requires:
+      SpCost:
+        - Level: 1
+          Amount: 20
+        - Level: 2
+          Amount: 22
+        - Level: 3
+          Amount: 24
+        - Level: 4
+          Amount: 26
+        - Level: 5
+          Amount: 28
+        - Level: 6
+          Amount: 30
+        - Level: 7
+          Amount: 32
+        - Level: 8
+          Amount: 34
+        - Level: 9
+          Amount: 36
+        - Level: 10
+          Amount: 38
