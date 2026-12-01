@@ -110,6 +110,11 @@ namespace projectnt {
 			&& sc->getSCE(SC_COMBO) != nullptr && sc->getSCE(SC_COMBO)->val1 == MO_COMBOFINISH;
 	}
 
+	// Skill fisiche che hanno fatto critico: skill_attack le mostra come attacco critico (vedi skill.cpp)
+	inline bool skill_critica(const Damage& dmg, int64 damage) {
+		return (dmg.type == DMG_CRITICAL || dmg.type == DMG_MULTI_HIT_CRITICAL) && (dmg.flag & BF_WEAPON) && damage > 0;
+	}
+
 	// Triple Attack: probabilita' 20% + 1% per livello (21% ... 30%); rAthena Pre-Renewal: 30% - livello
 	inline constexpr int32 TRIPLEATTACK_RATE_BASE = 20;
 

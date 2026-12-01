@@ -981,9 +981,25 @@ Body:
       bonus bInt,1;
       bonus bMatk,8;
 
-# Project NT: carte evolved (generate da tools/projectnt/carte_evolved.py)# Project NT (30/11/2026, foglio delle skill): le Stone di Pick Stone pesano 2 invece di 3
+# Project NT: carte evolved (generate da tools/projectnt/carte_evolved.py)
+# Project NT (30/11/2026, foglio delle skill): le Stone di Pick Stone pesano 2 invece di 3
   - Id: 7049   # Stone
     Weight: 20
+# Project NT (02/12/2026): Long Barrel, Tracking Lv 5 automatico al 10% (era 2%), la versione con slot ne ha 2.
+# Client: tools/projectnt/oggetti_client.py
+  - Id: 13163   # Long Barrel
+    Script: |
+      bonus bHit,10;
+      bonus bCritical,20;
+      bonus bAspdRate,-3;
+      bonus3 bAutoSpell,"GS_TRACKING",5,100;
+  - Id: 13164   # Long Barrel [2]
+    Slots: 2
+    Script: |
+      bonus bHit,10;
+      bonus bCritical,20;
+      bonus bAspdRate,-3;
+      bonus3 bAutoSpell,"GS_TRACKING",5,100;
 
 Footer:
   Imports:

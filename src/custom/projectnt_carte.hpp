@@ -5,6 +5,8 @@
 //   nell'arma (mano destra o sinistra) il divieto non vale.
 // - Evolved Wootan Shooter Card (490260, 01/12/2026): lo stesso per i doppi colpi di Chain Action. E' una carta
 //   del copricapo: conta in qualsiasi copricapo indossato (alto, medio, basso).
+// - Wootan Shooter Card (4260) ed Evolved (02/12/2026): per il Gunslinger (e il Rebellion) Chain Action funziona con
+//   tutte le armi, non solo con il Revolver (battle_calc_multi_attack).
 // Il codice nei file originali e' segnato con "Project NT: carte".
 #pragma once
 
@@ -15,6 +17,7 @@
 namespace projectnt {
 	inline constexpr t_itemid EVOLVED_SIDEWINDER_CARD = 490117;
 	inline constexpr t_itemid EVOLVED_WOOTANSHOOTER_CARD = 490260;
+	inline constexpr t_itemid WOOTANSHOOTER_CARD = 4260;
 
 	// true se una delle armi impugnate ha la carta nei suoi slot
 	inline bool arma_con_carta(const map_session_data* sd, t_itemid carta) {
@@ -63,5 +66,11 @@ namespace projectnt {
 	// is_attack_critical: i doppi colpi di Chain Action possono essere critici?
 	inline bool chain_critico(const map_session_data* sd) {
 		return copricapo_con_carta(sd, EVOLVED_WOOTANSHOOTER_CARD);
+	}
+
+	// battle_calc_multi_attack: Chain Action anche con armi che non sono il Revolver?
+	inline bool chain_ogni_arma(const map_session_data* sd) {
+		return sd != nullptr && sd->weapontype1 != W_FIST && (sd->class_ & MAPID_FIRSTMASK) == MAPID_GUNSLINGER
+			&& (copricapo_con_carta(sd, WOOTANSHOOTER_CARD) || copricapo_con_carta(sd, EVOLVED_WOOTANSHOOTER_CARD));
 	}
 }

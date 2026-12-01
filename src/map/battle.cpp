@@ -4363,7 +4363,7 @@ static void battle_calc_multi_attack(struct Damage* wd, block_list *src,block_li
 				wd->type = DMG_MULTI_HIT;
 			}
 		}
-		if( wd->div_ == 1 && ((sd->weapontype1 == W_REVOLVER && (skill_lv = pc_checkskill(sd,GS_CHAINACTION)) > 0) //Normal Chain Action effect
+		if( wd->div_ == 1 && (((sd->weapontype1 == W_REVOLVER || projectnt::chain_ogni_arma(sd)) && (skill_lv = pc_checkskill(sd,GS_CHAINACTION)) > 0) //Normal Chain Action effect (Project NT: carte Wootan Shooter)
 			|| (sc != nullptr && !sc->empty() && sc->getSCE(SC_E_CHAIN) && (skill_lv = sc->getSCE(SC_E_CHAIN)->val1) > 0)) //Chain Action of ETERNAL_CHAIN
 			&& rnd()%100 < 5*skill_lv ) //Success rate
 		{

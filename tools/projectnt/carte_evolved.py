@@ -115,7 +115,9 @@ EVOLVED = {
     # come la Sidewinder; carta del copricapo. Il critico lo fa src/custom/projectnt_carte.hpp (chain_critico).
     "Wootan Shooter Card": ('skill "GS_CHAINACTION",2;', ["Enables Level 2 Chain Action.",
                                                          "If Chain Action is learned at a higher level, that level is used.",
-                                                         "Chain Action hits can be critical."], None),
+                                                         "Chain Action hits can be critical.",
+                                                         "Gunslinger: Chain Action works with any weapon",
+                                                         "(not only with a Revolver)."], None),
     "Wolf Card": ("bonus bBaseAtk,30;\nbonus bCritical,1;", ["ATK +30", "CRIT +1"], None),
     "Yoyo Card": ("bonus bFlee2,10;\nbonus bAgi,1;", ["Perfect Dodge +10", "AGI +1"], None),
     "Zerom Card": ("bonus bDex,5;", ["DEX +5"], None),
@@ -527,6 +529,22 @@ def voci_client(carte, iteminfo_trad, prefissi_trad, illust_kro, postfissi_kro):
         aggiunte = [b'\t\t\t"' + r.encode("ascii") + b'",' for r in note.get(id_, [])]
         corpo = b"\n".join(testa + aggiunte) + b"\n" + resto + b"\n"
         lua.append((b[:inizio] + corpo + b[fine:]).rstrip(b",\n") + b",\n")
+    # Oggetti normali cambiati (oggetti_client.py): effetto nuovo ed eventuale numero di slot
+    from oggetti_client import OGGETTI
+    for id_, o in sorted(OGGETTI.items()):
+        b = blocco(id_)
+        assert b, id_
+        b = b.replace(b"\r\n", b"\n")
+        inizio = b.index(b"identifiedDescriptionName = {\n", b.index(b"identifiedDisplayName")) + len(b"identifiedDescriptionName = {\n")
+        fine = b.index(b"\n\t\t}", inizio) + 1
+        righe = b[inizio:fine].split(b"\n")[:-1]
+        k = next(i for i, r in enumerate(righe) if re.match(rb'\t\t\t"Class:', r))
+        testa = [b'\t\t\t"' + r.encode("ascii") + b'",' for r in o["descr"]]
+        b = b[:inizio] + b"\n".join(testa + righe[k:]) + b"\n" + b[fine:]
+        if "slot" in o:
+            b, n = re.subn(rb"slotCount = \d+", b"slotCount = %d" % o["slot"], b)
+            assert n == 1, id_
+        lua.append(b.rstrip(b",\n") + b",\n")
     lua.append(b"}\n")
 
     def unisci(base, nuove):

@@ -2928,9 +2928,6 @@ int64 skill_attack (int32 attack_type, block_list* src, block_list *dsrc, block_
 
 	//Skill hit type
 	dmg_type = (skill_id == 0) ? DMG_SPLASH : skill_get_hit(skill_id);
-	// Project NT: Holy Cross critico mostra il critico (numeri gialli con la stella)
-	if (skill_id == CR_HOLYCROSS && (dmg.type == DMG_CRITICAL || dmg.type == DMG_MULTI_HIT_CRITICAL))
-		dmg_type = dmg.type;
 
 	switch( skill_id ) {
 		case SC_TRIANGLESHOT:
@@ -3163,6 +3160,14 @@ int64 skill_attack (int32 attack_type, block_list* src, block_list *dsrc, block_
 					clif_skill_damage( *src, *bl, tick, dmg.amotion, dmg.dmotion, damage, dmg.div_, skill_id, flag&SD_LEVEL ? -1 : skill_lv, DMG_SPLASH );
 					break;
 				}
+			}
+			// Project NT: skill critica (Tracking, Sharp Shooting, Holy Cross...). Il client disegna il critico solo
+			// nel pacchetto dell'attacco normale (ZC_NOTIFY_ACT), non in quello delle skill: l'animazione della skill
+			// parte senza numero (DMGVAL_IGNORE), i numeri arrivano come attacco critico (doppio se i colpi sono piu' di 1).
+			if (projectnt::skill_critica(dmg, damage)) {
+				clif_skill_damage( *dsrc, *bl, tick, dmg.amotion, dmg.dmotion, DMGVAL_IGNORE, dmg.div_, skill_id, (flag&SD_LEVEL) ? -1 : skill_lv, dmg_type );
+				clif_damage( *dsrc, *bl, tick, dmg.amotion, dmg.dmotion, damage, dmg.div_, dmg.div_ > 1 ? DMG_MULTI_HIT_CRITICAL : DMG_CRITICAL, 0, false );
+				break;
 			}
 			clif_skill_damage( *dsrc, *bl, tick, dmg.amotion, dmg.dmotion, damage, dmg.div_, skill_id, (flag&SD_LEVEL) ? -1 : skill_lv, dmg_type );
 			break;
