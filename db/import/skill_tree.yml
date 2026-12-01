@@ -112,3 +112,10 @@ Body:
             Level: 2
           - Name: MO_STEELBODY
             Level: 1
+      # Skill platinum nuove (01/12/2026): si prendono dal Platinum Skill NPC
+      - Name: MO_COMBOREPEAT
+        MaxLevel: 1
+      - Name: MO_COMBOSAVE
+        MaxLevel: 1
+      - Name: MO_RELOCATIONATTACK
+        MaxLevel: 1

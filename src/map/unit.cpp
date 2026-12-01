@@ -2120,7 +2120,7 @@ int32 unit_skilluse_id2(block_list *src, int32 target_id, uint16 skill_id, uint1
 
 	// temp: used to signal combo-skills right now.
 	if (sc && sc->getSCE(SC_COMBO) &&
-		(skill_is_combo(skill_id) || (sd != nullptr && projectnt::combo_dopo_triplo(sc, skill_id))) &&
+		(skill_is_combo(skill_id) || (sd != nullptr && projectnt::combo_dopo_finish(sc, skill_id))) &&
 		(sc->getSCE(SC_COMBO)->val1 == skill_id ||
 		(sd?skill_check_condition_castbegin(*sd,skill_id,skill_lv):0) )) {
 		if (skill_is_combo(skill_id) == 2 && target_id == src->id && ud->target > 0)
@@ -2395,8 +2395,8 @@ int32 unit_skilluse_id2(block_list *src, int32 target_id, uint16 skill_id, uint1
 				casttime += casttime * min(1, sd->spiritball);
 			[[fallthrough]];
 		case MO_INVESTIGATE:
-			// Project NT: dopo Triple Attack sono una combo, a lancio immediato
-			if (sd != nullptr && projectnt::combo_dopo_triplo(sc, skill_id)) {
+			// Project NT: dopo Combo Finish sono una combo, a lancio immediato
+			if (sd != nullptr && projectnt::combo_dopo_finish(sc, skill_id)) {
 				casttime = -1;
 				combo = 1;
 			}

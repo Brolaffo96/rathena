@@ -496,3 +496,38 @@ Body:
   # Steel Body: un solo livello con la durata del vecchio livello 5 (150 s); livello massimo 1 in skill_tree.yml
   - Id: 268
     Duration1: 150000
+  # ----- Skill platinum nuove del Monk (01/12/2026): logica in src/custom/projectnt_monk.hpp -----
+  # Si usano dal pacchetto della skill (clif_parse_skill_toid), non con il lancio normale. Client: skill_client.py
+  - Id: 9901
+    Name: MO_COMBOREPEAT
+    Description: Combo Repeat
+    MaxLevel: 1
+    TargetType: Self
+    DamageFlags:
+      NoDamage: true
+    Flags:
+      IsQuest: true
+    Hit: Single
+    HitCount: 1
+  - Id: 9902
+    Name: MO_COMBOSAVE
+    Description: Combo Save
+    MaxLevel: 1
+    TargetType: Self
+    DamageFlags:
+      NoDamage: true
+    Flags:
+      IsQuest: true
+    Hit: Single
+    HitCount: 1
+  - Id: 9903
+    Name: MO_RELOCATIONATTACK
+    Description: Relocation Target Attack
+    MaxLevel: 1
+    TargetType: Self
+    DamageFlags:
+      NoDamage: true
+    Flags:
+      IsQuest: true
+    Hit: Single
+    HitCount: 1

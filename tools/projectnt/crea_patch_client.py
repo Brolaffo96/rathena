@@ -27,7 +27,8 @@ import zlib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from skill_client import correggi_skilldescript, correggi_skillinfo  # noqa: E402
+from skill_client import (NUOVE, correggi_skilldescript, correggi_skillid, correggi_skillinfo,  # noqa: E402
+                          correggi_skilltreeview)
 
 CLIENTINFO = """<?xml version="1.0" encoding="euc-kr" ?>
 <clientinfo>
@@ -66,6 +67,11 @@ EXTERNAL_SETTINGS = ["data\\luafiles514\\lua files\\service_korea\\ExternalSetti
 
 # Livello massimo, SP, portate e descrizioni delle skill: tools/projectnt/skill_client.py
 SKILLDESCRIPT = "data\\luafiles514\\lua files\\skillinfoz\\skilldescript.lub"
+# Skill nuove (skill_client.NUOVE): id, posto nella finestra delle skill, icone copiate da una skill esistente
+SKILLID = "data\\luafiles514\\lua files\\skillinfoz\\skillid.lub"
+SKILLTREEVIEW = "data\\luafiles514\\lua files\\skillinfoz\\skilltreeview.lub"
+ICONA_TEXTURE = "data\\texture\\유저인터페이스\\item\\{}.bmp"   # finestra delle skill
+ICONA_SPRITE = "data\\sprite\\아이템\\{}.{}"                    # barra delle skill (spr e act)
 
 
 def leggi_grf(percorso, nome):
@@ -298,6 +304,13 @@ def main():
     if traduzione:  # descrizioni delle skill cambiate (projectnt.grf viene prima della traduzione)
         desc = (traduzione / SKILLDESCRIPT.replace("\\", "/")).read_bytes()
         nostri[SKILLDESCRIPT] = correggi_skilldescript(desc.decode("latin-1")).encode("latin-1")
+        for nome, funz in ((SKILLID, correggi_skillid), (SKILLTREEVIEW, correggi_skilltreeview)):
+            testo = (traduzione / nome.replace("\\", "/")).read_bytes().decode("latin-1")
+            nostri[nome] = funz(testo).encode("latin-1")
+        for n, s in NUOVE.items():
+            nostri[ICONA_TEXTURE.format(n.lower())] = leggi_grf(dati_client, ICONA_TEXTURE.format(s["icona"]))
+            for est in ("spr", "act"):
+                nostri[ICONA_SPRITE.format(n.lower(), est)] = leggi_grf(dati_client, ICONA_SPRITE.format(s["icona"], est))
     if extra:
         aggiunti = leggi_cartella(extra)
         nostri.update(aggiunti)

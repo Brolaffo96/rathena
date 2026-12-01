@@ -325,15 +325,20 @@ DESCRIZIONI = {
     },
     "MO_INVESTIGATE": {
         "desc": "Attacks an enemy with a massive psychic impact that inflicts more damage when the enemy has "
-                "high Defense. Right after a Triple Attack it works as a combo: instant cast on the current "
+                "high Defense. Right after a Combo Finish it works as a combo: instant cast on the current "
                 "target. Consumes 1 Spirit Sphere.",
         "tieni_livelli": True,
     },
     "MO_FINGEROFFENSIVE": {
         "desc": "Fires Spirit Spheres at an enemy up to 10 cells away: one hit per skill level, but it "
-                "consumes only 1 Spirit Sphere. 2 sec cast. Right after a Triple Attack it works as a combo: "
+                "consumes only 1 Spirit Sphere. 2 sec cast. Right after a Combo Finish it works as a combo: "
                 "instant cast on the current target.",
         "lv": _lv([(d, i) for i, d in enumerate([158, 210, 263, 315, 368], 1)], "{}% ATK per hit, {} hits"),
+    },
+    "MO_TRIPLEATTACK": {
+        "desc": "Gives a chance to attack an enemy 3 times in one blow with normal attacks. The chance grows "
+                "with the skill level, from 21% to 30%. After it, Chain Combo can follow.",
+        "lv": _lv([(20 + i, 100 + 20 * i) for i in range(1, 11)], "{}% chance, {}% ATK"),
     },
     "MO_STEELBODY": {
         "max": 1,
@@ -440,6 +445,67 @@ DESCRIZIONI.setdefault("BD_RICHMANKIM", {
 
 
 # ---------------------------------------------------------------------------------------------------------
+# Skill NUOVE, che il client non ha (01/12/2026: skill platinum del Monk, src/custom/projectnt_monk.hpp).
+# id e nome come in db/import/skill_db.yml; "albero" = (scheda, posizione nella griglia di 7 colonne);
+# "icona" = skill esistente da cui si copiano l'icona (texture) e lo sprite per la barra (crea_patch_client.py).
+NUOVE = {
+    "MO_COMBOREPEAT": {"id": 9901, "nome": "Combo Repeat", "albero": ("JT_MONK", 11), "icona": "mo_chaincombo"},
+    "MO_COMBOSAVE": {"id": 9902, "nome": "Combo Save", "albero": ("JT_MONK", 18), "icona": "mo_combofinish"},
+    "MO_RELOCATIONATTACK": {"id": 9903, "nome": "Relocation Target Attack", "albero": ("JT_MONK", 31),
+                            "icona": "mo_bodyrelocation"},
+}
+_TESTA_PLATINUM = ["^CC3399Requirement: Platinum Skill NPC^000000", "Skill Form: ^3F0099Active^000000",
+                   "Type: ^339900Supportive^000000", "Target: ^6666CCCaster^000000"]
+DESCRIZIONI.update({
+    "MO_COMBOREPEAT": {
+        "testa": _TESTA_PLATINUM,
+        "desc": "Use it right after a Triple Attack: your saved combo (see Combo Save) is done automatically, "
+                "every skill as soon as the previous one allows it. It stops if the combo breaks (no spheres, "
+                "no SP, target gone).",
+    },
+    "MO_COMBOSAVE": {
+        "testa": _TESTA_PLATINUM,
+        "desc": "Toggle. While it is on, it records the combo you do after a Triple Attack (from Chain Combo "
+                "on). Use it again to turn it off: the last combo recorded is saved for Combo Repeat and shown "
+                "in the chat.",
+    },
+    "MO_RELOCATIONATTACK": {
+        "testa": _TESTA_PLATINUM,
+        "desc": "Toggle. While it is on, Body Relocation is used on a monster instead of the ground: you move "
+                "next to it (the free cell closest to you) and start attacking it at once. Use it again to "
+                "turn it off.",
+    },
+})
+
+
+def correggi_skillid(testo):
+    """skillid.lub con gli id delle skill NUOVE."""
+    crlf = "\r\n" in testo
+    testo = testo.replace("\r\n", "\n")
+    righe = "".join(f"\t{n} = {s['id']},\n" for n, s in NUOVE.items() if f"\t{n} = " not in testo)
+    assert testo.count("SKID = {\n") == 1
+    testo = testo.replace("SKID = {\n", "SKID = {\n" + righe, 1)
+    return testo.replace("\n", "\r\n") if crlf else testo
+
+
+def correggi_skilltreeview(testo):
+    """skilltreeview.lub con le skill NUOVE nelle schede delle classi."""
+    crlf = "\r\n" in testo
+    testo = testo.replace("\r\n", "\n")
+    for n, s in NUOVE.items():
+        scheda, pos = s["albero"]
+        testa = f"\t[JOBID.{scheda}] = {{\n"
+        assert testo.count(testa) == 1, scheda
+        a = testo.index(testa) + len(testa)
+        b = testo.index("\n\t}", a)
+        if f"SKID.{n}," in testo[a:b]:
+            continue
+        assert f"[{pos}] =" not in testo[a:b], (scheda, pos)
+        testo = testo[:a] + f"\t\t[{pos}] = SKID.{n},\n" + testo[a:]
+    return testo.replace("\n", "\r\n") if crlf else testo
+
+
+# ---------------------------------------------------------------------------------------------------------
 LARGHEZZA = 46  # caratteri per riga nella finestra delle skill (come i testi originali)
 
 
@@ -505,6 +571,13 @@ def correggi_skillinfo(testo):
     """skillinfolist.lub con i valori di INFO."""
     crlf = "\r\n" in testo
     testo = testo.replace("\r\n", "\n")
+    for n, s in NUOVE.items():  # skill nuove: voce intera, da quest (come Ki Translation)
+        if f"[SKID.{n}] = {{" not in testo:
+            voce = (f"\t[SKID.{n}] = {{\n\t\t\"{n}\",\n\t\tSkillName = \"{s['nome']}\",\n\t\tMaxLv = 1,\n"
+                    f"\t\tType = \"Quest\",\n\t\tSpAmount = {{ 0 }},\n\t\tbSeperateLv = false,\n"
+                    f"\t\tAttackRange = {{ 1 }}\n\t}},\n")
+            assert testo.count("SKILL_INFO_LIST = {\n") == 1
+            testo = testo.replace("SKILL_INFO_LIST = {\n", "SKILL_INFO_LIST = {\n" + voce, 1)
     for skill, campi in INFO.items():
         testa = f"\t[SKID.{skill}] = {{\n"
         assert testo.count(testa) == 1, skill
@@ -542,6 +615,11 @@ def correggi_skilldescript(testo):
     import re
     crlf = "\r\n" in testo
     testo = testo.replace("\r\n", "\n")
+    for n, s in NUOVE.items():  # skill nuove: un blocco con il solo nome, poi lo riempie DESCRIZIONI ("testa")
+        if f"[SKID.{n}] = {{" not in testo:
+            assert testo.count("SKILL_DESCRIPT = {\n") == 1
+            testo = testo.replace("SKILL_DESCRIPT = {\n",
+                                  f"SKILL_DESCRIPT = {{\n\t[SKID.{n}] = {{\n\t\t\"{s['nome']}\"\n\t}},\n", 1)
     for skill, spec in DESCRIZIONI.items():
         m = re.search(r"\t\[SKID\." + skill + r"\] = \{(.*?)\n?\t?\},?\n", testo, re.S)
         assert m, skill

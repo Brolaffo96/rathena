@@ -4,6 +4,7 @@
 #include "skill.hpp"
 
 #include <custom/projectnt_skills.hpp>
+#include <custom/projectnt_monk.hpp> // Project NT: Combo Save
 
 #include <array>
 #include <cmath>
@@ -2382,6 +2383,13 @@ void skill_combo_toggle_inf(block_list* bl, uint16 skill_id, int32 inf){
 			if( sd != nullptr ){
 				clif_skillinfo( *sd, MO_EXTREMITYFIST, inf );
 			}
+			// Project NT: dopo Combo Finish Investigate e Finger Offensive si lanciano senza scegliere il bersaglio
+			if( sd != nullptr && skill_id == MO_COMBOFINISH ){
+				if( pc_checkskill( sd, MO_INVESTIGATE ) > 0 )
+					clif_skillinfo( *sd, MO_INVESTIGATE, inf );
+				if( pc_checkskill( sd, MO_FINGEROFFENSIVE ) > 0 )
+					clif_skillinfo( *sd, MO_FINGEROFFENSIVE, inf );
+			}
 			break;
 		case TK_JUMPKICK:
 			if( sd != nullptr ){
@@ -2392,13 +2400,7 @@ void skill_combo_toggle_inf(block_list* bl, uint16 skill_id, int32 inf){
 			if( sd != nullptr && pc_checkskill( sd, SR_DRAGONCOMBO) > 0 ){
 				clif_skillinfo( *sd, SR_DRAGONCOMBO, inf );
 			}
-			// Project NT: durante la combo Investigate e Finger Offensive si lanciano senza scegliere il bersaglio
-			if( sd != nullptr && pc_checkskill( sd, MO_INVESTIGATE ) > 0 ){
-				clif_skillinfo( *sd, MO_INVESTIGATE, inf );
-			}
-			if( sd != nullptr && pc_checkskill( sd, MO_FINGEROFFENSIVE ) > 0 ){
-				clif_skillinfo( *sd, MO_FINGEROFFENSIVE, inf );
-			}
+
 			break;
 		case SR_FALLENEMPIRE:
 			if (sd != nullptr){
@@ -2419,6 +2421,9 @@ void skill_combo(block_list* src,block_list *dsrc, block_list *bl, uint16 skill_
 	status_change *sc = status_get_sc(src);
 
 	if(sc == nullptr) return;
+
+	if (sd != nullptr) // Project NT: Combo Save registra la combo
+		projectnt::registra_combo(sd, sc, skill_id);
 
 	//End previous combo state after skill is invoked
 	if ((sce = sc->getSCE(SC_COMBO)) != nullptr) {
@@ -2447,9 +2452,7 @@ void skill_combo(block_list* src,block_list *dsrc, block_list *bl, uint16 skill_
 	if (sd) { //player only
 		switch (skill_id) {
 		case MO_TRIPLEATTACK:
-			// Project NT: anche Investigate e Finger Offensive possono seguire Triple Attack
-			if (pc_checkskill(sd, MO_CHAINCOMBO) > 0 || pc_checkskill(sd, SR_DRAGONCOMBO) > 0
-				|| pc_checkskill(sd, MO_INVESTIGATE) > 0 || pc_checkskill(sd, MO_FINGEROFFENSIVE) > 0) {
+			if (pc_checkskill(sd, MO_CHAINCOMBO) > 0 || pc_checkskill(sd, SR_DRAGONCOMBO) > 0) {
 				duration = 1;
 				target_id = 0; // Will target current auto-target instead
 			}
@@ -2472,6 +2475,11 @@ void skill_combo(block_list* src,block_list *dsrc, block_list *bl, uint16 skill_
 				target_id = 0; // Will target current auto-target instead
 			}
 			else if (pc_checkskill(sd, MO_EXTREMITYFIST) > 0 && sd->spiritball >= 4 && sd->sc.getSCE(SC_EXPLOSIONSPIRITS) != nullptr) {
+				duration = 1;
+				target_id = 0; // Will target current auto-target instead
+			}
+			// Project NT (01/12/2026): anche Investigate e Finger Offensive possono seguire Combo Finish
+			else if ((pc_checkskill(sd, MO_INVESTIGATE) > 0 || pc_checkskill(sd, MO_FINGEROFFENSIVE) > 0) && sd->spiritball >= 1) {
 				duration = 1;
 				target_id = 0; // Will target current auto-target instead
 			}

@@ -103,11 +103,15 @@ namespace projectnt {
 		return skill_id == MO_CALLSPIRITS;
 	}
 
-	// Investigate e Finger Offensive come combo dopo Triple Attack (lancio immediato, bersaglio automatico)
-	inline bool combo_dopo_triplo(const status_change* sc, uint16 skill_id) {
+	// Investigate e Finger Offensive come combo dopo Combo Finish (lancio immediato, bersaglio automatico).
+	// 01/12/2026: prima erano dopo Triple Attack.
+	inline bool combo_dopo_finish(const status_change* sc, uint16 skill_id) {
 		return (skill_id == MO_INVESTIGATE || skill_id == MO_FINGEROFFENSIVE) && sc != nullptr
-			&& sc->getSCE(SC_COMBO) != nullptr && sc->getSCE(SC_COMBO)->val1 == MO_TRIPLEATTACK;
+			&& sc->getSCE(SC_COMBO) != nullptr && sc->getSCE(SC_COMBO)->val1 == MO_COMBOFINISH;
 	}
+
+	// Triple Attack: probabilita' 20% + 1% per livello (21% ... 30%); rAthena Pre-Renewal: 30% - livello
+	inline constexpr int32 TRIPLEATTACK_RATE_BASE = 20;
 
 	template <size_t N> inline int32 by_level(const int32 (&table)[N], int32 skill_lv) {
 		return table[std::clamp<int32>(skill_lv, 1, N) - 1];

@@ -6,6 +6,7 @@
 #include <custom/projectnt_angry.hpp> // Project NT: mostri Angry
 #include <custom/projectnt_aspetto.hpp> // Project NT: aspetto
 #include <custom/projectnt_skills.hpp> // Project NT: uso continuo delle skill
+#include <custom/projectnt_monk.hpp> // Project NT: skill platinum del Monk
 
 #include <cstdarg>
 #include <cstdio>
@@ -5732,7 +5733,7 @@ void clif_skillinfoblock( const map_session_data& sd ){
 			}
 
 			data.id = skill.id;
-			data.inf = skill_get_inf(skill.id);
+			data.inf = projectnt::inf_vista(&sd, skill.id, skill_get_inf(skill.id)); // Project NT: Relocation Target Attack
 			data.level = skill.lv;
 
 #if PACKETVER_RE_NUM >= 20190807 || PACKETVER_ZERO_NUM >= 20190918
@@ -12884,6 +12885,10 @@ void clif_parse_skill_toid( map_session_data* sd, uint16 skill_id, uint16 skill_
 	t_tick tick = gettick();
 
 	if( skill_lv < 1 ) skill_lv = 1; //No clue, I have seen the client do this with guild skills :/ [Skotlex]
+
+	// Project NT: Combo Save, Combo Repeat, Relocation Target Attack (e Body Relocation su un mostro)
+	if( projectnt::skill_monk_toid( sd, skill_id, skill_lv, target_id ) )
+		return;
 
 	int32 inf = skill_get_inf(skill_id);
 	if (inf&INF_GROUND_SKILL || !inf)

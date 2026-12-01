@@ -7307,7 +7307,7 @@ enum damage_lv battle_weapon_attack(block_list* src, block_list* target, t_tick 
 #ifdef RENEWAL
 		int32 triple_rate = 30; //Base Rate
 #else
-		int32 triple_rate = 30 - skillv; //Base Rate
+		int32 triple_rate = projectnt::TRIPLEATTACK_RATE_BASE + skillv; // Project NT (01/12/2026): era 30 - livello
 #endif
 
 		if (sc && sc->getSCE(SC_SKILLRATE_UP) && sc->getSCE(SC_SKILLRATE_UP)->val1 == MO_TRIPLEATTACK) {

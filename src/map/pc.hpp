@@ -27,6 +27,8 @@
 #include "unit.hpp" // unit_data
 #include "vending.hpp" // struct s_vending
 
+#include <custom/projectnt_monk_state.hpp> // Project NT: skill platinum del Monk
+
 enum AtCommandType : uint8;
 enum e_instance_mode : uint8;
 //enum e_log_chat_type : uint8;
@@ -932,6 +934,8 @@ public:
 		uint16 level;
 		int32 target;
 	} skill_keep_using;
+
+	projectnt::MonkState pnt_monk; // Project NT: Combo Save, Combo Repeat, Relocation Target Attack
 
 	struct {
 		std::shared_ptr<s_captcha_data> cd;

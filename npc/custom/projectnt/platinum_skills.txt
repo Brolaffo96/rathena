@@ -2,6 +2,7 @@
 //= Platinum Skill NPC: come npc/custom/platinum_skills.txt di rAthena (che non si carica piu'), piu'
 //= le skill che abbiamo reso "platinum" (foglio "Project NT - Skill"):
 //= - Item Appraisal (MC_IDENTIFY) per tutta la linea del Merchant (30/11/2026).
+//= - Combo Repeat, Combo Save, Relocation Target Attack per Monk e Champion (01/12/2026, projectnt_monk.hpp).
 //============================================================
 
 prontera,128,200,6	script	Platinum Skill NPC	94,{
@@ -17,6 +18,11 @@ prontera,128,200,6	script	Platinum Skill NPC	94,{
 	callfunc "F_GetPlatinumSkills";
 	if (BaseClass == Job_Merchant)
 		skill "MC_IDENTIFY", 1, SKILL_PERM;
+	if (BaseJob == Job_Monk) {
+		skill "MO_COMBOREPEAT", 1, SKILL_PERM;
+		skill "MO_COMBOSAVE", 1, SKILL_PERM;
+		skill "MO_RELOCATIONATTACK", 1, SKILL_PERM;
+	}
 	mes "[Platinum Skill NPC]";
 	mes "There you go!";
 	close;

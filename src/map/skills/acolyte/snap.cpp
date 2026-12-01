@@ -9,6 +9,8 @@
 #include "map/pc.hpp"
 #include "map/unit.hpp"
 
+#include <custom/projectnt_monk.hpp> // Project NT: Relocation Target Attack
+
 SkillSnap::SkillSnap() : SkillImpl(MO_BODYRELOCATION) {
 }
 
@@ -23,5 +25,8 @@ void SkillSnap::castendPos2(block_list* src, int32 x, int32 y, uint16 skill_lv, 
 #endif
 		if (sd)
 			skill_blockpc_start (*sd, MO_EXTREMITYFIST, 2000);
-	}
+		if (sd) // Project NT: Body Relocation su un mostro, poi attacco
+			projectnt::relocation_attacca(sd);
+	} else if (sd)
+		sd->pnt_monk.relocation_bersaglio = 0;
 }
