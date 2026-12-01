@@ -1,0 +1,3692 @@
+# Generato da tools/projectnt/missioni.py: non modificarlo a mano.
+# Missioni della Missions Board: una quest per missione giornaliera, settimanale e di prova.
+Header:
+  Type: QUEST_DB
+  Version: 3
+
+Body:
+  - Id: 95000
+    Title: "[Test] Hunt a Poring"
+    Targets:
+      - Mob: PORING
+        Count: 1
+  - Id: 95001
+    Title: "[Daily] Hunt Baby Desert Wolf"
+    Targets:
+      - Mob: DESERT_WOLF_B
+        Count: 60
+  - Id: 96001
+    Title: "[Weekly] Hunt Baby Desert Wolf"
+    Targets:
+      - Mob: DESERT_WOLF_B
+        Count: 300
+  - Id: 95002
+    Title: "[Daily] Hunt Condor"
+    Targets:
+      - Mob: CONDOR
+        Count: 60
+  - Id: 96002
+    Title: "[Weekly] Hunt Condor"
+    Targets:
+      - Mob: CONDOR
+        Count: 300
+  - Id: 95003
+    Title: "[Daily] Hunt Fabre"
+    Targets:
+      - Mob: FABRE
+        Count: 60
+  - Id: 96003
+    Title: "[Weekly] Hunt Fabre"
+    Targets:
+      - Mob: FABRE
+        Count: 300
+  - Id: 95004
+    Title: "[Daily] Hunt Hornet"
+    Targets:
+      - Mob: HORNET
+        Count: 60
+  - Id: 96004
+    Title: "[Weekly] Hunt Hornet"
+    Targets:
+      - Mob: HORNET
+        Count: 300
+  - Id: 95005
+    Title: "[Daily] Hunt Lunatic"
+    Targets:
+      - Mob: LUNATIC
+        Count: 60
+  - Id: 96005
+    Title: "[Weekly] Hunt Lunatic"
+    Targets:
+      - Mob: LUNATIC
+        Count: 300
+  - Id: 95006
+    Title: "[Daily] Hunt Picky"
+    Targets:
+      - Mob: PICKY
+        Count: 60
+  - Id: 96006
+    Title: "[Weekly] Hunt Picky"
+    Targets:
+      - Mob: PICKY
+        Count: 300
+  - Id: 95007
+    Title: "[Daily] Hunt Picky"
+    Targets:
+      - Mob: PICKY_
+        Count: 60
+  - Id: 96007
+    Title: "[Weekly] Hunt Picky"
+    Targets:
+      - Mob: PICKY_
+        Count: 300
+  - Id: 95008
+    Title: "[Daily] Hunt Poring"
+    Targets:
+      - Mob: PORING
+        Count: 60
+  - Id: 96008
+    Title: "[Weekly] Hunt Poring"
+    Targets:
+      - Mob: PORING
+        Count: 300
+  - Id: 95009
+    Title: "[Daily] Hunt Savage Babe"
+    Targets:
+      - Mob: SAVAGE_BABE
+        Count: 60
+  - Id: 96009
+    Title: "[Weekly] Hunt Savage Babe"
+    Targets:
+      - Mob: SAVAGE_BABE
+        Count: 300
+  - Id: 95010
+    Title: "[Daily] Hunt Thief Bug"
+    Targets:
+      - Mob: THIEF_BUG
+        Count: 60
+  - Id: 96010
+    Title: "[Weekly] Hunt Thief Bug"
+    Targets:
+      - Mob: THIEF_BUG
+        Count: 300
+  - Id: 95011
+    Title: "[Daily] Hunt Willow"
+    Targets:
+      - Mob: WILOW
+        Count: 60
+  - Id: 96011
+    Title: "[Weekly] Hunt Willow"
+    Targets:
+      - Mob: WILOW
+        Count: 300
+  - Id: 95012
+    Title: "[Daily] Hunt Familiar"
+    Targets:
+      - Mob: FARMILIAR
+        Count: 60
+  - Id: 96012
+    Title: "[Weekly] Hunt Familiar"
+    Targets:
+      - Mob: FARMILIAR
+        Count: 300
+  - Id: 95013
+    Title: "[Daily] Hunt Rocker"
+    Targets:
+      - Mob: ROCKER
+        Count: 60
+  - Id: 96013
+    Title: "[Weekly] Hunt Rocker"
+    Targets:
+      - Mob: ROCKER
+        Count: 300
+  - Id: 95014
+    Title: "[Daily] Hunt Roda Frog"
+    Targets:
+      - Mob: RODA_FROG
+        Count: 60
+  - Id: 96014
+    Title: "[Weekly] Hunt Roda Frog"
+    Targets:
+      - Mob: RODA_FROG
+        Count: 300
+  - Id: 95015
+    Title: "[Daily] Hunt Tarou"
+    Targets:
+      - Mob: TAROU
+        Count: 60
+  - Id: 96015
+    Title: "[Weekly] Hunt Tarou"
+    Targets:
+      - Mob: TAROU
+        Count: 300
+  - Id: 95016
+    Title: "[Daily] Hunt Chonchon"
+    Targets:
+      - Mob: CHONCHON
+        Count: 60
+  - Id: 96016
+    Title: "[Weekly] Hunt Chonchon"
+    Targets:
+      - Mob: CHONCHON
+        Count: 300
+  - Id: 95017
+    Title: "[Daily] Hunt Spore"
+    Targets:
+      - Mob: SPORE
+        Count: 40
+  - Id: 96017
+    Title: "[Weekly] Hunt Spore"
+    Targets:
+      - Mob: SPORE
+        Count: 210
+  - Id: 95018
+    Title: "[Daily] Hunt Wormtail"
+    Targets:
+      - Mob: WORM_TAIL
+        Count: 50
+  - Id: 96018
+    Title: "[Weekly] Hunt Wormtail"
+    Targets:
+      - Mob: WORM_TAIL
+        Count: 250
+  - Id: 95019
+    Title: "[Daily] Hunt Boa"
+    Targets:
+      - Mob: SNAKE
+        Count: 45
+  - Id: 96019
+    Title: "[Weekly] Hunt Boa"
+    Targets:
+      - Mob: SNAKE
+        Count: 230
+  - Id: 95020
+    Title: "[Daily] Hunt Skeleton"
+    Targets:
+      - Mob: SKELETON
+        Count: 60
+  - Id: 96020
+    Title: "[Weekly] Hunt Skeleton"
+    Targets:
+      - Mob: SKELETON
+        Count: 300
+  - Id: 95021
+    Title: "[Daily] Hunt Peco Peco"
+    Targets:
+      - Mob: PECOPECO
+        Count: 40
+  - Id: 96021
+    Title: "[Weekly] Hunt Peco Peco"
+    Targets:
+      - Mob: PECOPECO
+        Count: 200
+  - Id: 95022
+    Title: "[Daily] Hunt Muka"
+    Targets:
+      - Mob: MUKA
+        Count: 35
+  - Id: 96022
+    Title: "[Weekly] Hunt Muka"
+    Targets:
+      - Mob: MUKA
+        Count: 175
+  - Id: 95023
+    Title: "[Daily] Hunt Stainer"
+    Targets:
+      - Mob: STAINER
+        Count: 40
+  - Id: 96023
+    Title: "[Weekly] Hunt Stainer"
+    Targets:
+      - Mob: STAINER
+        Count: 200
+  - Id: 95024
+    Title: "[Daily] Hunt Ambernite"
+    Targets:
+      - Mob: AMBERNITE
+        Count: 45
+  - Id: 96024
+    Title: "[Weekly] Hunt Ambernite"
+    Targets:
+      - Mob: AMBERNITE
+        Count: 215
+  - Id: 95025
+    Title: "[Daily] Hunt Steel Chonchon"
+    Targets:
+      - Mob: STEEL_CHONCHON
+        Count: 40
+  - Id: 96025
+    Title: "[Weekly] Hunt Steel Chonchon"
+    Targets:
+      - Mob: STEEL_CHONCHON
+        Count: 205
+  - Id: 95026
+    Title: "[Daily] Hunt Thief Bug Female"
+    Targets:
+      - Mob: THIEF_BUG_
+        Count: 60
+  - Id: 96026
+    Title: "[Weekly] Hunt Thief Bug Female"
+    Targets:
+      - Mob: THIEF_BUG_
+        Count: 300
+  - Id: 95027
+    Title: "[Daily] Hunt Wolf"
+    Targets:
+      - Mob: WOLF
+        Count: 25
+  - Id: 96027
+    Title: "[Weekly] Hunt Wolf"
+    Targets:
+      - Mob: WOLF
+        Count: 115
+  - Id: 95028
+    Title: "[Daily] Hunt Andre"
+    Targets:
+      - Mob: ANDRE
+        Count: 30
+  - Id: 96028
+    Title: "[Weekly] Hunt Andre"
+    Targets:
+      - Mob: ANDRE
+        Count: 155
+  - Id: 95029
+    Title: "[Daily] Hunt Creamy"
+    Targets:
+      - Mob: CREAMY
+        Count: 35
+  - Id: 96029
+    Title: "[Weekly] Hunt Creamy"
+    Targets:
+      - Mob: CREAMY
+        Count: 180
+  - Id: 95030
+    Title: "[Daily] Hunt Horn"
+    Targets:
+      - Mob: HORN
+        Count: 35
+  - Id: 96030
+    Title: "[Weekly] Hunt Horn"
+    Targets:
+      - Mob: HORN
+        Count: 165
+  - Id: 95031
+    Title: "[Daily] Hunt Coco"
+    Targets:
+      - Mob: COCO
+        Count: 25
+  - Id: 96031
+    Title: "[Weekly] Hunt Coco"
+    Targets:
+      - Mob: COCO
+        Count: 130
+  - Id: 95032
+    Title: "[Daily] Hunt Zombie"
+    Targets:
+      - Mob: ZOMBIE
+        Count: 40
+  - Id: 96032
+    Title: "[Weekly] Hunt Zombie"
+    Targets:
+      - Mob: ZOMBIE
+        Count: 200
+  - Id: 95033
+    Title: "[Daily] Hunt Piere"
+    Targets:
+      - Mob: PIERE
+        Count: 30
+  - Id: 96033
+    Title: "[Weekly] Hunt Piere"
+    Targets:
+      - Mob: PIERE
+        Count: 145
+  - Id: 95034
+    Title: "[Daily] Hunt Yoyo"
+    Targets:
+      - Mob: YOYO
+        Count: 25
+  - Id: 96034
+    Title: "[Weekly] Hunt Yoyo"
+    Targets:
+      - Mob: YOYO
+        Count: 120
+  - Id: 95035
+    Title: "[Daily] Hunt Deniro"
+    Targets:
+      - Mob: DENIRO
+        Count: 60
+  - Id: 96035
+    Title: "[Weekly] Hunt Deniro"
+    Targets:
+      - Mob: DENIRO
+        Count: 300
+  - Id: 95036
+    Title: "[Daily] Hunt Kukre"
+    Targets:
+      - Mob: KUKRE
+        Count: 60
+  - Id: 96036
+    Title: "[Weekly] Hunt Kukre"
+    Targets:
+      - Mob: KUKRE
+        Count: 300
+  - Id: 95037
+    Title: "[Daily] Hunt Plankton"
+    Targets:
+      - Mob: PLANKTON
+        Count: 60
+  - Id: 96037
+    Title: "[Weekly] Hunt Plankton"
+    Targets:
+      - Mob: PLANKTON
+        Count: 300
+  - Id: 95038
+    Title: "[Daily] Hunt Poison Spore"
+    Targets:
+      - Mob: POISON_SPORE
+        Count: 60
+  - Id: 96038
+    Title: "[Weekly] Hunt Poison Spore"
+    Targets:
+      - Mob: POISON_SPORE
+        Count: 300
+  - Id: 95039
+    Title: "[Daily] Hunt Dustiness"
+    Targets:
+      - Mob: DUSTINESS
+        Count: 60
+  - Id: 96039
+    Title: "[Weekly] Hunt Dustiness"
+    Targets:
+      - Mob: DUSTINESS
+        Count: 300
+  - Id: 95040
+    Title: "[Daily] Hunt Thief Bug Male"
+    Targets:
+      - Mob: THIEF_BUG__
+        Count: 60
+  - Id: 96040
+    Title: "[Weekly] Hunt Thief Bug Male"
+    Targets:
+      - Mob: THIEF_BUG__
+        Count: 300
+  - Id: 95041
+    Title: "[Daily] Hunt Smokie"
+    Targets:
+      - Mob: SMOKIE
+        Count: 60
+  - Id: 96041
+    Title: "[Weekly] Hunt Smokie"
+    Targets:
+      - Mob: SMOKIE
+        Count: 300
+  - Id: 95042
+    Title: "[Daily] Hunt Vadon"
+    Targets:
+      - Mob: VADON
+        Count: 60
+  - Id: 96042
+    Title: "[Weekly] Hunt Vadon"
+    Targets:
+      - Mob: VADON
+        Count: 300
+  - Id: 95043
+    Title: "[Daily] Hunt Vitata"
+    Targets:
+      - Mob: VITATA
+        Count: 60
+  - Id: 96043
+    Title: "[Weekly] Hunt Vitata"
+    Targets:
+      - Mob: VITATA
+        Count: 300
+  - Id: 95044
+    Title: "[Daily] Hunt Elder Willow"
+    Targets:
+      - Mob: ELDER_WILOW
+        Count: 60
+  - Id: 96044
+    Title: "[Weekly] Hunt Elder Willow"
+    Targets:
+      - Mob: ELDER_WILOW
+        Count: 300
+  - Id: 95045
+    Title: "[Daily] Hunt Caramel"
+    Targets:
+      - Mob: CARAMEL
+        Count: 50
+  - Id: 96045
+    Title: "[Weekly] Hunt Caramel"
+    Targets:
+      - Mob: CARAMEL
+        Count: 240
+  - Id: 95046
+    Title: "[Daily] Hunt Metaling"
+    Targets:
+      - Mob: METALING
+        Count: 60
+  - Id: 96046
+    Title: "[Weekly] Hunt Metaling"
+    Targets:
+      - Mob: METALING
+        Count: 300
+  - Id: 95047
+    Title: "[Daily] Hunt Anacondaq"
+    Targets:
+      - Mob: ANACONDAQ
+        Count: 60
+  - Id: 96047
+    Title: "[Weekly] Hunt Anacondaq"
+    Targets:
+      - Mob: ANACONDAQ
+        Count: 300
+  - Id: 95048
+    Title: "[Daily] Hunt Goblin"
+    Targets:
+      - Mob: GOBLIN_2
+        Count: 60
+  - Id: 96048
+    Title: "[Weekly] Hunt Goblin"
+    Targets:
+      - Mob: GOBLIN_2
+        Count: 300
+  - Id: 95049
+    Title: "[Daily] Hunt Marina"
+    Targets:
+      - Mob: MARINA
+        Count: 35
+  - Id: 96049
+    Title: "[Weekly] Hunt Marina"
+    Targets:
+      - Mob: MARINA
+        Count: 165
+  - Id: 95050
+    Title: "[Daily] Hunt Rafflesia"
+    Targets:
+      - Mob: RAFFLESIA
+        Count: 50
+  - Id: 96050
+    Title: "[Weekly] Hunt Rafflesia"
+    Targets:
+      - Mob: RAFFLESIA
+        Count: 260
+  - Id: 95051
+    Title: "[Daily] Hunt Cookie"
+    Targets:
+      - Mob: COOKIE
+        Count: 60
+  - Id: 96051
+    Title: "[Weekly] Hunt Cookie"
+    Targets:
+      - Mob: COOKIE
+        Count: 300
+  - Id: 95052
+    Title: "[Daily] Hunt Holden"
+    Targets:
+      - Mob: MOLE
+        Count: 30
+  - Id: 96052
+    Title: "[Weekly] Hunt Holden"
+    Targets:
+      - Mob: MOLE
+        Count: 155
+  - Id: 95053
+    Title: "[Daily] Hunt Metaller"
+    Targets:
+      - Mob: METALLER
+        Count: 60
+  - Id: 96053
+    Title: "[Weekly] Hunt Metaller"
+    Targets:
+      - Mob: METALLER
+        Count: 300
+  - Id: 95054
+    Title: "[Daily] Hunt Thara Frog"
+    Targets:
+      - Mob: THARA_FROG
+        Count: 30
+  - Id: 96054
+    Title: "[Weekly] Hunt Thara Frog"
+    Targets:
+      - Mob: THARA_FROG
+        Count: 160
+  - Id: 95055
+    Title: "[Daily] Hunt Goblin"
+    Targets:
+      - Mob: GOBLIN_3
+        Count: 60
+  - Id: 96055
+    Title: "[Weekly] Hunt Goblin"
+    Targets:
+      - Mob: GOBLIN_3
+        Count: 300
+  - Id: 95056
+    Title: "[Daily] Hunt Megalodon"
+    Targets:
+      - Mob: MEGALODON
+        Count: 40
+  - Id: 96056
+    Title: "[Weekly] Hunt Megalodon"
+    Targets:
+      - Mob: MEGALODON
+        Count: 210
+  - Id: 95057
+    Title: "[Daily] Hunt Porcellio"
+    Targets:
+      - Mob: PORCELLIO
+        Count: 40
+  - Id: 96057
+    Title: "[Weekly] Hunt Porcellio"
+    Targets:
+      - Mob: PORCELLIO
+        Count: 210
+  - Id: 95058
+    Title: "[Daily] Hunt Bigfoot"
+    Targets:
+      - Mob: BIGFOOT
+        Count: 45
+  - Id: 96058
+    Title: "[Weekly] Hunt Bigfoot"
+    Targets:
+      - Mob: BIGFOOT
+        Count: 215
+  - Id: 95059
+    Title: "[Daily] Hunt Dumpling Child"
+    Targets:
+      - Mob: RICE_CAKE_BOY
+        Count: 35
+  - Id: 96059
+    Title: "[Weekly] Hunt Dumpling Child"
+    Targets:
+      - Mob: RICE_CAKE_BOY
+        Count: 165
+  - Id: 95060
+    Title: "[Daily] Hunt Goblin"
+    Targets:
+      - Mob: GOBLIN_1
+        Count: 60
+  - Id: 96060
+    Title: "[Weekly] Hunt Goblin"
+    Targets:
+      - Mob: GOBLIN_1
+        Count: 295
+  - Id: 95061
+    Title: "[Daily] Hunt Orc Baby"
+    Targets:
+      - Mob: ORC_BABY
+        Count: 60
+  - Id: 96061
+    Title: "[Weekly] Hunt Orc Baby"
+    Targets:
+      - Mob: ORC_BABY
+        Count: 300
+  - Id: 95062
+    Title: "[Daily] Hunt Orc Warrior"
+    Targets:
+      - Mob: ORK_WARRIOR
+        Count: 50
+  - Id: 96062
+    Title: "[Weekly] Hunt Orc Warrior"
+    Targets:
+      - Mob: ORK_WARRIOR
+        Count: 245
+  - Id: 95063
+    Title: "[Daily] Hunt Argos"
+    Targets:
+      - Mob: ARGOS
+        Count: 60
+  - Id: 96063
+    Title: "[Weekly] Hunt Argos"
+    Targets:
+      - Mob: ARGOS
+        Count: 300
+  - Id: 95064
+    Title: "[Daily] Hunt Martin"
+    Targets:
+      - Mob: MARTIN
+        Count: 60
+  - Id: 96064
+    Title: "[Weekly] Hunt Martin"
+    Targets:
+      - Mob: MARTIN
+        Count: 300
+  - Id: 95065
+    Title: "[Daily] Hunt Savage"
+    Targets:
+      - Mob: SAVAGE
+        Count: 35
+  - Id: 96065
+    Title: "[Weekly] Hunt Savage"
+    Targets:
+      - Mob: SAVAGE
+        Count: 165
+  - Id: 95066
+    Title: "[Daily] Hunt Scorpion"
+    Targets:
+      - Mob: SCORPION
+        Count: 60
+  - Id: 96066
+    Title: "[Weekly] Hunt Scorpion"
+    Targets:
+      - Mob: SCORPION
+        Count: 300
+  - Id: 95067
+    Title: "[Daily] Hunt Drops"
+    Targets:
+      - Mob: DROPS
+        Count: 60
+  - Id: 96067
+    Title: "[Weekly] Hunt Drops"
+    Targets:
+      - Mob: DROPS
+        Count: 300
+  - Id: 95068
+    Title: "[Daily] Hunt Goblin"
+    Targets:
+      - Mob: GOBLIN_4
+        Count: 50
+  - Id: 96068
+    Title: "[Weekly] Hunt Goblin"
+    Targets:
+      - Mob: GOBLIN_4
+        Count: 255
+  - Id: 95069
+    Title: "[Daily] Hunt Eggyra"
+    Targets:
+      - Mob: EGGYRA
+        Count: 60
+  - Id: 96069
+    Title: "[Weekly] Hunt Eggyra"
+    Targets:
+      - Mob: EGGYRA
+        Count: 300
+  - Id: 95070
+    Title: "[Daily] Hunt Goblin"
+    Targets:
+      - Mob: GOBLIN_5
+        Count: 35
+  - Id: 96070
+    Title: "[Weekly] Hunt Goblin"
+    Targets:
+      - Mob: GOBLIN_5
+        Count: 175
+  - Id: 95071
+    Title: "[Daily] Hunt Goblin Archer"
+    Targets:
+      - Mob: GOBLIN_ARCHER
+        Count: 40
+  - Id: 96071
+    Title: "[Weekly] Hunt Goblin Archer"
+    Targets:
+      - Mob: GOBLIN_ARCHER
+        Count: 195
+  - Id: 95072
+    Title: "[Daily] Hunt Marin"
+    Targets:
+      - Mob: MARIN
+        Count: 60
+  - Id: 96072
+    Title: "[Weekly] Hunt Marin"
+    Targets:
+      - Mob: MARIN
+        Count: 300
+  - Id: 95073
+    Title: "[Daily] Hunt Orc Zombie"
+    Targets:
+      - Mob: ORC_ZOMBIE
+        Count: 45
+  - Id: 96073
+    Title: "[Weekly] Hunt Orc Zombie"
+    Targets:
+      - Mob: ORC_ZOMBIE
+        Count: 220
+  - Id: 95074
+    Title: "[Daily] Hunt Hode"
+    Targets:
+      - Mob: HODE
+        Count: 30
+  - Id: 96074
+    Title: "[Weekly] Hunt Hode"
+    Targets:
+      - Mob: HODE
+        Count: 150
+  - Id: 95075
+    Title: "[Daily] Hunt Rotar Zairo"
+    Targets:
+      - Mob: ROTAR_ZAIRO
+        Count: 55
+  - Id: 96075
+    Title: "[Weekly] Hunt Rotar Zairo"
+    Targets:
+      - Mob: ROTAR_ZAIRO
+        Count: 285
+  - Id: 95076
+    Title: "[Daily] Hunt Drainliar"
+    Targets:
+      - Mob: DRAINLIAR
+        Count: 60
+  - Id: 96076
+    Title: "[Weekly] Hunt Drainliar"
+    Targets:
+      - Mob: DRAINLIAR
+        Count: 295
+  - Id: 95077
+    Title: "[Daily] Hunt Pirate Skeleton"
+    Targets:
+      - Mob: PIRATE_SKEL
+        Count: 40
+  - Id: 96077
+    Title: "[Weekly] Hunt Pirate Skeleton"
+    Targets:
+      - Mob: PIRATE_SKEL
+        Count: 205
+  - Id: 95078
+    Title: "[Daily] Hunt Zenorc"
+    Targets:
+      - Mob: ZENORC
+        Count: 25
+  - Id: 96078
+    Title: "[Weekly] Hunt Zenorc"
+    Targets:
+      - Mob: ZENORC
+        Count: 135
+  - Id: 95079
+    Title: "[Daily] Hunt Zerom"
+    Targets:
+      - Mob: ZEROM
+        Count: 60
+  - Id: 96079
+    Title: "[Weekly] Hunt Zerom"
+    Targets:
+      - Mob: ZEROM
+        Count: 300
+  - Id: 95080
+    Title: "[Daily] Hunt Christmas Cookie"
+    Targets:
+      - Mob: COOKIE_XMAS
+        Count: 35
+  - Id: 96080
+    Title: "[Weekly] Hunt Christmas Cookie"
+    Targets:
+      - Mob: COOKIE_XMAS
+        Count: 165
+  - Id: 95081
+    Title: "[Daily] Hunt Cornutus"
+    Targets:
+      - Mob: CORNUTUS
+        Count: 45
+  - Id: 96081
+    Title: "[Weekly] Hunt Cornutus"
+    Targets:
+      - Mob: CORNUTUS
+        Count: 215
+  - Id: 95082
+    Title: "[Daily] Hunt Desert Wolf"
+    Targets:
+      - Mob: DESERT_WOLF
+        Count: 40
+  - Id: 96082
+    Title: "[Weekly] Hunt Desert Wolf"
+    Targets:
+      - Mob: DESERT_WOLF
+        Count: 200
+  - Id: 95083
+    Title: "[Daily] Hunt Dokebi"
+    Targets:
+      - Mob: DOKEBI
+        Count: 25
+  - Id: 96083
+    Title: "[Weekly] Hunt Dokebi"
+    Targets:
+      - Mob: DOKEBI
+        Count: 130
+  - Id: 95084
+    Title: "[Daily] Hunt Matyr"
+    Targets:
+      - Mob: MATYR
+        Count: 25
+  - Id: 96084
+    Title: "[Weekly] Hunt Matyr"
+    Targets:
+      - Mob: MATYR
+        Count: 135
+  - Id: 95085
+    Title: "[Daily] Hunt Magnolia"
+    Targets:
+      - Mob: MAGNOLIA
+        Count: 20
+  - Id: 96085
+    Title: "[Weekly] Hunt Magnolia"
+    Targets:
+      - Mob: MAGNOLIA
+        Count: 110
+  - Id: 95086
+    Title: "[Daily] Hunt Orc Lady"
+    Targets:
+      - Mob: ORC_LADY
+        Count: 35
+  - Id: 96086
+    Title: "[Weekly] Hunt Orc Lady"
+    Targets:
+      - Mob: ORC_LADY
+        Count: 175
+  - Id: 95087
+    Title: "[Daily] Hunt Baby Leopard"
+    Targets:
+      - Mob: BABY_LEOPARD
+        Count: 60
+  - Id: 96087
+    Title: "[Weekly] Hunt Baby Leopard"
+    Targets:
+      - Mob: BABY_LEOPARD
+        Count: 300
+  - Id: 95088
+    Title: "[Daily] Hunt Munak"
+    Targets:
+      - Mob: MUNAK
+        Count: 60
+  - Id: 96088
+    Title: "[Weekly] Hunt Munak"
+    Targets:
+      - Mob: MUNAK
+        Count: 300
+  - Id: 95089
+    Title: "[Daily] Hunt Archer Skeleton"
+    Targets:
+      - Mob: ARCHER_SKELETON
+        Count: 60
+  - Id: 96089
+    Title: "[Weekly] Hunt Archer Skeleton"
+    Targets:
+      - Mob: ARCHER_SKELETON
+        Count: 300
+  - Id: 95090
+    Title: "[Daily] Hunt Giearth"
+    Targets:
+      - Mob: GIEARTH
+        Count: 60
+  - Id: 96090
+    Title: "[Weekly] Hunt Giearth"
+    Targets:
+      - Mob: GIEARTH
+        Count: 300
+  - Id: 95091
+    Title: "[Daily] Hunt Orc Skeleton"
+    Targets:
+      - Mob: ORC_SKELETON
+        Count: 60
+  - Id: 96091
+    Title: "[Weekly] Hunt Orc Skeleton"
+    Targets:
+      - Mob: ORC_SKELETON
+        Count: 300
+  - Id: 95092
+    Title: "[Daily] Hunt Aster"
+    Targets:
+      - Mob: ASTER
+        Count: 60
+  - Id: 96092
+    Title: "[Weekly] Hunt Aster"
+    Targets:
+      - Mob: ASTER
+        Count: 300
+  - Id: 95093
+    Title: "[Daily] Hunt Crab"
+    Targets:
+      - Mob: CRAB
+        Count: 60
+  - Id: 96093
+    Title: "[Weekly] Hunt Crab"
+    Targets:
+      - Mob: CRAB
+        Count: 300
+  - Id: 95094
+    Title: "[Daily] Hunt Frilldora"
+    Targets:
+      - Mob: FRILLDORA
+        Count: 60
+  - Id: 96094
+    Title: "[Weekly] Hunt Frilldora"
+    Targets:
+      - Mob: FRILLDORA
+        Count: 300
+  - Id: 95095
+    Title: "[Daily] Hunt Goblin Steamrider"
+    Targets:
+      - Mob: STEAM_GOBLIN
+        Count: 60
+  - Id: 96095
+    Title: "[Weekly] Hunt Goblin Steamrider"
+    Targets:
+      - Mob: STEAM_GOBLIN
+        Count: 300
+  - Id: 95096
+    Title: "[Daily] Hunt Kobold"
+    Targets:
+      - Mob: KOBOLD_3
+        Count: 60
+  - Id: 96096
+    Title: "[Weekly] Hunt Kobold"
+    Targets:
+      - Mob: KOBOLD_3
+        Count: 300
+  - Id: 95097
+    Title: "[Daily] Hunt Stapo"
+    Targets:
+      - Mob: STAPO
+        Count: 60
+  - Id: 96097
+    Title: "[Weekly] Hunt Stapo"
+    Targets:
+      - Mob: STAPO
+        Count: 300
+  - Id: 95098
+    Title: "[Daily] Hunt Bongun"
+    Targets:
+      - Mob: BON_GUN
+        Count: 60
+  - Id: 96098
+    Title: "[Weekly] Hunt Bongun"
+    Targets:
+      - Mob: BON_GUN
+        Count: 300
+  - Id: 95099
+    Title: "[Daily] Hunt Kobold Archer"
+    Targets:
+      - Mob: KOBOLD_ARCHER
+        Count: 60
+  - Id: 96099
+    Title: "[Weekly] Hunt Kobold Archer"
+    Targets:
+      - Mob: KOBOLD_ARCHER
+        Count: 300
+  - Id: 95100
+    Title: "[Daily] Hunt Marse"
+    Targets:
+      - Mob: MARSE
+        Count: 45
+  - Id: 96100
+    Title: "[Weekly] Hunt Marse"
+    Targets:
+      - Mob: MARSE
+        Count: 225
+  - Id: 95101
+    Title: "[Daily] Hunt Myst Case"
+    Targets:
+      - Mob: MYSTCASE
+        Count: 60
+  - Id: 96101
+    Title: "[Weekly] Hunt Myst Case"
+    Targets:
+      - Mob: MYSTCASE
+        Count: 300
+  - Id: 95102
+    Title: "[Daily] Hunt Raggler"
+    Targets:
+      - Mob: RAGGLER
+        Count: 60
+  - Id: 96102
+    Title: "[Weekly] Hunt Raggler"
+    Targets:
+      - Mob: RAGGLER
+        Count: 300
+  - Id: 95103
+    Title: "[Daily] Hunt Sasquatch"
+    Targets:
+      - Mob: SASQUATCH
+        Count: 60
+  - Id: 96103
+    Title: "[Weekly] Hunt Sasquatch"
+    Targets:
+      - Mob: SASQUATCH
+        Count: 300
+  - Id: 95104
+    Title: "[Daily] Hunt Soldier Skeleton"
+    Targets:
+      - Mob: SOLDIER_SKELETON
+        Count: 60
+  - Id: 96104
+    Title: "[Weekly] Hunt Soldier Skeleton"
+    Targets:
+      - Mob: SOLDIER_SKELETON
+        Count: 300
+  - Id: 95105
+    Title: "[Daily] Hunt Wild Rose"
+    Targets:
+      - Mob: WILD_ROSE
+        Count: 60
+  - Id: 96105
+    Title: "[Weekly] Hunt Wild Rose"
+    Targets:
+      - Mob: WILD_ROSE
+        Count: 300
+  - Id: 95106
+    Title: "[Daily] Hunt Beetle King"
+    Targets:
+      - Mob: KIND_OF_BEETLE
+        Count: 60
+  - Id: 96106
+    Title: "[Weekly] Hunt Beetle King"
+    Targets:
+      - Mob: KIND_OF_BEETLE
+        Count: 300
+  - Id: 95107
+    Title: "[Daily] Hunt Cruiser"
+    Targets:
+      - Mob: CRUISER
+        Count: 60
+  - Id: 96107
+    Title: "[Weekly] Hunt Cruiser"
+    Targets:
+      - Mob: CRUISER
+        Count: 300
+  - Id: 95108
+    Title: "[Daily] Hunt Kobold"
+    Targets:
+      - Mob: KOBOLD_2
+        Count: 60
+  - Id: 96108
+    Title: "[Weekly] Hunt Kobold"
+    Targets:
+      - Mob: KOBOLD_2
+        Count: 300
+  - Id: 95109
+    Title: "[Daily] Hunt Phen"
+    Targets:
+      - Mob: PHEN
+        Count: 60
+  - Id: 96109
+    Title: "[Weekly] Hunt Phen"
+    Targets:
+      - Mob: PHEN
+        Count: 300
+  - Id: 95110
+    Title: "[Daily] Hunt Sohee"
+    Targets:
+      - Mob: SOHEE
+        Count: 40
+  - Id: 96110
+    Title: "[Weekly] Hunt Sohee"
+    Targets:
+      - Mob: SOHEE
+        Count: 205
+  - Id: 95111
+    Title: "[Daily] Hunt Golem"
+    Targets:
+      - Mob: GOLEM
+        Count: 60
+  - Id: 96111
+    Title: "[Weekly] Hunt Golem"
+    Targets:
+      - Mob: GOLEM
+        Count: 295
+  - Id: 95112
+    Title: "[Daily] Hunt Requiem"
+    Targets:
+      - Mob: REQUIEM
+        Count: 60
+  - Id: 96112
+    Title: "[Weekly] Hunt Requiem"
+    Targets:
+      - Mob: REQUIEM
+        Count: 300
+  - Id: 95113
+    Title: "[Daily] Hunt Skeleton Worker"
+    Targets:
+      - Mob: SKEL_WORKER
+        Count: 60
+  - Id: 96113
+    Title: "[Weekly] Hunt Skeleton Worker"
+    Targets:
+      - Mob: SKEL_WORKER
+        Count: 300
+  - Id: 95114
+    Title: "[Daily] Hunt Obeaune"
+    Targets:
+      - Mob: OBEAUNE
+        Count: 60
+  - Id: 96114
+    Title: "[Weekly] Hunt Obeaune"
+    Targets:
+      - Mob: OBEAUNE
+        Count: 290
+  - Id: 95115
+    Title: "[Daily] Hunt Roween"
+    Targets:
+      - Mob: ROWEEN
+        Count: 40
+  - Id: 96115
+    Title: "[Weekly] Hunt Roween"
+    Targets:
+      - Mob: ROWEEN
+        Count: 200
+  - Id: 95116
+    Title: "[Daily] Hunt Whisper"
+    Targets:
+      - Mob: WHISPER
+        Count: 60
+  - Id: 96116
+    Title: "[Weekly] Hunt Whisper"
+    Targets:
+      - Mob: WHISPER
+        Count: 300
+  - Id: 95117
+    Title: "[Daily] Hunt Sandman"
+    Targets:
+      - Mob: SAND_MAN
+        Count: 60
+  - Id: 96117
+    Title: "[Weekly] Hunt Sandman"
+    Targets:
+      - Mob: SAND_MAN
+        Count: 300
+  - Id: 95118
+    Title: "[Daily] Hunt Swordfish"
+    Targets:
+      - Mob: SWORD_FISH
+        Count: 55
+  - Id: 96118
+    Title: "[Weekly] Hunt Swordfish"
+    Targets:
+      - Mob: SWORD_FISH
+        Count: 265
+  - Id: 95119
+    Title: "[Daily] Hunt Leaf Cat"
+    Targets:
+      - Mob: LEAF_CAT
+        Count: 60
+  - Id: 96119
+    Title: "[Weekly] Hunt Leaf Cat"
+    Targets:
+      - Mob: LEAF_CAT
+        Count: 300
+  - Id: 95120
+    Title: "[Daily] Hunt Mantis"
+    Targets:
+      - Mob: MANTIS
+        Count: 60
+  - Id: 96120
+    Title: "[Weekly] Hunt Mantis"
+    Targets:
+      - Mob: MANTIS
+        Count: 300
+  - Id: 95121
+    Title: "[Daily] Hunt Miyabi Doll"
+    Targets:
+      - Mob: MIYABI_NINGYO
+        Count: 35
+  - Id: 96121
+    Title: "[Weekly] Hunt Miyabi Doll"
+    Targets:
+      - Mob: MIYABI_NINGYO
+        Count: 180
+  - Id: 95122
+    Title: "[Daily] Hunt Poporing"
+    Targets:
+      - Mob: POPORING
+        Count: 60
+  - Id: 96122
+    Title: "[Weekly] Hunt Poporing"
+    Targets:
+      - Mob: POPORING
+        Count: 300
+  - Id: 95123
+    Title: "[Daily] Hunt Noxious"
+    Targets:
+      - Mob: NOXIOUS
+        Count: 60
+  - Id: 96123
+    Title: "[Weekly] Hunt Noxious"
+    Targets:
+      - Mob: NOXIOUS
+        Count: 300
+  - Id: 95124
+    Title: "[Daily] Hunt Alligator"
+    Targets:
+      - Mob: ALLIGATOR
+        Count: 35
+  - Id: 96124
+    Title: "[Weekly] Hunt Alligator"
+    Targets:
+      - Mob: ALLIGATOR
+        Count: 165
+  - Id: 95125
+    Title: "[Daily] Hunt Kobold"
+    Targets:
+      - Mob: KOBOLD_1
+        Count: 60
+  - Id: 96125
+    Title: "[Weekly] Hunt Kobold"
+    Targets:
+      - Mob: KOBOLD_1
+        Count: 295
+  - Id: 95126
+    Title: "[Daily] Hunt Choco"
+    Targets:
+      - Mob: CHOCO
+        Count: 55
+  - Id: 96126
+    Title: "[Weekly] Hunt Choco"
+    Targets:
+      - Mob: CHOCO
+        Count: 265
+  - Id: 95127
+    Title: "[Daily] Hunt Jakk"
+    Targets:
+      - Mob: JAKK
+        Count: 60
+  - Id: 96127
+    Title: "[Weekly] Hunt Jakk"
+    Targets:
+      - Mob: JAKK
+        Count: 300
+  - Id: 95128
+    Title: "[Daily] Hunt Les"
+    Targets:
+      - Mob: LES
+        Count: 60
+  - Id: 96128
+    Title: "[Weekly] Hunt Les"
+    Targets:
+      - Mob: LES
+        Count: 300
+  - Id: 95129
+    Title: "[Daily] Hunt Mummy"
+    Targets:
+      - Mob: MUMMY
+        Count: 45
+  - Id: 96129
+    Title: "[Weekly] Hunt Mummy"
+    Targets:
+      - Mob: MUMMY
+        Count: 220
+  - Id: 95130
+    Title: "[Daily] Hunt Side Winder"
+    Targets:
+      - Mob: SIDE_WINDER
+        Count: 45
+  - Id: 96130
+    Title: "[Weekly] Hunt Side Winder"
+    Targets:
+      - Mob: SIDE_WINDER
+        Count: 230
+  - Id: 95131
+    Title: "[Daily] Hunt Marc"
+    Targets:
+      - Mob: MARC
+        Count: 35
+  - Id: 96131
+    Title: "[Weekly] Hunt Marc"
+    Targets:
+      - Mob: MARC
+        Count: 165
+  - Id: 95132
+    Title: "[Daily] Hunt Poison Toad"
+    Targets:
+      - Mob: POISON_TOAD
+        Count: 35
+  - Id: 96132
+    Title: "[Weekly] Hunt Poison Toad"
+    Targets:
+      - Mob: POISON_TOAD
+        Count: 170
+  - Id: 95133
+    Title: "[Daily] Hunt Siroma"
+    Targets:
+      - Mob: SIROMA
+        Count: 35
+  - Id: 96133
+    Title: "[Weekly] Hunt Siroma"
+    Targets:
+      - Mob: SIROMA
+        Count: 170
+  - Id: 95134
+    Title: "[Daily] Hunt Breeze"
+    Targets:
+      - Mob: BREEZE
+        Count: 45
+  - Id: 96134
+    Title: "[Weekly] Hunt Breeze"
+    Targets:
+      - Mob: BREEZE
+        Count: 225
+  - Id: 95135
+    Title: "[Daily] Hunt Firelock Soldier"
+    Targets:
+      - Mob: ANTIQUE_FIRELOCK
+        Count: 60
+  - Id: 96135
+    Title: "[Weekly] Hunt Firelock Soldier"
+    Targets:
+      - Mob: ANTIQUE_FIRELOCK
+        Count: 295
+  - Id: 95136
+    Title: "[Daily] Hunt Marionette"
+    Targets:
+      - Mob: MARIONETTE
+        Count: 60
+  - Id: 96136
+    Title: "[Weekly] Hunt Marionette"
+    Targets:
+      - Mob: MARIONETTE
+        Count: 300
+  - Id: 95137
+    Title: "[Daily] Hunt Myst"
+    Targets:
+      - Mob: MYST
+        Count: 60
+  - Id: 96137
+    Title: "[Weekly] Hunt Myst"
+    Targets:
+      - Mob: MYST
+        Count: 300
+  - Id: 95138
+    Title: "[Daily] Hunt Gargoyle"
+    Targets:
+      - Mob: GARGOYLE
+        Count: 60
+  - Id: 96138
+    Title: "[Weekly] Hunt Gargoyle"
+    Targets:
+      - Mob: GARGOYLE
+        Count: 290
+  - Id: 95139
+    Title: "[Daily] Hunt Hill Wind"
+    Targets:
+      - Mob: HILL_WIND_1
+        Count: 55
+  - Id: 96139
+    Title: "[Weekly] Hunt Hill Wind"
+    Targets:
+      - Mob: HILL_WIND_1
+        Count: 270
+  - Id: 95140
+    Title: "[Daily] Hunt Stem Worm"
+    Targets:
+      - Mob: STEM_WORM
+        Count: 35
+  - Id: 96140
+    Title: "[Weekly] Hunt Stem Worm"
+    Targets:
+      - Mob: STEM_WORM
+        Count: 185
+  - Id: 95141
+    Title: "[Daily] Hunt Grove"
+    Targets:
+      - Mob: GREEN_IGUANA
+        Count: 35
+  - Id: 96141
+    Title: "[Weekly] Hunt Grove"
+    Targets:
+      - Mob: GREEN_IGUANA
+        Count: 175
+  - Id: 95142
+    Title: "[Daily] Hunt Pitman"
+    Targets:
+      - Mob: PITMAN
+        Count: 45
+  - Id: 96142
+    Title: "[Weekly] Hunt Pitman"
+    Targets:
+      - Mob: PITMAN
+        Count: 230
+  - Id: 95143
+    Title: "[Daily] Hunt Verit"
+    Targets:
+      - Mob: VERIT
+        Count: 45
+  - Id: 96143
+    Title: "[Weekly] Hunt Verit"
+    Targets:
+      - Mob: VERIT
+        Count: 215
+  - Id: 95144
+    Title: "[Daily] Hunt Argiope"
+    Targets:
+      - Mob: ARGIOPE
+        Count: 50
+  - Id: 96144
+    Title: "[Weekly] Hunt Argiope"
+    Targets:
+      - Mob: ARGIOPE
+        Count: 260
+  - Id: 95145
+    Title: "[Daily] Hunt Hunter Fly"
+    Targets:
+      - Mob: HUNTER_FLY
+        Count: 45
+  - Id: 96145
+    Title: "[Weekly] Hunt Hunter Fly"
+    Targets:
+      - Mob: HUNTER_FLY
+        Count: 220
+  - Id: 95146
+    Title: "[Daily] Hunt Marduk"
+    Targets:
+      - Mob: MARDUK
+        Count: 55
+  - Id: 96146
+    Title: "[Weekly] Hunt Marduk"
+    Targets:
+      - Mob: MARDUK
+        Count: 270
+  - Id: 95147
+    Title: "[Daily] Hunt Karakasa"
+    Targets:
+      - Mob: KARAKASA
+        Count: 60
+  - Id: 96147
+    Title: "[Weekly] Hunt Karakasa"
+    Targets:
+      - Mob: KARAKASA
+        Count: 300
+  - Id: 95148
+    Title: "[Daily] Hunt Nightmare"
+    Targets:
+      - Mob: NIGHTMARE
+        Count: 50
+  - Id: 96148
+    Title: "[Weekly] Hunt Nightmare"
+    Targets:
+      - Mob: NIGHTMARE
+        Count: 255
+  - Id: 95149
+    Title: "[Daily] Hunt Zipper Bear"
+    Targets:
+      - Mob: ZIPPER_BEAR
+        Count: 60
+  - Id: 96149
+    Title: "[Weekly] Hunt Zipper Bear"
+    Targets:
+      - Mob: ZIPPER_BEAR
+        Count: 300
+  - Id: 95150
+    Title: "[Daily] Hunt Anopheles"
+    Targets:
+      - Mob: ANOPHELES
+        Count: 60
+  - Id: 96150
+    Title: "[Weekly] Hunt Anopheles"
+    Targets:
+      - Mob: ANOPHELES
+        Count: 300
+  - Id: 95151
+    Title: "[Daily] Hunt Bathory"
+    Targets:
+      - Mob: BATHORY
+        Count: 40
+  - Id: 96151
+    Title: "[Weekly] Hunt Bathory"
+    Targets:
+      - Mob: BATHORY
+        Count: 210
+  - Id: 95152
+    Title: "[Daily] Hunt Bloody Butterfly"
+    Targets:
+      - Mob: BLOOD_BUTTERFLY
+        Count: 30
+  - Id: 96152
+    Title: "[Weekly] Hunt Bloody Butterfly"
+    Targets:
+      - Mob: BLOOD_BUTTERFLY
+        Count: 140
+  - Id: 95153
+    Title: "[Daily] Hunt Brilight"
+    Targets:
+      - Mob: BRILIGHT
+        Count: 40
+  - Id: 96153
+    Title: "[Weekly] Hunt Brilight"
+    Targets:
+      - Mob: BRILIGHT
+        Count: 205
+  - Id: 95154
+    Title: "[Daily] Hunt Magmaring"
+    Targets:
+      - Mob: MAGMARING
+        Count: 45
+  - Id: 96154
+    Title: "[Weekly] Hunt Magmaring"
+    Targets:
+      - Mob: MAGMARING
+        Count: 215
+  - Id: 95155
+    Title: "[Daily] Hunt Novus"
+    Targets:
+      - Mob: NOVUS
+        Count: 40
+  - Id: 96155
+    Title: "[Weekly] Hunt Novus"
+    Targets:
+      - Mob: NOVUS
+        Count: 210
+  - Id: 95156
+    Title: "[Daily] Hunt Sage Worm"
+    Targets:
+      - Mob: SAGEWORM
+        Count: 60
+  - Id: 96156
+    Title: "[Weekly] Hunt Sage Worm"
+    Targets:
+      - Mob: SAGEWORM
+        Count: 295
+  - Id: 95157
+    Title: "[Daily] Hunt Stone Shooter"
+    Targets:
+      - Mob: STONE_SHOOTER
+        Count: 55
+  - Id: 96157
+    Title: "[Weekly] Hunt Stone Shooter"
+    Targets:
+      - Mob: STONE_SHOOTER
+        Count: 280
+  - Id: 95158
+    Title: "[Daily] Hunt Cramp"
+    Targets:
+      - Mob: CRAMP
+        Count: 50
+  - Id: 96158
+    Title: "[Weekly] Hunt Cramp"
+    Targets:
+      - Mob: CRAMP
+        Count: 240
+  - Id: 95159
+    Title: "[Daily] Hunt Orc Archer"
+    Targets:
+      - Mob: ORC_ARCHER
+        Count: 30
+  - Id: 96159
+    Title: "[Weekly] Hunt Orc Archer"
+    Targets:
+      - Mob: ORC_ARCHER
+        Count: 155
+  - Id: 95160
+    Title: "[Daily] Hunt Venomous"
+    Targets:
+      - Mob: VENOMOUS
+        Count: 50
+  - Id: 96160
+    Title: "[Weekly] Hunt Venomous"
+    Targets:
+      - Mob: VENOMOUS
+        Count: 245
+  - Id: 95161
+    Title: "[Daily] Hunt Wood Goblin"
+    Targets:
+      - Mob: WOOD_GOBLIN
+        Count: 35
+  - Id: 96161
+    Title: "[Weekly] Hunt Wood Goblin"
+    Targets:
+      - Mob: WOOD_GOBLIN
+        Count: 165
+  - Id: 95162
+    Title: "[Daily] Hunt Wootan Fighter"
+    Targets:
+      - Mob: WOOTAN_FIGHTER
+        Count: 50
+  - Id: 96162
+    Title: "[Weekly] Hunt Wootan Fighter"
+    Targets:
+      - Mob: WOOTAN_FIGHTER
+        Count: 255
+  - Id: 95163
+    Title: "[Daily] Hunt High Orc"
+    Targets:
+      - Mob: HIGH_ORC
+        Count: 60
+  - Id: 96163
+    Title: "[Weekly] Hunt High Orc"
+    Targets:
+      - Mob: HIGH_ORC
+        Count: 300
+  - Id: 95164
+    Title: "[Daily] Hunt Lude"
+    Targets:
+      - Mob: LUDE
+        Count: 60
+  - Id: 96164
+    Title: "[Weekly] Hunt Lude"
+    Targets:
+      - Mob: LUDE
+        Count: 300
+  - Id: 95165
+    Title: "[Daily] Hunt Novus"
+    Targets:
+      - Mob: NOVUS_
+        Count: 60
+  - Id: 96165
+    Title: "[Weekly] Hunt Novus"
+    Targets:
+      - Mob: NOVUS_
+        Count: 300
+  - Id: 95166
+    Title: "[Daily] Hunt Quve"
+    Targets:
+      - Mob: QUVE
+        Count: 60
+  - Id: 96166
+    Title: "[Weekly] Hunt Quve"
+    Targets:
+      - Mob: QUVE
+        Count: 300
+  - Id: 95167
+    Title: "[Daily] Hunt Shellfish"
+    Targets:
+      - Mob: SHELLFISH
+        Count: 60
+  - Id: 96167
+    Title: "[Weekly] Hunt Shellfish"
+    Targets:
+      - Mob: SHELLFISH
+        Count: 300
+  - Id: 95168
+    Title: "[Daily] Hunt Wind Ghost"
+    Targets:
+      - Mob: WIND_GHOST
+        Count: 60
+  - Id: 96168
+    Title: "[Weekly] Hunt Wind Ghost"
+    Targets:
+      - Mob: WIND_GHOST
+        Count: 300
+  - Id: 95169
+    Title: "[Daily] Hunt Deviruchi"
+    Targets:
+      - Mob: DEVIRUCHI
+        Count: 60
+  - Id: 96169
+    Title: "[Weekly] Hunt Deviruchi"
+    Targets:
+      - Mob: DEVIRUCHI
+        Count: 300
+  - Id: 95170
+    Title: "[Daily] Hunt Injustice"
+    Targets:
+      - Mob: INJUSTICE
+        Count: 60
+  - Id: 96170
+    Title: "[Weekly] Hunt Injustice"
+    Targets:
+      - Mob: INJUSTICE
+        Count: 300
+  - Id: 95171
+    Title: "[Daily] Hunt Kraben"
+    Targets:
+      - Mob: KRABEN
+        Count: 60
+  - Id: 96171
+    Title: "[Weekly] Hunt Kraben"
+    Targets:
+      - Mob: KRABEN
+        Count: 300
+  - Id: 95172
+    Title: "[Daily] Hunt Petite"
+    Targets:
+      - Mob: PETIT_
+        Count: 60
+  - Id: 96172
+    Title: "[Weekly] Hunt Petite"
+    Targets:
+      - Mob: PETIT_
+        Count: 300
+  - Id: 95173
+    Title: "[Daily] Hunt Arclouze"
+    Targets:
+      - Mob: ARCLOUSE
+        Count: 60
+  - Id: 96173
+    Title: "[Weekly] Hunt Arclouze"
+    Targets:
+      - Mob: ARCLOUSE
+        Count: 300
+  - Id: 95174
+    Title: "[Daily] Hunt Isis"
+    Targets:
+      - Mob: ISIS
+        Count: 60
+  - Id: 96174
+    Title: "[Weekly] Hunt Isis"
+    Targets:
+      - Mob: ISIS
+        Count: 300
+  - Id: 95175
+    Title: "[Daily] Hunt Jing Guai"
+    Targets:
+      - Mob: LI_ME_MANG_RYANG
+        Count: 60
+  - Id: 96175
+    Title: "[Weekly] Hunt Jing Guai"
+    Targets:
+      - Mob: LI_ME_MANG_RYANG
+        Count: 300
+  - Id: 95176
+    Title: "[Daily] Hunt Plasma"
+    Targets:
+      - Mob: PLASMA_G
+        Count: 60
+  - Id: 96176
+    Title: "[Weekly] Hunt Plasma"
+    Targets:
+      - Mob: PLASMA_G
+        Count: 300
+  - Id: 95177
+    Title: "[Daily] Hunt Punk"
+    Targets:
+      - Mob: PUNK
+        Count: 60
+  - Id: 96177
+    Title: "[Weekly] Hunt Punk"
+    Targets:
+      - Mob: PUNK
+        Count: 300
+  - Id: 95178
+    Title: "[Daily] Hunt Carat"
+    Targets:
+      - Mob: CARAT
+        Count: 60
+  - Id: 96178
+    Title: "[Weekly] Hunt Carat"
+    Targets:
+      - Mob: CARAT
+        Count: 300
+  - Id: 95179
+    Title: "[Daily] Hunt Mi Gao"
+    Targets:
+      - Mob: INCREASE_SOIL
+        Count: 60
+  - Id: 96179
+    Title: "[Weekly] Hunt Mi Gao"
+    Targets:
+      - Mob: INCREASE_SOIL
+        Count: 300
+  - Id: 95180
+    Title: "[Daily] Hunt Minorous"
+    Targets:
+      - Mob: MINOROUS
+        Count: 60
+  - Id: 96180
+    Title: "[Weekly] Hunt Minorous"
+    Targets:
+      - Mob: MINOROUS
+        Count: 300
+  - Id: 95181
+    Title: "[Daily] Hunt Wootan Shooter"
+    Targets:
+      - Mob: WOOTAN_SHOOTER
+        Count: 60
+  - Id: 96181
+    Title: "[Weekly] Hunt Wootan Shooter"
+    Targets:
+      - Mob: WOOTAN_SHOOTER
+        Count: 300
+  - Id: 95182
+    Title: "[Daily] Hunt Baba Yaga"
+    Targets:
+      - Mob: VAVAYAGA
+        Count: 60
+  - Id: 96182
+    Title: "[Weekly] Hunt Baba Yaga"
+    Targets:
+      - Mob: VAVAYAGA
+        Count: 300
+  - Id: 95183
+    Title: "[Daily] Hunt Disguise"
+    Targets:
+      - Mob: DISGUISE
+        Count: 60
+  - Id: 96183
+    Title: "[Weekly] Hunt Disguise"
+    Targets:
+      - Mob: DISGUISE
+        Count: 300
+  - Id: 95184
+    Title: "[Daily] Hunt Isilla"
+    Targets:
+      - Mob: ISILLA
+        Count: 60
+  - Id: 96184
+    Title: "[Weekly] Hunt Isilla"
+    Targets:
+      - Mob: ISILLA
+        Count: 300
+  - Id: 95185
+    Title: "[Daily] Hunt Nine Tail"
+    Targets:
+      - Mob: NINE_TAIL
+        Count: 60
+  - Id: 96185
+    Title: "[Weekly] Hunt Nine Tail"
+    Targets:
+      - Mob: NINE_TAIL
+        Count: 300
+  - Id: 95186
+    Title: "[Daily] Hunt Petite"
+    Targets:
+      - Mob: PETIT
+        Count: 60
+  - Id: 96186
+    Title: "[Weekly] Hunt Petite"
+    Targets:
+      - Mob: PETIT
+        Count: 300
+  - Id: 95187
+    Title: "[Daily] Hunt Wickebine Tres"
+    Targets:
+      - Mob: WHIKEBAIN
+        Count: 60
+  - Id: 96187
+    Title: "[Weekly] Hunt Wickebine Tres"
+    Targets:
+      - Mob: WHIKEBAIN
+        Count: 300
+  - Id: 95188
+    Title: "[Daily] Hunt Baphomet Jr."
+    Targets:
+      - Mob: BAPHOMET_
+        Count: 60
+  - Id: 96188
+    Title: "[Weekly] Hunt Baphomet Jr."
+    Targets:
+      - Mob: BAPHOMET_
+        Count: 300
+  - Id: 95189
+    Title: "[Daily] Hunt Clock"
+    Targets:
+      - Mob: CLOCK
+        Count: 60
+  - Id: 96189
+    Title: "[Weekly] Hunt Clock"
+    Targets:
+      - Mob: CLOCK
+        Count: 300
+  - Id: 95190
+    Title: "[Daily] Hunt Enchanted Peach Tree"
+    Targets:
+      - Mob: LIVE_PEACH_TREE
+        Count: 60
+  - Id: 96190
+    Title: "[Weekly] Hunt Enchanted Peach Tree"
+    Targets:
+      - Mob: LIVE_PEACH_TREE
+        Count: 300
+  - Id: 95191
+    Title: "[Daily] Hunt Gremlin"
+    Targets:
+      - Mob: GREMLIN
+        Count: 60
+  - Id: 96191
+    Title: "[Weekly] Hunt Gremlin"
+    Targets:
+      - Mob: GREMLIN
+        Count: 300
+  - Id: 95192
+    Title: "[Daily] Hunt Heirozoist"
+    Targets:
+      - Mob: HYLOZOIST
+        Count: 60
+  - Id: 96192
+    Title: "[Weekly] Hunt Heirozoist"
+    Targets:
+      - Mob: HYLOZOIST
+        Count: 300
+  - Id: 95193
+    Title: "[Daily] Hunt Kapha"
+    Targets:
+      - Mob: KAPHA
+        Count: 60
+  - Id: 96193
+    Title: "[Weekly] Hunt Kapha"
+    Targets:
+      - Mob: KAPHA
+        Count: 300
+  - Id: 95194
+    Title: "[Daily] Hunt Laurell Weinder"
+    Targets:
+      - Mob: RAWREL
+        Count: 60
+  - Id: 96194
+    Title: "[Weekly] Hunt Laurell Weinder"
+    Targets:
+      - Mob: RAWREL
+        Count: 300
+  - Id: 95195
+    Title: "[Daily] Hunt Plasma"
+    Targets:
+      - Mob: PLASMA_B
+        Count: 60
+  - Id: 96195
+    Title: "[Weekly] Hunt Plasma"
+    Targets:
+      - Mob: PLASMA_B
+        Count: 300
+  - Id: 95196
+    Title: "[Daily] Hunt Beholder"
+    Targets:
+      - Mob: BEHOLDER
+        Count: 60
+  - Id: 96196
+    Title: "[Weekly] Hunt Beholder"
+    Targets:
+      - Mob: BEHOLDER
+        Count: 300
+  - Id: 95197
+    Title: "[Daily] Hunt Dryad"
+    Targets:
+      - Mob: DRYAD
+        Count: 60
+  - Id: 96197
+    Title: "[Weekly] Hunt Dryad"
+    Targets:
+      - Mob: DRYAD
+        Count: 300
+  - Id: 95198
+    Title: "[Daily] Hunt Grand Peco"
+    Targets:
+      - Mob: GRAND_PECO
+        Count: 60
+  - Id: 96198
+    Title: "[Weekly] Hunt Grand Peco"
+    Targets:
+      - Mob: GRAND_PECO
+        Count: 300
+  - Id: 95199
+    Title: "[Daily] Hunt Horong"
+    Targets:
+      - Mob: HORONG
+        Count: 60
+  - Id: 96199
+    Title: "[Weekly] Hunt Horong"
+    Targets:
+      - Mob: HORONG
+        Count: 300
+  - Id: 95200
+    Title: "[Daily] Hunt Raydric Archer"
+    Targets:
+      - Mob: RAYDRIC_ARCHER
+        Count: 60
+  - Id: 96200
+    Title: "[Weekly] Hunt Raydric Archer"
+    Targets:
+      - Mob: RAYDRIC_ARCHER
+        Count: 300
+  - Id: 95201
+    Title: "[Daily] Hunt Remover"
+    Targets:
+      - Mob: REMOVAL
+        Count: 60
+  - Id: 96201
+    Title: "[Weekly] Hunt Remover"
+    Targets:
+      - Mob: REMOVAL
+        Count: 300
+  - Id: 95202
+    Title: "[Daily] Hunt Skeleton Prisoner"
+    Targets:
+      - Mob: SKEL_PRISONER
+        Count: 60
+  - Id: 96202
+    Title: "[Weekly] Hunt Skeleton Prisoner"
+    Targets:
+      - Mob: SKEL_PRISONER
+        Count: 300
+  - Id: 95203
+    Title: "[Daily] Hunt Vanberk"
+    Targets:
+      - Mob: VANBERK
+        Count: 60
+  - Id: 96203
+    Title: "[Weekly] Hunt Vanberk"
+    Targets:
+      - Mob: VANBERK
+        Count: 300
+  - Id: 95204
+    Title: "[Daily] Hunt Wanderer"
+    Targets:
+      - Mob: WANDER_MAN
+        Count: 60
+  - Id: 96204
+    Title: "[Weekly] Hunt Wanderer"
+    Targets:
+      - Mob: WANDER_MAN
+        Count: 300
+  - Id: 95205
+    Title: "[Daily] Hunt Alarm"
+    Targets:
+      - Mob: ALARM
+        Count: 60
+  - Id: 96205
+    Title: "[Weekly] Hunt Alarm"
+    Targets:
+      - Mob: ALARM
+        Count: 300
+  - Id: 95206
+    Title: "[Daily] Hunt Kavach Icarus"
+    Targets:
+      - Mob: KAVAC
+        Count: 60
+  - Id: 96206
+    Title: "[Weekly] Hunt Kavach Icarus"
+    Targets:
+      - Mob: KAVAC
+        Count: 300
+  - Id: 95207
+    Title: "[Daily] Hunt Penomena"
+    Targets:
+      - Mob: PENOMENA
+        Count: 60
+  - Id: 96207
+    Title: "[Weekly] Hunt Penomena"
+    Targets:
+      - Mob: PENOMENA
+        Count: 300
+  - Id: 95208
+    Title: "[Daily] Hunt Pest"
+    Targets:
+      - Mob: PEST
+        Count: 60
+  - Id: 96208
+    Title: "[Weekly] Hunt Pest"
+    Targets:
+      - Mob: PEST
+        Count: 300
+  - Id: 95209
+    Title: "[Daily] Hunt Spring Rabbit"
+    Targets:
+      - Mob: SPRING_RABBIT
+        Count: 60
+  - Id: 96209
+    Title: "[Weekly] Hunt Spring Rabbit"
+    Targets:
+      - Mob: SPRING_RABBIT
+        Count: 300
+  - Id: 95210
+    Title: "[Daily] Hunt Wraith"
+    Targets:
+      - Mob: WRAITH
+        Count: 60
+  - Id: 96210
+    Title: "[Weekly] Hunt Wraith"
+    Targets:
+      - Mob: WRAITH
+        Count: 300
+  - Id: 95211
+    Title: "[Daily] Hunt Galapago"
+    Targets:
+      - Mob: GALAPAGO
+        Count: 60
+  - Id: 96211
+    Title: "[Weekly] Hunt Galapago"
+    Targets:
+      - Mob: GALAPAGO
+        Count: 300
+  - Id: 95212
+    Title: "[Daily] Hunt Mineral"
+    Targets:
+      - Mob: MINERAL
+        Count: 60
+  - Id: 96212
+    Title: "[Weekly] Hunt Mineral"
+    Targets:
+      - Mob: MINERAL
+        Count: 300
+  - Id: 95213
+    Title: "[Daily] Hunt Tamruan"
+    Targets:
+      - Mob: TAMRUAN
+        Count: 60
+  - Id: 96213
+    Title: "[Weekly] Hunt Tamruan"
+    Targets:
+      - Mob: TAMRUAN
+        Count: 300
+  - Id: 95214
+    Title: "[Daily] Hunt Yao Jun"
+    Targets:
+      - Mob: HYEGUN
+        Count: 60
+  - Id: 96214
+    Title: "[Weekly] Hunt Yao Jun"
+    Targets:
+      - Mob: HYEGUN
+        Count: 300
+  - Id: 95215
+    Title: "[Daily] Hunt Dragon Tail"
+    Targets:
+      - Mob: DRAGON_TAIL
+        Count: 60
+  - Id: 96215
+    Title: "[Weekly] Hunt Dragon Tail"
+    Targets:
+      - Mob: DRAGON_TAIL
+        Count: 300
+  - Id: 95216
+    Title: "[Daily] Hunt Errende Ebecee"
+    Targets:
+      - Mob: EREND
+        Count: 60
+  - Id: 96216
+    Title: "[Weekly] Hunt Errende Ebecee"
+    Targets:
+      - Mob: EREND
+        Count: 300
+  - Id: 95217
+    Title: "[Daily] Hunt Knocker"
+    Targets:
+      - Mob: KNOCKER
+        Count: 60
+  - Id: 96217
+    Title: "[Weekly] Hunt Knocker"
+    Targets:
+      - Mob: KNOCKER
+        Count: 300
+  - Id: 95218
+    Title: "[Daily] Hunt Zhu Po Long"
+    Targets:
+      - Mob: DANCING_DRAGON
+        Count: 60
+  - Id: 96218
+    Title: "[Weekly] Hunt Zhu Po Long"
+    Targets:
+      - Mob: DANCING_DRAGON
+        Count: 300
+  - Id: 95219
+    Title: "[Daily] Hunt Zombie Prisoner"
+    Targets:
+      - Mob: ZOMBIE_PRISONER
+        Count: 60
+  - Id: 96219
+    Title: "[Weekly] Hunt Zombie Prisoner"
+    Targets:
+      - Mob: ZOMBIE_PRISONER
+        Count: 300
+  - Id: 95220
+    Title: "[Daily] Hunt Demon Pungus"
+    Targets:
+      - Mob: DEMON_PUNGUS
+        Count: 60
+  - Id: 96220
+    Title: "[Weekly] Hunt Demon Pungus"
+    Targets:
+      - Mob: DEMON_PUNGUS
+        Count: 300
+  - Id: 95221
+    Title: "[Daily] Hunt Obsidian"
+    Targets:
+      - Mob: OBSIDIAN
+        Count: 60
+  - Id: 96221
+    Title: "[Weekly] Hunt Obsidian"
+    Targets:
+      - Mob: OBSIDIAN
+        Count: 300
+  - Id: 95222
+    Title: "[Daily] Hunt Plasma"
+    Targets:
+      - Mob: PLASMA_R
+        Count: 60
+  - Id: 96222
+    Title: "[Weekly] Hunt Plasma"
+    Targets:
+      - Mob: PLASMA_R
+        Count: 300
+  - Id: 95223
+    Title: "[Daily] Hunt Plasma"
+    Targets:
+      - Mob: PLASMA_P
+        Count: 60
+  - Id: 96223
+    Title: "[Weekly] Hunt Plasma"
+    Targets:
+      - Mob: PLASMA_P
+        Count: 300
+  - Id: 95224
+    Title: "[Daily] Hunt Rideword"
+    Targets:
+      - Mob: RIDEWORD
+        Count: 60
+  - Id: 96224
+    Title: "[Weekly] Hunt Rideword"
+    Targets:
+      - Mob: RIDEWORD
+        Count: 300
+  - Id: 95225
+    Title: "[Daily] Hunt Sting"
+    Targets:
+      - Mob: STING
+        Count: 60
+  - Id: 96225
+    Title: "[Weekly] Hunt Sting"
+    Targets:
+      - Mob: STING
+        Count: 300
+  - Id: 95226
+    Title: "[Daily] Hunt Strouf"
+    Targets:
+      - Mob: STROUF
+        Count: 60
+  - Id: 96226
+    Title: "[Weekly] Hunt Strouf"
+    Targets:
+      - Mob: STROUF
+        Count: 300
+  - Id: 95227
+    Title: "[Daily] Hunt Tri Joint"
+    Targets:
+      - Mob: TRI_JOINT
+        Count: 60
+  - Id: 96227
+    Title: "[Weekly] Hunt Tri Joint"
+    Targets:
+      - Mob: TRI_JOINT
+        Count: 300
+  - Id: 95228
+    Title: "[Daily] Hunt Dark Frame"
+    Targets:
+      - Mob: DARK_FRAME
+        Count: 60
+  - Id: 96228
+    Title: "[Weekly] Hunt Dark Frame"
+    Targets:
+      - Mob: DARK_FRAME
+        Count: 300
+  - Id: 95229
+    Title: "[Daily] Hunt Joker"
+    Targets:
+      - Mob: JOKER
+        Count: 60
+  - Id: 96229
+    Title: "[Weekly] Hunt Joker"
+    Targets:
+      - Mob: JOKER
+        Count: 300
+  - Id: 95230
+    Title: "[Daily] Hunt Pasana"
+    Targets:
+      - Mob: PASANA
+        Count: 60
+  - Id: 96230
+    Title: "[Weekly] Hunt Pasana"
+    Targets:
+      - Mob: PASANA
+        Count: 300
+  - Id: 95231
+    Title: "[Daily] Hunt Wooden Golem"
+    Targets:
+      - Mob: WOODEN_GOLEM
+        Count: 60
+  - Id: 96231
+    Title: "[Weekly] Hunt Wooden Golem"
+    Targets:
+      - Mob: WOODEN_GOLEM
+        Count: 300
+  - Id: 95232
+    Title: "[Daily] Hunt Armeyer Dinze"
+    Targets:
+      - Mob: ARMAIA
+        Count: 60
+  - Id: 96232
+    Title: "[Weekly] Hunt Armeyer Dinze"
+    Targets:
+      - Mob: ARMAIA
+        Count: 300
+  - Id: 95233
+    Title: "[Daily] Hunt Goat"
+    Targets:
+      - Mob: GOAT
+        Count: 60
+  - Id: 96233
+    Title: "[Weekly] Hunt Goat"
+    Targets:
+      - Mob: GOAT
+        Count: 300
+  - Id: 95234
+    Title: "[Daily] Hunt Hermit Plant"
+    Targets:
+      - Mob: WILD_GINSENG
+        Count: 60
+  - Id: 96234
+    Title: "[Weekly] Hunt Hermit Plant"
+    Targets:
+      - Mob: WILD_GINSENG
+        Count: 300
+  - Id: 95235
+    Title: "[Daily] Hunt Merman"
+    Targets:
+      - Mob: MERMAN
+        Count: 50
+  - Id: 96235
+    Title: "[Weekly] Hunt Merman"
+    Targets:
+      - Mob: MERMAN
+        Count: 255
+  - Id: 95236
+    Title: "[Daily] Hunt Uzhas"
+    Targets:
+      - Mob: UZHAS
+        Count: 55
+  - Id: 96236
+    Title: "[Weekly] Hunt Uzhas"
+    Targets:
+      - Mob: UZHAS
+        Count: 275
+  - Id: 95237
+    Title: "[Daily] Hunt Ancient Mimic"
+    Targets:
+      - Mob: ANCIENT_MIMIC
+        Count: 60
+  - Id: 96237
+    Title: "[Weekly] Hunt Ancient Mimic"
+    Targets:
+      - Mob: ANCIENT_MIMIC
+        Count: 300
+  - Id: 95238
+    Title: "[Daily] Hunt Driller"
+    Targets:
+      - Mob: DRILLER
+        Count: 60
+  - Id: 96238
+    Title: "[Weekly] Hunt Driller"
+    Targets:
+      - Mob: DRILLER
+        Count: 300
+  - Id: 95239
+    Title: "[Daily] Hunt Nereid"
+    Targets:
+      - Mob: NERAID
+        Count: 60
+  - Id: 96239
+    Title: "[Weekly] Hunt Nereid"
+    Targets:
+      - Mob: NERAID
+        Count: 300
+  - Id: 95240
+    Title: "[Daily] Hunt Taoist Hermit"
+    Targets:
+      - Mob: EVIL_CLOUD_HERMIT
+        Count: 60
+  - Id: 96240
+    Title: "[Weekly] Hunt Taoist Hermit"
+    Targets:
+      - Mob: EVIL_CLOUD_HERMIT
+        Count: 300
+  - Id: 95241
+    Title: "[Daily] Hunt Teddy Bear"
+    Targets:
+      - Mob: TEDDY_BEAR
+        Count: 60
+  - Id: 96241
+    Title: "[Weekly] Hunt Teddy Bear"
+    Targets:
+      - Mob: TEDDY_BEAR
+        Count: 300
+  - Id: 95242
+    Title: "[Daily] Hunt Egnigem Cenia"
+    Targets:
+      - Mob: YGNIZEM
+        Count: 60
+  - Id: 96242
+    Title: "[Weekly] Hunt Egnigem Cenia"
+    Targets:
+      - Mob: YGNIZEM
+        Count: 300
+  - Id: 95243
+    Title: "[Daily] Hunt Evil Druid"
+    Targets:
+      - Mob: EVIL_DRUID
+        Count: 45
+  - Id: 96243
+    Title: "[Weekly] Hunt Evil Druid"
+    Targets:
+      - Mob: EVIL_DRUID
+        Count: 230
+  - Id: 95244
+    Title: "[Daily] Hunt Raydric"
+    Targets:
+      - Mob: RAYDRIC
+        Count: 60
+  - Id: 96244
+    Title: "[Weekly] Hunt Raydric"
+    Targets:
+      - Mob: RAYDRIC
+        Count: 300
+  - Id: 95245
+    Title: "[Daily] Hunt Sea Otter"
+    Targets:
+      - Mob: SEE_OTTER
+        Count: 60
+  - Id: 96245
+    Title: "[Weekly] Hunt Sea Otter"
+    Targets:
+      - Mob: SEE_OTTER
+        Count: 300
+  - Id: 95246
+    Title: "[Daily] Hunt Seal"
+    Targets:
+      - Mob: FUR_SEAL
+        Count: 60
+  - Id: 96246
+    Title: "[Weekly] Hunt Seal"
+    Targets:
+      - Mob: FUR_SEAL
+        Count: 300
+  - Id: 95247
+    Title: "[Daily] Hunt Seeker"
+    Targets:
+      - Mob: SEEKER
+        Count: 60
+  - Id: 96247
+    Title: "[Weekly] Hunt Seeker"
+    Targets:
+      - Mob: SEEKER
+        Count: 300
+  - Id: 95248
+    Title: "[Daily] Hunt Anolian"
+    Targets:
+      - Mob: ANOLIAN
+        Count: 40
+  - Id: 96248
+    Title: "[Weekly] Hunt Anolian"
+    Targets:
+      - Mob: ANOLIAN
+        Count: 200
+  - Id: 95249
+    Title: "[Daily] Hunt Dark Pinguicula"
+    Targets:
+      - Mob: PINGUICULA_D
+        Count: 60
+  - Id: 96249
+    Title: "[Weekly] Hunt Dark Pinguicula"
+    Targets:
+      - Mob: PINGUICULA_D
+        Count: 300
+  - Id: 95250
+    Title: "[Daily] Hunt Draco"
+    Targets:
+      - Mob: DRACO
+        Count: 40
+  - Id: 96250
+    Title: "[Weekly] Hunt Draco"
+    Targets:
+      - Mob: DRACO
+        Count: 205
+  - Id: 95251
+    Title: "[Daily] Hunt Green Maiden"
+    Targets:
+      - Mob: CHUNG_E_
+        Count: 30
+  - Id: 96251
+    Title: "[Weekly] Hunt Green Maiden"
+    Targets:
+      - Mob: CHUNG_E_
+        Count: 160
+  - Id: 95252
+    Title: "[Daily] Hunt Permeter"
+    Targets:
+      - Mob: PERMETER
+        Count: 60
+  - Id: 96252
+    Title: "[Weekly] Hunt Permeter"
+    Targets:
+      - Mob: PERMETER
+        Count: 300
+  - Id: 95253
+    Title: "[Daily] Hunt Pinguicula"
+    Targets:
+      - Mob: PINGUICULA
+        Count: 55
+  - Id: 96253
+    Title: "[Weekly] Hunt Pinguicula"
+    Targets:
+      - Mob: PINGUICULA
+        Count: 275
+  - Id: 95254
+    Title: "[Daily] Hunt Giant Spider"
+    Targets:
+      - Mob: GIANT_SPIDER
+        Count: 60
+  - Id: 96254
+    Title: "[Weekly] Hunt Giant Spider"
+    Targets:
+      - Mob: GIANT_SPIDER
+        Count: 300
+  - Id: 95255
+    Title: "[Daily] Hunt Killer Mantis"
+    Targets:
+      - Mob: KILLER_MANTIS
+        Count: 55
+  - Id: 96255
+    Title: "[Weekly] Hunt Killer Mantis"
+    Targets:
+      - Mob: KILLER_MANTIS
+        Count: 285
+  - Id: 95256
+    Title: "[Daily] Hunt Old Stove"
+    Targets:
+      - Mob: WASTE_STOVE
+        Count: 50
+  - Id: 96256
+    Title: "[Weekly] Hunt Old Stove"
+    Targets:
+      - Mob: WASTE_STOVE
+        Count: 240
+  - Id: 95257
+    Title: "[Daily] Hunt Venatu"
+    Targets:
+      - Mob: VENATU_1
+        Count: 60
+  - Id: 96257
+    Title: "[Weekly] Hunt Venatu"
+    Targets:
+      - Mob: VENATU_1
+        Count: 300
+  - Id: 95258
+    Title: "[Daily] Hunt Gullinbursti"
+    Targets:
+      - Mob: GULLINBURSTI
+        Count: 35
+  - Id: 96258
+    Title: "[Weekly] Hunt Gullinbursti"
+    Targets:
+      - Mob: GULLINBURSTI
+        Count: 175
+  - Id: 95259
+    Title: "[Daily] Hunt Mao Guai"
+    Targets:
+      - Mob: CIVIL_SERVANT
+        Count: 55
+  - Id: 96259
+    Title: "[Weekly] Hunt Mao Guai"
+    Targets:
+      - Mob: CIVIL_SERVANT
+        Count: 265
+  - Id: 95260
+    Title: "[Daily] Hunt Sleeper"
+    Targets:
+      - Mob: SLEEPER
+        Count: 60
+  - Id: 96260
+    Title: "[Weekly] Hunt Sleeper"
+    Targets:
+      - Mob: SLEEPER
+        Count: 300
+  - Id: 95261
+    Title: "[Daily] Hunt Snowier"
+    Targets:
+      - Mob: SNOWIER
+        Count: 40
+  - Id: 96261
+    Title: "[Weekly] Hunt Snowier"
+    Targets:
+      - Mob: SNOWIER
+        Count: 195
+  - Id: 95262
+    Title: "[Daily] Hunt Venatu"
+    Targets:
+      - Mob: VENATU_3
+        Count: 60
+  - Id: 96262
+    Title: "[Weekly] Hunt Venatu"
+    Targets:
+      - Mob: VENATU_3
+        Count: 300
+  - Id: 95263
+    Title: "[Daily] Hunt Death Word"
+    Targets:
+      - Mob: DEATHWORD
+        Count: 40
+  - Id: 96263
+    Title: "[Weekly] Hunt Death Word"
+    Targets:
+      - Mob: DEATHWORD
+        Count: 200
+  - Id: 95264
+    Title: "[Daily] Hunt Giant Hornet"
+    Targets:
+      - Mob: GIANT_HONET
+        Count: 60
+  - Id: 96264
+    Title: "[Weekly] Hunt Giant Hornet"
+    Targets:
+      - Mob: GIANT_HONET
+        Count: 290
+  - Id: 95265
+    Title: "[Daily] Hunt Hodremlin"
+    Targets:
+      - Mob: HODREMLIN
+        Count: 60
+  - Id: 96265
+    Title: "[Weekly] Hunt Hodremlin"
+    Targets:
+      - Mob: HODREMLIN
+        Count: 300
+  - Id: 95266
+    Title: "[Daily] Hunt Shinobi"
+    Targets:
+      - Mob: SHINOBI
+        Count: 60
+  - Id: 96266
+    Title: "[Weekly] Hunt Shinobi"
+    Targets:
+      - Mob: SHINOBI
+        Count: 300
+  - Id: 95267
+    Title: "[Daily] Hunt Stalactic Golem"
+    Targets:
+      - Mob: STALACTIC_GOLEM
+        Count: 40
+  - Id: 96267
+    Title: "[Weekly] Hunt Stalactic Golem"
+    Targets:
+      - Mob: STALACTIC_GOLEM
+        Count: 200
+  - Id: 95268
+    Title: "[Daily] Hunt The Paper"
+    Targets:
+      - Mob: THE_PAPER
+        Count: 40
+  - Id: 96268
+    Title: "[Weekly] Hunt The Paper"
+    Targets:
+      - Mob: THE_PAPER
+        Count: 205
+  - Id: 95269
+    Title: "[Daily] Hunt Venatu"
+    Targets:
+      - Mob: VENATU_2
+        Count: 60
+  - Id: 96269
+    Title: "[Weekly] Hunt Venatu"
+    Targets:
+      - Mob: VENATU_2
+        Count: 300
+  - Id: 95270
+    Title: "[Daily] Hunt Assaulter"
+    Targets:
+      - Mob: ASSULTER
+        Count: 60
+  - Id: 96270
+    Title: "[Weekly] Hunt Assaulter"
+    Targets:
+      - Mob: ASSULTER
+        Count: 300
+  - Id: 95271
+    Title: "[Daily] Hunt Blazer"
+    Targets:
+      - Mob: BLAZZER
+        Count: 60
+  - Id: 96271
+    Title: "[Weekly] Hunt Blazer"
+    Targets:
+      - Mob: BLAZZER
+        Count: 300
+  - Id: 95272
+    Title: "[Daily] Hunt Creamy Fear"
+    Targets:
+      - Mob: CREMY_FEAR
+        Count: 55
+  - Id: 96272
+    Title: "[Weekly] Hunt Creamy Fear"
+    Targets:
+      - Mob: CREMY_FEAR
+        Count: 280
+  - Id: 95273
+    Title: "[Daily] Hunt Gig"
+    Targets:
+      - Mob: GIG
+        Count: 60
+  - Id: 96273
+    Title: "[Weekly] Hunt Gig"
+    Targets:
+      - Mob: GIG
+        Count: 300
+  - Id: 95274
+    Title: "[Daily] Hunt Mavka"
+    Targets:
+      - Mob: MAVKA
+        Count: 40
+  - Id: 96274
+    Title: "[Weekly] Hunt Mavka"
+    Targets:
+      - Mob: MAVKA
+        Count: 195
+  - Id: 95275
+    Title: "[Daily] Hunt Mimic"
+    Targets:
+      - Mob: MIMIC
+        Count: 60
+  - Id: 96275
+    Title: "[Weekly] Hunt Mimic"
+    Targets:
+      - Mob: MIMIC
+        Count: 300
+  - Id: 95276
+    Title: "[Daily] Hunt Rybio"
+    Targets:
+      - Mob: RYBIO
+        Count: 60
+  - Id: 96276
+    Title: "[Weekly] Hunt Rybio"
+    Targets:
+      - Mob: RYBIO
+        Count: 300
+  - Id: 95277
+    Title: "[Daily] Hunt Venatu"
+    Targets:
+      - Mob: VENATU_4
+        Count: 60
+  - Id: 96277
+    Title: "[Weekly] Hunt Venatu"
+    Targets:
+      - Mob: VENATU_4
+        Count: 300
+  - Id: 95278
+    Title: "[Daily] Hunt Evil Nymph"
+    Targets:
+      - Mob: WICKED_NYMPH
+        Count: 60
+  - Id: 96278
+    Title: "[Weekly] Hunt Evil Nymph"
+    Targets:
+      - Mob: WICKED_NYMPH
+        Count: 300
+  - Id: 95279
+    Title: "[Daily] Hunt Heater"
+    Targets:
+      - Mob: HEATER
+        Count: 60
+  - Id: 96279
+    Title: "[Weekly] Hunt Heater"
+    Targets:
+      - Mob: HEATER
+        Count: 300
+  - Id: 95280
+    Title: "[Daily] Hunt Dullahan"
+    Targets:
+      - Mob: DULLAHAN
+        Count: 60
+  - Id: 96280
+    Title: "[Weekly] Hunt Dullahan"
+    Targets:
+      - Mob: DULLAHAN
+        Count: 300
+  - Id: 95281
+    Title: "[Daily] Hunt Ferus"
+    Targets:
+      - Mob: FERUS_
+        Count: 60
+  - Id: 96281
+    Title: "[Weekly] Hunt Ferus"
+    Targets:
+      - Mob: FERUS_
+        Count: 300
+  - Id: 95282
+    Title: "[Daily] Hunt Freezer"
+    Targets:
+      - Mob: FREEZER
+        Count: 60
+  - Id: 96282
+    Title: "[Weekly] Hunt Freezer"
+    Targets:
+      - Mob: FREEZER
+        Count: 300
+  - Id: 95283
+    Title: "[Daily] Hunt Grizzly"
+    Targets:
+      - Mob: GRIZZLY
+        Count: 60
+  - Id: 96283
+    Title: "[Weekly] Hunt Grizzly"
+    Targets:
+      - Mob: GRIZZLY
+        Count: 300
+  - Id: 95284
+    Title: "[Daily] Hunt Medusa"
+    Targets:
+      - Mob: MEDUSA
+        Count: 60
+  - Id: 96284
+    Title: "[Weekly] Hunt Medusa"
+    Targets:
+      - Mob: MEDUSA
+        Count: 300
+  - Id: 95285
+    Title: "[Daily] Hunt Solider"
+    Targets:
+      - Mob: SOLIDER
+        Count: 60
+  - Id: 96285
+    Title: "[Weekly] Hunt Solider"
+    Targets:
+      - Mob: SOLIDER
+        Count: 300
+  - Id: 95286
+    Title: "[Daily] Hunt Agav"
+    Targets:
+      - Mob: AGAV
+        Count: 60
+  - Id: 96286
+    Title: "[Weekly] Hunt Agav"
+    Targets:
+      - Mob: AGAV
+        Count: 300
+  - Id: 95287
+    Title: "[Daily] Hunt Khalitzburg"
+    Targets:
+      - Mob: KHALITZBURG
+        Count: 60
+  - Id: 96287
+    Title: "[Weekly] Hunt Khalitzburg"
+    Targets:
+      - Mob: KHALITZBURG
+        Count: 300
+  - Id: 95288
+    Title: "[Daily] Hunt Leib Olmai"
+    Targets:
+      - Mob: LEIB_OLMAI
+        Count: 60
+  - Id: 96288
+    Title: "[Weekly] Hunt Leib Olmai"
+    Targets:
+      - Mob: LEIB_OLMAI
+        Count: 300
+  - Id: 95289
+    Title: "[Daily] Hunt Tengu"
+    Targets:
+      - Mob: TENGU
+        Count: 60
+  - Id: 96289
+    Title: "[Weekly] Hunt Tengu"
+    Targets:
+      - Mob: TENGU
+        Count: 300
+  - Id: 95290
+    Title: "[Daily] Hunt Am Mut"
+    Targets:
+      - Mob: AM_MUT
+        Count: 60
+  - Id: 96290
+    Title: "[Weekly] Hunt Am Mut"
+    Targets:
+      - Mob: AM_MUT
+        Count: 300
+  - Id: 95291
+    Title: "[Daily] Hunt Aqua Elemental"
+    Targets:
+      - Mob: AQUA_ELEMENTAL
+        Count: 60
+  - Id: 96291
+    Title: "[Weekly] Hunt Aqua Elemental"
+    Targets:
+      - Mob: AQUA_ELEMENTAL
+        Count: 300
+  - Id: 95292
+    Title: "[Daily] Hunt Caterpillar"
+    Targets:
+      - Mob: CATERPILLAR
+        Count: 60
+  - Id: 96292
+    Title: "[Weekly] Hunt Caterpillar"
+    Targets:
+      - Mob: CATERPILLAR
+        Count: 300
+  - Id: 95293
+    Title: "[Daily] Hunt Deleter"
+    Targets:
+      - Mob: DELETER
+        Count: 60
+  - Id: 96293
+    Title: "[Weekly] Hunt Deleter"
+    Targets:
+      - Mob: DELETER
+        Count: 300
+  - Id: 95294
+    Title: "[Daily] Hunt Deleter"
+    Targets:
+      - Mob: DELETER_
+        Count: 60
+  - Id: 96294
+    Title: "[Weekly] Hunt Deleter"
+    Targets:
+      - Mob: DELETER_
+        Count: 300
+  - Id: 95295
+    Title: "[Daily] Hunt Diabolic"
+    Targets:
+      - Mob: DIABOLIC
+        Count: 60
+  - Id: 96295
+    Title: "[Weekly] Hunt Diabolic"
+    Targets:
+      - Mob: DIABOLIC
+        Count: 300
+  - Id: 95296
+    Title: "[Daily] Hunt Skeleton General"
+    Targets:
+      - Mob: SKELETON_GENERAL
+        Count: 60
+  - Id: 96296
+    Title: "[Weekly] Hunt Skeleton General"
+    Targets:
+      - Mob: SKELETON_GENERAL
+        Count: 300
+  - Id: 95297
+    Title: "[Daily] Hunt Gibbet"
+    Targets:
+      - Mob: GIBBET
+        Count: 60
+  - Id: 96297
+    Title: "[Weekly] Hunt Gibbet"
+    Targets:
+      - Mob: GIBBET
+        Count: 300
+  - Id: 95298
+    Title: "[Daily] Hunt Zombie Master"
+    Targets:
+      - Mob: ZOMBIE_MASTER
+        Count: 60
+  - Id: 96298
+    Title: "[Weekly] Hunt Zombie Master"
+    Targets:
+      - Mob: ZOMBIE_MASTER
+        Count: 300
+  - Id: 95299
+    Title: "[Daily] Hunt Ancient Worm"
+    Targets:
+      - Mob: ANCIENT_WORM
+        Count: 60
+  - Id: 96299
+    Title: "[Weekly] Hunt Ancient Worm"
+    Targets:
+      - Mob: ANCIENT_WORM
+        Count: 300
+  - Id: 95300
+    Title: "[Daily] Hunt False Angel"
+    Targets:
+      - Mob: FAKE_ANGEL
+        Count: 60
+  - Id: 96300
+    Title: "[Weekly] Hunt False Angel"
+    Targets:
+      - Mob: FAKE_ANGEL
+        Count: 300
+  - Id: 95301
+    Title: "[Daily] Hunt Plasma"
+    Targets:
+      - Mob: PLASMA_Y
+        Count: 60
+  - Id: 96301
+    Title: "[Weekly] Hunt Plasma"
+    Targets:
+      - Mob: PLASMA_Y
+        Count: 300
+  - Id: 95302
+    Title: "[Daily] Hunt Alice"
+    Targets:
+      - Mob: ALICE
+        Count: 60
+  - Id: 96302
+    Title: "[Weekly] Hunt Alice"
+    Targets:
+      - Mob: ALICE
+        Count: 300
+  - Id: 95303
+    Title: "[Daily] Hunt Aliza"
+    Targets:
+      - Mob: ALIZA
+        Count: 60
+  - Id: 96303
+    Title: "[Weekly] Hunt Aliza"
+    Targets:
+      - Mob: ALIZA
+        Count: 300
+  - Id: 95304
+    Title: "[Daily] Hunt Constant"
+    Targets:
+      - Mob: CONSTANT
+        Count: 60
+  - Id: 96304
+    Title: "[Weekly] Hunt Constant"
+    Targets:
+      - Mob: CONSTANT
+        Count: 300
+  - Id: 95305
+    Title: "[Daily] Hunt Elder"
+    Targets:
+      - Mob: ELDER
+        Count: 60
+  - Id: 96305
+    Title: "[Weekly] Hunt Elder"
+    Targets:
+      - Mob: ELDER
+        Count: 300
+  - Id: 95306
+    Title: "[Daily] Hunt Ferus"
+    Targets:
+      - Mob: FERUS
+        Count: 60
+  - Id: 96306
+    Title: "[Weekly] Hunt Ferus"
+    Targets:
+      - Mob: FERUS
+        Count: 300
+  - Id: 95307
+    Title: "[Daily] Hunt Harpy"
+    Targets:
+      - Mob: HARPY
+        Count: 60
+  - Id: 96307
+    Title: "[Weekly] Hunt Harpy"
+    Targets:
+      - Mob: HARPY
+        Count: 300
+  - Id: 95308
+    Title: "[Daily] Hunt Violy"
+    Targets:
+      - Mob: VIOLY
+        Count: 60
+  - Id: 96308
+    Title: "[Weekly] Hunt Violy"
+    Targets:
+      - Mob: VIOLY
+        Count: 300
+  - Id: 95309
+    Title: "[Daily] Hunt Ancient Mummy"
+    Targets:
+      - Mob: ANCIENT_MUMMY
+        Count: 60
+  - Id: 96309
+    Title: "[Weekly] Hunt Ancient Mummy"
+    Targets:
+      - Mob: ANCIENT_MUMMY
+        Count: 300
+  - Id: 95310
+    Title: "[Daily] Hunt Echio"
+    Targets:
+      - Mob: ECHIO
+        Count: 60
+  - Id: 96310
+    Title: "[Weekly] Hunt Echio"
+    Targets:
+      - Mob: ECHIO
+        Count: 300
+  - Id: 95311
+    Title: "[Daily] Hunt Gazeti"
+    Targets:
+      - Mob: GAZETI
+        Count: 60
+  - Id: 96311
+    Title: "[Weekly] Hunt Gazeti"
+    Targets:
+      - Mob: GAZETI
+        Count: 300
+  - Id: 95312
+    Title: "[Daily] Hunt Majoruros"
+    Targets:
+      - Mob: MAJORUROS
+        Count: 45
+  - Id: 96312
+    Title: "[Weekly] Hunt Majoruros"
+    Targets:
+      - Mob: MAJORUROS
+        Count: 215
+  - Id: 95313
+    Title: "[Daily] Hunt Mini Demon"
+    Targets:
+      - Mob: MINI_DEMON
+        Count: 60
+  - Id: 96313
+    Title: "[Weekly] Hunt Mini Demon"
+    Targets:
+      - Mob: MINI_DEMON
+        Count: 300
+  - Id: 95314
+    Title: "[Daily] Hunt Nightmare Terror"
+    Targets:
+      - Mob: NIGHTMARE_TERROR
+        Count: 60
+  - Id: 96314
+    Title: "[Weekly] Hunt Nightmare Terror"
+    Targets:
+      - Mob: NIGHTMARE_TERROR
+        Count: 300
+  - Id: 95315
+    Title: "[Daily] Hunt Archdam"
+    Targets:
+      - Mob: ARCHDAM
+        Count: 60
+  - Id: 96315
+    Title: "[Weekly] Hunt Archdam"
+    Targets:
+      - Mob: ARCHDAM
+        Count: 300
+  - Id: 95316
+    Title: "[Daily] Hunt Anubis"
+    Targets:
+      - Mob: ANUBIS
+        Count: 60
+  - Id: 96316
+    Title: "[Weekly] Hunt Anubis"
+    Targets:
+      - Mob: ANUBIS
+        Count: 300
+  - Id: 95317
+    Title: "[Daily] Hunt Apocalypse"
+    Targets:
+      - Mob: APOCALIPS
+        Count: 60
+  - Id: 96317
+    Title: "[Weekly] Hunt Apocalypse"
+    Targets:
+      - Mob: APOCALIPS
+        Count: 300
+  - Id: 95318
+    Title: "[Daily] Hunt Bloody Murderer"
+    Targets:
+      - Mob: BLOODY_MURDERER
+        Count: 60
+  - Id: 96318
+    Title: "[Weekly] Hunt Bloody Murderer"
+    Targets:
+      - Mob: BLOODY_MURDERER
+        Count: 300
+  - Id: 95319
+    Title: "[Daily] Hunt Flame Skull"
+    Targets:
+      - Mob: FLAME_SKULL
+        Count: 60
+  - Id: 96319
+    Title: "[Weekly] Hunt Flame Skull"
+    Targets:
+      - Mob: FLAME_SKULL
+        Count: 300
+  - Id: 95320
+    Title: "[Daily] Hunt Ghoul"
+    Targets:
+      - Mob: GHOUL
+        Count: 60
+  - Id: 96320
+    Title: "[Weekly] Hunt Ghoul"
+    Targets:
+      - Mob: GHOUL
+        Count: 300
+  - Id: 95321
+    Title: "[Daily] Hunt Hell Poodle"
+    Targets:
+      - Mob: HELL_POODLE
+        Count: 60
+  - Id: 96321
+    Title: "[Weekly] Hunt Hell Poodle"
+    Targets:
+      - Mob: HELL_POODLE
+        Count: 300
+  - Id: 95322
+    Title: "[Daily] Hunt Phendark"
+    Targets:
+      - Mob: PHENDARK
+        Count: 60
+  - Id: 96322
+    Title: "[Weekly] Hunt Phendark"
+    Targets:
+      - Mob: PHENDARK
+        Count: 300
+  - Id: 95323
+    Title: "[Daily] Hunt Ragged Zombie"
+    Targets:
+      - Mob: RAGGED_ZOMBIE
+        Count: 60
+  - Id: 96323
+    Title: "[Weekly] Hunt Ragged Zombie"
+    Targets:
+      - Mob: RAGGED_ZOMBIE
+        Count: 300
+  - Id: 95324
+    Title: "[Daily] Hunt Dimik"
+    Targets:
+      - Mob: DIMIK_1
+        Count: 60
+  - Id: 96324
+    Title: "[Weekly] Hunt Dimik"
+    Targets:
+      - Mob: DIMIK_1
+        Count: 300
+  - Id: 95325
+    Title: "[Daily] Hunt Aunoe"
+    Targets:
+      - Mob: AUNOE
+        Count: 60
+  - Id: 96325
+    Title: "[Weekly] Hunt Aunoe"
+    Targets:
+      - Mob: AUNOE
+        Count: 300
+  - Id: 95326
+    Title: "[Daily] Hunt Beholder master"
+    Targets:
+      - Mob: BEHOLDER_MASTER
+        Count: 60
+  - Id: 96326
+    Title: "[Weekly] Hunt Beholder master"
+    Targets:
+      - Mob: BEHOLDER_MASTER
+        Count: 300
+  - Id: 95327
+    Title: "[Daily] Hunt Dimik"
+    Targets:
+      - Mob: DIMIK_4
+        Count: 60
+  - Id: 96327
+    Title: "[Weekly] Hunt Dimik"
+    Targets:
+      - Mob: DIMIK_4
+        Count: 300
+  - Id: 95328
+    Title: "[Daily] Hunt Explosion"
+    Targets:
+      - Mob: EXPLOSION
+        Count: 60
+  - Id: 96328
+    Title: "[Weekly] Hunt Explosion"
+    Targets:
+      - Mob: EXPLOSION
+        Count: 300
+  - Id: 95329
+    Title: "[Daily] Hunt Fanat"
+    Targets:
+      - Mob: FANAT
+        Count: 60
+  - Id: 96329
+    Title: "[Weekly] Hunt Fanat"
+    Targets:
+      - Mob: FANAT
+        Count: 300
+  - Id: 95330
+    Title: "[Daily] Hunt Gajomart"
+    Targets:
+      - Mob: GAJOMART
+        Count: 60
+  - Id: 96330
+    Title: "[Weekly] Hunt Gajomart"
+    Targets:
+      - Mob: GAJOMART
+        Count: 300
+  - Id: 95331
+    Title: "[Daily] Hunt Kaho"
+    Targets:
+      - Mob: KAHO
+        Count: 60
+  - Id: 96331
+    Title: "[Weekly] Hunt Kaho"
+    Targets:
+      - Mob: KAHO
+        Count: 300
+  - Id: 95332
+    Title: "[Daily] Hunt Loli Ruri"
+    Targets:
+      - Mob: LOLI_RURI
+        Count: 60
+  - Id: 96332
+    Title: "[Weekly] Hunt Loli Ruri"
+    Targets:
+      - Mob: LOLI_RURI
+        Count: 300
+  - Id: 95333
+    Title: "[Daily] Hunt Wraith Dead"
+    Targets:
+      - Mob: WRAITH_DEAD
+        Count: 60
+  - Id: 96333
+    Title: "[Weekly] Hunt Wraith Dead"
+    Targets:
+      - Mob: WRAITH_DEAD
+        Count: 290
+  - Id: 95334
+    Title: "[Daily] Hunt Acidus"
+    Targets:
+      - Mob: ACIDUS_
+        Count: 60
+  - Id: 96334
+    Title: "[Weekly] Hunt Acidus"
+    Targets:
+      - Mob: ACIDUS_
+        Count: 300
+  - Id: 95335
+    Title: "[Daily] Hunt Centipede Larva"
+    Targets:
+      - Mob: CENTIPEDE_LARVA
+        Count: 60
+  - Id: 96335
+    Title: "[Weekly] Hunt Centipede Larva"
+    Targets:
+      - Mob: CENTIPEDE_LARVA
+        Count: 300
+  - Id: 95336
+    Title: "[Daily] Hunt Frus"
+    Targets:
+      - Mob: FRUS
+        Count: 30
+  - Id: 96336
+    Title: "[Weekly] Hunt Frus"
+    Targets:
+      - Mob: FRUS
+        Count: 150
+  - Id: 95337
+    Title: "[Daily] Hunt Incubus"
+    Targets:
+      - Mob: INCUBUS
+        Count: 60
+  - Id: 96337
+    Title: "[Weekly] Hunt Incubus"
+    Targets:
+      - Mob: INCUBUS
+        Count: 300
+  - Id: 95338
+    Title: "[Daily] Hunt Succubus"
+    Targets:
+      - Mob: SUCCUBUS
+        Count: 60
+  - Id: 96338
+    Title: "[Weekly] Hunt Succubus"
+    Targets:
+      - Mob: SUCCUBUS
+        Count: 300
+  - Id: 95339
+    Title: "[Daily] Hunt Alicel"
+    Targets:
+      - Mob: ALICEL
+        Count: 60
+  - Id: 96339
+    Title: "[Weekly] Hunt Alicel"
+    Targets:
+      - Mob: ALICEL
+        Count: 300
+  - Id: 95340
+    Title: "[Daily] Hunt Aliot"
+    Targets:
+      - Mob: ALIOT
+        Count: 50
+  - Id: 96340
+    Title: "[Weekly] Hunt Aliot"
+    Targets:
+      - Mob: ALIOT
+        Count: 260
+  - Id: 95341
+    Title: "[Daily] Hunt Skogul"
+    Targets:
+      - Mob: SKOGUL
+        Count: 30
+  - Id: 96341
+    Title: "[Weekly] Hunt Skogul"
+    Targets:
+      - Mob: SKOGUL
+        Count: 145
+  - Id: 95342
+    Title: "[Daily] Hunt Fire Imp"
+    Targets:
+      - Mob: IMP
+        Count: 55
+  - Id: 96342
+    Title: "[Weekly] Hunt Fire Imp"
+    Targets:
+      - Mob: IMP
+        Count: 270
+  - Id: 95343
+    Title: "[Daily] Hunt Ice Titan"
+    Targets:
+      - Mob: ICE_TITAN
+        Count: 60
+  - Id: 96343
+    Title: "[Weekly] Hunt Ice Titan"
+    Targets:
+      - Mob: ICE_TITAN
+        Count: 300
+  - Id: 95344
+    Title: "[Daily] Hunt Zombie Slaughter"
+    Targets:
+      - Mob: ZOMBIE_SLAUGHTER
+        Count: 60
+  - Id: 96344
+    Title: "[Weekly] Hunt Zombie Slaughter"
+    Targets:
+      - Mob: ZOMBIE_SLAUGHTER
+        Count: 290
+  - Id: 95345
+    Title: "[Daily] Hunt Dimik"
+    Targets:
+      - Mob: DIMIK_3
+        Count: 60
+  - Id: 96345
+    Title: "[Weekly] Hunt Dimik"
+    Targets:
+      - Mob: DIMIK_3
+        Count: 300
+  - Id: 95346
+    Title: "[Daily] Hunt Banshee"
+    Targets:
+      - Mob: BANSHEE
+        Count: 60
+  - Id: 96346
+    Title: "[Weekly] Hunt Banshee"
+    Targets:
+      - Mob: BANSHEE
+        Count: 300
+  - Id: 95347
+    Title: "[Daily] Hunt Cecil Damon"
+    Targets:
+      - Mob: SHECIL
+        Count: 40
+  - Id: 96347
+    Title: "[Weekly] Hunt Cecil Damon"
+    Targets:
+      - Mob: SHECIL
+        Count: 210
+  - Id: 95348
+    Title: "[Daily] Hunt Eremes Guile"
+    Targets:
+      - Mob: EREMES
+        Count: 40
+  - Id: 96348
+    Title: "[Weekly] Hunt Eremes Guile"
+    Targets:
+      - Mob: EREMES
+        Count: 210
+  - Id: 95349
+    Title: "[Daily] Hunt Kathryne Keyron"
+    Targets:
+      - Mob: KATRINN
+        Count: 55
+  - Id: 96349
+    Title: "[Weekly] Hunt Kathryne Keyron"
+    Targets:
+      - Mob: KATRINN
+        Count: 265
+  - Id: 95350
+    Title: "[Daily] Hunt Dimik"
+    Targets:
+      - Mob: DIMIK_2
+        Count: 60
+  - Id: 96350
+    Title: "[Weekly] Hunt Dimik"
+    Targets:
+      - Mob: DIMIK_2
+        Count: 300
+  - Id: 95351
+    Title: "[Daily] Hunt Banshee Master"
+    Targets:
+      - Mob: BANSHEE_MASTER
+        Count: 55
+  - Id: 96351
+    Title: "[Weekly] Hunt Banshee Master"
+    Targets:
+      - Mob: BANSHEE_MASTER
+        Count: 265
+  - Id: 95352
+    Title: "[Daily] Hunt Lava Golem"
+    Targets:
+      - Mob: LAVA_GOLEM
+        Count: 60
+  - Id: 96352
+    Title: "[Weekly] Hunt Lava Golem"
+    Targets:
+      - Mob: LAVA_GOLEM
+        Count: 300
+  - Id: 95353
+    Title: "[Daily] Hunt Acidus"
+    Targets:
+      - Mob: ACIDUS
+        Count: 50
+  - Id: 96353
+    Title: "[Weekly] Hunt Acidus"
+    Targets:
+      - Mob: ACIDUS
+        Count: 245
+  - Id: 95354
+    Title: "[Daily] Hunt Abysmal Knight"
+    Targets:
+      - Mob: KNIGHT_OF_ABYSS
+        Count: 60
+  - Id: 96354
+    Title: "[Weekly] Hunt Abysmal Knight"
+    Targets:
+      - Mob: KNIGHT_OF_ABYSS
+        Count: 300
+  - Id: 95355
+    Title: "[Daily] Hunt Cobalt Mineral"
+    Targets:
+      - Mob: COBALT_MINERAL
+        Count: 60
+  - Id: 96355
+    Title: "[Weekly] Hunt Cobalt Mineral"
+    Targets:
+      - Mob: COBALT_MINERAL
+        Count: 300
+  - Id: 95356
+    Title: "[Daily] Hunt Heavy Metaling"
+    Targets:
+      - Mob: HEAVY_METALING
+        Count: 60
+  - Id: 96356
+    Title: "[Weekly] Hunt Heavy Metaling"
+    Targets:
+      - Mob: HEAVY_METALING
+        Count: 300
+  - Id: 95357
+    Title: "[Daily] Hunt Margaretha Sorin"
+    Targets:
+      - Mob: MAGALETA
+        Count: 40
+  - Id: 96357
+    Title: "[Weekly] Hunt Margaretha Sorin"
+    Targets:
+      - Mob: MAGALETA
+        Count: 205
+  - Id: 95358
+    Title: "[Daily] Hunt Zakudam"
+    Targets:
+      - Mob: ZAKUDAM
+        Count: 55
+  - Id: 96358
+    Title: "[Weekly] Hunt Zakudam"
+    Targets:
+      - Mob: ZAKUDAM
+        Count: 285
+  - Id: 95359
+    Title: "[Daily] Hunt Howard Alt-Eisen"
+    Targets:
+      - Mob: HARWORD
+        Count: 30
+  - Id: 96359
+    Title: "[Weekly] Hunt Howard Alt-Eisen"
+    Targets:
+      - Mob: HARWORD
+        Count: 160
+  - Id: 95360
+    Title: "[Daily] Hunt Hillslion"
+    Targets:
+      - Mob: HILLSRION
+        Count: 60
+  - Id: 96360
+    Title: "[Weekly] Hunt Hillslion"
+    Targets:
+      - Mob: HILLSRION
+        Count: 300
+  - Id: 95361
+    Title: "[Daily] Hunt Luciola Vespa"
+    Targets:
+      - Mob: LUCIOLA_VESPA
+        Count: 60
+  - Id: 96361
+    Title: "[Weekly] Hunt Luciola Vespa"
+    Targets:
+      - Mob: LUCIOLA_VESPA
+        Count: 300
+  - Id: 95362
+    Title: "[Daily] Hunt Tatacho"
+    Targets:
+      - Mob: TATACHO
+        Count: 60
+  - Id: 96362
+    Title: "[Weekly] Hunt Tatacho"
+    Targets:
+      - Mob: TATACHO
+        Count: 300
+  - Id: 95363
+    Title: "[Daily] Hunt Naga"
+    Targets:
+      - Mob: NAGA
+        Count: 55
+  - Id: 96363
+    Title: "[Weekly] Hunt Naga"
+    Targets:
+      - Mob: NAGA
+        Count: 270
+  - Id: 95364
+    Title: "[Daily] Hunt Seyren Windsor"
+    Targets:
+      - Mob: SEYREN
+        Count: 30
+  - Id: 96364
+    Title: "[Weekly] Hunt Seyren Windsor"
+    Targets:
+      - Mob: SEYREN
+        Count: 140
+  - Id: 95365
+    Title: "[Daily] Hunt Hell Apocalypse"
+    Targets:
+      - Mob: HELL_APOCALIPS
+        Count: 40
+  - Id: 96365
+    Title: "[Weekly] Hunt Hell Apocalypse"
+    Targets:
+      - Mob: HELL_APOCALIPS
+        Count: 190
+  - Id: 95366
+    Title: "[Daily] Hunt Centipede"
+    Targets:
+      - Mob: CENTIPEDE
+        Count: 55
+  - Id: 96366
+    Title: "[Weekly] Hunt Centipede"
+    Targets:
+      - Mob: CENTIPEDE
+        Count: 275
+  - Id: 95367
+    Title: "[Daily] Hunt Cornus"
+    Targets:
+      - Mob: CORNUS
+        Count: 60
+  - Id: 96367
+    Title: "[Weekly] Hunt Cornus"
+    Targets:
+      - Mob: CORNUS
+        Count: 300
+  - Id: 95368
+    Title: "[Daily] Hunt Bradium Golem"
+    Targets:
+      - Mob: BRADIUM_GOLEM
+        Count: 55
+  - Id: 96368
+    Title: "[Weekly] Hunt Bradium Golem"
+    Targets:
+      - Mob: BRADIUM_GOLEM
+        Count: 275

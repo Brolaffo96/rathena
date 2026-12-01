@@ -337,6 +337,12 @@ def main():
         nostri.update(frammenti_carte.grafica(leggi_grf, dati_client))
         (uscita / "SystemEN").mkdir(exist_ok=True)
         (uscita / "SystemEN/itemInfo_C.lua").write_bytes(lua)
+        # Missions Board (missioni.py): titolo e descrizione delle quest delle missioni nel registro delle quest
+        import missioni
+        quest = (traduzione / "SystemEN/OngoingQuests.lub").read_bytes().decode("latin-1")
+        k = quest.rstrip().rfind("}")
+        quest = quest[:k] + missioni.voci_client().replace("\n", "\r\n") + quest[k:]
+        (uscita / "SystemEN/OngoingQuests.lub").write_bytes(quest.encode("latin-1"))
         # Niente "[ExampleRO]" dopo il nome delle carte evolved e delle voci modificate
         cfg = (traduzione / "SystemEN/itemInfo.lua").read_bytes()
         cfg, n = re.subn(rb"(?m)^DisplayCustomServer = \d", b"DisplayCustomServer = 0", cfg)

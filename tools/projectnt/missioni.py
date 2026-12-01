@@ -4,6 +4,9 @@ Uso, dalla cartella principale del repository:
     python tools/projectnt/missioni.py
 Scrive:
     npc/custom/projectnt/missioni.txt           l'NPC con l'elenco delle missioni possibili (poi @reloadscript)
+    db/import/quest_db_missioni.yml             una quest vera per missione (poi @reloadquestdb)
+e per il client (lo fa crea_patch_client.py con voci_client()): titolo e descrizione delle quest in
+SystemEN/OngoingQuests.lub.
     tools/projectnt/documenti/missioni.html     il documento per il gruppo (Drive: "Project NT - Daily e Weekly Quest")
 
 Come funziona (i numeri sono qui sotto, in PARAMETRI, e si cambiano solo qui):
@@ -27,6 +30,8 @@ from pathlib import Path
 RADICE = Path(__file__).resolve().parents[2]
 OUT_NPC = RADICE / "npc/custom/projectnt/missioni.txt"
 OUT_DOC = RADICE / "tools/projectnt/documenti/missioni.html"
+OUT_QUEST = RADICE / "db/import/quest_db_missioni.yml"
+QUEST_PROVA, QUEST_GIORNALIERA, QUEST_SETTIMANALE = 95000, 95001, 96001   # id liberi in rAthena e nel client
 
 # ------------------------------------------------------------------------------------------------- PARAMETRI
 NPC_POS = ("prontera", 146, 171, 4)
@@ -183,10 +188,13 @@ def missioni(mob, spawn):
         k = min(MOLT_HP[1], max(MOLT_HP[0], hp_rif((a + b) / 2) / int(c["Hp"])))
         nd = arrotonda5(BASE_GIORNALIERA * k, MIN_GIORNALIERA)
         nw = arrotonda5(BASE_SETTIMANALE * k, MIN_SETTIMANALE)
-        out.append({"id": mid, "nome": c.get("Name", str(mid)), "mappa": mappa, "spawn": n_spawn,
+        out.append({"id": mid, "nome": c.get("Name", str(mid)), "aegis": c.get("AegisName", ""), "mappa": mappa,
+                    "spawn": n_spawn,
                     "lv_mob": int(c.get("Level", 1)), "le": le[mid], "pericolo": pericolo[mappa], "liv": liv,
                     "fascia": f, "nd": nd, "nw": nw, "be": int(c.get("BaseExp", 0)), "je": int(c.get("JobExp", 0))})
     out.sort(key=lambda x: (x["fascia"], x["liv"], x["nome"]))
+    for g, m in enumerate(out):
+        m["g"] = g   # posizione: id della quest = QUEST_GIORNALIERA / QUEST_SETTIMANALE + g
     return out
 
 
@@ -205,7 +213,8 @@ def npc(lista, nomi_item):
     for f in range(1, len(FASCE) + 1):
         ms = [m for m in lista if m["fascia"] == f]
         dati.append(f"\t// Fascia {f}: livello {FASCE[f - 1][0]}-{FASCE[f - 1][1]} ({len(ms)} missioni possibili)")
-        for campo, valori in (("mob", [m["id"] for m in ms]), ("lv", [m["liv"] for m in ms]),
+        for campo, valori in (("mob", [m["id"] for m in ms]), ("g", [m["g"] for m in ms]),
+                              ("lv", [m["liv"] for m in ms]),
                               ("nd", [m["nd"] for m in ms]), ("nw", [m["nw"] for m in ms]),
                               ("be", [m["be"] for m in ms]), ("je", [m["je"] for m in ms])):
             dati.append(f"\tsetarray .f{f}_{campo}, {', '.join(map(str, valori))};")
@@ -219,23 +228,27 @@ def npc(lista, nomi_item):
                  "@@EXPM@@": int(EXP_MOLT * 100), "@@ZENY@@": ZENY_PER_UCCISIONE,
                  "@@WMOLT@@": MOLT_SETTIMANALE_OGGETTI, "@@P_MOB@@": PROVA["mob"], "@@P_N@@": PROVA["n"],
                  "@@P_BASE@@": PROVA["base"], "@@P_JOB@@": PROVA["job"], "@@P_ZENY@@": PROVA["zeny"],
-                 "@@P_ITEM@@": PROVA["item"][0], "@@P_Q@@": PROVA["item"][1]}.items():
+                 "@@P_ITEM@@": PROVA["item"][0], "@@P_Q@@": PROVA["item"][1], "@@QP@@": QUEST_PROVA,
+                 "@@QD@@": QUEST_GIORNALIERA, "@@QW@@": QUEST_SETTIMANALE}.items():
         testo = testo.replace(k, str(v))
     return testo
 
 
 NPC_MODELLO = r"""//===== Project NT ===========================================
 //= Missions Board: missioni giornaliere e settimanali generate (tools/projectnt/missioni.py: non modificare a mano,
-//= cambia il generatore e rilancialo, poi @reloadscript).
-//= - Le missioni possibili per fascia di livello sono negli array .f<fascia>_* (mostro, livello, uccisioni).
+//= cambia il generatore e rilancialo, poi @reloadquestdb e @reloadscript).
+//= - Ogni missione e' una quest vera (db/import/quest_db_missioni.yml): compare nel registro delle quest, il server
+//=   conta le uccisioni e il client mostra l'avanzamento. Id: giornaliera @@QD@@ + n, settimanale @@QW@@ + n
+//=   (n = posizione nell'elenco di tutte le missioni), prova @@QP@@.
+//= - Le missioni possibili per fascia di livello sono negli array .f<fascia>_* (mostro, livello, uccisioni, n).
 //= - Ogni giorno (mezzanotte) l'NPC sceglie @@ND@@ giornaliere per fascia, ogni lunedi' @@NW@@ settimanali:
 //=   variabili globali $PNT_MB_D<fascia>[] e $PNT_MB_W<fascia>[] (indici negli array), uguali per tutti.
-//= - Il giocatore vede le missioni della sua fascia (livello base). Accetta, uccide (contano ovunque), ritira.
-//=   Variabili del personaggio: PNT_MB_DKEY / PNT_MB_WKEY (giorno e settimana delle missioni prese),
-//=   PNT_MB_D_ST[] / PNT_MB_W_ST[] (0 = libera, 1 = in corso, 2 = ritirata), PNT_MB_D_K[] / PNT_MB_W_K[] (uccisioni),
-//=   PNT_MB_D_F / PNT_MB_W_F (fascia del giorno/settimana). Missione di prova: PNT_MB_T_*.
+//= - Variabili del personaggio: PNT_MB_DKEY / PNT_MB_WKEY (giorno e settimana delle missioni prese),
+//=   PNT_MB_D_ST[] / PNT_MB_W_ST[] (0 = libera, 1 = in corso, 2 = ritirata), PNT_MB_D_Q[] / PNT_MB_W_Q[] (quest prese),
+//=   PNT_MB_D_F / PNT_MB_W_F (fascia del giorno/settimana), PNT_MB_T_ST (prova). Al cambio di giorno o settimana le
+//=   quest vecchie si tolgono dal registro (anche al login).
 //============================================================
-@@MAPPA@@,@@X@@,@@Y@@,@@DIR@@	script	Missions Board	4_BULLETIN_BOARD2,{
+@@MAPPA@@,@@X@@,@@Y@@,@@DIR@@	script	Missions Board	2_BULLETIN_BOARD,{
 	callsub S_Aggiorna;
 	.@f = callsub(S_Fascia);
 	mes "[Missions Board]";
@@ -266,7 +279,6 @@ S_Missione:
 	.@p = getarg(1);
 	callsub S_Leggi, .@t, .@p;
 	.@st = callsub(S_Stato, .@t, .@p);
-	.@k = callsub(S_Uccisioni, .@t, .@p);
 	clear;
 	mes "[Missions Board]";
 	mes "Hunt ^0000FF" + @mb_n + " x " + getmonsterinfo(@mb_mob, MOB_NAME) + "^000000";
@@ -277,8 +289,11 @@ S_Missione:
 	if (.@st == 0) {
 		if (select("Accept:Back") == 2)
 			return;
-		callsub S_Imposta, .@t, .@p, 1, 0;
-		mes "Mission accepted. Good hunting!";
+		if (checkquest(@mb_qid) >= 0)
+			erasequest @mb_qid;
+		setquest @mb_qid;
+		callsub S_Imposta, .@t, .@p, 1;
+		mes "Mission accepted: you can follow it in your quest list (Alt+U). Good hunting!";
 		next;
 		return;
 	}
@@ -287,8 +302,8 @@ S_Missione:
 		next;
 		return;
 	}
-	if (.@k < @mb_n) {
-		mes "Progress: ^0000FF" + .@k + " / " + @mb_n + "^000000.";
+	if (checkquest(@mb_qid, HUNTING) != 2) {
+		mes "Still in progress: check your quest list (Alt+U).";
 		next;
 		return;
 	}
@@ -299,7 +314,8 @@ S_Missione:
 		next;
 		return;
 	}
-	callsub S_Imposta, .@t, .@p, 2, .@k;
+	completequest @mb_qid;
+	callsub S_Imposta, .@t, .@p, 2;
 	getexp @mb_base, @mb_job;
 	Zeny += @mb_zeny;
 	getitem @mb_item, @mb_q;
@@ -307,12 +323,13 @@ S_Missione:
 	next;
 	return;
 
-// Legge la missione nelle variabili temporanee del giocatore: @mb_mob, @mb_n, @mb_lv, @mb_map$, @mb_base, @mb_job, @mb_zeny, @mb_item, @mb_q
+// Legge la missione nelle variabili temporanee del giocatore: @mb_qid, @mb_mob, @mb_n, @mb_lv, @mb_map$,
+// @mb_base, @mb_job, @mb_zeny, @mb_item, @mb_q
 S_Leggi:
 	.@t = getarg(0);
 	.@p = getarg(1);
 	if (.@t == 2) {
-		@mb_mob = @@P_MOB@@; @mb_n = @@P_N@@; @mb_lv = 1; @mb_map$ = "";
+		@mb_qid = @@QP@@; @mb_mob = @@P_MOB@@; @mb_n = @@P_N@@; @mb_lv = 1; @mb_map$ = "";
 		@mb_base = @@P_BASE@@; @mb_job = @@P_JOB@@; @mb_zeny = @@P_ZENY@@; @mb_item = @@P_ITEM@@; @mb_q = @@P_Q@@;
 		return;
 	}
@@ -320,6 +337,7 @@ S_Leggi:
 	if (.@f < 1)
 		.@f = callsub(S_Fascia);
 	.@i = getd("$PNT_MB_" + (.@t == 0 ? "D" : "W") + .@f + "[" + .@p + "]");
+	@mb_qid = (.@t == 0 ? @@QD@@ : @@QW@@) + getd(".f" + .@f + "_g[" + .@i + "]");
 	@mb_mob = getd(".f" + .@f + "_mob[" + .@i + "]");
 	@mb_n = getd(".f" + .@f + "_" + (.@t == 0 ? "nd" : "nw") + "[" + .@i + "]");
 	@mb_lv = getd(".f" + .@f + "_lv[" + .@i + "]");
@@ -335,31 +353,25 @@ S_Leggi:
 S_Riga:
 	callsub S_Leggi, getarg(0), getarg(1);
 	.@st = callsub(S_Stato, getarg(0), getarg(1));
-	.@k = callsub(S_Uccisioni, getarg(0), getarg(1));
 	.@r$ = @mb_n + " x " + getmonsterinfo(@mb_mob, MOB_NAME);
 	if (.@st == 2)
 		return .@r$ + " ^00AA00(done)^000000";
 	if (.@st == 1)
-		return .@r$ + (.@k >= @mb_n ? " ^FF8800(reward!)^000000" : " (" + .@k + "/" + @mb_n + ")");
+		return .@r$ + (checkquest(@mb_qid, HUNTING) == 2 ? " ^FF8800(reward!)^000000" : " (in progress)");
 	return .@r$;
 
 S_Stato:
 	if (getarg(0) == 2) return PNT_MB_T_ST;
 	return getd("PNT_MB_" + (getarg(0) == 0 ? "D" : "W") + "_ST[" + getarg(1) + "]");
 
-S_Uccisioni:
-	if (getarg(0) == 2) return PNT_MB_T_K;
-	return getd("PNT_MB_" + (getarg(0) == 0 ? "D" : "W") + "_K[" + getarg(1) + "]");
-
-// getarg: tipo, posto, stato, uccisioni
+// getarg: tipo, posto, stato (la quest e' @mb_qid)
 S_Imposta:
 	if (getarg(0) == 2) {
 		PNT_MB_T_ST = getarg(2);
-		PNT_MB_T_K = getarg(3);
 		return;
 	}
 	setd "PNT_MB_" + (getarg(0) == 0 ? "D" : "W") + "_ST[" + getarg(1) + "]", getarg(2);
-	setd "PNT_MB_" + (getarg(0) == 0 ? "D" : "W") + "_K[" + getarg(1) + "]", getarg(3);
+	setd "PNT_MB_" + (getarg(0) == 0 ? "D" : "W") + "_Q[" + getarg(1) + "]", @mb_qid;
 	return;
 
 // Fascia del giocatore secondo il livello base
@@ -369,22 +381,29 @@ S_Fascia:
 			return .@f;
 	return @@NFASCE@@;
 
-// Nuovo giorno o nuova settimana: le missioni del giocatore ripartono (con la fascia di adesso)
+// Nuovo giorno o nuova settimana: le quest vecchie escono dal registro e le missioni ripartono
 S_Aggiorna:
 	callsub S_Globali;
 	if (PNT_MB_DKEY != $PNT_MB_DKEY) {
+		for (.@p = 0; .@p < getarraysize(PNT_MB_D_Q); .@p++)
+			if (PNT_MB_D_Q[.@p] && checkquest(PNT_MB_D_Q[.@p]) >= 0)
+				erasequest PNT_MB_D_Q[.@p];
+		if (checkquest(@@QP@@) >= 0)
+			erasequest @@QP@@;
 		PNT_MB_DKEY = $PNT_MB_DKEY;
 		PNT_MB_D_F = callsub(S_Fascia);
 		deletearray PNT_MB_D_ST;
-		deletearray PNT_MB_D_K;
+		deletearray PNT_MB_D_Q;
 		PNT_MB_T_ST = 0;
-		PNT_MB_T_K = 0;
 	}
 	if (PNT_MB_WKEY != $PNT_MB_WKEY) {
+		for (.@p = 0; .@p < getarraysize(PNT_MB_W_Q); .@p++)
+			if (PNT_MB_W_Q[.@p] && checkquest(PNT_MB_W_Q[.@p]) >= 0)
+				erasequest PNT_MB_W_Q[.@p];
 		PNT_MB_WKEY = $PNT_MB_WKEY;
 		PNT_MB_W_F = callsub(S_Fascia);
 		deletearray PNT_MB_W_ST;
-		deletearray PNT_MB_W_K;
+		deletearray PNT_MB_W_Q;
 	}
 	return;
 
@@ -428,34 +447,10 @@ OnClock0000:
 	callsub S_Globali;
 	end;
 
-// Uccisioni: contano le missioni in corso del giorno/settimana attuali
-OnNPCKillEvent:
-	if (PNT_MB_DKEY == $PNT_MB_DKEY)
-		for (.@p = 0; .@p < @@ND@@; .@p++)
-			if (PNT_MB_D_ST[.@p] == 1)
-				callsub S_Conta, 0, .@p;
-	if (PNT_MB_WKEY == $PNT_MB_WKEY)
-		for (.@p = 0; .@p < @@NW@@; .@p++)
-			if (PNT_MB_W_ST[.@p] == 1)
-				callsub S_Conta, 1, .@p;
-	if (.prova && PNT_MB_DKEY == $PNT_MB_DKEY && PNT_MB_T_ST == 1)
-		callsub S_Conta, 2, 0;
+// Al login le quest dei giorni passati escono dal registro
+OnPCLoginEvent:
+	callsub S_Aggiorna;
 	end;
-
-S_Conta:
-	callsub S_Leggi, getarg(0), getarg(1);
-	if (killedrid != @mb_mob)
-		return;
-	.@k = callsub(S_Uccisioni, getarg(0), getarg(1));
-	if (.@k >= @mb_n)
-		return;
-	.@k++;
-	callsub S_Imposta, getarg(0), getarg(1), 1, .@k;
-	if (.@k >= @mb_n)
-		dispbottom "[Missions] " + getmonsterinfo(@mb_mob, MOB_NAME) + ": " + .@k + "/" + @mb_n + " - completed! Collect the reward at the Missions Board in Prontera.";
-	else if (.@k % 5 == 0 || @mb_n <= 10)
-		dispbottom "[Missions] " + getmonsterinfo(@mb_mob, MOB_NAME) + ": " + .@k + "/" + @mb_n;
-	return;
 
 OnInit:
 	.prova = 1;        // missione di prova (1 Poring): 0 per toglierla
@@ -468,6 +463,60 @@ OnInit:
 	end;
 }
 """
+
+
+# ------------------------------------------------------------------------------------------------- QUEST
+def quest_db(lista, mob):
+    righe = ["# Generato da tools/projectnt/missioni.py: non modificarlo a mano.",
+             "# Missioni della Missions Board: una quest per missione giornaliera, settimanale e di prova.",
+             "Header:", "  Type: QUEST_DB", "  Version: 3", "", "Body:"]
+
+    def voce(qid, titolo, aegis, n):
+        righe.extend([f"  - Id: {qid}", f"    Title: \"{titolo}\"", "    Targets:", f"      - Mob: {aegis}",
+                      f"        Count: {n}"])
+
+    voce(QUEST_PROVA, "[Test] Hunt a Poring", mob[PROVA["mob"]]["AegisName"], PROVA["n"])
+    for m in lista:
+        voce(QUEST_GIORNALIERA + m["g"], f"[Daily] Hunt {m['nome']}", m["aegis"], m["nd"])
+        voce(QUEST_SETTIMANALE + m["g"], f"[Weekly] Hunt {m['nome']}", m["aegis"], m["nw"])
+    return "\n".join(righe) + "\n"
+
+
+def voci_client(lista=None, mob=None):
+    """Voci di QuestInfoList (SystemEN/OngoingQuests.lub) per le quest delle missioni, come testo Lua."""
+    if lista is None:
+        mob = leggi_mob_db()
+        lista = missioni(mob, leggi_spawn())
+    out = []
+
+    def voce(qid, titolo, testo):
+        out.append(f"\t[{qid}] = {{\n\t\tTitle = \"{titolo}\",\n\t\tDescription = {{\n\t\t\t\"{testo}\"\n"
+                   f"\t\t}},\n\t\tSummary = \"Missions Board\"\n\t}},")
+
+    voce(QUEST_PROVA, "[Test] Hunt a Poring", "Defeat a Poring, then collect the reward at the Missions Board in "
+                                              "Prontera.")
+    for m in lista:
+        dove = f"You can find them in {m['mappa']}."
+        voce(QUEST_GIORNALIERA + m["g"], f"[Daily] Hunt {m['nome']}",
+             f"Defeat {m['nd']} {m['nome']}. {dove} Collect the reward at the Missions Board in Prontera before "
+             f"midnight.")
+        voce(QUEST_SETTIMANALE + m["g"], f"[Weekly] Hunt {m['nome']}",
+             f"Defeat {m['nw']} {m['nome']}. {dove} Collect the reward at the Missions Board in Prontera before "
+             f"Monday.")
+    return "\n".join(out) + "\n"
+
+
+def aggiungi_import_quest():
+    """db/import/quest_db.yml deve importare quest_db_missioni.yml."""
+    f = RADICE / "db/import/quest_db.yml"
+    t = f.read_text(encoding="utf-8")
+    riga = "  - Path: db/import/quest_db_missioni.yml"
+    if riga in t:
+        return
+    if "\nFooter:" not in t:
+        t = t.rstrip("\n") + "\n\nFooter:\n  Imports:\n"
+    t = t.rstrip("\n") + "\n  # Project NT: missioni della Missions Board (tools/projectnt/missioni.py)\n" + riga + "\n"
+    f.write_text(t, encoding="utf-8")
 
 
 # ------------------------------------------------------------------------------------------------- DOCUMENTO
@@ -483,6 +532,8 @@ def documento(lista, nomi_item):
          "<li>Missione = uccidere N mostri di un tipo. Le uccisioni contano su qualsiasi mappa; la missione consiglia "
          "la mappa dove quel mostro e' piu' numeroso.</li>",
          "<li>Le missioni non finite spariscono al cambio di giorno/settimana. La ricompensa si ritira all'NPC.</li>",
+         "<li>Ogni missione e' una <b>quest vera</b>: compare nel registro delle quest (Alt+U) con il conto delle "
+         "uccisioni, e il client mostra l'avanzamento a ogni mostro ucciso.</li>",
          "<li>Per ora un giocatore vede solo la sua fascia (da decidere se puo' prendere quelle piu' basse).</li>",
          "<li><b>Missione di prova</b> (per tutti, una al giorno): uccidi 1 Poring; 500 base EXP, 500 job EXP, "
          "10.000 zeny, 100 Red Potion.</li></ul>",
@@ -540,6 +591,8 @@ def main():
     lista = missioni(mob, spawn)
     nomi = nomi_oggetti()
     OUT_NPC.write_text(npc(lista, nomi), encoding="utf-8", newline="\r\n")
+    OUT_QUEST.write_text(quest_db(lista, mob), encoding="utf-8")
+    aggiungi_import_quest()
     OUT_DOC.parent.mkdir(parents=True, exist_ok=True)
     OUT_DOC.write_text(documento(lista, nomi), encoding="utf-8")
     print(f"scritto {OUT_NPC.relative_to(RADICE)} e {OUT_DOC.relative_to(RADICE)}: {len(lista)} missioni possibili")
