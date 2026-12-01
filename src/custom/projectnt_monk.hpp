@@ -22,9 +22,11 @@
 #include "map/unit.hpp"
 
 namespace projectnt {
-	inline constexpr uint16 MO_COMBOREPEAT = 9901;
-	inline constexpr uint16 MO_COMBOSAVE = 9902;
-	inline constexpr uint16 MO_RELOCATIONATTACK = 9903;
+	// Id sotto 5500: il client scarta dall'elenco delle skill del login gli id piu' alti (0x79ee6f), e le skill
+	// sparivano a ogni relog (01/12/2026: prima erano 9901-9903).
+	inline constexpr uint16 MO_COMBOREPEAT = 4901;
+	inline constexpr uint16 MO_COMBOSAVE = 4902;
+	inline constexpr uint16 MO_RELOCATIONATTACK = 4903;
 
 	inline constexpr int32 COMBO_REPEAT_ATTESA_MAX = 3000; // ms massimi di attesa per una skill della combo
 	inline const char* COMBO_VAR = "PNT_COMBO$";
@@ -263,10 +265,16 @@ namespace projectnt {
 		block_list* t = map_id2bl(bersaglio);
 		if (t == nullptr || t->m != sd->m || status_isdead(*t) || status_isdead(*sd))
 			return 0;
-		if (sd->ud.skilltimer != INVALID_TIMER || DIFF_TICK(sd->ud.canact_tick, tick) > 0) { // non ancora libero
-			add_timer(i64max(sd->ud.canact_tick, tick + 10), relocation_attacca_timer, id, data);
+		if (sd->ud.skilltimer != INVALID_TIMER) { // la skill non e' ancora finita
+			add_timer(tick + 10, relocation_attacca_timer, id, data);
 			return 0;
 		}
+		// rAthena tratta l'uso di una skill come un attacco: dopo Body Relocation il Monk aspetterebbe tutto il suo
+		// ritardo d'attacco (ASPD) prima del primo colpo. Con Relocation Target Attack il primo colpo parte subito.
+		if (DIFF_TICK(sd->ud.attackabletime, tick) > 0)
+			sd->ud.attackabletime = tick;
+		if (DIFF_TICK(sd->ud.canact_tick, tick) > 0)
+			sd->ud.canact_tick = tick;
 		unit_attack(sd, bersaglio, 1);
 		return 0;
 	}

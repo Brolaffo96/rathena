@@ -446,12 +446,12 @@ DESCRIZIONI.setdefault("BD_RICHMANKIM", {
 
 # ---------------------------------------------------------------------------------------------------------
 # Skill NUOVE, che il client non ha (01/12/2026: skill platinum del Monk, src/custom/projectnt_monk.hpp).
-# id e nome come in db/import/skill_db.yml; "albero" = (scheda, posizione nella griglia di 7 colonne);
+# id e nome come in db/import/skill_db.yml (id sotto 5500: il client scarta gli altri al login); "albero" = (scheda, posizione nella griglia di 7 colonne);
 # "icona" = skill esistente da cui si copiano l'icona (texture) e lo sprite per la barra (crea_patch_client.py).
 NUOVE = {
-    "MO_COMBOREPEAT": {"id": 9901, "nome": "Combo Repeat", "albero": ("JT_MONK", 11), "icona": "mo_chaincombo"},
-    "MO_COMBOSAVE": {"id": 9902, "nome": "Combo Save", "albero": ("JT_MONK", 18), "icona": "mo_combofinish"},
-    "MO_RELOCATIONATTACK": {"id": 9903, "nome": "Relocation Target Attack", "albero": ("JT_MONK", 31),
+    "MO_COMBOREPEAT": {"id": 4901, "nome": "Combo Repeat", "albero": ("JT_MONK", 11), "icona": "mo_chaincombo"},
+    "MO_COMBOSAVE": {"id": 4902, "nome": "Combo Save", "albero": ("JT_MONK", 18), "icona": "mo_combofinish"},
+    "MO_RELOCATIONATTACK": {"id": 4903, "nome": "Relocation Target Attack", "albero": ("JT_MONK", 31),
                             "icona": "mo_bodyrelocation"},
 }
 _TESTA_PLATINUM = ["^CC3399Requirement: Platinum Skill NPC^000000", "Skill Form: ^3F0099Active^000000",
