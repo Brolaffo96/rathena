@@ -253,13 +253,31 @@ namespace projectnt {
 			sd->pnt_monk.relocation_bersaglio = 0;
 	}
 
+	// L'attacco parte appena Body Relocation e' finita: dentro la skill unit_attack non attacca ("sta lanciando")
+	// e il colpo arrivava solo quando il client lo richiedeva da solo, in ritardo.
+	inline TIMER_FUNC(relocation_attacca_timer) {
+		map_session_data* sd = map_id2sd(id);
+		if (sd == nullptr)
+			return 0;
+		int32 bersaglio = static_cast<int32>(data);
+		block_list* t = map_id2bl(bersaglio);
+		if (t == nullptr || t->m != sd->m || status_isdead(*t) || status_isdead(*sd))
+			return 0;
+		if (sd->ud.skilltimer != INVALID_TIMER || DIFF_TICK(sd->ud.canact_tick, tick) > 0) { // non ancora libero
+			add_timer(i64max(sd->ud.canact_tick, tick + 10), relocation_attacca_timer, id, data);
+			return 0;
+		}
+		unit_attack(sd, bersaglio, 1);
+		return 0;
+	}
+
 	// Body Relocation riuscita (snap.cpp): se veniva da Relocation Target Attack, si attacca il bersaglio
 	inline void relocation_attacca(map_session_data* sd) {
 		int32 id = sd->pnt_monk.relocation_bersaglio;
 		sd->pnt_monk.relocation_bersaglio = 0;
 		block_list* t = map_id2bl(id);
 		if (id != 0 && t != nullptr && t->m == sd->m && !status_isdead(*t))
-			unit_attack(sd, id, 1);
+			add_timer(gettick() + 1, relocation_attacca_timer, sd->id, id);
 	}
 
 	// ---------------------------------------------------------------- Pacchetto della skill (clif_parse_skill_toid)
