@@ -19443,14 +19443,17 @@ BUILDIN_FUNC(setunitdata)
 
 		switch (type) {
 			case UMOB_SIZE: md->status.size = md->base_status->size = (unsigned char)value; break;
-			case UMOB_LEVEL: md->level = (uint16)value; clif_name_area(md); break;
+			// Project NT (01/12/2026): il livello e le statistiche cambiano HIT, FLEE, DEF e MDEF da VIT/INT, critico...
+			// rAthena ricalcolava su md->status, che status_calc_bl sovrascrive subito da base_status: i valori derivati
+			// restavano quelli del mostro originale (es. i dummy del campo di addestramento non avevano la DEF da VIT).
+			case UMOB_LEVEL: md->level = (uint16)value; clif_name_area(md); status_calc_misc(bl, md->base_status, md->level); calc_status = true; break;
 			case UMOB_HP: md->base_status->hp = (uint32)value; status_set_hp(bl, (uint32)value, 0); clif_name_area(md); break;
 			case UMOB_MAXHP: md->base_status->hp = md->base_status->max_hp = (uint32)value; status_set_maxhp(bl, (uint32)value, 0); clif_name_area(md); break;
 			case UMOB_MASTERAID: md->master_id = value; break;
 			case UMOB_MAPID: if (mapname) value = map_mapname2mapid(mapname); unit_warp(bl, (int16)value, 0, 0, CLR_TELEPORT); break;
 			case UMOB_X: if (!unit_walktoxy(bl, (int16)value, md->y, 2)) unit_movepos(bl, (int16)value, md->y, 0, 0); break;
 			case UMOB_Y: if (!unit_walktoxy(bl, md->x, (int16)value, 2)) unit_movepos(bl, md->x, (int16)value, 0, 0); break;
-			case UMOB_SPEED: md->base_status->speed = (uint16)value; status_calc_misc(bl, &md->status, md->level); calc_status = true; break;
+			case UMOB_SPEED: md->base_status->speed = (uint16)value; status_calc_misc(bl, md->base_status, md->level); calc_status = true; break; // Project NT: base_status (vedi sotto)
 			case UMOB_MODE:
 				md->base_status->mode = (enum e_mode)value;
 				// Mob mode must be updated before calling unit_refresh
@@ -19471,12 +19474,12 @@ BUILDIN_FUNC(setunitdata)
 			case UMOB_WEAPON: clif_changelook(bl, LOOK_WEAPON, (uint16)value); break;
 			case UMOB_LOOKDIR: unit_setdir(bl, (uint8)value); break;
 			case UMOB_CANMOVETICK: md->ud.canmove_tick = value > 0 ? (uint32)value : 0; break;
-			case UMOB_STR: md->base_status->str = (uint16)value; status_calc_misc(bl, &md->status, md->level); calc_status = true; break;
-			case UMOB_AGI: md->base_status->agi = (uint16)value; status_calc_misc(bl, &md->status, md->level); calc_status = true; break;
-			case UMOB_VIT: md->base_status->vit = (uint16)value; status_calc_misc(bl, &md->status, md->level); calc_status = true; break;
-			case UMOB_INT: md->base_status->int_ = (uint16)value; status_calc_misc(bl, &md->status, md->level); calc_status = true; break;
-			case UMOB_DEX: md->base_status->dex = (uint16)value; status_calc_misc(bl, &md->status, md->level); calc_status = true; break;
-			case UMOB_LUK: md->base_status->luk = (uint16)value; status_calc_misc(bl, &md->status, md->level); calc_status = true; break;
+			case UMOB_STR: md->base_status->str = (uint16)value; status_calc_misc(bl, md->base_status, md->level); calc_status = true; break; // Project NT: base_status (vedi sotto)
+			case UMOB_AGI: md->base_status->agi = (uint16)value; status_calc_misc(bl, md->base_status, md->level); calc_status = true; break; // Project NT: base_status (vedi sotto)
+			case UMOB_VIT: md->base_status->vit = (uint16)value; status_calc_misc(bl, md->base_status, md->level); calc_status = true; break; // Project NT: base_status (vedi sotto)
+			case UMOB_INT: md->base_status->int_ = (uint16)value; status_calc_misc(bl, md->base_status, md->level); calc_status = true; break; // Project NT: base_status (vedi sotto)
+			case UMOB_DEX: md->base_status->dex = (uint16)value; status_calc_misc(bl, md->base_status, md->level); calc_status = true; break; // Project NT: base_status (vedi sotto)
+			case UMOB_LUK: md->base_status->luk = (uint16)value; status_calc_misc(bl, md->base_status, md->level); calc_status = true; break; // Project NT: base_status (vedi sotto)
 			case UMOB_SLAVECPYMSTRMD:
 				if (value > 0) {
 					TBL_MOB *md2 = nullptr;
