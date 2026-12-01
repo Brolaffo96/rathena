@@ -18,6 +18,13 @@
 - `patch_titolo.py`: nello spazio 0x535f2f-0x535f96 copia il titolo in una stringa temporanea (`[ebp-0x334]`,
   assign 0x478110, distruttore 0x4771c0) e la aggiunge come riga a se', prima del nome.
 
+## Showname type 1 e type 2
+- Il byte `[0x12269e4]` sceglie il modo: 0 = type 2 (`/showname`, dettagliato: nome (party), gilda [posizione],
+  font piccolo, righe allineate a sinistra), 1 = type 1 (predefinito: riga facoltativa [edi+0x7c], titolo della
+  gilda, nome; centrate, font normale). Il ramo del type 1 parte a 0x535be6 ed esce senza usare il titolo:
+  `patch_titolo.py` lo aggancia li' (codice in .xdiff +0x500) e aggiunge il titolo come prima riga.
+- 0x535ad0 e' il metodo 6 di due tabelle virtuali (0xd16f60, 0xd32460). 0x536900 (simile) non lo usa nessuno.
+
 ## Per gli stili (progetto con la DLL)
 - Font, colore e decorazioni per titolo: servira' agganciare il disegno delle righe del nome (dopo 0x535ad0), non
   solo il loro testo. Da studiare insieme ai settings.

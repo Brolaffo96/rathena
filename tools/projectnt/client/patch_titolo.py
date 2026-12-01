@@ -10,6 +10,7 @@ title_id -> GetTitleString -> titletable.lub) e' la stringa std::string a [edi+0
 Questa patch, nello stesso spazio (0x535f2f-0x535f96, niente codice altrove), copia il titolo in una stringa
 temporanea ([ebp-0x334], come fa il codice originale poco sopra) e la aggiunge come riga a se': le righe dopo
 (nome, party, gilda) scendono di una. Stili (font, colori, decorazioni): progetto futuro con la DLL.
+Questo vale per lo showname type 2; per il type 1 (quello predefinito) vedi _applica_tipo1 piu' sotto.
 """
 import sys
 from pathlib import Path
@@ -27,7 +28,81 @@ FIRMA_INIZIO = b"\x8d\x47\x64"  # lea eax,[edi+0x64]: la patch c'e' gia'
 
 
 def applica(dati):
-    """Applica la patch (bytearray). True se applicata, False se c'era gia'."""
+    """Applica le due parti (type 2 e type 1). True se ha cambiato qualcosa."""
+    a = _applica_tipo2(dati)
+    b = _applica_tipo1(dati)
+    return a or b
+
+
+# --- Showname type 1 (quello predefinito: [0x12269e4] != 0) -----------------------------------------------------
+# Il ramo da 0x535be6 aggiunge una riga facoltativa ([edi+0x7c]), la riga del titolo della gilda e il nome, ed esce:
+# il titolo non lo usa mai. Si aggancia l'inizio del ramo (cmp ecx,0x10 ; jb ; mov eax,[edx], 7 byte) e, se il
+# titolo non e' vuoto, lo si aggiunge come prima riga; poi si rifanno le tre istruzioni e si torna a 0x535bed.
+# Il codice nuovo sta nella sezione .xdiff di WARP a +0x500 (patch_palette.py la allunga a 0x800 e usa +0x400).
+AGGANCIO_T1 = 0x535be6
+ORIGINALE_T1 = bytes.fromhex("83f91072028b02")
+RITORNO_T1 = 0x535bed
+FIRMA_T1 = b"PNTTIT01"
+
+
+def _applica_tipo1(dati):
+    if FIRMA_T1 in dati:
+        return False
+    sez = patch_aspetto._sezioni(dati)
+    testo = next(s for s in sez if s["nome"] == ".text")
+    xdiff = sez[-1]
+    assert xdiff["nome"] == ".xdiff" and xdiff["rsize"] >= 0x800, "manca la sezione .xdiff allungata (patch_palette.py)"
+    off = AGGANCIO_T1 - testo["va"] + testo["raw"]
+    assert dati[off:off + 7] == ORIGINALE_T1, "codice del type 1 inatteso"
+    cave = xdiff["raw"] + 0x500
+    va_cave = xdiff["va"] + 0x500
+    ks = Ks(KS_ARCH_X86, KS_MODE_32)
+    codice, _ = ks.asm(f"""
+        cmp dword ptr [edi+0x74], 0
+        je fine
+        push edx
+        push ecx
+        lea eax, [edi+0x64]
+        cmp dword ptr [edi+0x78], 0x10
+        jb corta
+        mov eax, dword ptr [eax]
+    corta:
+        mov dword ptr [ebp-0x324], 0
+        mov dword ptr [ebp-0x320], 0xf
+        mov byte ptr [ebp-0x334], 0
+        push dword ptr [edi+0x74]
+        push eax
+        lea ecx, [ebp-0x334]
+        call 0x478110
+        mov byte ptr [ebp-4], 1
+        lea eax, [ebp-0x334]
+        push eax
+        mov ecx, dword ptr [ebp-0x350]
+        call 0x507790
+        mov byte ptr [ebp-4], 0
+        lea ecx, [ebp-0x334]
+        call 0x4771c0
+        pop ecx
+        pop edx
+    fine:
+        mov eax, edx
+        cmp ecx, 0x10
+        jb lunga
+        mov eax, dword ptr [edx]
+    lunga:
+        jmp {RITORNO_T1:#x}
+    """, va_cave)
+    blocco = bytes(codice) + FIRMA_T1
+    assert cave + len(blocco) <= xdiff["raw"] + xdiff["rsize"], "spazio libero insufficiente"
+    assert not any(dati[cave:cave + len(blocco)]), "lo spazio in .xdiff non e' vuoto"
+    dati[cave:cave + len(blocco)] = blocco
+    salto, _ = ks.asm(f"jmp {va_cave:#x}", AGGANCIO_T1)
+    dati[off:off + 7] = bytes(salto) + b"\x90" * (7 - len(salto))
+    return True
+
+
+# --- Showname type 2 ("dettagliato") ------------------------------------------------------------------------------
+def _applica_tipo2(dati):
     sez = patch_aspetto._sezioni(dati)
     testo = next(s for s in sez if s["nome"] == ".text")
     off = INIZIO - testo["va"] + testo["raw"]
