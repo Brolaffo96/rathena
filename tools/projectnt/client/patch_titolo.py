@@ -28,10 +28,70 @@ FIRMA_INIZIO = b"\x8d\x47\x64"  # lea eax,[edi+0x64]: la patch c'e' gia'
 
 
 def applica(dati):
-    """Applica le due parti (type 2 e type 1). True se ha cambiato qualcosa."""
+    """Applica le tre parti (type 2, type 1, righe centrate). True se ha cambiato qualcosa."""
     a = _applica_tipo2(dati)
     b = _applica_tipo1(dati)
-    return a or b
+    c = _applica_centrate(dati)
+    return a or b or c
+
+
+# --- Righe centrate ------------------------------------------------------------------------------------------------
+# UINameBalloonText (0x52db80, il disegno, metodo 17) scrive tutte le righe dallo stesso bordo sinistro (x = ebx: 4,
+# o dopo l'emblema della gilda) e centra solo la finestra sotto il personaggio: con il titolo, piu' lungo, le righe
+# corte restavano a sinistra. Si aggancia la chiamata del testo (mov ecx,edi ; push ebx ; call 0xa96890) e si
+# mette x = ebx + (larghezza della finestra [edi+0x14] - ebx - larghezza del testo) / 2, con la larghezza del testo
+# da 0xa92350 (stessi argomenti che usa il client in 0x536730). Vale per type 1 e type 2.
+AGGANCIO_C = 0x52dd8f
+ORIGINALE_C = bytes.fromhex("8bcf53e8f98a5600")
+RITORNO_C = 0x52dd97
+FIRMA_C = b"PNTCEN01"
+
+
+def _applica_centrate(dati):
+    if FIRMA_C in dati:
+        return False
+    sez = patch_aspetto._sezioni(dati)
+    testo = next(s for s in sez if s["nome"] == ".text")
+    xdiff = sez[-1]
+    off = AGGANCIO_C - testo["va"] + testo["raw"]
+    assert dati[off:off + 8] == ORIGINALE_C, "codice del disegno del nome inatteso"
+    cave = xdiff["raw"] + 0x580
+    va_cave = xdiff["va"] + 0x580
+    ks = Ks(KS_ARCH_X86, KS_MODE_32)
+    # sullo stack ci sono gia' gli altri argomenti: [esp] = y, [esp+4] = testo, [esp+8] = lunghezza
+    codice, _ = ks.asm(f"""
+        mov ecx, dword ptr [esp+4]
+        mov edx, dword ptr [esp+8]
+        movzx eax, byte ptr [0x12269e5]
+        push 0
+        push eax
+        push dword ptr [0xec0264]
+        push 0
+        push edx
+        push ecx
+        mov ecx, edi
+        call 0xa92350
+        mov ecx, dword ptr [edi+0x14]
+        sub ecx, ebx
+        sub ecx, eax
+        sar ecx, 1
+        test ecx, ecx
+        jns positivo
+        xor ecx, ecx
+    positivo:
+        add ecx, ebx
+        push ecx
+        mov ecx, edi
+        call 0xa96890
+        jmp {RITORNO_C:#x}
+    """, va_cave)
+    blocco = bytes(codice) + FIRMA_C
+    assert cave + len(blocco) <= xdiff["raw"] + xdiff["rsize"], "spazio libero insufficiente"
+    assert not any(dati[cave:cave + len(blocco)]), "lo spazio in .xdiff non e' vuoto"
+    dati[cave:cave + len(blocco)] = blocco
+    salto, _ = ks.asm(f"jmp {va_cave:#x}", AGGANCIO_C)
+    dati[off:off + 8] = bytes(salto) + b"\x90" * (8 - len(salto))
+    return True
 
 
 # --- Showname type 1 (quello predefinito: [0x12269e4] != 0) -----------------------------------------------------

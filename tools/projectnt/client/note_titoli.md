@@ -25,6 +25,14 @@
   `patch_titolo.py` lo aggancia li' (codice in .xdiff +0x500) e aggiunge il titolo come prima riga.
 - 0x535ad0 e' il metodo 6 di due tabelle virtuali (0xd16f60, 0xd32460). 0x536900 (simile) non lo usa nessuno.
 
+## Righe centrate
+- Classi della finestra del nome: `UINameBalloonText` (vtable 0xd16f60) e `UIVerticalNameBalloonText` (0xd32460);
+  metodo 6 = 0x535ad0 (righe), metodo 17 = disegno (0x52db80 / 0x52ebf0), metodo 51 = riga singola (0x536730).
+- 0x52db80 disegnava tutte le righe dallo stesso bordo (x = ebx, dopo l'eventuale emblema) e centrava solo la
+  finestra. `patch_titolo.py` aggancia `mov ecx,edi; push ebx; call 0xa96890` (0x52dd8f) e calcola
+  x = ebx + ([edi+0x14] larghezza finestra - ebx - larghezza testo) / 2, con 0xa92350 = larghezza del testo
+  (testo, lunghezza, 0, altezza font [0xec0264], tipo font [0x12269e5], 0). Codice in .xdiff +0x580.
+
 ## Per gli stili (progetto con la DLL)
 - Font, colore e decorazioni per titolo: servira' agganciare il disegno delle righe del nome (dopo 0x535ad0), non
   solo il loro testo. Da studiare insieme ai settings.
