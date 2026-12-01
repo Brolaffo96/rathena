@@ -38,6 +38,8 @@
 #include "storage.hpp"
 #include "trade.hpp"
 
+#include <custom/projectnt_skills.hpp> // Project NT: combo di Investigate e Finger Offensive
+
 using namespace rathena;
 
 #ifndef MAX_SHADOW_SCAR 
@@ -2099,6 +2101,14 @@ int32 unit_skilluse_id2(block_list *src, int32 target_id, uint16 skill_id, uint1
 
 	sc = status_get_sc(src);
 
+	// Project NT (01/12/2026): Blade Stop lanciato di nuovo annulla l'attesa o la presa (per tutti e due)
+	if (sd != nullptr && skill_id == MO_BLADESTOP && sc != nullptr
+		&& (sc->getSCE(SC_BLADESTOP) != nullptr || sc->getSCE(SC_BLADESTOP_WAIT) != nullptr)) {
+		status_change_end(src, SC_BLADESTOP_WAIT);
+		status_change_end(src, SC_BLADESTOP);
+		return 1;
+	}
+
 	if (sc != nullptr && sc->empty())
 		sc = nullptr; // Unneeded
 
@@ -2110,7 +2120,7 @@ int32 unit_skilluse_id2(block_list *src, int32 target_id, uint16 skill_id, uint1
 
 	// temp: used to signal combo-skills right now.
 	if (sc && sc->getSCE(SC_COMBO) &&
-		skill_is_combo(skill_id) &&
+		(skill_is_combo(skill_id) || (sd != nullptr && projectnt::combo_dopo_triplo(sc, skill_id))) &&
 		(sc->getSCE(SC_COMBO)->val1 == skill_id ||
 		(sd?skill_check_condition_castbegin(*sd,skill_id,skill_lv):0) )) {
 		if (skill_is_combo(skill_id) == 2 && target_id == src->id && ud->target > 0)
@@ -2380,8 +2390,16 @@ int32 unit_skilluse_id2(block_list *src, int32 target_id, uint16 skill_id, uint1
 		break;
 #ifndef RENEWAL
 		case MO_FINGEROFFENSIVE:
+			// Project NT: +1 s per sfera consumata, cioe' una sola (prima: una per livello)
 			if(sd)
-				casttime += casttime * min(skill_lv, sd->spiritball);
+				casttime += casttime * min(1, sd->spiritball);
+			[[fallthrough]];
+		case MO_INVESTIGATE:
+			// Project NT: dopo Triple Attack sono una combo, a lancio immediato
+			if (sd != nullptr && projectnt::combo_dopo_triplo(sc, skill_id)) {
+				casttime = -1;
+				combo = 1;
+			}
 		break;
 #endif
 		case MO_EXTREMITYFIST:

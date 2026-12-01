@@ -21,7 +21,8 @@ void SkillThrowSpiritSphere::modifyDamageData(Damage& dmg, const block_list& src
 		if (battle_config.finger_offensive_type)
 			dmg.div_ = 1;
 #ifndef RENEWAL
-		else if ((sd->spiritball + sd->spiritball_old) < dmg.div_)
+		// Project NT (01/12/2026): consuma una sola sfera, ma i colpi restano quanti il livello
+		else if (false && (sd->spiritball + sd->spiritball_old) < dmg.div_)
 			dmg.div_ = sd->spiritball + sd->spiritball_old;
 #endif
 	}

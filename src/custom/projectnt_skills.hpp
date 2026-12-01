@@ -83,12 +83,23 @@ namespace projectnt {
 	inline constexpr int32 BRANDISH_DEPTH[10] = { 2, 2, 2, 3, 3, 3, 4, 4, 4, 5 };
 	// Holy Cross (cambia i valori precedenti); con lancia a due mani resta il doppio
 	inline constexpr int32 HOLYCROSS2_RATIO[10] = { 120, 150, 180, 210, 240, 270, 300, 330, 360, 400 };
-	// Musical Strike: +50% per livello, ignora il 10% di DEF per livello
+	// Musical Strike: +50% per livello, ignora il 5% di DEF per livello (01/12/2026: era il 10%)
 	inline constexpr int32 MUSICALSTRIKE_BONUS_PER_LV = 50;
-	inline constexpr int32 MUSICALSTRIKE_IGNOREDEF_PER_LV = 10;
+	inline constexpr int32 MUSICALSTRIKE_IGNOREDEF_PER_LV = 5;
 	// Providence e Gospel hanno un solo livello, con l'effetto del vecchio livello massimo
 	inline constexpr uint16 PROVIDENCE_LV = 5;
 	inline constexpr uint16 GOSPEL_LV = 10;
+
+	// ----- Proposte accettate il 01/12/2026 (Monk) -----
+	// Steel Body ha un solo livello con la durata del vecchio livello 5: solo db/import (skill_db, skill_tree)
+	// Absorb Spirits sui mostri: probabilita' in % (rAthena: 20%); se riesce il mostro non si arrabbia
+	inline constexpr int32 ABSORBSPIRITS_MOB_RATE = 50;
+
+	// Investigate e Finger Offensive come combo dopo Triple Attack (lancio immediato, bersaglio automatico)
+	inline bool combo_dopo_triplo(const status_change* sc, uint16 skill_id) {
+		return (skill_id == MO_INVESTIGATE || skill_id == MO_FINGEROFFENSIVE) && sc != nullptr
+			&& sc->getSCE(SC_COMBO) != nullptr && sc->getSCE(SC_COMBO)->val1 == MO_TRIPLEATTACK;
+	}
 
 	template <size_t N> inline int32 by_level(const int32 (&table)[N], int32 skill_lv) {
 		return table[std::clamp<int32>(skill_lv, 1, N) - 1];

@@ -95,3 +95,20 @@ Body:
             Level: 3
           - Name: AL_DEMONBANE
             Level: 5
+  # Project NT (01/12/2026): Steel Body ha un solo livello (Body Relocation lo chiede al livello 1)
+  - Job: Monk
+    Tree:
+      - Name: MO_STEELBODY
+        MaxLevel: 1
+        Requires:
+          - Name: MO_COMBOFINISH
+            Level: 3
+      - Name: MO_BODYRELOCATION
+        MaxLevel: 1
+        Requires:
+          - Name: MO_EXTREMITYFIST
+            Level: 3
+          - Name: MO_SPIRITSRECOVERY
+            Level: 2
+          - Name: MO_STEELBODY
+            Level: 1

@@ -2392,6 +2392,13 @@ void skill_combo_toggle_inf(block_list* bl, uint16 skill_id, int32 inf){
 			if( sd != nullptr && pc_checkskill( sd, SR_DRAGONCOMBO) > 0 ){
 				clif_skillinfo( *sd, SR_DRAGONCOMBO, inf );
 			}
+			// Project NT: durante la combo Investigate e Finger Offensive si lanciano senza scegliere il bersaglio
+			if( sd != nullptr && pc_checkskill( sd, MO_INVESTIGATE ) > 0 ){
+				clif_skillinfo( *sd, MO_INVESTIGATE, inf );
+			}
+			if( sd != nullptr && pc_checkskill( sd, MO_FINGEROFFENSIVE ) > 0 ){
+				clif_skillinfo( *sd, MO_FINGEROFFENSIVE, inf );
+			}
 			break;
 		case SR_FALLENEMPIRE:
 			if (sd != nullptr){
@@ -2440,7 +2447,9 @@ void skill_combo(block_list* src,block_list *dsrc, block_list *bl, uint16 skill_
 	if (sd) { //player only
 		switch (skill_id) {
 		case MO_TRIPLEATTACK:
-			if (pc_checkskill(sd, MO_CHAINCOMBO) > 0 || pc_checkskill(sd, SR_DRAGONCOMBO) > 0) {
+			// Project NT: anche Investigate e Finger Offensive possono seguire Triple Attack
+			if (pc_checkskill(sd, MO_CHAINCOMBO) > 0 || pc_checkskill(sd, SR_DRAGONCOMBO) > 0
+				|| pc_checkskill(sd, MO_INVESTIGATE) > 0 || pc_checkskill(sd, MO_FINGEROFFENSIVE) > 0) {
 				duration = 1;
 				target_id = 0; // Will target current auto-target instead
 			}
@@ -6973,7 +6982,9 @@ int32 skill_unit_onplace_timer(skill_unit *unit, block_list *bl, t_tick tick)
 
 		case UNT_MAGNUS:
 #ifndef RENEWAL
-			if (!battle_check_undead(tstatus->race,tstatus->def_ele) && tstatus->race!=RC_DEMON)
+			// Project NT (01/12/2026): lanciato da un giocatore colpisce tutti i nemici (anche giocatori in
+			// PvP, WoE e BG); il +30% contro non morti e demoni resta (magnusexorcismus.cpp)
+			if (ss->type != BL_PC && !battle_check_undead(tstatus->race,tstatus->def_ele) && tstatus->race!=RC_DEMON)
 				break;
 #endif
 			skill_attack(BF_MAGIC,ss,unit,bl,sg->skill_id,sg->skill_lv,tick,0);

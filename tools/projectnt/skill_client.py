@@ -39,6 +39,10 @@ INFO = {
     # o Gospel 10 li ha ancora (finche' non fa il reset), e se la lista e' piu' corta del livello lo script della
     # finestra delle skill si ferma (spariscono le schede dopo quella della prima classe).
     "CR_PROVIDENCE": {"MaxLv": "1", "SpAmount": "{ 30, 30, 30, 30, 30 }", "AttackRange": "{ 9, 9, 9, 9, 9 }"},
+    # Proposte accettate il 01/12/2026: Steel Body a un livello (SP e portata per tutti i vecchi livelli, come sopra)
+    "MO_STEELBODY": {"MaxLv": "1", "SpAmount": "{ 200, 200, 200, 200, 200 }", "AttackRange": "{ 1, 1, 1, 1, 1 }"},
+    "MO_BODYRELOCATION": {"_NeedSkillList": "{\n\t\t\t{ SKID.MO_SPIRITSRECOVERY,2 },\n\t\t\t{ SKID.MO_EXTREMITYFIST,3 },"
+                                            "\n\t\t\t{ SKID.MO_STEELBODY,1 }\n\t\t}"},
     "PA_GOSPEL": {"MaxLv": "1", "SpAmount": "{ 100, 100, 100, 100, 100, 100, 100, 100, 100, 100 }",
                   "AttackRange": "{ 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 }"},
 }
@@ -277,10 +281,10 @@ DESCRIZIONI = {
         "lv": _lv(range(3, 31, 3), "ATK +{}"),
     },
     "BA_MUSICALSTRIKE": {
-        "desc": "Fires 2 powerful arrows at the enemy, ignoring part of its DEF. Can be used while singing. "
+        "desc": "Fires a powerful arrow at the enemy, ignoring part of its DEF. Can be used while singing. "
                 "The Arrow gives the element. Requires a Musical Instrument.",
-        "lv": _lv([(d, 10 * i) for i, d in enumerate([150, 190, 230, 270, 310], 1)],
-                  "{}% ATK per hit x 2, ignores {}% DEF"),
+        "lv": _lv([(d, 5 * i) for i, d in enumerate([150, 190, 230, 270, 310], 1)],
+                  "{}% ATK, ignores {}% DEF"),
     },
     "BA_POEMBRAGI": {
         "desc": "Reduces Cast Time and After Cast Delay. Cast Time is affected by DEX, After Cast Delay by INT, "
@@ -300,11 +304,46 @@ DESCRIZIONI = {
         "desc": "Increases ATK and MATK of you and your party members on screen for 120 seconds.",
         "lv": _lv(range(5, 26, 5), "ATK and MATK +{}"),
     },
+    "PR_MAGNUS": {
+        "desc": "Summons a purifying cross on the ground that hits every enemy in it: all monsters, and "
+                "players in PvP, War of Emperium and Battlegrounds. Demon and Undead targets take 30% more "
+                "damage. Consumes 1 Blue Gemstone.",
+        "tieni_livelli": True,
+    },
     # ----- Monk -----
+    "MO_CALLSPIRITS": {
+        "desc": "Summons all the missing Spirit Spheres at once, up to the skill level. Each Spirit Sphere adds "
+                "3 ATK. Almost every Monk skill requires Spirit Spheres.",
+        "tieni_livelli": True,
+    },
+    "MO_ABSORBSPIRITS": {
+        "desc": "Absorbs SP from Spirit Spheres: all the spheres of a Monk (yourself, or an enemy in PvP and "
+                "WoE), 7 SP each. On monsters it has a 50% chance to give SP equal to twice the monster's "
+                "level, and the monster does not get angry with you. Ineffective against Boss monsters.",
+    },
+    "MO_INVESTIGATE": {
+        "desc": "Attacks an enemy with a massive psychic impact that inflicts more damage when the enemy has "
+                "high Defense. Right after a Triple Attack it works as a combo: instant cast on the current "
+                "target. Consumes 1 Spirit Sphere.",
+        "tieni_livelli": True,
+    },
     "MO_FINGEROFFENSIVE": {
-        "desc": "Fires Spirit Spheres at an enemy up to 10 cells away. Consumes at least 1 Spirit Sphere.",
-        "lv": _lv([(d, i, i + 1) for i, d in enumerate([158, 210, 263, 315, 368], 1)],
-                  "{}% ATK per sphere, up to {} spheres, {} sec cast"),
+        "desc": "Fires Spirit Spheres at an enemy up to 10 cells away: one hit per skill level, but it "
+                "consumes only 1 Spirit Sphere. 2 sec cast. Right after a Triple Attack it works as a combo: "
+                "instant cast on the current target.",
+        "lv": _lv([(d, i) for i, d in enumerate([158, 210, 263, 315, 368], 1)], "{}% ATK per hit, {} hits"),
+    },
+    "MO_STEELBODY": {
+        "max": 1,
+        "desc": "Sets DEF and MDEF to 90 for 150 seconds, while reducing Movement and Attack Speed. Other "
+                "skills cannot be used while it is active. Consumes 5 Spirit Spheres.",
+        "lv": ["150 seconds duration"],
+    },
+    "MO_BLADESTOP": {
+        "desc": "Immobilizes both the caster and an attacking enemy. Higher levels allow other skills during "
+                "Blade Stop. Use Blade Stop again to cancel it (also while waiting for the attack). "
+                "Ineffective against Boss monsters. Consumes 1 Spirit Sphere.",
+        "tieni_livelli": True,
     },
     # ----- Assassin -----
     "AS_GRIMTOOTH": {

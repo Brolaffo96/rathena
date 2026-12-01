@@ -8,6 +8,8 @@
 #include "map/pc.hpp"
 #include "map/status.hpp"
 
+#include <custom/projectnt_skills.hpp>
+
 SkillAbsorbSpiritSphere::SkillAbsorbSpiritSphere() : SkillImpl(MO_ABSORBSPIRITS) {
 }
 
@@ -28,9 +30,11 @@ void SkillAbsorbSpiritSphere::castendNoDamageId(block_list* src, block_list* tar
 			i += dstsd->spiritcharm * 7;
 			pc_delspiritcharm(dstsd,dstsd->spiritcharm,dstsd->spiritcharm_type);
 		}
-	} else if (dstmd && !status_has_mode(tstatus,MD_STATUSIMMUNE) && rnd() % 100 < 20) { // check if target is a monster and not status immune, for the 20% chance to absorb 2 SP per monster's level [Reddozen]
+	} else if (dstmd && !status_has_mode(tstatus,MD_STATUSIMMUNE) && rnd() % 100 < (sd != nullptr ? projectnt::ABSORBSPIRITS_MOB_RATE : 20)) { // check if target is a monster and not status immune, for the 20% chance to absorb 2 SP per monster's level [Reddozen]
 		i = 2 * dstmd->level;
-		mob_target(dstmd,src,0);
+		// Project NT: se l'assorbimento riesce, il mostro non attacca il giocatore
+		if (sd == nullptr)
+			mob_target(dstmd,src,0);
 	} else {
 		if (sd)
 			clif_skill_fail( *sd, getSkillId() );

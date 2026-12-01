@@ -479,11 +479,16 @@ Body:
   # (il livello massimo 1 e' in db/import/skill_tree.yml: qui resta 5, cosi' l'albero originale non da' avvisi)
   - Id: 256
     Duration1: 180000
-  # Musical Strike: 2 colpi (danno e DEF ignorata in melodystrike.cpp e battle.cpp)
-  - Id: 316
-    Hit: Multi_Hit
-    HitCount: 2
   # Gospel: un solo livello con l'effetto del livello 10 (battlechant.cpp), SP del livello 10
   - Id: 369
     Requires:
       SpCost: 100
+  # ----- Proposte accettate il 01/12/2026 -----
+  # (Musical Strike torna a 1 colpo: tolta la voce con 2 colpi)
+  # Finger Offensive: consuma una sola sfera a ogni livello (i colpi restano 1-5, throwspiritsphere.cpp)
+  - Id: 267
+    Requires:
+      SpiritSphereCost: 1
+  # Steel Body: un solo livello con la durata del vecchio livello 5 (150 s); livello massimo 1 in skill_tree.yml
+  - Id: 268
+    Duration1: 150000
