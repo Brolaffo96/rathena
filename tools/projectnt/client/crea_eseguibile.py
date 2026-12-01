@@ -96,6 +96,12 @@ def crea(uscita, font=None, altezza=0):
     if patch_titolo.applica(dati):
         Path(uscita).write_bytes(bytes(dati))
         print("Titolo sopra il nome applicato")
+    # Avanzamento delle quest di caccia ("Mostro [ n / tot ]") piu' in alto, sopra la testa
+    import patch_caccia
+    dati = bytearray(Path(uscita).read_bytes())
+    if patch_caccia.applica(dati):
+        Path(uscita).write_bytes(bytes(dati))
+        print("Avanzamento delle quest di caccia piu' in alto applicato")
 
 
 if __name__ == "__main__":
