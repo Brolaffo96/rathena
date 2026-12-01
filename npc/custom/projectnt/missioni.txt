@@ -1,0 +1,282 @@
+//===== Project NT ===========================================
+//= Missions Board: missioni giornaliere e settimanali generate (tools/projectnt/missioni.py: non modificare a mano,
+//= cambia il generatore e rilancialo, poi @reloadscript).
+//= - Le missioni possibili per fascia di livello sono negli array .f<fascia>_* (mostro, livello, uccisioni).
+//= - Ogni giorno (mezzanotte) l'NPC sceglie 3 giornaliere per fascia, ogni lunedi' 2 settimanali:
+//=   variabili globali $PNT_MB_D<fascia>[] e $PNT_MB_W<fascia>[] (indici negli array), uguali per tutti.
+//= - Il giocatore vede le missioni della sua fascia (livello base). Accetta, uccide (contano ovunque), ritira.
+//=   Variabili del personaggio: PNT_MB_DKEY / PNT_MB_WKEY (giorno e settimana delle missioni prese),
+//=   PNT_MB_D_ST[] / PNT_MB_W_ST[] (0 = libera, 1 = in corso, 2 = ritirata), PNT_MB_D_K[] / PNT_MB_W_K[] (uccisioni),
+//=   PNT_MB_D_F / PNT_MB_W_F (fascia del giorno/settimana). Missione di prova: PNT_MB_T_*.
+//============================================================
+prontera,146,171,4	script	Missions Board	4_BULLETIN_BOARD2,{
+	callsub S_Aggiorna;
+	.@f = callsub(S_Fascia);
+	mes "[Missions Board]";
+	mes "Missions for level ^0000FF" + .fmin[.@f - 1] + "-" + .fmax[.@f - 1] + "^000000.";
+	mes "Daily missions change at midnight, weekly missions on Monday.";
+	next;
+	while (1) {
+		.@menu$ = "";
+		for (.@i = 0; .@i < 3; .@i++)
+			.@menu$ += "[Daily] " + callsub(S_Riga, 0, .@i) + ":";
+		for (.@i = 0; .@i < 2; .@i++)
+			.@menu$ += "[Weekly] " + callsub(S_Riga, 1, .@i) + ":";
+		.@menu$ += (.prova ? "[Test] " + callsub(S_Riga, 2, 0) : "") + ":Leave";
+		.@s = select(.@menu$) - 1;
+		if (.@s >= 3 + 2 + 1)
+			close;
+		if (.@s < 3)
+			callsub S_Missione, 0, .@s;
+		else if (.@s < 3 + 2)
+			callsub S_Missione, 1, .@s - 3;
+		else
+			callsub S_Missione, 2, 0;
+	}
+
+// getarg(0): 0 giornaliera, 1 settimanale, 2 prova; getarg(1): posto
+S_Missione:
+	.@t = getarg(0);
+	.@p = getarg(1);
+	callsub S_Leggi, .@t, .@p;
+	.@st = callsub(S_Stato, .@t, .@p);
+	.@k = callsub(S_Uccisioni, .@t, .@p);
+	clear;
+	mes "[Missions Board]";
+	mes "Hunt ^0000FF" + @mb_n + " x " + getmonsterinfo(@mb_mob, MOB_NAME) + "^000000";
+	if (@mb_map$ != "")
+		mes "Where: ^777777" + @mb_map$ + "^000000 (they count anywhere)";
+	mes "Level: " + @mb_lv;
+	mes "Reward: " + F_InsertComma(@mb_base) + " base EXP, " + F_InsertComma(@mb_job) + " job EXP, " + F_InsertComma(@mb_zeny) + " zeny, " + @mb_q + " x " + getitemname(@mb_item) + ".";
+	if (.@st == 0) {
+		if (select("Accept:Back") == 2)
+			return;
+		callsub S_Imposta, .@t, .@p, 1, 0;
+		mes "Mission accepted. Good hunting!";
+		next;
+		return;
+	}
+	if (.@st == 2) {
+		mes "^00AA00Completed.^000000";
+		next;
+		return;
+	}
+	if (.@k < @mb_n) {
+		mes "Progress: ^0000FF" + .@k + " / " + @mb_n + "^000000.";
+		next;
+		return;
+	}
+	if (select("Collect the reward:Back") == 2)
+		return;
+	if (checkweight(@mb_item, @mb_q) == 0) {
+		mes "You are carrying too much: make some room and come back.";
+		next;
+		return;
+	}
+	callsub S_Imposta, .@t, .@p, 2, .@k;
+	getexp @mb_base, @mb_job;
+	Zeny += @mb_zeny;
+	getitem @mb_item, @mb_q;
+	mes "Well done! Here is your reward.";
+	next;
+	return;
+
+// Legge la missione nelle variabili temporanee del giocatore: @mb_mob, @mb_n, @mb_lv, @mb_map$, @mb_base, @mb_job, @mb_zeny, @mb_item, @mb_q
+S_Leggi:
+	.@t = getarg(0);
+	.@p = getarg(1);
+	if (.@t == 2) {
+		@mb_mob = 1002; @mb_n = 1; @mb_lv = 1; @mb_map$ = "";
+		@mb_base = 500; @mb_job = 500; @mb_zeny = 10000; @mb_item = 501; @mb_q = 100;
+		return;
+	}
+	.@f = (.@t == 0) ? PNT_MB_D_F : PNT_MB_W_F;
+	if (.@f < 1)
+		.@f = callsub(S_Fascia);
+	.@i = getd("$PNT_MB_" + (.@t == 0 ? "D" : "W") + .@f + "[" + .@p + "]");
+	@mb_mob = getd(".f" + .@f + "_mob[" + .@i + "]");
+	@mb_n = getd(".f" + .@f + "_" + (.@t == 0 ? "nd" : "nw") + "[" + .@i + "]");
+	@mb_lv = getd(".f" + .@f + "_lv[" + .@i + "]");
+	@mb_map$ = getd(".f" + .@f + "_map$[" + .@i + "]");
+	@mb_base = getd(".f" + .@f + "_be[" + .@i + "]") * @mb_n * 150 / 100;
+	@mb_job = getd(".f" + .@f + "_je[" + .@i + "]") * @mb_n * 150 / 100;
+	@mb_zeny = @mb_n * @mb_lv * 15;
+	@mb_item = .pozioni[(.@f - 1) * 2];
+	@mb_q = .pozioni[(.@f - 1) * 2 + 1] * (.@t == 1 ? 5 : 1);
+	return;
+
+// Testo di una riga del menu
+S_Riga:
+	callsub S_Leggi, getarg(0), getarg(1);
+	.@st = callsub(S_Stato, getarg(0), getarg(1));
+	.@k = callsub(S_Uccisioni, getarg(0), getarg(1));
+	.@r$ = @mb_n + " x " + getmonsterinfo(@mb_mob, MOB_NAME);
+	if (.@st == 2)
+		return .@r$ + " ^00AA00(done)^000000";
+	if (.@st == 1)
+		return .@r$ + (.@k >= @mb_n ? " ^FF8800(reward!)^000000" : " (" + .@k + "/" + @mb_n + ")");
+	return .@r$;
+
+S_Stato:
+	if (getarg(0) == 2) return PNT_MB_T_ST;
+	return getd("PNT_MB_" + (getarg(0) == 0 ? "D" : "W") + "_ST[" + getarg(1) + "]");
+
+S_Uccisioni:
+	if (getarg(0) == 2) return PNT_MB_T_K;
+	return getd("PNT_MB_" + (getarg(0) == 0 ? "D" : "W") + "_K[" + getarg(1) + "]");
+
+// getarg: tipo, posto, stato, uccisioni
+S_Imposta:
+	if (getarg(0) == 2) {
+		PNT_MB_T_ST = getarg(2);
+		PNT_MB_T_K = getarg(3);
+		return;
+	}
+	setd "PNT_MB_" + (getarg(0) == 0 ? "D" : "W") + "_ST[" + getarg(1) + "]", getarg(2);
+	setd "PNT_MB_" + (getarg(0) == 0 ? "D" : "W") + "_K[" + getarg(1) + "]", getarg(3);
+	return;
+
+// Fascia del giocatore secondo il livello base
+S_Fascia:
+	for (.@f = 1; .@f < 5; .@f++)
+		if (BaseLevel <= .fmax[.@f - 1])
+			return .@f;
+	return 5;
+
+// Nuovo giorno o nuova settimana: le missioni del giocatore ripartono (con la fascia di adesso)
+S_Aggiorna:
+	callsub S_Globali;
+	if (PNT_MB_DKEY != $PNT_MB_DKEY) {
+		PNT_MB_DKEY = $PNT_MB_DKEY;
+		PNT_MB_D_F = callsub(S_Fascia);
+		deletearray PNT_MB_D_ST;
+		deletearray PNT_MB_D_K;
+		PNT_MB_T_ST = 0;
+		PNT_MB_T_K = 0;
+	}
+	if (PNT_MB_WKEY != $PNT_MB_WKEY) {
+		PNT_MB_WKEY = $PNT_MB_WKEY;
+		PNT_MB_W_F = callsub(S_Fascia);
+		deletearray PNT_MB_W_ST;
+		deletearray PNT_MB_W_K;
+	}
+	return;
+
+// Sceglie le missioni del giorno e della settimana, se sono cambiati
+S_Globali:
+	.@g = gettime(DT_YYYYMMDD);
+	// settimana: numero dei lunedi' dal 05/01/1970 (giorni dall'1/1/1970 + 3, diviso 7), ora del server
+	.@w = (gettimetick(2) + .fuso) / 86400;
+	.@w = (.@w + 3) / 7;
+	if ($PNT_MB_DKEY != .@g) {
+		$PNT_MB_DKEY = .@g;
+		for (.@f = 1; .@f <= 5; .@f++)
+			callsub S_Scegli, "$PNT_MB_D" + .@f, .@f, 3;
+	}
+	if ($PNT_MB_WKEY != .@w) {
+		$PNT_MB_WKEY = .@w;
+		for (.@f = 1; .@f <= 5; .@f++)
+			callsub S_Scegli, "$PNT_MB_W" + .@f, .@f, 2;
+	}
+	return;
+
+// getarg: nome dell'array globale, fascia, quante: indici diversi a caso
+S_Scegli:
+	.@nome$ = getarg(0);
+	.@tot = getarraysize(getd(".f" + getarg(1) + "_mob"));
+	setd .@nome$ + "[0]", 0;
+	deletearray getd(.@nome$);
+	for (.@i = 0; .@i < getarg(2) && .@i < .@tot; .@i++) {
+		do {
+			.@r = rand(.@tot);
+			.@doppio = 0;
+			for (.@j = 0; .@j < .@i; .@j++)
+				if (getd(.@nome$ + "[" + .@j + "]") == .@r)
+					.@doppio = 1;
+		} while (.@doppio);
+		setd .@nome$ + "[" + .@i + "]", .@r;
+	}
+	return;
+
+OnClock0000:
+	callsub S_Globali;
+	end;
+
+// Uccisioni: contano le missioni in corso del giorno/settimana attuali
+OnNPCKillEvent:
+	if (PNT_MB_DKEY == $PNT_MB_DKEY)
+		for (.@p = 0; .@p < 3; .@p++)
+			if (PNT_MB_D_ST[.@p] == 1)
+				callsub S_Conta, 0, .@p;
+	if (PNT_MB_WKEY == $PNT_MB_WKEY)
+		for (.@p = 0; .@p < 2; .@p++)
+			if (PNT_MB_W_ST[.@p] == 1)
+				callsub S_Conta, 1, .@p;
+	if (.prova && PNT_MB_DKEY == $PNT_MB_DKEY && PNT_MB_T_ST == 1)
+		callsub S_Conta, 2, 0;
+	end;
+
+S_Conta:
+	callsub S_Leggi, getarg(0), getarg(1);
+	if (killedrid != @mb_mob)
+		return;
+	.@k = callsub(S_Uccisioni, getarg(0), getarg(1));
+	if (.@k >= @mb_n)
+		return;
+	.@k++;
+	callsub S_Imposta, getarg(0), getarg(1), 1, .@k;
+	if (.@k >= @mb_n)
+		dispbottom "[Missions] " + getmonsterinfo(@mb_mob, MOB_NAME) + ": " + .@k + "/" + @mb_n + " - completed! Collect the reward at the Missions Board in Prontera.";
+	else if (.@k % 5 == 0 || @mb_n <= 10)
+		dispbottom "[Missions] " + getmonsterinfo(@mb_mob, MOB_NAME) + ": " + .@k + "/" + @mb_n;
+	return;
+
+OnInit:
+	.prova = 1;        // missione di prova (1 Poring): 0 per toglierla
+	.fuso = 3600;      // secondi da aggiungere all'ora UTC per la settimana (Italia: 3600)
+	setarray .fmin, 1, 20, 40, 60, 80;
+	setarray .fmax, 19, 39, 59, 79, 99;
+	setarray .pozioni, 501, 20, 502, 20, 503, 20, 504, 20, 504, 40;
+	// Fascia 1: livello 1-19 (34 missioni possibili)
+	setarray .f1_mob, 1107, 1009, 1007, 1004, 1063, 1049, 1050, 1002, 1167, 1051, 1010, 1005, 1052, 1012, 1175, 1011, 1014, 1024, 1025, 1076, 1019, 1055, 1174, 1094, 1042, 1053, 1013, 1095, 1018, 1128, 1104, 1015, 1160, 1057;
+	setarray .f1_lv, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 3, 7, 9, 9, 10, 10, 12, 13, 14, 15, 15, 15, 16, 17, 17, 17, 18, 18, 19, 19;
+	setarray .f1_nd, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 40, 50, 45, 60, 40, 35, 40, 45, 40, 60, 25, 30, 35, 35, 25, 40, 30, 25;
+	setarray .f1_nw, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 210, 250, 230, 300, 200, 175, 200, 215, 205, 300, 115, 155, 180, 165, 130, 200, 145, 120;
+	setarray .f1_be, 20, 6, 3, 19, 6, 4, 5, 2, 14, 17, 5, 28, 20, 6, 57, 5, 66, 59, 72, 18, 159, 273, 105, 57, 109, 35, 329, 109, 105, 134, 120, 50, 122, 280;
+	setarray .f1_je, 16, 5, 2, 15, 2, 3, 4, 1, 12, 5, 4, 15, 16, 5, 28, 4, 108, 40, 48, 14, 72, 120, 70, 38, 71, 18, 199, 71, 70, 86, 78, 33, 78, 111;
+	setarray .f1_map$, "moc_fild01", "yuno_fild04", "gef_fild07", "prt_fild00", "prt_fild01", "moc_fild12", "moc_fild12", "prt_fild08", "prt_fild09", "prt_sewb2", "pay_fild08", "moc_pryd01", "prt_fild07", "gef_fild01", "mjo_dun01", "moc_fild18", "pay_fild01", "pay_fild06", "pay_fild02", "pay_dun00", "moc_fild02", "moc_fild18", "mjolnir_06", "gef_fild09", "moc_fild18", "prt_sewb3", "pay_fild02", "anthell02", "prt_fild04", "mjolnir_09", "mjolnir_01", "pay_dun00", "anthell01", "prt_fild03";
+	// Fascia 2: livello 20-39 (52 missioni possibili)
+	setarray .f2_mob, 1105, 1070, 1161, 1077, 1114, 1054, 1056, 1066, 1176, 1033, 1103, 1613, 1030, 1123, 1141, 1162, 1265, 1628, 1058, 1034, 1124, 1064, 1619, 1060, 1409, 1122, 1686, 1023, 1100, 1145, 1166, 1001, 1113, 1125, 1116, 1126, 1258, 1242, 1153, 1127, 1392, 1111, 1071, 1177, 1178, 1246, 1067, 1106, 1110, 1146, 1138, 1273;
+	setarray .f2_lv, 20, 20, 20, 21, 22, 23, 24, 24, 24, 25, 26, 27, 28, 28, 28, 28, 30, 30, 30, 30, 31, 31, 31, 32, 32, 32, 32, 32, 33, 33, 33, 33, 34, 34, 35, 35, 35, 35, 35, 36, 36, 37, 37, 37, 37, 38, 38, 38, 38, 38, 39, 39;
+	setarray .f2_nd, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 50, 60, 60, 60, 35, 50, 60, 30, 60, 30, 60, 40, 40, 45, 35, 60, 60, 50, 60, 60, 35, 60, 60, 50, 60, 35, 40, 60, 45, 30, 55, 60, 40, 25, 60, 35, 45, 40, 25, 25, 20, 35;
+	setarray .f2_nw, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 240, 300, 300, 300, 165, 260, 300, 155, 300, 160, 300, 210, 210, 215, 165, 295, 300, 245, 300, 300, 165, 300, 300, 255, 300, 175, 195, 300, 220, 150, 285, 295, 205, 135, 300, 165, 215, 200, 130, 135, 110, 175;
+	setarray .f2_be, 135, 38, 23, 186, 218, 223, 134, 135, 163, 163, 264, 492, 300, 287, 218, 333, 310, 268, 241, 219, 357, 215, 512, 310, 231, 310, 220, 408, 388, 134, 521, 287, 4, 264, 215, 241, 461, 66, 196, 550, 351, 431, 233, 967, 240, 461, 240, 427, 889, 967, 393, 644;
+	setarray .f2_je, 85, 28, 18, 93, 140, 93, 86, 85, 101, 101, 162, 249, 149, 176, 140, 333, 188, 172, 152, 138, 176, 132, 346, 188, 149, 188, 220, 160, 188, 86, 248, 176, 3, 164, 220, 152, 284, 44, 120, 300, 215, 176, 142, 407, 149, 284, 149, 266, 455, 407, 248, 407;
+	setarray .f2_map$, "anthell01", "iz_dun01", "iz_dun00", "pay_fild05", "yuno_fild01", "prt_sewb4", "pay_fild09", "iz_dun01", "anthell02", "pay_fild07", "mjolnir_01", "lhz_fild01", "moc_fild13", "gef_fild11", "iz_dun00", "yuno_fild05", "xmas_dun01", "hu_fild06", "moc_fild20", "beach_dun3", "gef_fild11", "beach_dun3", "ein_fild09", "pay_fild09", "gon_fild01", "gef_fild11", "gef_fild10", "gef_fild02", "mjolnir_10", "mjo_dun02", "prt_fild10", "moc_fild20", "ra_fild12", "prt_fild11", "pay_dun01", "prt_fild11", "cmd_fild06", "xmas_fild01", "orcsdun01", "moc_fild17", "gef_fild11", "in_sphinx1", "treasure01", "orcsdun02", "in_sphinx2", "xmas_dun01", "iz_dun02", "ve_fild04", "pay_fild10", "in_sphinx2", "moc_fild16", "gef_fild10";
+	// Fascia 3: livello 40-59 (76 missioni possibili)
+	setarray .f3_mob, 1415, 1026, 1016, 1121, 1152, 1266, 1073, 1119, 1280, 1135, 1784, 1188, 1282, 1144, 1249, 1254, 1243, 1028, 1261, 1494, 1248, 1134, 1158, 1170, 1040, 1164, 1169, 1044, 1782, 1179, 1165, 1069, 1586, 1139, 1404, 1031, 1620, 1271, 1133, 1214, 1130, 1881, 1041, 1037, 1045, 1402, 1776, 1692, 1403, 1143, 1151, 1253, 1680, 1215, 1687, 1616, 1032, 1099, 1035, 1140, 1400, 1061, 1417, 1627, 1102, 1408, 1211, 1836, 1715, 1281, 1495, 1209, 1189, 1621, 1880, 1499;
+	setarray .f3_lv, 40, 40, 41, 41, 41, 42, 42, 42, 42, 42, 42, 43, 43, 43, 43, 43, 43, 43, 43, 44, 44, 44, 44, 44, 45, 45, 45, 46, 46, 46, 47, 47, 48, 48, 48, 48, 49, 50, 50, 51, 51, 51, 51, 51, 52, 52, 52, 53, 53, 53, 53, 54, 54, 54, 55, 55, 55, 56, 56, 56, 57, 57, 57, 58, 58, 58, 58, 58, 58, 58, 58, 59, 59, 59, 59, 59;
+	setarray .f3_nd, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 45, 60, 60, 60, 60, 60, 60, 60, 60, 60, 40, 60, 60, 60, 60, 40, 60, 60, 55, 60, 60, 35, 60, 60, 35, 60, 55, 60, 60, 45, 45, 35, 35, 35, 45, 60, 60, 60, 60, 55, 35, 35, 45, 45, 50, 45, 55, 60, 50, 60, 60, 40, 30, 40, 45, 40, 60, 55, 50, 30, 50, 35, 50;
+	setarray .f3_nw, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 225, 300, 300, 300, 300, 300, 300, 300, 300, 300, 205, 295, 300, 300, 290, 200, 300, 300, 265, 300, 300, 180, 300, 300, 165, 295, 265, 300, 300, 220, 230, 165, 170, 170, 225, 295, 300, 300, 290, 270, 185, 175, 230, 215, 260, 220, 270, 300, 255, 300, 300, 210, 140, 205, 215, 210, 295, 280, 240, 155, 245, 165, 255;
+	setarray .f3_be, 352, 601, 483, 495, 315, 122, 163, 529, 864, 644, 332, 424, 739, 586, 1113, 218, 529, 372, 1113, 679, 1100, 806, 357, 739, 465, 800, 397, 644, 1669, 591, 810, 1251, 165, 393, 795, 81, 698, 1379, 988, 1265, 1408, 1521, 800, 1996, 988, 1929, 2230, 2390, 1293, 1078, 1391, 1650, 2132, 1452, 2400, 1799, 835, 1797, 1517, 1238, 489, 1912, 370, 99, 2503, 2119, 1826, 2110, 1320, 1155, 1238, 2300, 1729, 1780, 2201, 1790;
+	setarray .f3_je, 201, 318, 283, 301, 194, 78, 101, 319, 495, 407, 221, 242, 455, 370, 688, 140, 319, 226, 688, 442, 450, 407, 226, 455, 94, 458, 240, 407, 1266, 599, 492, 638, 1212, 248, 453, 44, 698, 866, 625, 1265, 880, 912, 602, 993, 625, 1457, 1005, 1340, 1003, 1276, 688, 1650, 1722, 939, 2050, 1083, 517, 849, 952, 752, 322, 1912, 225, 55, 1034, 1562, 1331, 1910, 1002, 1320, 752, 1513, 1787, 1280, 1552, 833;
+	setarray .f3_map$, "gon_fild01", "pay_dun02", "pay_dun01", "mjo_dun02", "orcsdun02", "cmd_fild04", "cmd_fild04", "cmd_fild05", "prt_fild11", "gef_fild12", "ra_fild08", "pay_dun02", "cmd_fild08", "iz_dun02", "xmas_dun02", "ve_fild07", "xmas_fild01", "pay_dun01", "gef_fild05", "um_fild04", "xmas_dun02", "gef_fild08", "iz_dun03", "pay_dun03", "moc_fild11", "in_sphinx2", "mjo_dun03", "iz_dun02", "ra_fild04", "gl_sew01", "moc_fild16", "iz_dun03", "ayo_dun01", "mjolnir_08", "ama_dun01", "prt_maze03", "ein_dun01", "cmd_fild01", "gef_fild12", "prt_maze01", "gef_dun01", "mosk_dun02", "moc_pryd03", "ve_fild07", "iz_dun03", "ama_dun02", "ice_dun01", "hu_fild04", "ama_dun01", "gef_dun02", "mjo_dun03", "gl_sew02", "ra_fild05", "lhz_fild03", "hu_fild03", "ein_dun01", "moc_pryd05", "mjolnir_05", "prt_maze03", "in_sphinx3", "ama_fild01", "gef_dun02", "gon_dun01", "lhz_dun01", "alde_dun04", "gon_dun01", "alde_dun02", "ve_fild03", "hu_fild03", "gl_in01", "um_dun01", "alde_dun03", "gef_fild14", "ein_dun01", "mosk_dun01", "um_fild02";
+	// Fascia 4: livello 60-79 (115 missioni possibili)
+	setarray .f4_mob, 1213, 1509, 1718, 1508, 1074, 1263, 1109, 1257, 1587, 1156, 1194, 1029, 1517, 1695, 1199, 1267, 1516, 1149, 1498, 1882, 1506, 1772, 1180, 1155, 1653, 1101, 1269, 1410, 1632, 1510, 1406, 1657, 1697, 1633, 1493, 1369, 1129, 1276, 1682, 1196, 1771, 1208, 1193, 1656, 1216, 1256, 1322, 1192, 1391, 1614, 1584, 1512, 1321, 1655, 1838, 1514, 1197, 1378, 1615, 1694, 1696, 1195, 1207, 1065, 1279, 1260, 1131, 1154, 1497, 1654, 1372, 1413, 1264, 1883, 1699, 1380, 1255, 1412, 1622, 1652, 1117, 1163, 1323, 1317, 1774, 1206, 2015, 2013, 1631, 1314, 1995, 1304, 1294, 1617, 1676, 1311, 1513, 1386, 1775, 1678, 1698, 1303, 1773, 1401, 1278, 1375, 1677, 1315, 1367, 1293, 1387, 1884, 1191, 1201, 1679;
+	setarray .f4_lv, 60, 60, 60, 60, 60, 60, 61, 61, 61, 61, 62, 62, 62, 62, 62, 63, 63, 63, 63, 64, 64, 64, 64, 64, 64, 65, 65, 65, 65, 65, 65, 65, 65, 66, 66, 66, 66, 66, 66, 66, 66, 66, 67, 67, 67, 67, 67, 67, 68, 68, 68, 68, 69, 69, 69, 69, 69, 70, 70, 70, 70, 70, 70, 70, 70, 71, 71, 71, 71, 72, 72, 72, 72, 72, 73, 73, 73, 73, 73, 74, 74, 74, 74, 74, 74, 75, 75, 75, 75, 75, 75, 76, 76, 76, 76, 77, 77, 77, 77, 77, 78, 78, 78, 78, 78, 78, 78, 79, 79, 79, 79, 79, 79, 79, 79;
+	setarray .f4_nd, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 50, 55, 60, 60, 60, 60, 60, 60, 45, 60, 60, 60, 60, 40, 60, 40, 30, 60, 55, 60, 55, 50, 60, 35, 55, 60, 40, 60, 40, 60, 60, 60, 40, 40, 60, 60, 60, 55, 60, 40, 60, 60, 60;
+	setarray .f4_nw, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 255, 275, 300, 300, 300, 300, 300, 300, 230, 300, 300, 300, 300, 200, 300, 205, 160, 300, 275, 300, 285, 240, 300, 175, 265, 300, 195, 300, 200, 290, 300, 300, 200, 205, 300, 300, 300, 280, 300, 195, 300, 300, 300;
+	setarray .f4_be, 3618, 392, 1411, 414, 66, 2424, 2662, 2118, 206, 1758, 860, 3709, 1643, 2000, 1699, 1926, 2760, 2750, 886, 2583, 2815, 3001, 2812, 1677, 4204, 2706, 3410, 2591, 4355, 2314, 2278, 4620, 2000, 4821, 2763, 2387, 786, 3025, 3831, 2466, 4203, 5786, 3987, 4090, 2870, 1238, 3982, 2199, 3204, 3563, 3812, 2199, 3587, 4501, 2202, 3030, 2635, 3148, 2799, 2000, 2000, 2007, 4081, 3080, 386, 3652, 3706, 4087, 1926, 4008, 3357, 1038, 4500, 4002, 2950, 3215, 1126, 3304, 5891, 4870, 2890, 3410, 3048, 3765, 5671, 5900, 7740, 6100, 4256, 3756, 6840, 6211, 6509, 4412, 4000, 5814, 4023, 3603, 5882, 4500, 2986, 5785, 6782, 4970, 5808, 2849, 4000, 4854, 3173, 7365, 3934, 8301, 165, 6317, 4000;
+	setarray .f4_je, 1639, 247, 1100, 306, 44, 1488, 1278, 1488, 1322, 1075, 1000, 1550, 1643, 1000, 1033, 1353, 2110, 1379, 453, 2583, 1919, 3001, 825, 1034, 21, 1480, 2904, 1799, 1768, 1297, 1552, 30, 1000, 3822, 1493, 1361, 479, 2125, 1278, 1562, 901, 4730, 2300, 86, 2200, 752, 1766, 1099, 1966, 1768, 55, 1022, 1453, 67, 4023, 769, 1724, 1817, 1802, 1000, 1000, 3106, 2970, 2098, 220, 3271, 2362, 2135, 1353, 35, 2015, 692, 3000, 3003, 2650, 1860, 684, 2198, 3455, 98, 1827, 1795, 1642, 1824, 4278, 3700, 5200, 4100, 920, 1955, 3420, 2146, 2366, 1135, 2000, 2376, 2750, 2144, 2699, 2000, 4912, 2006, 2022, 3010, 2695, 1998, 2000, 2654, 1871, 2691, 2039, 6353, 165, 3520, 2000;
+	setarray .f4_map$, "gef_fild14", "niflheim", "hu_fild02", "nif_fild01", "cmd_fild02", "gl_step", "gef_dun02", "gl_prison1", "ayo_dun02", "mjolnir_03", "alde_dun01", "moc_pryd04", "lou_dun01", "tha_t01", "c_tower1", "gl_cas01", "lou_dun01", "moc_pryd05", "um_dun02", "mosk_dun03", "nif_fild01", "ra_san02", "pay_fild11", "hu_fild07", "lhz_dun02", "prt_maze03", "c_tower2", "gon_dun01", "ra_san02", "niflheim", "ama_fild01", "lhz_dun02", "tha_t02", "ra_san02", "um_fild01", "yuno_fild08", "pay_dun04", "gl_cas02", "lhz_dun01", "gl_prison1", "ra_san01", "gl_cas02", "c_tower3", "lhz_dun02", "alde_dun03", "cmd_fild03", "tur_dun01", "gl_chyard", "cmd_fild02", "ein_dun02", "ayo_dun02", "lou_dun02", "pay_fild11", "lhz_dun02", "thor_v02", "lou_dun03", "gl_prison", "ein_fild01", "ein_dun02", "tha_t04", "tha_t03", "c_tower1", "gl_sew03", "iz_dun04", "beach_dun2", "gl_cas01", "alde_dun04", "in_sphinx5", "um_dun02", "lhz_dun02", "ein_fild06", "gon_dun03", "iz_dun04", "mosk_dun03", "tha_t02", "ein_fild02", "beach_dun", "gon_dun03", "ein_dun02", "lhz_dun02", "gl_church", "gl_knt01", "cmd_fild04", "cmd_fild02", "ra_san03", "gl_sew04", "nyd_dun01", "nyd_dun01", "lou_dun03", "tur_dun02", "spl_fild02", "gld_dun02", "prt_maze03", "ein_dun02", "juperos_01", "gld_dun03", "lou_dun03", "yuno_fild06", "ice_dun02", "juperos_01", "tha_t03", "gld_dun02", "ra_san03", "ama_dun03", "beach_dun2", "ama_dun03", "juperos_01", "tur_dun04", "mag_dun02", "gld_dun03", "mag_dun02", "mosk_dun03", "moc_pryd06", "gl_prison", "juperos_01";
+	// Fascia 5: livello 80-99 (91 missioni possibili)
+	setarray .f5_mob, 1416, 1318, 1504, 1717, 1319, 1381, 1148, 1316, 1769, 1132, 1306, 1405, 1301, 2016, 1300, 1384, 1385, 1382, 1290, 1503, 1298, 1305, 1371, 1693, 1275, 1737, 1738, 1377, 1714, 1376, 1390, 1297, 1770, 1778, 1310, 1292, 1379, 1668, 1098, 1365, 1507, 1869, 1036, 1866, 1202, 1865, 1670, 1796, 1975, 1673, 1383, 1797, 1309, 1072, 1505, 1291, 1716, 1999, 1753, 1374, 1370, 1735, 1736, 1752, 1837, 1777, 1864, 1672, 1867, 1638, 1635, 1639, 1671, 1974, 1366, 1713, 1219, 1976, 1977, 1637, 1979, 1636, 1989, 1994, 1986, 1993, 1634, 1978, 1987, 1992, 2024;
+	setarray .f5_lv, 80, 80, 81, 81, 81, 81, 81, 81, 82, 82, 82, 82, 83, 83, 83, 83, 83, 83, 83, 84, 84, 85, 85, 85, 86, 86, 86, 86, 86, 86, 86, 87, 87, 87, 87, 87, 87, 88, 89, 89, 89, 89, 89, 89, 89, 89, 90, 91, 91, 91, 91, 91, 91, 91, 92, 92, 93, 93, 93, 93, 93, 94, 94, 94, 95, 95, 95, 96, 97, 97, 97, 97, 98, 99, 99, 100, 101, 104, 104, 104, 104, 105, 106, 106, 106, 109, 109, 112, 114, 114, 119;
+	setarray .f5_nd, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 45, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 30, 60, 60, 60, 50, 30, 55, 60, 60, 60, 60, 40, 40, 55, 60, 55, 60, 50, 60, 60, 60, 40, 55, 30, 60, 60, 60, 55, 30, 40, 55, 60, 55;
+	setarray .f5_nw, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 215, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 290, 300, 300, 150, 300, 300, 300, 260, 145, 270, 300, 290, 300, 300, 210, 210, 265, 300, 265, 300, 245, 300, 300, 300, 205, 285, 160, 300, 300, 300, 270, 140, 190, 275, 300, 275;
+	setarray .f5_be, 3945, 3766, 4517, 6750, 3665, 3341, 6876, 4458, 9780, 4378, 6011, 4207, 7709, 5430, 6272, 3403, 3403, 3662, 8170, 4011, 7610, 8174, 3371, 2200, 3583, 6583, 3230, 5650, 8093, 3562, 6353, 8040, 13560, 5758, 8525, 8396, 6683, 8000, 28000, 6540, 9742, 3000, 1088, 4000, 6826, 8500, 6400, 4102, 9000, 5800, 2404, 4102, 6625, 3990, 6641, 10341, 14392, 3600, 20620, 5254, 5357, 8890, 13020, 27620, 25200, 13872, 12000, 5900, 17000, 100000, 100000, 100000, 8000, 30000, 6470, 28043, 8469, 12332, 9320, 100000, 27213, 100000, 20760, 16300, 23700, 30360, 100000, 46666, 27397, 30854, 14000;
+	setarray .f5_je, 2599, 2359, 2963, 2230, 2197, 2012, 4697, 1951, 6622, 2750, 2171, 2843, 2690, 15300, 3107, 2066, 2066, 2223, 3370, 1824, 2826, 3782, 1949, 2100, 2400, 3400, 116, 3408, 3952, 2133, 3529, 3499, 4300, 2075, 3799, 3722, 4359, 5000, 22000, 4935, 3559, 2600, 622, 3000, 3443, 5500, 3500, 4102, 11400, 4500, 1642, 4102, 2900, 450, 4314, 3618, 4203, 4800, 10, 4212, 4322, 5420, 4006, 10, 11077, 7928, 8500, 2800, 12000, 118260, 99800, 116470, 5000, 24000, 3879, 8023, 6268, 10379, 8831, 117800, 16300, 112540, 12110, 11410, 13825, 16348, 116460, 32000, 15982, 4427, 18920;
+	setarray .f5_map$, "gon_dun03", "tur_dun04", "nif_fild01", "abyss_01", "tur_dun03", "lou_dun01", "beach_dun", "tur_dun02", "ra_san05", "gl_knt02", "gld_dun03", "ama_dun03", "gld_dun01", "nyd_dun01", "gld_dun03", "mag_dun02", "mag_dun02", "mag_dun02", "gld_dun01", "nif_fild02", "gld_dun04", "gld_dun02", "gefenia01", "odin_tem03", "kh_dun01", "kh_dun01", "kh_dun02", "tha_t06", "abyss_02", "yuno_fild07", "gefenia03", "moc_pryd06", "ra_san04", "ice_dun03", "gl_dun02", "gefenia03", "mag_dun02", "jupe_core", "in_sphinx4", "juperos_02", "nif_fild02", "abbey03", "abbey01", "abbey01", "gl_prison1", "abbey02", "jupe_core", "arug_dun01", "arug_dun01", "jupe_core", "mag_dun01", "arug_dun01", "gld_dun01", "mag_dun01", "nif_fild02", "gld_dun04", "abyss_02", "man_fild01", "odin_tem02", "gefenia03", "gefenia02", "kh_dun02", "kh_dun02", "odin_tem02", "thor_v01", "ice_dun03", "abbey02", "jupe_core", "abbey01", "lhz_dun03", "lhz_dun03", "lhz_dun03", "jupe_core", "arug_dun01", "moc_fild21", "abyss_03", "gl_knt01", "schg_dun01", "schg_dun01", "lhz_dun03", "schg_dun01", "lhz_dun03", "man_fild03", "spl_fild03", "man_fild03", "spl_fild01", "lhz_dun03", "schg_dun01", "man_fild02", "spl_fild03", "man_fild02";
+	callsub S_Globali;
+	end;
+}
