@@ -5,6 +5,7 @@
 #include "clif.hpp"
 #include <custom/projectnt_angry.hpp> // Project NT: mostri Angry
 #include <custom/projectnt_aspetto.hpp> // Project NT: aspetto
+#include <custom/projectnt_skills.hpp> // Project NT: uso continuo delle skill
 
 #include <cstdarg>
 #include <cstdio>
@@ -22439,7 +22440,8 @@ void clif_parse_StartUseSkillToId( int32 fd, map_session_data* sd ){
 	const PACKET_CZ_USE_SKILL_START* p = reinterpret_cast<PACKET_CZ_USE_SKILL_START*>( RFIFOP( fd, 0 ) );
 
 	// Only rolling cutter is supported for now
-	if( p->skillId != GC_ROLLINGCUTTER ){
+	// Project NT: anche le skill di projectnt::skill_continua (client: tools/projectnt/client/patch_continuo.py)
+	if( p->skillId != GC_ROLLINGCUTTER && !projectnt::skill_continua( p->skillId ) ){
 		return;
 	}
 

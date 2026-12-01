@@ -479,6 +479,10 @@ Body:
   # (il livello massimo 1 e' in db/import/skill_tree.yml: qui resta 5, cosi' l'albero originale non da' avvisi)
   - Id: 256
     Duration1: 180000
+    # 01/12/2026: buff su se stessi (niente bersaglio), va comunque a tutto il party a schermo
+    TargetType: Self
+    Flags:
+      NoTargetSelf: false
   # Gospel: un solo livello con l'effetto del livello 10 (battlechant.cpp), SP del livello 10
   - Id: 369
     Requires:

@@ -88,12 +88,20 @@ namespace projectnt {
 	inline constexpr int32 MUSICALSTRIKE_IGNOREDEF_PER_LV = 5;
 	// Providence e Gospel hanno un solo livello, con l'effetto del vecchio livello massimo
 	inline constexpr uint16 PROVIDENCE_LV = 5;
+	// Providence su Crusader e Paladin (chi la lancia compreso): % dell'effetto (01/12/2026: 50%, cioe' 12%)
+	inline constexpr int32 PROVIDENCE_CRUSADER_PERC = 50;
 	inline constexpr uint16 GOSPEL_LV = 10;
 
 	// ----- Proposte accettate il 01/12/2026 (Monk) -----
 	// Steel Body ha un solo livello con la durata del vecchio livello 5: solo db/import (skill_db, skill_tree)
 	// Absorb Spirits sui mostri: probabilita' in % (rAthena: 20%); se riesce il mostro non si arrabbia
 	inline constexpr int32 ABSORBSPIRITS_MOB_RATE = 50;
+
+	// Skill che si rilanciano finche' il tasto resta premuto (CZ_USE_SKILL_START, come Rolling Cutter).
+	// Il client le deve conoscere: CONTINUE in tools/projectnt/client/patch_continuo.py (stessa lista).
+	inline bool skill_continua(uint16 skill_id) {
+		return skill_id == MO_CALLSPIRITS;
+	}
 
 	// Investigate e Finger Offensive come combo dopo Triple Attack (lancio immediato, bersaglio automatico)
 	inline bool combo_dopo_triplo(const status_change* sc, uint16 skill_id) {

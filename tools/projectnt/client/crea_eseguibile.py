@@ -102,6 +102,12 @@ def crea(uscita, font=None, altezza=0):
     if patch_caccia.applica(dati):
         Path(uscita).write_bytes(bytes(dati))
         print("Avanzamento delle quest di caccia piu' in alto applicato")
+    # Tasto tenuto premuto = la skill si rilancia anche per Call Spirits (prima solo Rolling Cutter)
+    import patch_continuo
+    dati = bytearray(Path(uscita).read_bytes())
+    if patch_continuo.applica(dati):
+        Path(uscita).write_bytes(bytes(dati))
+        print("Uso continuo delle skill (tasto tenuto premuto) applicato")
 
 
 if __name__ == "__main__":

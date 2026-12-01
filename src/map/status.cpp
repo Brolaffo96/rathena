@@ -10984,6 +10984,8 @@ static bool status_change_start_post_delay(block_list* src, block_list* bl, sc_t
 			break;
 		case SC_PROVIDENCE:
 			val2 = val1*5; // Race/Ele resist
+			if (val4 == 1) // Project NT: Crusader e Paladin (anche chi la lancia) a meta'
+				val2 = val2 * projectnt::PROVIDENCE_CRUSADER_PERC / 100;
 			break;
 		case SC_REFLECTSHIELD:
 			val2 = 10+val1*3; // %Dmg reflected

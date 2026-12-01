@@ -18,9 +18,6 @@ void SkillSummoningSpiritSphere::castendNoDamageId(block_list* src, block_list* 
 		if( sd->sc.getSCE(SC_RAISINGDRAGON) )
 			limit += sd->sc.getSCE(SC_RAISINGDRAGON)->val1;
 		clif_skill_nodamage(src,*target,getSkillId(),skill_lv);
-		// Project NT (01/12/2026): un lancio evoca tutte le sfere mancanti fino al limite (prima: una per lancio)
-		do {
-			pc_addspiritball(sd,skill_get_time(getSkillId(),skill_lv),limit);
-		} while (sd->spiritball < min(limit, MAX_SPIRITBALL));
+		pc_addspiritball(sd,skill_get_time(getSkillId(),skill_lv),limit);
 	}
 }

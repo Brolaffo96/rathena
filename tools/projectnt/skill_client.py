@@ -59,7 +59,7 @@ SONG_PARTY = ("Project NT: the song is a party buff, not an area. It goes to you
 
 # ---------------------------------------------------------------------------------------------------------
 # skilldescript.lub: per skill "desc" (testo), "lv" (righe dei livelli), facoltativi "max" (nuovo livello
-# massimo), "note" (testo dopo i livelli), "testa" (intestazione, per le skill che nel file non ne hanno),
+# massimo), "target" (nuova riga Target), "note" (testo dopo i livelli), "testa" (intestazione, per le skill che nel file non ne hanno),
 # "tieni_livelli" (True: restano le righe [Lv] originali, si cambia solo il testo).
 DESCRIZIONI = {
     # ----- Swordman -----
@@ -257,9 +257,11 @@ DESCRIZIONI = {
     },
     "CR_PROVIDENCE": {
         "max": 1,
-        "desc": "Increases the resistance to Demon and Holy attacks of all your party members on screen. It "
-                "does not work on yourself and on other Crusaders and Paladins.",
-        "lv": ["25% Resist, 180 sec"],
+        "desc": "Self cast, no target needed: increases the resistance to Demon and Holy attacks of you and all "
+                "your party members on screen for 180 seconds. You and the other Crusaders and Paladins get "
+                "half the effect.",
+        "target": "Caster and Party Members on screen",
+        "lv": ["25% Resist (12% for Crusaders and Paladins), 180 sec"],
     },
     # ----- Hunter -----
     "HT_BEASTBANE": {
@@ -312,8 +314,8 @@ DESCRIZIONI = {
     },
     # ----- Monk -----
     "MO_CALLSPIRITS": {
-        "desc": "Summons all the missing Spirit Spheres at once, up to the skill level. Each Spirit Sphere adds "
-                "3 ATK. Almost every Monk skill requires Spirit Spheres.",
+        "desc": "Summons a Spirit Sphere, which can be used to amplify different skill abilities. Each Spirit "
+                "Sphere adds 3 ATK. Hold down the skill's hotkey to keep casting it until you release the key.",
         "tieni_livelli": True,
     },
     "MO_ABSORBSPIRITS": {
@@ -474,6 +476,8 @@ def descrizione(originale, spec):
         testa, corpo = originale[:k], originale[k:]
     if "max" in spec:
         testa = [f"Max Level: {spec['max']}" if r.startswith("Max Level:") else r for r in testa]
+    if "target" in spec:
+        testa = [f"Target: ^6666CC{spec['target']}^000000" if r.startswith("Target:") else r for r in testa]
     if spec.get("tieni_testo"):
         testa = [r for r in testa if not r.startswith("Range:")]
         if "Target:" in "".join(testa):
