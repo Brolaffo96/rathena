@@ -19,7 +19,7 @@ import patch_aspetto  # noqa: E402
 CLIENT_EXE = Path("C:/ProjectNT/Client2022/ProjectNT.exe")
 INDIRIZZO = 0x7960c9
 ORIGINALE = bytes.fromhex("83c064")   # add eax, 100
-ALTEZZA = 0x40                       # 64: 36 pixel piu' in alto
+ALTEZZA = 0x1C                       # 28: 72 pixel piu' in alto (01/12/2026, scelta di Simone)
 
 
 def applica(dati):
@@ -29,7 +29,8 @@ def applica(dati):
     off = INDIRIZZO - testo["va"] + testo["raw"]
     if dati[off:off + 3] == bytes([0x83, 0xC0, ALTEZZA]):
         return False
-    assert dati[off:off + 3] == ORIGINALE, "codice inatteso (eseguibile diverso da quello atteso?)"
+    # l'originale (+100) o una versione precedente di questa patch (stessa istruzione, altro numero)
+    assert dati[off:off + 2] == ORIGINALE[:2], "codice inatteso (eseguibile diverso da quello atteso?)"
     dati[off + 2] = ALTEZZA
     return True
 
