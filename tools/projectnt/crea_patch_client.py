@@ -73,6 +73,20 @@ SKILLTREEVIEW = "data\\luafiles514\\lua files\\skillinfoz\\skilltreeview.lub"
 ICONA_TEXTURE = "data\\texture\\유저인터페이스\\item\\{}.bmp"   # finestra delle skill
 ICONA_SPRITE = "data\\sprite\\아이템\\{}.{}"                    # barra delle skill (spr e act)
 
+# Testi del client (riga N+1 = messaggio N). Mercato (src/custom/projectnt_mercato.cpp): il negozio si apre con
+# l'esito 3 del pacchetto 0x0A28, che chiude la finestra del Vending senza aprire "My Shop" e scrive in chat il
+# messaggio 3229 ("Unable to open a shop at the current location", mai usato da rAthena).
+MSGSTRINGTABLE = "data\\msgstringtable.txt"
+MSG_CAMBIATI = {3229: "Your shop is open."}
+
+
+def correggi_msgstringtable(dati):
+    righe = dati.split(b"\r\n")
+    for n, testo in MSG_CAMBIATI.items():
+        assert righe[n].endswith(b"#"), f"msgstringtable: riga {n + 1} inattesa"
+        righe[n] = testo.encode("latin-1") + b"#"
+    return b"\r\n".join(righe)
+
 
 def leggi_grf(percorso, nome):
     """Estrae un file da un GRF 0x200 non cifrato."""
@@ -307,6 +321,7 @@ def main():
         for nome, funz in ((SKILLID, correggi_skillid), (SKILLTREEVIEW, correggi_skilltreeview)):
             testo = (traduzione / nome.replace("\\", "/")).read_bytes().decode("latin-1")
             nostri[nome] = funz(testo).encode("latin-1")
+        nostri[MSGSTRINGTABLE] = correggi_msgstringtable((traduzione / MSGSTRINGTABLE.replace("\\", "/")).read_bytes())
         for n, s in NUOVE.items():
             nostri[ICONA_TEXTURE.format(n.lower())] = leggi_grf(dati_client, ICONA_TEXTURE.format(s["icona"]))
             for est in ("spr", "act"):

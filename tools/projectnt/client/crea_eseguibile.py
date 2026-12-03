@@ -108,6 +108,12 @@ def crea(uscita, font=None, altezza=0):
     if patch_continuo.applica(dati):
         Path(uscita).write_bytes(bytes(dati))
         print("Uso continuo delle skill (tasto tenuto premuto) applicato")
+    # Mercato: Import automatico nella finestra del Vending quando si modifica il negozio
+    import patch_import
+    dati = bytearray(Path(uscita).read_bytes())
+    if patch_import.applica(dati):
+        Path(uscita).write_bytes(bytes(dati))
+        print("Import automatico nella modifica del negozio applicato")
 
 
 if __name__ == "__main__":

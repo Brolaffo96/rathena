@@ -633,11 +633,11 @@ static std::shared_ptr<s_negozio> negozio_in_modifica(uint32 char_id) {
 	return nullptr;
 }
 
-// Dopo l'apertura il client mostra la finestra "My Shop" (quella di chi vende restando nel gioco): non serve, si chiude
-// come quando un negozio sparisce. Prima l'esito dell'apertura, che chiude la finestra del Vending.
+// Chiude la finestra del Vending. Con l'esito "successo" il client aprirebbe anche "My Shop" (la finestra di chi vende
+// restando nel gioco), che qui non serve: l'esito 3 (eseguibile 2022, 0x7a6ad3) chiude le finestre del Vending senza
+// aprirla e scrive in chat il messaggio 3229, che nel nostro client e' "Your shop is open." (crea_patch_client.py).
 static void chiudi_finestre(map_session_data& sd) {
-	clif_openvending_ack(sd, OPENSTORE2_SUCCESS);
-	clif_closevendingboard(sd, SELF, &sd);
+	clif_openvending_ack(sd, OPENSTORE2_NOVENDING);
 }
 
 // Gli oggetti scelti passano dal carrello al negozio (database e memoria). false se il database non risponde.
@@ -687,7 +687,7 @@ static void conferma_modifica(map_session_data& sd, s_negozio& n, const s_scelta
 	if (nd != nullptr)
 		clif_pnt_insegna(*nd, n.titolo.c_str(), AREA, nullptr);
 	chiudi_finestre(sd);
-	messaggio(sd, "Your shop is open again.");
+	messaggio(sd, "Your changes are saved: same place, same closing time.");
 }
 
 int8 apri_vendita(map_session_data& sd, const char* titolo, const uint8* data, int32 count) {
@@ -830,7 +830,7 @@ bool scegli_cella(map_session_data& sd, uint16 skill_id, int16 x, int16 y) {
 	std::string durata = ore > 0 ? std::to_string(ore) + (ore == 1 ? " hour" : " hours") : "";
 	if (minuti > 0)
 		durata += (durata.empty() ? "" : " ") + std::to_string(minuti) + " min";
-	messaggio(sd, "Your shop is open and will stay open for " + durata + ". Sales go to your bank.");
+	messaggio(sd, "It will stay open for " + durata + ". Sales go to your bank.");
 	return true;
 }
 
@@ -1027,9 +1027,13 @@ int32 stato_negozio(map_session_data& sd, int32 npc_id) {
 
 // Apre la finestra del Vending come la skill (skills/merchant/skill_vending.cpp): se nel carrello ci sono oggetti
 // appena aggiunti (senza id nel database) prima si salva il carrello e la finestra si apre quando ha finito.
+// Il numero di oggetti + IMPORT_AUTO fa premere al client il pulsante Import da solo
+// (tools/projectnt/client/patch_import.py; vend_skill_lv serve solo a quel numero, intif.cpp).
+static const uint16 IMPORT_AUTO = 100;
 static void apri_finestra_vending(map_session_data& sd, uint16 lv) {
 	sd.state.prevend = 1;
 	sd.state.workinprogress = WIP_DISABLE_ALL;
+	lv += IMPORT_AUTO;
 	sd.vend_skill_lv = lv;
 	int32 i = 0;
 	ARR_FIND(0, MAX_CART, i, sd.cart.u.items_cart[i].nameid && sd.cart.u.items_cart[i].id == 0);

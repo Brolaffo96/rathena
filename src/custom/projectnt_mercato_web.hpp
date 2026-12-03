@@ -85,9 +85,9 @@ inline void completa_load(Sql* handle, int32 char_id, int32 store_type, nlohmann
 	nlohmann::json& data = risposta["data"];
 	if (!data.is_object())
 		data = nlohmann::json::object();
+	// Anche il titolo: il client salva solo con l'esito "successo", che il mercato non manda (finestra My Shop).
 	data["Item"] = oggetti;
-	if (!data.contains("Title") || !data["Title"].is_string() || data["Title"].get<std::string>().empty())
-		data["Title"] = titolo;
+	data["Title"] = titolo;
 }
 
 }
