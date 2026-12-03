@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Project NT - Zone senza negozi</title>
+<!-- Modello dell'editor: tools/projectnt/zone_negozi.py --editor lo copia in C:/ProjectNT/EditorZone/editor_zone.html
+     con le mappe al posto di DATI. Le zone salvate vanno in tools/projectnt/zone_negozi.json. -->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px Segoe UI, Arial, sans-serif; background: #1e1f22; color: #e6e6e6; display: flex; flex-direction: column; height: 100vh; }
+  #barra { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 8px 12px; background: #2b2d31; border-bottom: 1px solid #111; }
+  .gruppo { display: flex; gap: 4px; align-items: center; }
+  .gruppo b { color: #9aa0a6; font-weight: 600; margin-right: 2px; }
+  button, select { background: #383a40; color: #e6e6e6; border: 1px solid #4e5058; border-radius: 4px; padding: 4px 9px; font: inherit; cursor: pointer; }
+  button:hover { background: #45474e; }
+  button.attivo { background: #b3261e; border-color: #e0574f; }
+  button.verde { background: #1f6f3f; border-color: #2e9c5a; }
+  label { cursor: pointer; user-select: none; }
+  #contenitore { flex: 1; overflow: auto; position: relative; background: #111; }
+  canvas { display: block; cursor: crosshair; }
+  #stato { padding: 5px 12px; background: #2b2d31; border-top: 1px solid #111; color: #c8c8c8; display: flex; gap: 22px; }
+  #stato span b { color: #fff; }
+  #aiuto { color: #9aa0a6; }
+</style>
+</head>
+<body>
+<div id="barra">
+  <div class="gruppo"><b>Citta'</b><select id="citta"></select></div>
+  <div class="gruppo"><b>Strumento</b>
+    <button id="t-pennello" class="attivo" title="Colora le celle vietate (tasto destro: cancella)">Pennello (P)</button>
+    <button id="t-gomma" title="Cancella">Gomma (G)</button>
+    <button id="t-rett" title="Trascina un rettangolo: sinistro vieta, destro libera">Rettangolo (R)</button>
+  </div>
+  <div class="gruppo"><b>Misura</b><select id="misura"><option>1</option><option selected>3</option><option>5</option><option>9</option></select></div>
+  <div class="gruppo"><b>Zoom</b><button id="z-meno">-</button><span id="zoom"></span><button id="z-piu">+</button></div>
+  <div class="gruppo">
+    <label><input type="checkbox" id="v-griglia" checked> griglia</label>
+    <label><input type="checkbox" id="v-npc" checked> NPC</label>
+    <label><input type="checkbox" id="v-zona-npc" checked> zona degli NPC</label>
+    <label><input type="checkbox" id="v-warp" checked> warp</label>
+    <label><input type="checkbox" id="v-muri" checked> non camminabile</label>
+  </div>
+  <div class="gruppo">
+    <button id="annulla" title="Ctrl+Z">Annulla</button>
+    <button id="finita" title="Segna la citta' come finita">Citta' finita</button>
+    <button id="salva" class="verde" title="Scarica zone_negozi.json con tutte le citta' finite">Salva (scarica json)</button>
+    <button id="carica">Carica json</button><input type="file" id="file" accept=".json" hidden>
+  </div>
+</div>
+<div id="contenitore"><canvas id="tela"></canvas></div>
+<div id="stato">
+  <span>Cella: <b id="pos">-</b></span>
+  <span id="info"></span>
+  <span id="aiuto">Sinistro: colora - Destro: cancella - Rotella: scorri - Ctrl+rotella: zoom</span>
+</div>
+<script>
+"use strict";
+const DATI = /*DATI*/null;
+const DISTANZA_NPC = /*DISTANZA_NPC*/3;
+const CHIAVE = "pnt_zone_negozi_v1";
+
+// ---------- stato
+const st = { citta: null, zoom: 6, strumento: "pennello", premuto: 0, inizio: null, fine: null, annulla: {} };
+const celle = {};      // citta -> Uint8Array (1 = vietata)
+const cammina = {};    // citta -> Uint8Array (1 = camminabile)
+const zonaNpc = {};    // citta -> Uint8Array (1 = vicino a un NPC o warp)
+const finite = new Set();
+const immagini = {};
+
+function decodifica(citta) {
+  const d = DATI[citta], n = d.w * d.h, bin = atob(d.cammina), c = new Uint8Array(n);
+  for (let i = 0; i < n; i++) c[i] = (bin.charCodeAt(i >> 3) >> (i & 7)) & 1;
+  cammina[citta] = c;
+  const z = new Uint8Array(n), r = DISTANZA_NPC;
+  for (const [x, y] of d.npc.concat(d.warp))
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      const X = x + dx, Y = y + dy;
+      if (X >= 0 && Y >= 0 && X < d.w && Y < d.h) z[Y * d.w + X] = 1;
+    }
+  zonaNpc[citta] = z;
+  const v = new Uint8Array(n);
+  for (const [x1, y1, x2, y2] of d.zone) riempi(v, d.w, d.h, x1, y1, x2, y2, 1, c);
+  celle[citta] = v;
+  if (d.salvata) finite.add(citta);
+}
+function riempi(v, w, h, x1, y1, x2, y2, val, c) {
+  for (let y = Math.max(0, Math.min(y1, y2)); y <= Math.min(h - 1, Math.max(y1, y2)); y++)
+    for (let x = Math.max(0, Math.min(x1, x2)); x <= Math.min(w - 1, Math.max(x1, x2)); x++)
+      if (c[y * w + x]) v[y * w + x] = val;
+}
+function rettangoli(v, w, h) {
+  let aperti = new Map(); const fatti = [];
+  for (let y = 0; y < h; y++) {
+    const righe = []; let x = 0;
+    while (x < w) {
+      if (v[y * w + x]) { const a = x; while (x + 1 < w && v[y * w + x + 1]) x++; righe.push([a, x]); }
+      x++;
+    }
+    const nuovi = new Map();
+    for (const [a, b] of righe) {
+      const k = a + "," + b, r = aperti.get(k);
+      if (r) { aperti.delete(k); r[3] = y; nuovi.set(k, r); } else nuovi.set(k, [a, y, b, y]);
+    }
+    for (const r of aperti.values()) fatti.push(r);
+    aperti = nuovi;
+  }
+  for (const r of aperti.values()) fatti.push(r);
+  return fatti.sort((p, q) => p[1] - q[1] || p[0] - q[0]);
+}
+
+// ---------- salvataggio nel browser (non si perde niente chiudendo la pagina)
+function salvaLocale() {
+  const z = {};
+  for (const c in celle) z[c] = rettangoli(celle[c], DATI[c].w, DATI[c].h);
+  localStorage.setItem(CHIAVE, JSON.stringify({ zone: z, finite: [...finite] }));
+}
+function caricaLocale() {
+  const s = localStorage.getItem(CHIAVE);
+  if (!s) return;
+  const o = JSON.parse(s);
+  for (const c in o.zone) {
+    if (!DATI[c]) continue;
+    if (!celle[c]) decodifica(c);
+    const d = DATI[c], v = new Uint8Array(d.w * d.h);
+    for (const [x1, y1, x2, y2] of o.zone[c]) riempi(v, d.w, d.h, x1, y1, x2, y2, 1, cammina[c]);
+    celle[c] = v;
+  }
+  for (const c of o.finite || []) finite.add(c);
+}
+
+// ---------- disegno
+const tela = document.getElementById("tela"), ctx = tela.getContext("2d");
+const strato = document.createElement("canvas"), sctx = strato.getContext("2d");
+function aggiornaStrato() {
+  const c = st.citta, d = DATI[c];
+  strato.width = d.w; strato.height = d.h;
+  const img = sctx.createImageData(d.w, d.h), p = img.data;
+  const v = celle[c], cm = cammina[c], zn = zonaNpc[c];
+  const muri = vedi("v-muri"), znpc = vedi("v-zona-npc");
+  for (let y = 0; y < d.h; y++) for (let x = 0; x < d.w; x++) {
+    const i = y * d.w + x, o = ((d.h - 1 - y) * d.w + x) * 4;
+    if (v[i]) { p[o] = 255; p[o + 1] = 30; p[o + 2] = 30; p[o + 3] = 130; }
+    else if (!cm[i]) { if (muri) { p[o] = 0; p[o + 1] = 0; p[o + 2] = 0; p[o + 3] = 110; } }
+    else if (znpc && zn[i]) { p[o] = 40; p[o + 1] = 140; p[o + 2] = 255; p[o + 3] = 70; }
+  }
+  sctx.putImageData(img, 0, 0);
+}
+function vedi(id) { return document.getElementById(id).checked; }
+function disegna() {
+  const c = st.citta, d = DATI[c], Z = st.zoom;
+  tela.width = d.w * Z; tela.height = d.h * Z;
+  ctx.imageSmoothingEnabled = true;
+  if (immagini[c]) ctx.drawImage(immagini[c], 0, 0, d.w * Z, d.h * Z);
+  else { ctx.fillStyle = "#555"; ctx.fillRect(0, 0, tela.width, tela.height); }
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(strato, 0, 0, d.w * Z, d.h * Z);
+  if (vedi("v-griglia")) {
+    ctx.lineWidth = 1;
+    if (Z >= 6) {
+      ctx.strokeStyle = "rgba(0,0,0,0.18)"; ctx.beginPath();
+      for (let x = 0; x <= d.w; x++) { ctx.moveTo(x * Z + .5, 0); ctx.lineTo(x * Z + .5, d.h * Z); }
+      for (let y = 0; y <= d.h; y++) { ctx.moveTo(0, y * Z + .5); ctx.lineTo(d.w * Z, y * Z + .5); }
+      ctx.stroke();
+    }
+    ctx.strokeStyle = "rgba(0,220,255,0.55)"; ctx.beginPath();
+    for (let x = 0; x <= d.w; x += 10) { ctx.moveTo(x * Z + .5, 0); ctx.lineTo(x * Z + .5, d.h * Z); }
+    for (let y = 0; y <= d.h; y += 10) { ctx.moveTo(0, (d.h - y) * Z + .5); ctx.lineTo(d.w * Z, (d.h - y) * Z + .5); }
+    ctx.stroke();
+    ctx.font = "bold 11px Segoe UI"; ctx.fillStyle = "#ffeb3b"; ctx.strokeStyle = "#000"; ctx.lineWidth = 3;
+    for (let x = 0; x < d.w; x += 10) for (let y = 0; y < d.h; y += 50) {
+      ctx.strokeText(x + "," + y, x * Z + 3, (d.h - y) * Z - 3); ctx.fillText(x + "," + y, x * Z + 3, (d.h - y) * Z - 3);
+    }
+    ctx.lineWidth = 1;
+  }
+  const r = Math.max(3, Z * 0.6);
+  if (vedi("v-warp")) for (const [x, y] of d.warp) {
+    ctx.fillStyle = "#c400ff"; ctx.strokeStyle = "#fff";
+    ctx.fillRect((x + .5) * Z - r, (d.h - 1 - y + .5) * Z - r, 2 * r, 2 * r);
+    ctx.strokeRect((x + .5) * Z - r, (d.h - 1 - y + .5) * Z - r, 2 * r, 2 * r);
+  }
+  if (vedi("v-npc")) for (const [x, y] of d.npc) {
+    ctx.fillStyle = "#1565ff"; ctx.strokeStyle = "#fff"; ctx.beginPath();
+    ctx.arc((x + .5) * Z, (d.h - 1 - y + .5) * Z, r, 0, 7); ctx.fill(); ctx.stroke();
+  }
+  if (st.strumento === "rett" && st.inizio && st.fine) {
+    const [a, b] = st.inizio, [e, f] = st.fine;
+    ctx.strokeStyle = st.premuto === 2 ? "#00e676" : "#ff1744"; ctx.lineWidth = 2;
+    ctx.strokeRect(Math.min(a, e) * Z, (d.h - 1 - Math.max(b, f)) * Z, (Math.abs(e - a) + 1) * Z, (Math.abs(f - b) + 1) * Z);
+    ctx.lineWidth = 1;
+  }
+  aggiornaInfo();
+}
+function aggiornaInfo() {
+  const c = st.citta, v = celle[c], cm = cammina[c];
+  let n = 0, t = 0;
+  for (let i = 0; i < v.length; i++) { if (cm[i]) t++; if (v[i]) n++; }
+  document.getElementById("info").textContent =
+    `${c}: ${n} celle vietate su ${t} (${Math.round(100 * n / Math.max(t, 1))}%)` + (finite.has(c) ? " - FINITA" : "");
+  document.getElementById("finita").classList.toggle("verde", finite.has(c));
+  document.getElementById("zoom").textContent = st.zoom + " px";
+}
+
+// ---------- disegno con il mouse
+function cella(ev) {
+  const b = tela.getBoundingClientRect(), d = DATI[st.citta];
+  const x = Math.floor((ev.clientX - b.left) / st.zoom), y = d.h - 1 - Math.floor((ev.clientY - b.top) / st.zoom);
+  return [Math.max(0, Math.min(d.w - 1, x)), Math.max(0, Math.min(d.h - 1, y))];
+}
+function memorizza() {
+  const s = st.annulla[st.citta] || (st.annulla[st.citta] = []);
+  s.push(celle[st.citta].slice()); if (s.length > 40) s.shift();
+}
+function pennella([x, y], val) {
+  const d = DATI[st.citta], m = +document.getElementById("misura").value, h = Math.floor(m / 2);
+  riempi(celle[st.citta], d.w, d.h, x - h, y - h, x - h + m - 1, y - h + m - 1, val, cammina[st.citta]);
+}
+tela.addEventListener("contextmenu", e => e.preventDefault());
+tela.addEventListener("mousedown", e => {
+  if (e.button !== 0 && e.button !== 2) return;
+  st.premuto = e.button === 2 ? 2 : 1; memorizza();
+  const p = cella(e);
+  if (st.strumento === "rett") { st.inizio = p; st.fine = p; disegna(); return; }
+  pennella(p, st.premuto === 2 || st.strumento === "gomma" ? 0 : 1); aggiornaStrato(); disegna();
+});
+window.addEventListener("mousemove", e => {
+  if (e.target === tela) { const [x, y] = cella(e); document.getElementById("pos").textContent = x + ", " + y; }
+  if (!st.premuto) return;
+  const p = cella(e);
+  if (st.strumento === "rett") { st.fine = p; disegna(); return; }
+  pennella(p, st.premuto === 2 || st.strumento === "gomma" ? 0 : 1); aggiornaStrato(); disegna();
+});
+window.addEventListener("mouseup", () => {
+  if (!st.premuto) return;
+  if (st.strumento === "rett" && st.inizio) {
+    const d = DATI[st.citta], [a, b] = st.inizio, [e, f] = st.fine;
+    riempi(celle[st.citta], d.w, d.h, a, b, e, f, st.premuto === 2 ? 0 : 1, cammina[st.citta]);
+    st.inizio = st.fine = null; aggiornaStrato();
+  }
+  st.premuto = 0; disegna(); salvaLocale();
+});
+
+// ---------- comandi
+function scegliStrumento(s) {
+  st.strumento = s;
+  for (const n of ["pennello", "gomma", "rett"]) document.getElementById("t-" + n).classList.toggle("attivo", n === s);
+}
+document.getElementById("t-pennello").onclick = () => scegliStrumento("pennello");
+document.getElementById("t-gomma").onclick = () => scegliStrumento("gomma");
+document.getElementById("t-rett").onclick = () => scegliStrumento("rett");
+function zoom(z, ev) {
+  const cont = document.getElementById("contenitore"), vecchio = st.zoom;
+  st.zoom = Math.max(2, Math.min(24, z));
+  if (st.zoom === vecchio) return;
+  const b = cont.getBoundingClientRect();
+  const mx = ev ? ev.clientX - b.left : cont.clientWidth / 2, my = ev ? ev.clientY - b.top : cont.clientHeight / 2;
+  const cx = (cont.scrollLeft + mx) / vecchio, cy = (cont.scrollTop + my) / vecchio;
+  disegna();
+  cont.scrollLeft = cx * st.zoom - mx; cont.scrollTop = cy * st.zoom - my;
+}
+document.getElementById("z-meno").onclick = () => zoom(st.zoom - 2);
+document.getElementById("z-piu").onclick = () => zoom(st.zoom + 2);
+document.getElementById("contenitore").addEventListener("wheel", e => {
+  if (!e.ctrlKey) return;
+  e.preventDefault(); zoom(st.zoom + (e.deltaY < 0 ? 2 : -2), e);
+}, { passive: false });
+for (const id of ["v-griglia", "v-npc", "v-zona-npc", "v-warp", "v-muri"])
+  document.getElementById(id).onchange = () => { aggiornaStrato(); disegna(); };
+function annulla() {
+  const s = st.annulla[st.citta];
+  if (s && s.length) { celle[st.citta] = s.pop(); aggiornaStrato(); disegna(); salvaLocale(); }
+}
+document.getElementById("annulla").onclick = annulla;
+document.getElementById("finita").onclick = () => {
+  if (finite.has(st.citta)) finite.delete(st.citta); else finite.add(st.citta);
+  riempiElenco(); aggiornaInfo(); salvaLocale();
+};
+window.addEventListener("keydown", e => {
+  if (e.ctrlKey && e.key.toLowerCase() === "z") { e.preventDefault(); annulla(); }
+  else if (e.key === "p" || e.key === "P") scegliStrumento("pennello");
+  else if (e.key === "g" || e.key === "G") scegliStrumento("gomma");
+  else if (e.key === "r" || e.key === "R") scegliStrumento("rett");
+});
+document.getElementById("salva").onclick = () => {
+  if (!finite.size) { alert("Nessuna citta' segnata come finita: premi \"Citta' finita\" sulle citta' pronte."); return; }
+  const z = {};
+  for (const c of Object.keys(DATI)) if (finite.has(c)) z[c] = rettangoli(celle[c], DATI[c].w, DATI[c].h);
+  const testo = JSON.stringify({ versione: 1, citta: z });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([testo], { type: "application/json" }));
+  a.download = "zone_negozi.json"; a.click();
+};
+document.getElementById("carica").onclick = () => document.getElementById("file").click();
+document.getElementById("file").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const o = JSON.parse(await f.text());
+  for (const c in o.citta || {}) {
+    if (!DATI[c]) continue;
+    if (!celle[c]) decodifica(c);
+    const d = DATI[c], v = new Uint8Array(d.w * d.h);
+    for (const [x1, y1, x2, y2] of o.citta[c]) riempi(v, d.w, d.h, x1, y1, x2, y2, 1, cammina[c]);
+    celle[c] = v; finite.add(c);
+  }
+  riempiElenco(); aggiornaStrato(); disegna(); salvaLocale();
+};
+
+// ---------- citta'
+const elenco = document.getElementById("citta");
+function riempiElenco() {
+  const scelta = elenco.value || st.citta;
+  elenco.innerHTML = "";
+  for (const c of Object.keys(DATI)) {
+    const o = document.createElement("option");
+    o.value = c; o.textContent = (finite.has(c) ? "\u2714 " : "    ") + c;
+    elenco.appendChild(o);
+  }
+  if (scelta) elenco.value = scelta;
+}
+function apri(c) {
+  st.citta = c;
+  if (!celle[c]) decodifica(c);
+  const fatto = () => { aggiornaStrato(); disegna(); };
+  if (DATI[c].mappa && !immagini[c]) {
+    const im = new Image(); im.onload = () => { immagini[c] = im; fatto(); };
+    im.src = "data:image/png;base64," + DATI[c].mappa;
+  }
+  fatto();
+}
+elenco.onchange = () => apri(elenco.value);
+for (const c of Object.keys(DATI)) decodifica(c);
+caricaLocale();
+riempiElenco();
+apri(Object.keys(DATI)[0]);
+</script>
+</body>
+</html>
