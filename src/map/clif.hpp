@@ -1059,6 +1059,12 @@ void clif_showvendingboard( map_session_data& sd, enum send_target target = AREA
 void clif_closevendingboard( block_list& bl, send_target target, block_list* tbl );
 void clif_vendinglist( map_session_data& sd, map_session_data& vsd );
 void clif_buyvending( map_session_data& sd, uint16 index, uint16 amount, e_pc_purchase_result_frommc result );
+// Project NT: mercato (custom/projectnt_mercato.cpp)
+void clif_pnt_insegna( block_list& bl, const char* titolo, send_target target, block_list* tbl );
+void clif_pnt_vendinglist( map_session_data& sd, int32 aid, int32 uid, const item* oggetti, const uint32* prezzi, const int16* slot, int32 n );
+void clif_pnt_scegli_cella( map_session_data& sd, uint16 skill_id, uint16 skill_lv, int16 raggio );
+void clif_pnt_cella( map_session_data& sd, int32 id, int16 x, int16 y, int32 unit_id );
+void clif_pnt_togli_cella( map_session_data& sd, int32 id );
 void clif_openvending( const map_session_data& sd );
 void clif_openvending_ack(const map_session_data& sd, e_ack_openstore2 result);
 void clif_vendingreport( map_session_data& sd, uint16 index, uint16 amount, uint32 char_id, int32 zeny );

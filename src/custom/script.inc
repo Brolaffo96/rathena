@@ -20,6 +20,7 @@
 
 // Project NT: aspetto della classe (projectnt_aspetto.hpp, NPC npc/custom/projectnt/stylist.txt)
 #include <custom/projectnt_aspetto.hpp>
+#include <custom/projectnt_mercato.hpp>
 
 // pnt_aspetto_lista(<indice>): id della classe del n-esimo aspetto permesso al giocatore (0 = finiti)
 BUILDIN_FUNC(pnt_aspetto_lista)
@@ -53,5 +54,39 @@ BUILDIN_FUNC(pnt_aspetto)
 		projectnt::aggiorna_aspetto(sd);
 	}
 	script_pushint(st, ok ? 1 : 0);
+	return SCRIPT_CMD_SUCCESS;
+}
+
+// Project NT: mercato (custom/projectnt_mercato.cpp). Comandi dell'NPC PNT_Negozio (i cloni ne sono duplicati).
+// pnt_negozio_tempo(): secondi che restano se il clone e' del giocatore, -1 se non e' suo.
+BUILDIN_FUNC(pnt_negozio_tempo)
+{
+	map_session_data* sd;
+	if (!script_rid2sd(sd)) {
+		script_pushint(st, -1);
+		return SCRIPT_CMD_SUCCESS;
+	}
+	script_pushint(st, projectnt::mercato::secondi_rimasti(*sd, st->oid));
+	return SCRIPT_CMD_SUCCESS;
+}
+
+// pnt_negozio_apri: mostra al giocatore la lista degli oggetti del clone.
+BUILDIN_FUNC(pnt_negozio_apri)
+{
+	map_session_data* sd;
+	if (script_rid2sd(sd))
+		projectnt::mercato::lista(*sd, st->oid);
+	return SCRIPT_CMD_SUCCESS;
+}
+
+// pnt_negozio_chiudi(): il proprietario chiude il negozio (subito dopo la fine dello script). 1 se va bene.
+BUILDIN_FUNC(pnt_negozio_chiudi)
+{
+	map_session_data* sd;
+	if (!script_rid2sd(sd)) {
+		script_pushint(st, 0);
+		return SCRIPT_CMD_SUCCESS;
+	}
+	script_pushint(st, projectnt::mercato::chiudi_dal_proprietario(*sd, st->oid) ? 1 : 0);
 	return SCRIPT_CMD_SUCCESS;
 }

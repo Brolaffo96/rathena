@@ -18,3 +18,14 @@
 	{ "projectnt_angry_def_rate", &battle_config.projectnt_angry_def_rate, 130, 0, 10000, },
 	{ "projectnt_angry_exp_rate", &battle_config.projectnt_angry_exp_rate, 200, 0, 10000, },
 	{ "projectnt_angry_drop_rate", &battle_config.projectnt_angry_drop_rate, 200, 0, 10000, },
+
+	// Project NT: mercato (custom/projectnt_mercato.cpp)
+	{ "projectnt_mercato", &battle_config.projectnt_mercato, 1, 0, 1, },
+	{ "projectnt_mercato_durata", &battle_config.projectnt_mercato_durata, 1440, 1, 525600, },
+	{ "projectnt_mercato_negozi", &battle_config.projectnt_mercato_negozi, 1, 1, 100, },
+	{ "projectnt_mercato_tassa", &battle_config.projectnt_mercato_tassa, 0, 0, 10000, },
+	{ "projectnt_mercato_tassa_min", &battle_config.projectnt_mercato_tassa_min, 0, 0, INT_MAX, },
+	{ "projectnt_mercato_raggio", &battle_config.projectnt_mercato_raggio, 5, 1, 14, },
+	{ "projectnt_mercato_cella_si", &battle_config.projectnt_mercato_cella_si, 0, 0, INT_MAX, },
+	{ "projectnt_mercato_cella_no", &battle_config.projectnt_mercato_cella_no, 0, 0, INT_MAX, },
+	{ "projectnt_mercato_teletrasporto", &battle_config.projectnt_mercato_teletrasporto, 10000, 0, INT_MAX, },

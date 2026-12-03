@@ -11,3 +11,6 @@
 //BUILDIN_DEF(example,""),
 BUILDIN_DEF(pnt_aspetto_lista,"i"), // Project NT: aspetto
 BUILDIN_DEF(pnt_aspetto,"i"), // Project NT: aspetto
+BUILDIN_DEF(pnt_negozio_tempo,""), // Project NT: mercato
+BUILDIN_DEF(pnt_negozio_apri,""), // Project NT: mercato
+BUILDIN_DEF(pnt_negozio_chiudi,""), // Project NT: mercato

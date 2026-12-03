@@ -2,6 +2,7 @@
 // For more information, see LICENCE in the main folder
 
 #include "npc.hpp"
+#include <custom/projectnt_mercato.hpp> // Project NT: mercato
 
 #include <cerrno>
 #include <cstdlib>
@@ -6136,6 +6137,8 @@ int32 npc_reload(void) {
 
 	//Execute the OnInit event for freshly loaded npcs. [Skotlex]
 	npc_event_runall(script_config.init_event_name);
+
+	projectnt::mercato::dopo_reload(); // Project NT: mercato (rimette i cloni)
 
 	map_data_copyall();
 	do_reload_instance();

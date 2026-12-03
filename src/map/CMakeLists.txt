@@ -18,6 +18,8 @@ list(FILTER MAP_SOURCES EXCLUDE REGEX ".*/skills/.*")
 file(GLOB SKILL_FACTORY_SOURCES ${MAP_SOURCE_DIR}/skills/skill_factory.cpp ${MAP_SOURCE_DIR}/skills/skill_impl.cpp)
 file(GLOB SKILL_JOB_FACTORY_SOURCES ${MAP_SOURCE_DIR}/skills/*/skill_factory_*.cpp)
 list(APPEND MAP_SOURCES ${SKILL_FACTORY_SOURCES} ${SKILL_JOB_FACTORY_SOURCES})
+# Project NT: mercato
+list(APPEND MAP_SOURCES ${MAP_SOURCE_DIR}/../custom/projectnt_mercato.cpp)
 file(GLOB_RECURSE SKILL_HEADERS ${MAP_SOURCE_DIR}/skills/*.hpp)
 list(APPEND MAP_HEADERS ${SKILL_HEADERS})
 set( DEPENDENCIES common ryml)

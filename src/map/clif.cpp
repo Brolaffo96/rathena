@@ -7,6 +7,7 @@
 #include <custom/projectnt_aspetto.hpp> // Project NT: aspetto
 #include <custom/projectnt_skills.hpp> // Project NT: uso continuo delle skill
 #include <custom/projectnt_monk.hpp> // Project NT: skill platinum del Monk
+#include <custom/projectnt_mercato.hpp> // Project NT: mercato
 
 #include <cstdarg>
 #include <cstdio>
@@ -5112,6 +5113,7 @@ void clif_getareachar_unit( map_session_data* sd,block_list *bl ){
 				clif_specialeffect_single(bl,EF_BABYBODY2,sd->fd);
 			clif_efst_status_change_sub(sd, bl, SELF);
 			clif_progressbar_npc(nd, sd);
+			projectnt::mercato::mostra_insegna( *sd, *nd ); // Project NT: mercato (insegna del clone)
 		}
 		break;
 	case BL_MOB:
@@ -7694,6 +7696,114 @@ void clif_vendinglist( map_session_data& sd, map_session_data& vsd ){
 	}
 
 	clif_send( p, p->packetLength, &sd, SELF );
+}
+
+
+// Project NT: mercato. Insegna del negozio sopra un clone (NPC con l'aspetto del giocatore).
+void clif_pnt_insegna( block_list& bl, const char* titolo, send_target target, block_list* tbl ){
+	if( tbl == nullptr ){
+		tbl = &bl;
+	}
+
+	PACKET_ZC_STORE_ENTRY p = {};
+
+	p.packetType = HEADER_ZC_STORE_ENTRY;
+	p.makerAID = bl.id;
+	safestrncpy( p.storeName, titolo, sizeof( p.storeName ) );
+
+	clif_send( &p, sizeof( p ), tbl, target );
+}
+
+// Project NT: mercato. Lista degli oggetti di un clone (come clif_vendinglist, ma gli oggetti non sono in un carrello).
+void clif_pnt_vendinglist( map_session_data& sd, int32 aid, int32 uid, const item* oggetti, const uint32* prezzi, const int16* slot, int32 n ){
+	PACKET_ZC_PC_PURCHASE_ITEMLIST_FROMMC* p = reinterpret_cast<PACKET_ZC_PC_PURCHASE_ITEMLIST_FROMMC*>( packet_buffer );
+
+	p->packetType = HEADER_ZC_PC_PURCHASE_ITEMLIST_FROMMC;
+	p->packetLength = sizeof( *p );
+	p->AID = aid;
+#if PACKETVER >= 20100105
+	p->venderId = uid;
+#endif
+
+	for( int32 i = 0, count = 0; i < n; i++ ){
+		PACKET_ZC_PC_PURCHASE_ITEMLIST_FROMMC_sub& entry = p->items[count];
+		const item& it = oggetti[i];
+		struct item_data* data = itemdb_search( it.nameid );
+
+		if( data == nullptr ){
+			continue;
+		}
+
+		entry.price = prezzi[i];
+		entry.amount = it.amount;
+		entry.index = client_index( slot[i] );
+		entry.itemType = itemtype( it.nameid );
+		entry.itemId = client_nameid( it.nameid );
+		entry.identified = it.identify;
+		entry.damaged = it.attribute;
+		entry.refine = it.refine;
+		clif_addcards( &entry.slot, &it );
+#if PACKETVER >= 20150226
+		clif_add_random_options( entry.option_data, it );
+#if PACKETVER >= 20160921
+		entry.location = pc_equippoint_sub( &sd, data );
+		entry.viewSprite = data->look;
+#if PACKETVER_MAIN_NUM >= 20200916 || PACKETVER_RE_NUM >= 20200724
+		entry.grade = it.enchantgrade;
+#endif
+#endif
+#endif
+
+		p->packetLength += static_cast<decltype(p->packetLength)>( sizeof( entry ) );
+		count++;
+	}
+
+	clif_send( p, p->packetLength, &sd, SELF );
+}
+
+// Project NT: mercato. Il client mostra il cursore a terra per scegliere la cella del negozio
+// (come i rotoli magici, ma la skill viene presentata come skill a terra).
+void clif_pnt_scegli_cella( map_session_data& sd, uint16 skill_id, uint16 skill_lv, int16 raggio ){
+	PACKET_ZC_AUTORUN_SKILL p = {};
+
+	p.packetType = HEADER_ZC_AUTORUN_SKILL;
+	p.skill_id = skill_id;
+	p.skill_type = INF_GROUND_SKILL;
+	p.skill_lv = skill_lv;
+	p.skill_sp = 0;
+	p.skill_range = raggio;
+	safestrncpy( p.skill_name, skill_get_name( skill_id ), NAME_LENGTH );
+	p.up_flag = false;
+
+	clif_send( &p, sizeof( p ), &sd, SELF );
+}
+
+// Project NT: mercato. Effetto a terra su una cella, visto solo da sd (celle libere e occupate per il negozio).
+// 09ca <length>.W <id>.L <creator id>.L <x>.W <y>.W <unit id>.L <range>.B <visible>.B <skill level>.B (ZC_SKILL_ENTRY5)
+void clif_pnt_cella( map_session_data& sd, int32 id, int16 x, int16 y, int32 unit_id ){
+	unsigned char buf[32];
+
+	WBUFW( buf, 0 ) = 0x09ca;
+	WBUFW( buf, 2 ) = 23;
+	WBUFL( buf, 4 ) = id;
+	WBUFL( buf, 8 ) = sd.id;
+	WBUFW( buf, 12 ) = x;
+	WBUFW( buf, 14 ) = y;
+	WBUFL( buf, 16 ) = unit_id;
+	WBUFB( buf, 20 ) = 0;
+	WBUFB( buf, 21 ) = 1;
+	WBUFB( buf, 22 ) = 1;
+
+	clif_send( buf, 23, &sd, SELF );
+}
+
+void clif_pnt_togli_cella( map_session_data& sd, int32 id ){
+	PACKET_ZC_SKILL_DISAPPEAR packet{};
+
+	packet.packetType = HEADER_ZC_SKILL_DISAPPEAR;
+	packet.GID = id;
+
+	clif_send( &packet, sizeof( packet ), &sd, SELF );
 }
 
 
@@ -13017,6 +13127,9 @@ void clif_parse_UseSkillToId( int32 fd, map_session_data *sd ){
 static void clif_parse_UseSkillToPosSub( int32 fd, map_session_data& sd, uint16 skill_lv, uint16 skill_id, int16 x, int16 y, int32 skillmoreinfo ){
 	t_tick tick = gettick();
 
+	if( projectnt::mercato::scegli_cella( sd, skill_id, x, y ) ) // Project NT: mercato (cella del negozio)
+		return;
+
 	if( !(skill_get_inf(skill_id)&INF_GROUND_SKILL) )
 		return; //Using a target skill on the ground? WRONG.
 
@@ -14256,7 +14369,8 @@ void clif_parse_OpenVending(int32 fd, map_session_data* sd){
 		clif_displaymessage (sd->fd, msg_txt(sd,276)); // "You can't open a shop on this map"
 		return;
 	}
-	if( map_getcell(sd->m,sd->x,sd->y,CELL_CHKNOVENDING) ) {
+	// Project NT: mercato. La cella del negozio si sceglie dopo: si controlla quella.
+	if( !projectnt::mercato::attivo() && map_getcell(sd->m,sd->x,sd->y,CELL_CHKNOVENDING) ) {
 		clif_displaymessage (sd->fd, msg_txt(sd,204)); // "You can't open a shop on this cell."
 		return;
 	}

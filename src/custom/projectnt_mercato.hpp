@@ -1,0 +1,45 @@
+// Project NT: mercato (negozi dei giocatori tenuti da un clone).
+//
+// Quando un mercante apre un negozio con Vending, al suo posto resta un "clone": un NPC con il suo aspetto che vende
+// per lui fino a 24 ore. Il giocatore e' subito libero di muoversi, anche di uscire dal gioco.
+// - dopo la finestra del Vending il giocatore sceglie la cella del negozio (cursore a terra);
+// - gli oggetti escono dal carrello e restano nel database (tabelle pnt_mercato*), cosi' il negozio sopravvive al
+//   logout e al riavvio del server;
+// - ogni vendita: zeny (meno la tassa) nella banca dell'account, mail al personaggio;
+// - chiusura (24 ore, negozio vuoto o clic del proprietario sul clone): gli oggetti rimasti tornano per mail;
+// - impostazioni projectnt_mercato_* in conf/import/battle_conf.txt.
+// Il codice nei file originali e' segnato con "Project NT: mercato".
+#pragma once
+
+#include "common/cbasetypes.hpp"
+
+class map_session_data;
+struct npc_data;
+
+namespace projectnt::mercato {
+	bool attivo();
+	// All'avvio (dopo la connessione al char-server): crea le tabelle e rimette i negozi salvati.
+	void init();
+	// Dopo @reloadscript: i cloni sono stati tolti con gli altri NPC, si rimettono.
+	void dopo_reload();
+
+	// Vending usato: false (con messaggio) se l'account ha gia' tutti i negozi permessi.
+	bool puo_aprire(map_session_data& sd);
+	// Finestra del Vending confermata (al posto di vending_openvending). Restituisce il codice di vending_openvending.
+	int8 apri_vendita(map_session_data& sd, const char* titolo, const uint8* data, int32 count);
+	// Skill a terra: true se era la scelta della cella del negozio (e l'ha gestita).
+	bool scegli_cella(map_session_data& sd, uint16 skill_id, int16 x, int16 y);
+	// Richiesta della lista o acquisto su un clone: true se id e' un clone (e l'ha gestita).
+	bool lista(map_session_data& sd, int32 id);
+	bool compra(map_session_data& sd, int32 id, int32 uid, const uint8* data, int32 count);
+	// Un giocatore vede arrivare un NPC: se e' un clone gli manda l'insegna.
+	void mostra_insegna(map_session_data& sd, npc_data& nd);
+	// Al login: accrediti arrivati mentre l'account era offline.
+	void accrediti_login(map_session_data& sd);
+
+	// Comandi di script (NPC PNT_Negozio, npc/custom/projectnt/mercato.txt).
+	int32 secondi_rimasti(map_session_data& sd, int32 npc_id); // -1 se il clone non e' del giocatore
+	bool chiudi_dal_proprietario(map_session_data& sd, int32 npc_id);
+	// @provacelle <da> <a>: mostra gli effetti a terra da..a in fila, per scegliere il verde e il rosso delle celle.
+	void prova_celle(map_session_data& sd, int32 da, int32 a);
+}

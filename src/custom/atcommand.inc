@@ -23,6 +23,7 @@
 #include <vector>
 
 #include <custom/projectnt_song.hpp>
+#include <custom/projectnt_mercato.hpp>
 
 // Project NT: @buffs <skill> [<skill> ...]
 // Lancia su di te (o, con #buffs <nome>, su un altro giocatore) le skill indicate, al livello massimo,
@@ -117,5 +118,23 @@ ACMD_FUNC(achieve)
 		achievement_add(sd, id);
 	achievement_update_achievement(sd, id, true);
 	clif_displaymessage(fd, "Achievement completato: prendi la ricompensa dalla finestra degli achievement.");
+	return 0;
+}
+
+// Project NT: @provacelle <da> <a>
+// Mostra in fila gli effetti a terra con id da..a (al massimo 60), visti solo da te, per scegliere quelli
+// delle celle libere e occupate del mercato (projectnt_mercato_cella_si / _no in conf/import/battle_conf.txt).
+ACMD_FUNC(provacelle)
+{
+	nullpo_retr(-1, sd);
+
+	int32 da = 0, a = 0;
+	if (!message || sscanf(message, "%11d %11d", &da, &a) < 1) {
+		clif_displaymessage(fd, "Uso: @provacelle <da> <a> (es. @provacelle 126 185)");
+		return -1;
+	}
+	if (a == 0)
+		a = da;
+	projectnt::mercato::prova_celle(*sd, da, a);
 	return 0;
 }

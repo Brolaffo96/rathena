@@ -5,6 +5,7 @@
 
 #include <custom/projectnt_skills.hpp>
 #include <custom/projectnt_monk.hpp> // Project NT: Combo Save
+#include <custom/projectnt_mercato.hpp> // Project NT: mercato
 
 #include <array>
 #include <cmath>
@@ -911,6 +912,14 @@ bool skill_isNotOk( uint16 skill_id, map_session_data& sd ){
 				clif_displaymessage(sd.fd, msg_txt(&sd, 276)); // "You can't open a shop on this map"
 				clif_skill_fail( sd, skill_id );
 				return true;
+			}
+			// Project NT: mercato. Un negozio per account; la cella si sceglie dopo, quindi non si guarda quella del giocatore.
+			if (projectnt::mercato::attivo()) {
+				if (!projectnt::mercato::puo_aprire(sd)) {
+					clif_skill_fail( sd, skill_id );
+					return true;
+				}
+				break;
 			}
 			if (map_getcell(sd.m, sd.x, sd.y, CELL_CHKNOVENDING)) {
 				clif_displaymessage(sd.fd, msg_txt(&sd, 204)); // "You can't open a shop on this cell."

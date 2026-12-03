@@ -2,6 +2,7 @@
 // For more information, see LICENCE in the main folder
 
 #include "chrif.hpp"
+#include <custom/projectnt_mercato.hpp> // Project NT: mercato
 
 #include <cstdlib>
 #include <cstring>
@@ -560,6 +561,7 @@ void chrif_on_ready(void) {
 	{
 		do_init_buyingstore_autotrade();
 		do_init_vending_autotrade();
+		projectnt::mercato::init(); // Project NT: mercato (negozi dei cloni)
 		char_init_done = true;
 	}
 }

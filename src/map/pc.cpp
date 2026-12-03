@@ -2,6 +2,7 @@
 // For more information, see LICENCE in the main folder
 
 #include "pc.hpp"
+#include <custom/projectnt_mercato.hpp> // Project NT: mercato
 
 #include <cmath>
 #include <cstdlib>
@@ -2381,6 +2382,8 @@ void pc_reg_received(map_session_data *sd)
 
 	if (battle_config.feature_banking)
 		sd->bank_vault = static_cast<int32>(pc_readreg2(sd, BANK_VAULT_VAR));
+
+	projectnt::mercato::accrediti_login(*sd); // Project NT: mercato (vendite mentre era offline)
 
 	if (battle_config.feature_roulette) {
 		sd->roulette_point.bronze = static_cast<int32>(pc_readreg2(sd, ROULETTE_BRONZE_VAR));

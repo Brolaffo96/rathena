@@ -1535,6 +1535,7 @@
     <ClCompile Include="trade.cpp" />
     <ClCompile Include="unit.cpp" />
     <ClCompile Include="vending.cpp" />
+    <ClCompile Include="..\custom\projectnt_mercato.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="skills/acolyte/absorbspiritsphere.cpp">

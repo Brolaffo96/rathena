@@ -19,3 +19,14 @@ int32 projectnt_angry_atk_rate; // ATK in %
 int32 projectnt_angry_def_rate; // DEF e MDEF in %
 int32 projectnt_angry_exp_rate; // EXP in %
 int32 projectnt_angry_drop_rate; // probabilita' dei drop in %
+
+// Project NT: mercato (custom/projectnt_mercato.cpp)
+int32 projectnt_mercato; // 1 = negozi tenuti da un clone, 0 = vending normale di rAthena
+int32 projectnt_mercato_durata; // minuti di apertura di un negozio
+int32 projectnt_mercato_negozi; // negozi per account (la variabile #PNT_NEGOZI dell'account puo' alzarlo)
+int32 projectnt_mercato_tassa; // tassa sulle vendite su 10000 (100 = 1%)
+int32 projectnt_mercato_tassa_min; // vendite sotto questo totale senza tassa
+int32 projectnt_mercato_raggio; // distanza massima della cella del negozio dal giocatore
+int32 projectnt_mercato_cella_si; // effetto a terra delle celle libere (0 = niente)
+int32 projectnt_mercato_cella_no; // effetto a terra delle celle occupate (0 = niente)
+int32 projectnt_mercato_teletrasporto; // zeny per il teletrasporto dal venditore (catalogo)

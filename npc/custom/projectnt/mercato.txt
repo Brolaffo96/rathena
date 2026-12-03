@@ -1,0 +1,35 @@
+//===== Project NT ===========================================
+//= Mercato: modello dei cloni venditori
+//===== Descrizione ==========================================
+//= I negozi dei giocatori li tiene un clone: un duplicato di questo NPC con l'aspetto del mercante,
+//= creato dal server (src/custom/projectnt_mercato.cpp). Qui c'e' solo cosa succede quando lo si clicca:
+//= - il proprietario puo' chiudere il negozio (gli oggetti rimasti tornano per mail);
+//= - gli altri vedono la lista degli oggetti (come cliccando l'insegna).
+//= Il nome "PNT_Negozio" non va cambiato: il server lo cerca.
+//============================================================
+
+-	script	PNT_Negozio	-1,{
+	.@sec = pnt_negozio_tempo();
+	if (.@sec < 0) {
+		pnt_negozio_apri;
+		end;
+	}
+	mes "[" + strnpcinfo(1) + "]";
+	mes "This is your shop.";
+	mes "It closes in " + (.@sec / 3600) + " h " + (.@sec % 3600 / 60) + " min.";
+	switch (select("See my items:Close the shop:Cancel")) {
+	case 1:
+		close2;
+		pnt_negozio_apri;
+		end;
+	case 2:
+		mes "The unsold items will be sent to your mailbox.";
+		mes "Close the shop?";
+		if (select("Yes, close it:No") == 1) {
+			pnt_negozio_chiudi();
+			mes "Your shop is closing.";
+		}
+		close;
+	}
+	close;
+}

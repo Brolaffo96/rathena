@@ -24,6 +24,7 @@
 #include "path.hpp"
 #include "pc.hpp"
 #include "pc_groups.hpp"
+#include <custom/projectnt_mercato.hpp> // Project NT: mercato
 
 static uint32 vending_nextid = 0; ///Vending_id counter
 static DBMap *vending_db; ///DB holder the vender : charid -> map_session_data
@@ -82,6 +83,9 @@ void vending_vendinglistreq(map_session_data* sd, int32 id)
 	map_session_data* vsd;
 	nullpo_retv(sd);
 
+	if( projectnt::mercato::lista( *sd, id ) ) // Project NT: mercato (negozio di un clone)
+		return;
+
 	if( (vsd = map_id2sd(id)) == nullptr )
 		return;
 	if( !vsd->state.vending )
@@ -128,6 +132,8 @@ void vending_purchasereq(map_session_data* sd, int32 aid, int32 uid, const uint8
 	map_session_data* vsd = map_id2sd(aid);
 
 	nullpo_retv(sd);
+	if( projectnt::mercato::compra( *sd, aid, uid, data, count ) ) // Project NT: mercato (negozio di un clone)
+		return;
 	if( vsd == nullptr || !vsd->state.vending || vsd->id == sd->id )
 		return; // invalid shop
 
@@ -300,6 +306,10 @@ int8 vending_openvending( map_session_data& sd, const char* message, const uint8
 	int32 vending_skill_lvl;
 	char message_sql[MESSAGE_SIZE*2];
 	StringBuf buf;
+
+	// Project NT: mercato. Il negozio lo tiene un clone sulla cella scelta dal giocatore.
+	if( at == nullptr && projectnt::mercato::attivo() )
+		return projectnt::mercato::apri_vendita( sd, message, data, count );
 
 	if ( pc_isdead(&sd) || !sd.state.prevend || pc_istrading(&sd)) {
 		return 1; // can't open vendings lying dead || didn't use via the skill (wpe/hack) || can't have 2 shops at once
