@@ -49,6 +49,8 @@ namespace projectnt::mercato {
 	int32 stato_negozio(map_session_data& sd, int32 npc_id);
 	// "Edit the shop": oggetti nel carrello, negozio fermo, finestra del Vending (subito dopo la fine dello script).
 	bool modifica_dal_proprietario(map_session_data& sd, int32 npc_id);
+	// Cancel nella finestra del Vending: se il negozio era in modifica torna com'era (oggetti e prezzi di prima).
+	void annulla_modifica(map_session_data& sd);
 	// @provacelle <da> <a>: mostra gli effetti a terra da..a in fila, per scegliere il verde e il rosso delle celle.
 	void prova_celle(map_session_data& sd, int32 da, int32 a);
 }

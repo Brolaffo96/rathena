@@ -14363,6 +14363,9 @@ void clif_parse_OpenVending(int32 fd, map_session_data* sd){
 		if (!flag) {
 			sd->state.prevend = 0;
 			sd->state.workinprogress = WIP_DISABLE_NONE;
+			// Project NT: mercato. Cancel durante "Edit the shop": il negozio torna com'era.
+			if( projectnt::mercato::attivo() )
+				projectnt::mercato::annulla_modifica( *sd );
 		}
 	}
 

@@ -63,6 +63,7 @@ struct s_negozio {
 	// conferma la finestra del Vending (entro modifica_scade, poi si chiude).
 	bool in_modifica = false;
 	time_t modifica_scade = 0;
+	std::vector<s_oggetto> prima; // oggetti e prezzi prima della modifica (Cancel li rimette)
 };
 
 // Quanto puo' durare una modifica del negozio prima che si chiuda.
@@ -682,6 +683,7 @@ static void conferma_modifica(map_session_data& sd, s_negozio& n, const s_scelta
 	n.titolo = s.titolo;
 	n.in_modifica = false;
 	n.modifica_scade = 0;
+	n.prima.clear();
 
 	npc_data* nd = map_id2nd(n.npc_id);
 	if (nd != nullptr)
@@ -1086,6 +1088,9 @@ static void avvia_modifica(map_session_data& sd, s_negozio& n) {
 	salva_ultimo(n, resto, prezzi); // per il pulsante Import
 	if (Sql_Query(mmysql_handle, "DELETE FROM `pnt_mercato_oggetti` WHERE `negozio_id` = %u", n.id) != SQL_SUCCESS)
 		Sql_ShowDebug(mmysql_handle);
+	n.prima.clear();
+	for (size_t i = 0; i < resto.size(); i++)
+		n.prima.push_back({ resto[i], prezzi[i] });
 	n.oggetti.clear();
 
 	std::vector<item> per_mail;
@@ -1097,8 +1102,7 @@ static void avvia_modifica(map_session_data& sd, s_negozio& n) {
 		manda_mail(sd.status.char_id, "Shop items", "These items of your shop did not fit in your cart.", per_mail);
 	chrif_save(&sd, CSAVE_INVENTORY | CSAVE_CART);
 
-	messaggio(sd, "Your items are back in your cart: press Import, change what you want and confirm. "
-		"If you close the window, click your shop sign to continue (the shop closes in " + std::to_string(DURATA_MODIFICA / 60) + " minutes).");
+	messaggio(sd, "Change what you want and confirm. Cancel puts your shop back as it was.");
 	apri_finestra_vending(sd, static_cast<uint16>(lv));
 }
 
@@ -1118,6 +1122,61 @@ bool modifica_dal_proprietario(map_session_data& sd, int32 npc_id) {
 		return false;
 	add_timer(gettick() + 1, modifica_rimandata, static_cast<int32>(n->id), static_cast<intptr_t>(sd.status.char_id));
 	return true;
+}
+
+// Stesso oggetto (a parte quantita' e dati del carrello come id e posizione).
+static bool stesso_oggetto(const item& a, const item& b) {
+	if (a.nameid != b.nameid || a.refine != b.refine || a.attribute != b.attribute || a.identify != b.identify
+		|| a.bound != b.bound || a.unique_id != b.unique_id || a.enchantgrade != b.enchantgrade || a.expire_time != b.expire_time)
+		return false;
+	for (int32 i = 0; i < MAX_SLOTS; i++)
+		if (a.card[i] != b.card[i])
+			return false;
+	for (int32 i = 0; i < MAX_ITEM_RDM_OPT; i++)
+		if (a.option[i].id != b.option[i].id || a.option[i].value != b.option[i].value || a.option[i].param != b.option[i].param)
+			return false;
+	return true;
+}
+
+void annulla_modifica(map_session_data& sd) {
+	auto n = negozio_in_modifica(sd.status.char_id);
+	if (n == nullptr || !disponibile(sd))
+		return;
+
+	// Gli oggetti di prima, presi dal carrello (quelli che ci sono ancora), con i prezzi di prima.
+	std::vector<s_scelta::s_riga> righe;
+	std::vector<int32> usati(MAX_CART, 0);
+	bool mancano = false;
+	for (const s_oggetto& p : n->prima) {
+		int32 idx = -1;
+		for (int32 i = 0; i < MAX_CART; i++) {
+			const item& c = sd.cart.u.items_cart[i];
+			if (c.nameid != 0 && stesso_oggetto(c, p.it) && c.amount - usati[i] >= p.it.amount) {
+				idx = i;
+				break;
+			}
+		}
+		if (idx < 0) {
+			mancano = true;
+			continue;
+		}
+		usati[idx] += p.it.amount;
+		const item& c = sd.cart.u.items_cart[idx];
+		righe.push_back({ static_cast<int16>(idx), c.id, c.nameid, p.it.amount, p.prezzo });
+	}
+	if (righe.empty()) {
+		messaggio(sd, "Your items are not in your cart any more: click your shop sign to edit or close it.");
+		return;
+	}
+	if (!metti_oggetti(sd, *n, righe)) {
+		messaggio(sd, "The shop could not be saved (database error): click your shop sign to try again.");
+		return;
+	}
+	n->in_modifica = false;
+	n->modifica_scade = 0;
+	n->prima.clear();
+	messaggio(sd, mancano ? "Edit cancelled: your shop is open again, without the items that are no longer in your cart."
+		: "Edit cancelled: your shop is open again as before.");
 }
 
 void prova_celle(map_session_data& sd, int32 da, int32 a) {
