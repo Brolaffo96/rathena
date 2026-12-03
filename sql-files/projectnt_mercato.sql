@@ -100,3 +100,16 @@ CREATE TABLE IF NOT EXISTS `pnt_mercato_accrediti` (
   PRIMARY KEY (`id`),
   KEY `account_id` (`account_id`)
 ) ENGINE=InnoDB;
+
+-- Vendite dei negozi (03/12/2026), per @pricecheck: prezzo medio degli ultimi 7 giorni.
+-- Le righe piu' vecchie di 30 giorni si cancellano all'avvio del map-server.
+CREATE TABLE IF NOT EXISTS `pnt_mercato_vendite` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `nameid` int(10) unsigned NOT NULL,
+  `refine` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `amount` int(11) NOT NULL,
+  `prezzo` int(11) unsigned NOT NULL,
+  `data` int(11) unsigned NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `nameid_data` (`nameid`, `data`)
+) ENGINE=InnoDB;

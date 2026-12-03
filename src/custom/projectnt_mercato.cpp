@@ -147,6 +147,7 @@ static item leggi_oggetto(int32 primo) {
 
 // Le tabelle si creano una volta con sql-files/projectnt_mercato.sql (l'utente del server non puo' crearle).
 static bool tabelle_ok = false;
+static bool vendite_ok = false;
 
 static void controlla_tabelle() {
 	static const char* tabelle[] = { "pnt_mercato", "pnt_mercato_oggetti", "pnt_mercato_ultimo", "pnt_mercato_accrediti" };
@@ -163,6 +164,26 @@ static void controlla_tabelle() {
 		}
 		Sql_FreeResult(mmysql_handle);
 	}
+
+	// Storico delle vendite (@pricecheck): se manca il mercato funziona lo stesso, solo senza i prezzi venduti.
+	vendite_ok = false;
+	if (Sql_Query(mmysql_handle, "SHOW TABLES LIKE 'pnt_mercato_vendite'") == SQL_SUCCESS) {
+		vendite_ok = Sql_NumRows(mmysql_handle) > 0;
+		Sql_FreeResult(mmysql_handle);
+	}
+	if (!vendite_ok)
+		ShowWarning("Mercato: manca la tabella 'pnt_mercato_vendite' (sql-files/projectnt_mercato.sql): @pricecheck senza le vendite.\n");
+	else if (Sql_Query(mmysql_handle, "DELETE FROM `pnt_mercato_vendite` WHERE `data` < %" PRId64, static_cast<int64>(time(nullptr)) - 30 * 86400) != SQL_SUCCESS)
+		Sql_ShowDebug(mmysql_handle);
+}
+
+// Una vendita nello storico (prezzo di un pezzo).
+static void registra_vendita(const item& it, int32 amount, uint32 prezzo) {
+	if (!vendite_ok)
+		return;
+	if (Sql_Query(mmysql_handle, "INSERT INTO `pnt_mercato_vendite` (`nameid`,`refine`,`amount`,`prezzo`,`data`) VALUES (%u, %d, %d, %u, %" PRId64 ")",
+		it.nameid, static_cast<int32>(it.refine), amount, prezzo, static_cast<int64>(time(nullptr))) != SQL_SUCCESS)
+		Sql_ShowDebug(mmysql_handle);
 }
 
 static void salva_quantita(const s_negozio& n, int32 slot) {
@@ -984,6 +1005,7 @@ bool compra(map_session_data& sd, int32 id, int32 uid, const uint8* data, int32 
 		o.it.amount -= amount;
 		if (!n->finto)
 			salva_quantita(*n, slot);
+		registra_vendita(o.it, amount, o.prezzo); // anche dai negozi di prova, per provare @pricecheck
 		// La finestra delle mail non va a capo: gli oggetti sono separati da " | ".
 		if (!righe.empty())
 			righe += "  |  ";
@@ -1194,6 +1216,55 @@ void annulla_modifica(map_session_data& sd) {
 
 // ---------------------------------------------------------------- catalogo (ricerca universale degli shop)
 
+// Offerte di un oggetto: (prezzo di un pezzo, quantita').
+using t_offerte = std::vector<std::pair<uint32, int64>>;
+
+// Mediana per pezzo: il prezzo a cui si arriva a meta' dei pezzi in vendita, dal piu' basso. Media: per pezzo.
+static uint32 mediana(t_offerte v) {
+	if (v.empty())
+		return 0;
+	std::sort(v.begin(), v.end());
+	int64 totale = 0, contati = 0;
+	for (auto& [p, q] : v)
+		totale += q;
+	for (auto& [p, q] : v) {
+		contati += q;
+		if (contati * 2 >= totale)
+			return p;
+	}
+	return v.back().first;
+}
+
+static uint32 media(const t_offerte& v) {
+	int64 zeny = 0, pezzi = 0;
+	for (auto& [p, q] : v) {
+		zeny += static_cast<int64>(p) * q;
+		pezzi += q;
+	}
+	return pezzi > 0 ? static_cast<uint32>(zeny / pezzi) : 0;
+}
+
+// Offerte di nameid in tutti i negozi aperti (anche del giocatore stesso). negozi_con: quanti negozi lo vendono.
+static t_offerte offerte(t_itemid nameid, int32* negozi_con = nullptr) {
+	t_offerte v;
+	int32 c = 0;
+	for (auto& [id, n] : negozi) {
+		if (n->in_modifica || n->in_chiusura || n->npc_id == 0)
+			continue;
+		bool trovato = false;
+		for (const s_oggetto& o : n->oggetti)
+			if (o.it.amount > 0 && o.it.nameid == nameid) {
+				v.push_back({ o.prezzo, o.it.amount });
+				trovato = true;
+			}
+		if (trovato)
+			c++;
+	}
+	if (negozi_con != nullptr)
+		*negozi_con = c;
+	return v;
+}
+
 // Nel risultato della ricerca: account_id = id dell'NPC clone, store_id = id del negozio. Il client li rimanda
 // uguali al clic (searchstore_click), cosi' si ritrova il clone.
 void cerca(map_session_data& sd, const s_search_store_search& s) {
@@ -1204,6 +1275,9 @@ void cerca(map_session_data& sd, const s_search_store_search& s) {
 		if (sd.searchstore.mapid != 0 && n->m != sd.searchstore.mapid)
 			continue;
 		std::string luogo = n->mappa + " (" + std::to_string(n->x) + "," + std::to_string(n->y) + ") ";
+		// Un solo risultato per negozio e per oggetto uguale (stesso raffinamento e carte), il piu' economico:
+		// dividere una pila in tante righe non da' piu' posti nel catalogo.
+		std::unordered_map<std::string, size_t> visti;
 		for (const s_oggetto& o : n->oggetti) {
 			const item& it = o.it;
 			if (it.amount <= 0)
@@ -1225,6 +1299,19 @@ void cerca(map_session_data& sd, const s_search_store_search& s) {
 				if (!carta)
 					continue;
 			}
+			std::string chiave = std::to_string(it.nameid) + "/" + std::to_string(static_cast<int32>(it.refine)) + "/" +
+				std::to_string(it.enchantgrade);
+			for (int32 c = 0; c < MAX_SLOTS; c++)
+				chiave += "/" + std::to_string(it.card[c]);
+			auto v = visti.find(chiave);
+			if (v != visti.end()) {
+				auto& r = trovati[v->second];
+				if (o.prezzo < r->price) {
+					r->price = o.prezzo;
+					r->amount = static_cast<uint16>(it.amount);
+				}
+				continue;
+			}
 			auto r = std::make_shared<s_search_store_info_item>();
 			r->store_id = static_cast<int32>(n->id);
 			r->account_id = static_cast<uint32>(n->npc_id);
@@ -1236,6 +1323,7 @@ void cerca(map_session_data& sd, const s_search_store_search& s) {
 				r->card[c] = it.card[c];
 			r->refine = static_cast<unsigned char>(it.refine);
 			r->enchantgrade = it.enchantgrade;
+			visti[chiave] = trovati.size();
 			trovati.push_back(r);
 		}
 	}
@@ -1253,6 +1341,73 @@ void cerca(map_session_data& sd, const s_search_store_search& s) {
 		}
 		sd.searchstore.items.push_back(r);
 	}
+
+	// In chat, per ogni oggetto cercato: quante offerte e prezzo mediano (riferimento, l'ordine resta casuale).
+	for (uint32 i = 0; i < s.item_count && i < 5; i++) {
+		int32 quanti_negozi = 0;
+		t_offerte v = offerte(s.itemlist[i].itemId, &quanti_negozi);
+		if (v.empty())
+			continue;
+		messaggio(sd, std::string(itemdb_ename(s.itemlist[i].itemId)) + ": " + std::to_string(quanti_negozi) +
+			(quanti_negozi == 1 ? " shop" : " shops") + ", median price " + zeny_testo(mediana(v)) + " zeny each. More: @pricecheck");
+	}
+}
+
+// @pricecheck: prezzi di adesso (negozi aperti) e delle vendite degli ultimi 7 giorni. Una volta ogni 3 secondi.
+void controlla_prezzo(map_session_data& sd, t_itemid nameid) {
+	static std::unordered_map<uint32, t_tick> ultima;
+	t_tick ora = gettick();
+	auto u = ultima.find(sd.status.char_id);
+	if (u != ultima.end() && DIFF_TICK(ora, u->second) < 3000) {
+		messaggio(sd, "Wait a moment before the next price check.");
+		return;
+	}
+	ultima[sd.status.char_id] = ora;
+
+	std::string nome = itemdb_ename(nameid);
+	messaggio(sd, "Price check: " + nome);
+
+	int32 quanti_negozi = 0;
+	t_offerte v = offerte(nameid, &quanti_negozi);
+	if (v.empty())
+		messaggio(sd, "On sale now: nothing.");
+	else {
+		int64 pezzi = 0;
+		for (auto& [p, q] : v)
+			pezzi += q;
+		messaggio(sd, "On sale now: " + zeny_testo(pezzi) + (pezzi == 1 ? " piece in " : " pieces in ") + std::to_string(quanti_negozi) +
+			(quanti_negozi == 1 ? " shop" : " shops") + ". Median " + zeny_testo(mediana(v)) + " zeny, average " + zeny_testo(media(v)) + " zeny each.");
+	}
+
+	if (!vendite_ok) {
+		messaggio(sd, "Sales of the last 7 days: not available.");
+		return;
+	}
+	t_offerte vendute;
+	int32 vendite = 0;
+	if (Sql_Query(mmysql_handle, "SELECT `prezzo`, `amount` FROM `pnt_mercato_vendite` WHERE `nameid` = %u AND `data` >= %" PRId64,
+		nameid, static_cast<int64>(time(nullptr)) - 7 * 86400) != SQL_SUCCESS) {
+		Sql_ShowDebug(mmysql_handle);
+		return;
+	}
+	char* d;
+	while (Sql_NextRow(mmysql_handle) == SQL_SUCCESS) {
+		Sql_GetData(mmysql_handle, 0, &d, nullptr);
+		uint32 p = static_cast<uint32>(strtoul(d, nullptr, 10));
+		Sql_GetData(mmysql_handle, 1, &d, nullptr);
+		vendute.push_back({ p, strtoll(d, nullptr, 10) });
+		vendite++;
+	}
+	Sql_FreeResult(mmysql_handle);
+	if (vendute.empty()) {
+		messaggio(sd, "Sold in the last 7 days: nothing.");
+		return;
+	}
+	int64 pezzi = 0;
+	for (auto& [p, q] : vendute)
+		pezzi += q;
+	messaggio(sd, "Sold in the last 7 days: " + zeny_testo(pezzi) + (pezzi == 1 ? " piece in " : " pieces in ") + zeny_testo(vendite) +
+		(vendite == 1 ? " sale" : " sales") + ". Median " + zeny_testo(mediana(vendute)) + " zeny, average " + zeny_testo(media(vendute)) + " zeny each.");
 }
 
 bool clic(map_session_data& sd, uint32 account_id, int32 store_id, t_itemid nameid) {

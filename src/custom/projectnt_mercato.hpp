@@ -57,6 +57,8 @@ namespace projectnt::mercato {
 	// in ordine casuale. clic: true se il risultato era di un clone (X sulla minimappa, lista a distanza).
 	void cerca(map_session_data& sd, const s_search_store_search& s);
 	bool clic(map_session_data& sd, uint32 account_id, int32 store_id, t_itemid nameid);
+	// @pricecheck <oggetto>: prezzo mediano e medio dei negozi aperti e delle vendite degli ultimi 7 giorni.
+	void controlla_prezzo(map_session_data& sd, t_itemid nameid);
 	// @provanegozi <quanti>: negozi finti solo in memoria per provare il catalogo; 0 li toglie. Quanti creati/tolti.
 	int32 prova_negozi(map_session_data& sd, int32 quanti);
 	// Ricerche per ogni apertura del catalogo (projectnt_mercato_ricerche).
