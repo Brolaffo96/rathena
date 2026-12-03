@@ -144,16 +144,9 @@ ACMD_FUNC(market)
 {
 	nullpo_retr(-1, sd);
 
-	if (!projectnt::mercato::attivo() || !battle_config.feature_search_stores) {
-		clif_displaymessage(fd, "The market catalog is not available.");
-		return -1;
-	}
-	if (sd->state.vending || sd->state.buyingstore || sd->state.prevend || pc_istrading(sd)) {
-		clif_displaymessage(fd, "You can't open the market catalog now.");
-		return -1;
-	}
-	searchstore_close(*sd); // se era gia' aperto si riapre con le ricerche piene
-	searchstore_open(*sd, static_cast<uint16>(projectnt::mercato::ricerche_catalogo()), SEARCHSTORE_EFFECT_REMOTE, 0);
+	// @market da solo apre il catalogo, @market <nome o id> cerca subito (nome parziale, senza maiuscole).
+	// I messaggi li manda apri_catalogo: niente "@market failed".
+	projectnt::mercato::apri_catalogo(*sd, message);
 	return 0;
 }
 
@@ -187,20 +180,9 @@ ACMD_FUNC(pricecheck)
 		return -1;
 	}
 	if (!message || !*message) {
-		clif_displaymessage(fd, "Usage: @pricecheck <item name or id> (e.g. @pricecheck Red Potion, @pricecheck 501)");
+		clif_displaymessage(fd, "Usage: @pricecheck <item name or id> (e.g. @pricecheck red pot, @pricecheck 501)");
 		return -1;
 	}
-	std::shared_ptr<item_data> id = item_db.searchname(message);
-	if (id == nullptr) {
-		char* fine = nullptr;
-		unsigned long numero = strtoul(message, &fine, 10);
-		if (fine != message && *fine == '\0')
-			id = item_db.find(static_cast<t_itemid>(numero));
-	}
-	if (id == nullptr) {
-		clif_displaymessage(fd, "Item not found. Use the exact item name or its id.");
-		return -1;
-	}
-	projectnt::mercato::controlla_prezzo(*sd, id->nameid);
+	projectnt::mercato::controlla_prezzo(*sd, message); // nome parziale (senza maiuscole e spazi) o id
 	return 0;
 }

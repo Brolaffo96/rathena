@@ -16,3 +16,4 @@ BUILDIN_DEF(pnt_negozio_apri,""), // Project NT: mercato
 BUILDIN_DEF(pnt_negozio_chiudi,""), // Project NT: mercato
 BUILDIN_DEF(pnt_negozio_stato,""), // Project NT: mercato
 BUILDIN_DEF(pnt_negozio_modifica,""), // Project NT: mercato
+BUILDIN_DEF(pnt_catalogo,"?"), // Project NT: mercato

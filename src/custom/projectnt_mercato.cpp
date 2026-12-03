@@ -33,6 +33,7 @@
 #include "map/searchstore.hpp"
 #include "map/skill.hpp"
 #include "map/unit.hpp"
+#include "map/vending.hpp"
 
 namespace projectnt::mercato {
 
@@ -615,19 +616,26 @@ bool puo_aprire(map_session_data& sd) {
 	return true;
 }
 
-// Perche' una cella non va bene per un negozio (nullptr = va bene).
-static const char* cella_no(map_session_data& sd, int16 x, int16 y) {
-	int16 m = sd.m;
+// Perche' una cella della mappa m non va bene per un negozio, a parte la distanza dal giocatore (nullptr = va bene).
+// Zone senza negozi: celle cell_novending (setcell negli script) e mappe con il mapflag novending.
+static const char* cella_vietata(int16 m, int16 x, int16 y) {
 	if (x < 0 || y < 0 || x >= map_getmapdata(m)->xs || y >= map_getmapdata(m)->ys || !map_getcell(m, x, y, CELL_CHKPASS))
 		return "You can't open a shop on that cell.";
-	if (distance_xy(sd.x, sd.y, x, y) > battle_config.projectnt_mercato_raggio + 1)
-		return "That cell is too far away.";
-	if (map_getcell(m, x, y, CELL_CHKNOVENDING) || map_getcell(m, x, y, CELL_CHKNPC))
+	if (map_getmapflag(m, MF_NOVENDING) || map_getcell(m, x, y, CELL_CHKNOVENDING))
+		return "Shops are not allowed here.";
+	if (map_getcell(m, x, y, CELL_CHKNPC))
 		return "You can't open a shop on that cell.";
 	int32 d = battle_config.min_npc_vendchat_distance;
 	if (d > 0 && map_foreachinallarea(npc_isnear_sub, m, x - d, y - d, x + d, y + d, BL_NPC, 0) > 0)
 		return "Too close to another shop or to an NPC.";
 	return nullptr;
+}
+
+// Perche' una cella non va bene per il negozio del giocatore (nullptr = va bene).
+static const char* cella_no(map_session_data& sd, int16 x, int16 y) {
+	if (distance_xy(sd.x, sd.y, x, y) > battle_config.projectnt_mercato_raggio + 1)
+		return "That cell is too far away.";
+	return cella_vietata(sd.m, x, y);
 }
 
 static void togli_celle(map_session_data& sd, s_scelta& s) {
@@ -1235,13 +1243,58 @@ static uint32 mediana(t_offerte v) {
 	return v.back().first;
 }
 
-static uint32 media(const t_offerte& v) {
-	int64 zeny = 0, pezzi = 0;
-	for (auto& [p, q] : v) {
-		zeny += static_cast<int64>(p) * q;
+static int64 pezzi_di(const t_offerte& v) {
+	int64 pezzi = 0;
+	for (auto& [p, q] : v)
 		pezzi += q;
+	return pezzi;
+}
+
+// Nomi senza maiuscole, spazi e punteggiatura: "Red Potion", "red potion" e "redpotion" diventano uguali.
+static std::string normalizza(const std::string& s) {
+	std::string r;
+	for (unsigned char c : s)
+		if (ISALNUM(c))
+			r += static_cast<char>(TOLOWER(c));
+	return r;
+}
+
+// Oggetti che corrispondono al testo cercato: l'id esatto se e' un numero, altrimenti i nomi che contengono il
+// testo (senza maiuscole e spazi). Se qualche nome e' proprio uguale al testo valgono solo quelli
+// ("red potion" -> Red Potion, non anche Condensed Red Potion). Se solo != nullptr si guarda solo in quella lista.
+static std::vector<t_itemid> oggetti_per_testo(const std::string& testo, const std::vector<t_itemid>* solo = nullptr) {
+	std::vector<t_itemid> uguali, simili;
+	std::string q = normalizza(testo);
+	if (q.empty())
+		return {};
+	bool numero = std::all_of(q.begin(), q.end(), [](unsigned char c) { return ISDIGIT(c); });
+	auto prova = [&](const item_data& id) {
+		if (numero) {
+			if (std::to_string(id.nameid) == q)
+				uguali.push_back(id.nameid);
+			return;
+		}
+		std::string en = normalizza(id.ename), nn = normalizza(id.name);
+		if (en == q || nn == q)
+			uguali.push_back(id.nameid);
+		else if (en.find(q) != std::string::npos || nn.find(q) != std::string::npos)
+			simili.push_back(id.nameid);
+	};
+	if (solo != nullptr) {
+		for (t_itemid nameid : *solo)
+			if (auto id = item_db.find(nameid); id != nullptr)
+				prova(*id);
+	} else {
+		for (auto& [nameid, id] : item_db)
+			prova(*id);
 	}
-	return pezzi > 0 ? static_cast<uint32>(zeny / pezzi) : 0;
+	std::vector<t_itemid>& r = uguali.empty() ? simili : uguali;
+	std::sort(r.begin(), r.end());
+	return r;
+}
+
+static std::string nome_con_id(t_itemid nameid) {
+	return std::string(itemdb_ename(nameid)) + " (" + std::to_string(nameid) + ")";
 }
 
 // Offerte di nameid in tutti i negozi aperti (anche del giocatore stesso). negozi_con: quanti negozi lo vendono.
@@ -1274,7 +1327,6 @@ void cerca(map_session_data& sd, const s_search_store_search& s) {
 			continue;
 		if (sd.searchstore.mapid != 0 && n->m != sd.searchstore.mapid)
 			continue;
-		std::string luogo = n->mappa + " (" + std::to_string(n->x) + "," + std::to_string(n->y) + ") ";
 		// Un solo risultato per negozio e per oggetto uguale (stesso raffinamento e carte), il piu' economico:
 		// dividere una pila in tante righe non da' piu' posti nel catalogo.
 		std::unordered_map<std::string, size_t> visti;
@@ -1315,7 +1367,8 @@ void cerca(map_session_data& sd, const s_search_store_search& s) {
 			auto r = std::make_shared<s_search_store_info_item>();
 			r->store_id = static_cast<int32>(n->id);
 			r->account_id = static_cast<uint32>(n->npc_id);
-			safestrncpy(r->store_name, (luogo + n->titolo).c_str(), sizeof(r->store_name));
+			// Solo il titolo: la colonna del client e' stretta. Mappa e coordinate in chat al clic.
+			safestrncpy(r->store_name, n->titolo.c_str(), sizeof(r->store_name));
 			r->nameid = it.nameid;
 			r->amount = static_cast<uint16>(it.amount);
 			r->price = o.prezzo;
@@ -1333,13 +1386,23 @@ void cerca(map_session_data& sd, const s_search_store_search& s) {
 	for (size_t i = trovati.size(); i > 1; i--)
 		std::swap(trovati[i - 1], trovati[rnd_value<size_t>(0, i - 1)]);
 
+	// Oltre il massimo (searchstore_maxresults) niente finestra d'errore: si mostra una parte a caso e lo si dice in chat.
 	size_t massimo = static_cast<size_t>(std::max(battle_config.searchstore_maxresults, 1));
+	size_t prima = sd.searchstore.items.size(), totale = prima + trovati.size();
 	for (auto& r : trovati) {
-		if (sd.searchstore.items.size() >= massimo) {
-			clif_search_store_info_failed(sd, SSI_FAILED_OVER_MAXCOUNT);
+		if (sd.searchstore.items.size() >= massimo)
 			break;
-		}
 		sd.searchstore.items.push_back(r);
+	}
+	size_t mostrati = sd.searchstore.items.size();
+	if (mostrati > 0) {
+		size_t pagine = (mostrati + SEARCHSTORE_RESULTS_PER_PAGE - 1) / SEARCHSTORE_RESULTS_PER_PAGE;
+		std::string p = std::to_string(pagine) + (pagine == 1 ? " page" : " pages");
+		if (totale > mostrati)
+			messaggio(sd, "Found " + std::to_string(totale) + " offers: showing " + std::to_string(mostrati) + " at random (" + p +
+				"). Search a more precise name to see the others.");
+		else
+			messaggio(sd, "Found " + std::to_string(mostrati) + (mostrati == 1 ? " offer (" : " offers (") + p + "), in random order.");
 	}
 
 	// In chat, per ogni oggetto cercato: quante offerte e prezzo mediano (riferimento, l'ordine resta casuale).
@@ -1349,12 +1412,14 @@ void cerca(map_session_data& sd, const s_search_store_search& s) {
 		if (v.empty())
 			continue;
 		messaggio(sd, std::string(itemdb_ename(s.itemlist[i].itemId)) + ": " + std::to_string(quanti_negozi) +
-			(quanti_negozi == 1 ? " shop" : " shops") + ", median price " + zeny_testo(mediana(v)) + " zeny each. More: @pricecheck");
+			(quanti_negozi == 1 ? " shop" : " shops") + ", usual price " + zeny_testo(mediana(v)) + " zeny. More: @pricecheck " +
+			std::to_string(s.itemlist[i].itemId));
 	}
 }
 
 // @pricecheck: prezzi di adesso (negozi aperti) e delle vendite degli ultimi 7 giorni. Una volta ogni 3 secondi.
-void controlla_prezzo(map_session_data& sd, t_itemid nameid) {
+// "Usual price" = mediana per pezzo: meta' dei pezzi costa meno, meta' di piu' (non la fanno salire pochi prezzi assurdi).
+void controlla_prezzo(map_session_data& sd, const char* testo) {
 	static std::unordered_map<uint32, t_tick> ultima;
 	t_tick ora = gettick();
 	auto u = ultima.find(sd.status.char_id);
@@ -1364,25 +1429,36 @@ void controlla_prezzo(map_session_data& sd, t_itemid nameid) {
 	}
 	ultima[sd.status.char_id] = ora;
 
-	std::string nome = itemdb_ename(nameid);
-	messaggio(sd, "Price check: " + nome);
+	std::vector<t_itemid> trovati = oggetti_per_testo(testo != nullptr ? testo : "");
+	if (trovati.empty()) {
+		messaggio(sd, "Item not found. Write part of its name or its id (e.g. @pricecheck red pot, @pricecheck 501).");
+		return;
+	}
+	if (trovati.size() > 1) {
+		std::string elenco;
+		for (size_t k = 0; k < trovati.size() && k < 6; k++)
+			elenco += (k > 0 ? ", " : "") + nome_con_id(trovati[k]);
+		if (trovati.size() > 6)
+			elenco += " and " + std::to_string(trovati.size() - 6) + " more";
+		messaggio(sd, "Several items match: " + elenco + ". Write more of the name or use the id.");
+		return;
+	}
+	t_itemid nameid = trovati[0];
+	messaggio(sd, "Price check: " + nome_con_id(nameid));
 
 	int32 quanti_negozi = 0;
 	t_offerte v = offerte(nameid, &quanti_negozi);
 	if (v.empty())
-		messaggio(sd, "On sale now: nothing.");
+		messaggio(sd, "- In shops now: nobody is selling it.");
 	else {
-		int64 pezzi = 0;
-		for (auto& [p, q] : v)
-			pezzi += q;
-		messaggio(sd, "On sale now: " + zeny_testo(pezzi) + (pezzi == 1 ? " piece in " : " pieces in ") + std::to_string(quanti_negozi) +
-			(quanti_negozi == 1 ? " shop" : " shops") + ". Median " + zeny_testo(mediana(v)) + " zeny, average " + zeny_testo(media(v)) + " zeny each.");
+		int64 pezzi = pezzi_di(v);
+		uint32 minimo = std::min_element(v.begin(), v.end())->first;
+		messaggio(sd, "- In shops now: " + zeny_testo(pezzi) + (pezzi == 1 ? " piece in " : " pieces in ") + std::to_string(quanti_negozi) +
+			(quanti_negozi == 1 ? " shop" : " shops") + ". Usual price " + zeny_testo(mediana(v)) + " zeny, cheapest " + zeny_testo(minimo) + " zeny.");
 	}
 
-	if (!vendite_ok) {
-		messaggio(sd, "Sales of the last 7 days: not available.");
+	if (!vendite_ok)
 		return;
-	}
 	t_offerte vendute;
 	int32 vendite = 0;
 	if (Sql_Query(mmysql_handle, "SELECT `prezzo`, `amount` FROM `pnt_mercato_vendite` WHERE `nameid` = %u AND `data` >= %" PRId64,
@@ -1399,15 +1475,14 @@ void controlla_prezzo(map_session_data& sd, t_itemid nameid) {
 		vendite++;
 	}
 	Sql_FreeResult(mmysql_handle);
-	if (vendute.empty()) {
-		messaggio(sd, "Sold in the last 7 days: nothing.");
-		return;
+	if (vendute.empty())
+		messaggio(sd, "- Sold in the last 7 days: nothing.");
+	else {
+		int64 pezzi = pezzi_di(vendute);
+		messaggio(sd, "- Sold in the last 7 days: " + zeny_testo(pezzi) + (pezzi == 1 ? " piece in " : " pieces in ") + zeny_testo(vendite) +
+			(vendite == 1 ? " sale" : " sales") + ". Usual price " + zeny_testo(mediana(vendute)) + " zeny.");
 	}
-	int64 pezzi = 0;
-	for (auto& [p, q] : vendute)
-		pezzi += q;
-	messaggio(sd, "Sold in the last 7 days: " + zeny_testo(pezzi) + (pezzi == 1 ? " piece in " : " pieces in ") + zeny_testo(vendite) +
-		(vendite == 1 ? " sale" : " sales") + ". Median " + zeny_testo(mediana(vendute)) + " zeny, average " + zeny_testo(media(vendute)) + " zeny each.");
+	messaggio(sd, "(Usual price: half of the pieces cost less, half cost more.)");
 }
 
 bool clic(map_session_data& sd, uint32 account_id, int32 store_id, t_itemid nameid) {
@@ -1420,6 +1495,7 @@ bool clic(map_session_data& sd, uint32 account_id, int32 store_id, t_itemid name
 		clif_search_store_info_failed(sd, SSI_FAILED_SSILIST_CLICK_TO_OPEN_STORE);
 		return true;
 	}
+	messaggio(sd, "Shop \"" + n->titolo + "\" of " + n->nome + ": " + n->mappa + " (" + std::to_string(n->x) + ", " + std::to_string(n->y) + ").");
 	// X sulla minimappa se il negozio e' sulla stessa mappa
 	if (sd.m == n->m)
 		clif_search_store_info_click_ack(sd, n->x, n->y);
@@ -1464,7 +1540,7 @@ int32 prova_negozi(map_session_data& sd, int32 quanti) {
 		int16 x = -1, y = -1;
 		for (int32 t = 0; t < 100; t++) {
 			int16 cx = static_cast<int16>(rnd_value<int32>(1, md->xs - 2)), cy = static_cast<int16>(rnd_value<int32>(1, md->ys - 2));
-			if (map_getcell(m, cx, cy, CELL_CHKPASS) && !map_getcell(m, cx, cy, CELL_CHKNPC)) {
+			if (cella_vietata(m, cx, cy) == nullptr) { // come i negozi veri: niente zone senza negozi, NPC vicini
 				x = cx;
 				y = cy;
 				break;
@@ -1520,6 +1596,84 @@ int32 prova_negozi(map_session_data& sd, int32 quanti) {
 			negozi.erase(n->id);
 	}
 	return fatti;
+}
+
+// Oggetti in vendita adesso (cloni e negozi normali), senza ripetizioni.
+static std::vector<t_itemid> oggetti_in_vendita() {
+	std::vector<t_itemid> v;
+	for (auto& [id, n] : negozi) {
+		if (n->in_modifica || n->in_chiusura || n->npc_id == 0)
+			continue;
+		for (const s_oggetto& o : n->oggetti)
+			if (o.it.amount > 0)
+				v.push_back(o.it.nameid);
+	}
+	DBIterator* iter = db_iterator(vending_getdb());
+	for (map_session_data* pl = (map_session_data*)dbi_first(iter); dbi_exists(iter); pl = (map_session_data*)dbi_next(iter))
+		for (int32 k = 0; k < pl->vend_num; k++)
+			if (pl->vending[k].amount > 0 && pl->vending[k].index >= 0 && pl->vending[k].index < MAX_CART)
+				v.push_back(pl->cart.u.items_cart[pl->vending[k].index].nameid);
+	dbi_destroy(iter);
+	std::sort(v.begin(), v.end());
+	v.erase(std::unique(v.begin(), v.end()), v.end());
+	return v;
+}
+
+// Ricerca fatta dal server (nome parziale o id) con i risultati nella finestra del catalogo.
+static void cerca_testo(map_session_data& sd, const std::string& testo) {
+	std::vector<t_itemid> in_vendita = oggetti_in_vendita();
+	std::vector<t_itemid> trovati = oggetti_per_testo(testo, &in_vendita);
+	if (trovati.empty()) {
+		if (oggetti_per_testo(testo).empty())
+			messaggio(sd, "No item is called \"" + testo + "\". Write part of its name or its id.");
+		else
+			messaggio(sd, "Nobody is selling \"" + testo + "\" right now.");
+		return;
+	}
+	const size_t MASSIMO_OGGETTI = 50;
+	if (trovati.size() > MASSIMO_OGGETTI)
+		trovati.resize(MASSIMO_OGGETTI);
+	if (trovati.size() > 1) {
+		std::string elenco;
+		for (size_t k = 0; k < trovati.size() && k < 5; k++)
+			elenco += (k > 0 ? ", " : "") + std::string(itemdb_ename(trovati[k]));
+		if (trovati.size() > 5)
+			elenco += " and " + std::to_string(trovati.size() - 5) + " more";
+		messaggio(sd, "Items found: " + elenco + ".");
+	}
+	std::vector<PACKET_CZ_SEARCH_STORE_INFO_item> lista(trovati.size());
+	for (size_t k = 0; k < trovati.size(); k++) {
+		memset(&lista[k], 0, sizeof(lista[k]));
+		lista[k].itemId = trovati[k];
+	}
+	searchstore_query(sd, SEARCHTYPE_VENDING, 0, 0, lista.data(), static_cast<uint32>(lista.size()), nullptr, 0);
+}
+
+bool apri_catalogo(map_session_data& sd, const char* testo) {
+	if (!attivo() || !battle_config.feature_search_stores) {
+		messaggio(sd, "The market catalog is not available.");
+		return false;
+	}
+	// Non pc_istrading: conta anche il dialogo con un NPC, e il catalogo si apre proprio da un NPC.
+	if (sd.state.vending || sd.state.buyingstore || sd.state.prevend || sd.state.trading) {
+		messaggio(sd, "You can't open the market catalog now.");
+		return false;
+	}
+	std::string cosa = testo != nullptr ? testo : "";
+	if (cosa.empty() || !sd.searchstore.open) {
+		searchstore_close(sd); // se era gia' aperto si riapre con le ricerche piene
+		searchstore_open(sd, static_cast<uint16>(ricerche_catalogo()), SEARCHSTORE_EFFECT_REMOTE, 0);
+	}
+	if (!normalizza(cosa).empty())
+		cerca_testo(sd, cosa);
+	return true;
+}
+
+void ricerca_rifiutata(map_session_data& sd, int32 secondi) {
+	if (secondi > 0)
+		messaggio(sd, "You are searching too fast: wait " + std::to_string(secondi) + (secondi == 1 ? " second." : " seconds."));
+	else
+		messaggio(sd, "No searches left: open the catalog again (@market) to search more.");
 }
 
 int32 ricerche_catalogo() {

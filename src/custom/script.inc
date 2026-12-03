@@ -104,6 +104,16 @@ BUILDIN_FUNC(pnt_negozio_stato)
 }
 
 // pnt_negozio_modifica(): il proprietario modifica il negozio (subito dopo la fine dello script). 1 se va bene.
+// Project NT: mercato. pnt_catalogo {"<nome o id>"}; apre il catalogo (come @market), con un testo cerca subito.
+BUILDIN_FUNC(pnt_catalogo)
+{
+	map_session_data* sd;
+	if (!script_rid2sd(sd))
+		return SCRIPT_CMD_SUCCESS;
+	projectnt::mercato::apri_catalogo(*sd, script_hasdata(st, 2) ? script_getstr(st, 2) : nullptr);
+	return SCRIPT_CMD_SUCCESS;
+}
+
 BUILDIN_FUNC(pnt_negozio_modifica)
 {
 	map_session_data* sd;

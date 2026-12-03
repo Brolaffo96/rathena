@@ -76,8 +76,18 @@
 prontera,143,173,4	script	Market Catalog	86,{
 	mes "[Market Catalog]";
 	mes "Search every shop in the world and buy from it, wherever you are.";
-	mes "You can also use ^0000FF@market^000000.";
-	close2;
-	atcommand "@market";
-	end;
+	mes "You can also use ^0000FF@market^000000 or ^0000FF@market red pot^000000.";
+	switch (select("Search an item:Open the catalog:Cancel")) {
+	case 1:
+		mes "Write part of the name or the item id (e.g. ^0000FFred pot^000000 or ^0000FF501^000000).";
+		input .@cosa$;
+		close2;
+		pnt_catalogo .@cosa$;
+		end;
+	case 2:
+		close2;
+		pnt_catalogo;
+		end;
+	}
+	close;
 }

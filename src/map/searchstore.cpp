@@ -3,6 +3,8 @@
 
 #include "searchstore.hpp"  // struct s_search_store_info
 
+#include <vector> // Project NT: mercato
+
 #include <common/cbasetypes.hpp>
 #include <common/malloc.hpp>  // aMalloc, aRealloc, aFree
 #include <common/showmsg.hpp>  // ShowError, ShowWarning
@@ -135,11 +137,17 @@ void searchstore_query(map_session_data& sd, e_searchstore_searchtype type, uint
 
 	if( sd.searchstore.nextquerytime > querytime ) {
 		clif_search_store_info_failed(sd, SSI_FAILED_LIMIT_SEARCH_TIME);
+		// Project NT: mercato. Il client non dice niente: messaggio in chat
+		if( projectnt::mercato::attivo() )
+			projectnt::mercato::ricerca_rifiutata( sd, static_cast<int32>( sd.searchstore.nextquerytime - querytime ) );
 		return;
 	}
 
 	if( !sd.searchstore.uses ) {
 		clif_search_store_info_failed(sd, SSI_FAILED_SEARCH_CNT);
+		// Project NT: mercato
+		if( projectnt::mercato::attivo() )
+			projectnt::mercato::ricerca_rifiutata( sd, 0 );
 		return;
 	}
 
@@ -150,6 +158,27 @@ void searchstore_query(map_session_data& sd, e_searchstore_searchtype type, uint
 
 	// drop previous results
 	searchstore_clear(sd);
+
+	// Project NT: mercato. Il client traduce un nome in tutti gli id del suo elenco con quel nome, anche oggetti
+	// che il server non ha (es. 11555 per "Red Potion"): si saltano quelli sconosciuti invece di far fallire tutto.
+	std::vector<PACKET_CZ_SEARCH_STORE_INFO_item> pnt_oggetti, pnt_carte;
+	if( projectnt::mercato::attivo() ) {
+		for( i = 0; i < item_count; i++ )
+			if( item_db.exists( itemlist[i].itemId ) )
+				pnt_oggetti.push_back( itemlist[i] );
+		for( i = 0; i < card_count; i++ )
+			if( item_db.exists( cardlist[i].itemId ) )
+				pnt_carte.push_back( cardlist[i] );
+		if( item_count > 0 && pnt_oggetti.empty() ) {
+			clif_search_store_info_failed(sd, SSI_FAILED_NOTHING_SEARCH_ITEM);
+			clif_search_store_info_ack(sd);
+			return;
+		}
+		itemlist = pnt_oggetti.data();
+		item_count = static_cast<uint32>( pnt_oggetti.size() );
+		cardlist = pnt_carte.data();
+		card_count = static_cast<uint32>( pnt_carte.size() );
+	}
 
 	// validate lists
 	for( i = 0; i < item_count; i++ ) {
