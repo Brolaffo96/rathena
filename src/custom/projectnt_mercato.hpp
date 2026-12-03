@@ -12,9 +12,11 @@
 #pragma once
 
 #include "common/cbasetypes.hpp"
+#include "common/mmo.hpp"
 
 class map_session_data;
 struct npc_data;
+struct s_search_store_search;
 
 namespace projectnt::mercato {
 	bool attivo();
@@ -51,6 +53,13 @@ namespace projectnt::mercato {
 	bool modifica_dal_proprietario(map_session_data& sd, int32 npc_id);
 	// Cancel nella finestra del Vending: se il negozio era in modifica torna com'era (oggetti e prezzi di prima).
 	void annulla_modifica(map_session_data& sd);
+	// Catalogo (ricerca universale degli shop, searchstore.cpp). cerca: aggiunge i negozi dei cloni ai risultati,
+	// in ordine casuale. clic: true se il risultato era di un clone (X sulla minimappa, lista a distanza).
+	void cerca(map_session_data& sd, const s_search_store_search& s);
+	bool clic(map_session_data& sd, uint32 account_id, int32 store_id, t_itemid nameid);
+	// Ricerche per ogni apertura del catalogo (projectnt_mercato_ricerche).
+	int32 ricerche_catalogo();
+
 	// @provacelle <da> <a>: mostra gli effetti a terra da..a in fila, per scegliere il verde e il rosso delle celle.
 	void prova_celle(map_session_data& sd, int32 da, int32 a);
 }

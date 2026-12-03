@@ -12,6 +12,8 @@
 #include "clif.hpp"  // clif_open_search_store_info, clif_search_store_info_*
 #include "pc.hpp"  // map_session_data
 
+#include <custom/projectnt_mercato.hpp> // Project NT: mercato
+
 /// Type for shop search function
 typedef bool (*searchstore_search_t)( const map_session_data* sd, t_itemid nameid );
 typedef bool (*searchstore_searchall_t)( const map_session_data* sd, const struct s_search_store_search* s );
@@ -201,6 +203,10 @@ void searchstore_query(map_session_data& sd, e_searchstore_searchtype type, uint
 
 	dbi_destroy(iter);
 
+	// Project NT: mercato. I negozi dei cloni (in ordine casuale)
+	if( type == SEARCHTYPE_VENDING && projectnt::mercato::attivo() )
+		projectnt::mercato::cerca( sd, s );
+
 	if( !sd.searchstore.items.empty() ) {
 		// present results
 		clif_search_store_info_ack( sd );
@@ -298,6 +304,9 @@ void searchstore_click(map_session_data& sd, uint32 account_id, int32 store_id, 
 		clif_search_store_info_failed(sd, SSI_FAILED_SSILIST_CLICK_TO_OPEN_STORE);
 		return;
 	}
+
+	if( projectnt::mercato::clic( sd, account_id, store_id, nameid ) ) // Project NT: mercato (negozio di un clone)
+		return;
 
 	if( ( pl_sd = map_id2sd(account_id) ) == nullptr ) { // no longer online
 		clif_search_store_info_failed(sd, SSI_FAILED_SSILIST_CLICK_TO_OPEN_STORE);

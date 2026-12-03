@@ -138,3 +138,21 @@ ACMD_FUNC(provacelle)
 	projectnt::mercato::prova_celle(*sd, da, a);
 	return 0;
 }
+
+// Project NT: mercato. @market apre il catalogo dei negozi (ricerca universale), con l'acquisto a distanza.
+ACMD_FUNC(market)
+{
+	nullpo_retr(-1, sd);
+
+	if (!projectnt::mercato::attivo() || !battle_config.feature_search_stores) {
+		clif_displaymessage(fd, "The market catalog is not available.");
+		return -1;
+	}
+	if (sd->state.vending || sd->state.buyingstore || sd->state.prevend || pc_istrading(sd)) {
+		clif_displaymessage(fd, "You can't open the market catalog now.");
+		return -1;
+	}
+	searchstore_close(*sd); // se era gia' aperto si riapre con le ricerche piene
+	searchstore_open(*sd, static_cast<uint16>(projectnt::mercato::ricerche_catalogo()), SEARCHSTORE_EFFECT_REMOTE, 0);
+	return 0;
+}

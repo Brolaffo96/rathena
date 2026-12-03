@@ -29,4 +29,4 @@ int32 projectnt_mercato_tassa_min; // vendite sotto questo totale senza tassa
 int32 projectnt_mercato_raggio; // distanza massima della cella del negozio dal giocatore
 int32 projectnt_mercato_cella_si; // effetto a terra delle celle libere (0 = niente)
 int32 projectnt_mercato_cella_no; // effetto a terra delle celle occupate (0 = niente)
-int32 projectnt_mercato_teletrasporto; // zeny per il teletrasporto dal venditore (catalogo)
+int32 projectnt_mercato_ricerche; // ricerche per ogni apertura del catalogo (NPC, @market)

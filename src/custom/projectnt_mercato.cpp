@@ -13,6 +13,7 @@
 
 #include "common/malloc.hpp"
 #include "common/mmo.hpp"
+#include "common/random.hpp"
 #include "common/showmsg.hpp"
 #include "common/socket.hpp"
 #include "common/sql.hpp"
@@ -1177,6 +1178,96 @@ void annulla_modifica(map_session_data& sd) {
 	n->prima.clear();
 	messaggio(sd, mancano ? "Edit cancelled: your shop is open again, without the items that are no longer in your cart."
 		: "Edit cancelled: your shop is open again as before.");
+}
+
+// ---------------------------------------------------------------- catalogo (ricerca universale degli shop)
+
+// Nel risultato della ricerca: account_id = id dell'NPC clone, store_id = id del negozio. Il client li rimanda
+// uguali al clic (searchstore_click), cosi' si ritrova il clone.
+void cerca(map_session_data& sd, const s_search_store_search& s) {
+	std::vector<std::shared_ptr<s_search_store_info_item>> trovati;
+	for (auto& [id, n] : negozi) {
+		if (n->in_modifica || n->in_chiusura || n->npc_id == 0 || n->account_id == sd.status.account_id)
+			continue;
+		if (sd.searchstore.mapid != 0 && n->m != sd.searchstore.mapid)
+			continue;
+		std::string luogo = n->mappa + " (" + std::to_string(n->x) + "," + std::to_string(n->y) + ") ";
+		for (const s_oggetto& o : n->oggetti) {
+			const item& it = o.it;
+			if (it.amount <= 0)
+				continue;
+			bool cercato = false;
+			for (uint32 i = 0; i < s.item_count && !cercato; i++)
+				cercato = (s.itemlist[i].itemId == it.nameid);
+			if (!cercato)
+				continue;
+			if ((s.min_price && o.prezzo < s.min_price) || (s.max_price && o.prezzo > s.max_price))
+				continue;
+			if (s.card_count) { // come vending_searchall: almeno una delle carte cercate
+				if (itemdb_isspecial(it.card[0]))
+					continue;
+				bool carta = false;
+				for (int32 c = 0; c < MAX_SLOTS && it.card[c] && !carta; c++)
+					for (uint32 k = 0; k < s.card_count && !carta; k++)
+						carta = (s.cardlist[k].itemId == it.card[c]);
+				if (!carta)
+					continue;
+			}
+			auto r = std::make_shared<s_search_store_info_item>();
+			r->store_id = static_cast<int32>(n->id);
+			r->account_id = static_cast<uint32>(n->npc_id);
+			safestrncpy(r->store_name, (luogo + n->titolo).c_str(), sizeof(r->store_name));
+			r->nameid = it.nameid;
+			r->amount = static_cast<uint16>(it.amount);
+			r->price = o.prezzo;
+			for (int32 c = 0; c < MAX_SLOTS; c++)
+				r->card[c] = it.card[c];
+			r->refine = static_cast<unsigned char>(it.refine);
+			r->enchantgrade = it.enchantgrade;
+			trovati.push_back(r);
+		}
+	}
+
+	// Ordine casuale (deciso da Simone): non per prezzo, cosi' non si vende sempre al ribasso. Si mescola una volta
+	// per ricerca: le pagine successive sono il seguito della stessa lista, senza ripetizioni.
+	for (size_t i = trovati.size(); i > 1; i--)
+		std::swap(trovati[i - 1], trovati[rnd_value<size_t>(0, i - 1)]);
+
+	size_t massimo = static_cast<size_t>(std::max(battle_config.searchstore_maxresults, 1));
+	for (auto& r : trovati) {
+		if (sd.searchstore.items.size() >= massimo) {
+			clif_search_store_info_failed(sd, SSI_FAILED_OVER_MAXCOUNT);
+			break;
+		}
+		sd.searchstore.items.push_back(r);
+	}
+}
+
+bool clic(map_session_data& sd, uint32 account_id, int32 store_id, t_itemid nameid) {
+	auto n = negozio_da_npc(static_cast<int32>(account_id));
+	if (n == nullptr)
+		return false;
+	bool ok = n->id == static_cast<uint32>(store_id) && !n->in_modifica && !n->in_chiusura
+		&& std::any_of(n->oggetti.begin(), n->oggetti.end(), [nameid](const s_oggetto& o) { return o.it.amount > 0 && o.it.nameid == nameid; });
+	if (!ok) { // venduto, chiuso o in modifica
+		clif_search_store_info_failed(sd, SSI_FAILED_SSILIST_CLICK_TO_OPEN_STORE);
+		return true;
+	}
+	// X sulla minimappa se il negozio e' sulla stessa mappa
+	if (sd.m == n->m)
+		clif_search_store_info_click_ack(sd, n->x, n->y);
+	else
+		clif_search_store_info_click_ack(sd, -1, -1);
+	if (sd.searchstore.effect == SEARCHSTORE_EFFECT_REMOTE) {
+		// Acquisto a distanza: la lista si apre da qualunque posto (mostra_lista e compra guardano remote_id).
+		sd.searchstore.remote_id = n->npc_id;
+		mostra_lista(sd, n->npc_id);
+	}
+	return true;
+}
+
+int32 ricerche_catalogo() {
+	return std::clamp(battle_config.projectnt_mercato_ricerche, 1, 255);
 }
 
 void prova_celle(map_session_data& sd, int32 da, int32 a) {

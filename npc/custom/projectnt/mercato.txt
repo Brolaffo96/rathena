@@ -68,3 +68,16 @@
 	}
 	close;
 }
+
+//===== Catalogo del mercato =================================
+//= Apre la ricerca universale degli shop (anche @market): risultati in ordine casuale, con mappa e coordinate;
+//= cliccando un risultato si apre il negozio e si compra a distanza. Provvisorio: poi un'icona (DLL del client).
+//= Ricerche per apertura: projectnt_mercato_ricerche in conf/import/battle_conf.txt.
+prontera,143,173,4	script	Market Catalog	86,{
+	mes "[Market Catalog]";
+	mes "Search every shop in the world and buy from it, wherever you are.";
+	mes "You can also use ^0000FF@market^000000.";
+	close2;
+	atcommand "@market";
+	end;
+}
