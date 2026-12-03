@@ -156,3 +156,23 @@ ACMD_FUNC(market)
 	searchstore_open(*sd, static_cast<uint16>(projectnt::mercato::ricerche_catalogo()), SEARCHSTORE_EFFECT_REMOTE, 0);
 	return 0;
 }
+
+// Project NT: mercato. @provanegozi <quanti>: negozi finti (solo in memoria) per provare il catalogo; 0 li toglie.
+ACMD_FUNC(provanegozi)
+{
+	nullpo_retr(-1, sd);
+
+	int32 quanti = -1;
+	if (!message || sscanf(message, "%11d", &quanti) < 1 || quanti < 0) {
+		clif_displaymessage(fd, "Uso: @provanegozi <quanti> (es. @provanegozi 300), @provanegozi 0 li toglie");
+		return -1;
+	}
+	int32 n = projectnt::mercato::prova_negozi(*sd, quanti);
+	char testo[CHAT_SIZE_MAX];
+	if (quanti == 0)
+		safesnprintf(testo, sizeof(testo), "Negozi di prova tolti: %d.", n);
+	else
+		safesnprintf(testo, sizeof(testo), "Negozi di prova creati: %d (solo in memoria, spariscono al riavvio).", n);
+	clif_displaymessage(fd, testo);
+	return 0;
+}

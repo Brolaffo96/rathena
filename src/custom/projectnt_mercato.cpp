@@ -65,6 +65,7 @@ struct s_negozio {
 	bool in_modifica = false;
 	time_t modifica_scade = 0;
 	std::vector<s_oggetto> prima; // oggetti e prezzi prima della modifica (Cancel li rimette)
+	bool finto = false; // negozio di prova di @provanegozi: solo in memoria, niente database, banca e mail
 };
 
 // Quanto puo' durare una modifica del negozio prima che si chiuda.
@@ -382,6 +383,11 @@ static void salva_ultimo(const s_negozio& n, const std::vector<item>& oggetti, c
 // Chiude un negozio: toglie il clone, rimanda per mail gli oggetti rimasti, li ricorda per la prossima apertura.
 // false (e il negozio resta aperto) se gli oggetti non si possono spedire perche' manca il char-server.
 static bool chiudi(std::shared_ptr<s_negozio> n, const std::string& motivo) {
+	if (n->finto) { // negozio di prova: niente da restituire
+		togli_clone(*n);
+		negozi.erase(n->id);
+		return true;
+	}
 	bool ha_oggetti = std::any_of(n->oggetti.begin(), n->oggetti.end(), [](const s_oggetto& o) { return o.it.amount > 0; });
 	if (ha_oggetti && CheckForCharServer())
 		return false; // si riprova dopo (scadenze ogni 30 secondi)
@@ -976,7 +982,8 @@ bool compra(map_session_data& sd, int32 id, int32 uid, const uint8* data, int32 
 			messaggio(sd, "Your inventory is full: the item was sent to your mailbox.");
 		}
 		o.it.amount -= amount;
-		salva_quantita(*n, slot);
+		if (!n->finto)
+			salva_quantita(*n, slot);
 		// La finestra delle mail non va a capo: gli oggetti sono separati da " | ".
 		if (!righe.empty())
 			righe += "  |  ";
@@ -984,6 +991,11 @@ bool compra(map_session_data& sd, int32 id, int32 uid, const uint8* data, int32 
 	}
 	chrif_save(&sd, CSAVE_INVENTORY);
 
+	if (n->finto) { // negozio di prova: gli zeny spariscono
+		if (std::none_of(n->oggetti.begin(), n->oggetti.end(), [](const s_oggetto& o) { return o.it.amount > 0; }))
+			chiudi(n, "everything was sold");
+		return true;
+	}
 	int64 t = tassa(totale), netto = totale - t;
 	accredita(n->account_id, n->char_id, netto);
 
@@ -1264,6 +1276,95 @@ bool clic(map_session_data& sd, uint32 account_id, int32 store_id, t_itemid name
 		mostra_lista(sd, n->npc_id);
 	}
 	return true;
+}
+
+// ---------------------------------------------------------------- prova del catalogo
+
+// @provanegozi <quanti>: negozi finti con oggetti a caso nelle citta', per provare il catalogo con tante pagine.
+// Restano solo in memoria (niente database: spariscono al riavvio), comprando gli zeny non vanno a nessuno.
+// @provanegozi 0 li toglie tutti. Restituisce quanti ne ha creati (o tolti).
+int32 prova_negozi(map_session_data& sd, int32 quanti) {
+	if (quanti <= 0) {
+		std::vector<std::shared_ptr<s_negozio>> finti;
+		for (auto& [id, n] : negozi)
+			if (n->finto)
+				finti.push_back(n);
+		for (auto& n : finti)
+			chiudi(n, "test");
+		return static_cast<int32>(finti.size());
+	}
+	static const char* citta[] = { "prontera", "geffen", "payon", "morocc", "alberta", "izlude", "aldebaran", "comodo" };
+	// Pochi oggetti ripetuti, cosi' una ricerca da' tante pagine.
+	static const t_itemid oggetti[] = { 501, 502, 503, 504, 505, 506, 601, 602, 645, 656, 657, 909, 914, 938, 984, 985,
+		1010, 1011, 7135, 7136, 7137, 2301, 2501, 1201, 4001 };
+	static const int32 classi[] = { 5, 10, 18, 4006, 4011, 4019 }; // Merchant, Blacksmith, Alchemist e i trans
+	static uint32 prossimo = 2000000000u; // id dei negozi finti (lontani da quelli del database)
+
+	int32 fatti = 0;
+	for (int32 k = 0; k < quanti && k < 1000; k++) {
+		int16 m = static_cast<int16>(map_mapname2mapid(citta[rnd_value<size_t>(0, std::size(citta) - 1)]));
+		if (m < 0)
+			continue;
+		map_data* md = map_getmapdata(m);
+		int16 x = -1, y = -1;
+		for (int32 t = 0; t < 100; t++) {
+			int16 cx = static_cast<int16>(rnd_value<int32>(1, md->xs - 2)), cy = static_cast<int16>(rnd_value<int32>(1, md->ys - 2));
+			if (map_getcell(m, cx, cy, CELL_CHKPASS) && !map_getcell(m, cx, cy, CELL_CHKNPC)) {
+				x = cx;
+				y = cy;
+				break;
+			}
+		}
+		if (x < 0)
+			continue;
+
+		auto n = std::make_shared<s_negozio>();
+		n->finto = true;
+		n->id = prossimo++;
+		n->nome = "Tester " + std::to_string(n->id - 2000000000u + 1);
+		n->titolo = "Test shop " + std::to_string(n->id - 2000000000u + 1);
+		n->m = m;
+		n->mappa = md->name;
+		n->x = x;
+		n->y = y;
+		n->dir = static_cast<uint8>(rnd_value<int32>(0, 7));
+		n->vd = sd.vd;
+		n->vd.look[LOOK_BASE] = classi[rnd_value<size_t>(0, std::size(classi) - 1)];
+		n->vd.look[LOOK_WEAPON] = 0;
+		n->vd.look[LOOK_SHIELD] = 0;
+		n->vd.look[LOOK_HEAD_TOP] = n->vd.look[LOOK_HEAD_MID] = n->vd.look[LOOK_HEAD_BOTTOM] = 0;
+		n->vd.look[LOOK_HAIR] = rnd_value<int32>(1, 20);
+		n->vd.look[LOOK_HAIR_COLOR] = rnd_value<int32>(0, 8);
+		n->vd.look[LOOK_CLOTHES_COLOR] = 0;
+		n->vd.look[LOOK_ROBE] = 0;
+		n->vd.sex = static_cast<char>(rnd_value<int32>(0, 1));
+		n->scade = time(nullptr) + 7 * 24 * 3600;
+
+		int32 righe = rnd_value<int32>(3, 12);
+		for (int32 r = 0; r < righe; r++) {
+			t_itemid nameid = oggetti[rnd_value<size_t>(0, std::size(oggetti) - 1)];
+			std::shared_ptr<item_data> id = item_db.find(nameid);
+			if (id == nullptr)
+				continue;
+			item it = {};
+			it.nameid = nameid;
+			it.identify = 1;
+			it.amount = static_cast<int16>(itemdb_isstackable2(id.get()) ? rnd_value<int32>(1, 100) : 1);
+			if (!itemdb_isstackable2(id.get()) && id->type != IT_CARD)
+				it.refine = static_cast<char>(rnd_value<int32>(0, 7));
+			uint32 base = std::max<uint32>(id->value_buy, 10);
+			uint32 prezzo = static_cast<uint32>(static_cast<uint64>(base) * rnd_value<int32>(50, 300) / 100);
+			n->oggetti.push_back({ it, std::max<uint32>(prezzo, 1) });
+		}
+		if (n->oggetti.empty())
+			continue;
+		negozi[n->id] = n;
+		if (spawna(*n))
+			fatti++;
+		else
+			negozi.erase(n->id);
+	}
+	return fatti;
 }
 
 int32 ricerche_catalogo() {
