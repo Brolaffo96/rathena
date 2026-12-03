@@ -792,6 +792,20 @@ int8 apri_vendita(map_session_data& sd, const char* titolo, const uint8* data, i
 	return 0;
 }
 
+// Cella rifiutata: il cursore a terra si rimanda dopo un attimo. Mandato subito, il client a volte lo ignora (sta
+// ancora chiudendo quello del clic) e il giocatore restava senza cursore, costretto a rifare il Vending.
+static TIMER_FUNC(cursore_rimandato) {
+	map_session_data* sd = map_charid2sd(static_cast<uint32>(id));
+	if (sd == nullptr)
+		return 0;
+	auto it = scelte.find(sd->status.char_id);
+	if (it == scelte.end())
+		return 0;
+	mostra_celle(*sd, it->second);
+	clif_pnt_scegli_cella(*sd, MC_VENDING, it->second.skill_lv, static_cast<int16>(battle_config.projectnt_mercato_raggio));
+	return 0;
+}
+
 bool scegli_cella(map_session_data& sd, uint16 skill_id, int16 x, int16 y) {
 	if (skill_id != MC_VENDING || !attivo())
 		return false;
@@ -807,8 +821,7 @@ bool scegli_cella(map_session_data& sd, uint16 skill_id, int16 x, int16 y) {
 		perche = "You can't open a shop now.";
 	if (perche != nullptr) {
 		messaggio(sd, perche);
-		mostra_celle(sd, s);
-		clif_pnt_scegli_cella(sd, MC_VENDING, s.skill_lv, static_cast<int16>(battle_config.projectnt_mercato_raggio));
+		add_timer(gettick() + 300, cursore_rimandato, static_cast<int32>(sd.status.char_id), 0);
 		return true;
 	}
 
