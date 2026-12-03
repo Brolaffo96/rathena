@@ -11546,6 +11546,10 @@ void clif_parse_WalkToXY(int32 fd, map_session_data *sd)
 		sd->idletime_mer = last_tick;
 
 	unit_walktoxy(sd, x, y, 4);
+
+	// Project NT: mercato. Si cammina mentre si sceglie la cella del negozio: il cursore a terra torna.
+	if( projectnt::mercato::attivo() )
+		projectnt::mercato::passo( *sd );
 }
 
 

@@ -31,6 +31,8 @@ namespace projectnt::mercato {
 	int8 apri_vendita(map_session_data& sd, const char* titolo, const uint8* data, int32 count);
 	// Skill a terra: true se era la scelta della cella del negozio (e l'ha gestita).
 	bool scegli_cella(map_session_data& sd, uint16 skill_id, int16 x, int16 y);
+	// Il giocatore cammina: se sta scegliendo la cella del negozio, il cursore a terra torna (dopo un attimo).
+	void passo(map_session_data& sd);
 	// true se id e' un clone: al client si presenta come un giocatore (insegna all'altezza giusta).
 	bool e_clone(int32 id);
 	// Richiesta della lista o acquisto su un clone: true se id e' un clone (e l'ha gestita).

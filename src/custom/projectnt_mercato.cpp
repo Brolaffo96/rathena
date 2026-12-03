@@ -86,11 +86,16 @@ struct s_scelta {
 	std::vector<s_riga> righe;
 	uint16 skill_lv = 1;
 	int32 celle = 0;      // effetti a terra mostrati (da togliere)
+	int16 m = -1;         // mappa dove si sceglie la cella (cambiando mappa la scelta finisce)
+	time_t inizio = 0;    // la scelta scade dopo DURATA_SCELTA secondi
+	bool rimando = false; // cursore gia' in arrivo (timer cursore_rimandato)
 };
+static const time_t DURATA_SCELTA = 10 * 60;
 
 static std::unordered_map<uint32, std::shared_ptr<s_negozio>> negozi;   // id -> negozio
 static std::unordered_map<int32, uint32> negozio_di_npc;                 // id dell'NPC clone -> id del negozio
 static std::unordered_map<uint32, s_scelta> scelte;                      // char_id -> negozio da piazzare
+static s_scelta* scelta_valida(map_session_data& sd);
 static int32 timer_scadenze = INVALID_TIMER;
 
 bool attivo() {
@@ -739,7 +744,7 @@ int8 apri_vendita(map_session_data& sd, const char* titolo, const uint8* data, i
 
 	// OK premuto di nuovo mentre si sceglie la cella (prevend e' gia' 0): il client puo' aver perso il cursore a terra
 	// (es. clic sull'interfaccia, che lo annulla senza dirlo al server): si riparte con la nuova conferma.
-	bool sceglie = scelte.find(sd.status.char_id) != scelte.end();
+	bool sceglie = scelta_valida(sd) != nullptr;
 	if (pc_isdead(&sd) || (!sd.state.prevend && !sceglie) || pc_istrading(&sd))
 		return 1;
 	int32 lv = pc_checkskill(&sd, MC_VENDING);
@@ -788,11 +793,27 @@ int8 apri_vendita(map_session_data& sd, const char* titolo, const uint8* data, i
 	auto vecchia = scelte.find(sd.status.char_id);
 	if (vecchia != scelte.end())
 		togli_celle(sd, vecchia->second);
+	s.m = sd.m;
+	s.inizio = time(nullptr);
 	scelte[sd.status.char_id] = s;
 	mostra_celle(sd, scelte[sd.status.char_id]);
 	clif_pnt_scegli_cella(sd, MC_VENDING, static_cast<uint16>(lv), static_cast<int16>(battle_config.projectnt_mercato_raggio));
-	messaggio(sd, "Click the cell where you want your shop (right click to cancel, then use Vending again).");
+	messaggio(sd, "Click the cell where you want your shop. You can walk around to find a place; to give up, press Cancel in the Vending window.");
 	return 0;
+}
+
+// Negozio in attesa della cella, se la scelta vale ancora (stessa mappa, non scaduta); altrimenti la toglie.
+static s_scelta* scelta_valida(map_session_data& sd) {
+	auto it = scelte.find(sd.status.char_id);
+	if (it == scelte.end())
+		return nullptr;
+	if (it->second.m != sd.m || time(nullptr) - it->second.inizio > DURATA_SCELTA) {
+		if (it->second.m == sd.m)
+			togli_celle(sd, it->second);
+		scelte.erase(it);
+		return nullptr;
+	}
+	return &it->second;
 }
 
 // Cella rifiutata: il cursore a terra si rimanda dopo un attimo. Mandato subito, il client a volte lo ignora (sta
@@ -801,20 +822,35 @@ static TIMER_FUNC(cursore_rimandato) {
 	map_session_data* sd = map_charid2sd(static_cast<uint32>(id));
 	if (sd == nullptr)
 		return 0;
-	auto it = scelte.find(sd->status.char_id);
-	if (it == scelte.end())
+	s_scelta* s = scelta_valida(*sd);
+	if (s == nullptr)
 		return 0;
-	mostra_celle(*sd, it->second);
-	clif_pnt_scegli_cella(*sd, MC_VENDING, it->second.skill_lv, static_cast<int16>(battle_config.projectnt_mercato_raggio));
+	s->rimando = false;
+	mostra_celle(*sd, *s);
+	clif_pnt_scegli_cella(*sd, MC_VENDING, s->skill_lv, static_cast<int16>(battle_config.projectnt_mercato_raggio));
 	return 0;
+}
+
+static void rimanda_cursore(map_session_data& sd, s_scelta& s) {
+	if (s.rimando)
+		return;
+	s.rimando = true;
+	add_timer(gettick() + 300, cursore_rimandato, static_cast<int32>(sd.status.char_id), 0);
+}
+
+void passo(map_session_data& sd) {
+	if (!attivo())
+		return;
+	if (s_scelta* s = scelta_valida(sd); s != nullptr)
+		rimanda_cursore(sd, *s);
 }
 
 bool scegli_cella(map_session_data& sd, uint16 skill_id, int16 x, int16 y) {
 	if (skill_id != MC_VENDING || !attivo())
 		return false;
-	auto it = scelte.find(sd.status.char_id);
-	if (it == scelte.end())
+	if (scelta_valida(sd) == nullptr)
 		return true; // nessun negozio da piazzare: si ignora
+	auto it = scelte.find(sd.status.char_id);
 	s_scelta& s = it->second;
 
 	const char* perche = cella_no(sd, x, y);
@@ -824,7 +860,10 @@ bool scegli_cella(map_session_data& sd, uint16 skill_id, int16 x, int16 y) {
 		perche = "You can't open a shop now.";
 	if (perche != nullptr) {
 		messaggio(sd, perche);
-		add_timer(gettick() + 300, cursore_rimandato, static_cast<int32>(sd.status.char_id), 0);
+		// Si cammina fin li' (si cerca il posto girando con il cursore attivo) e il cursore torna.
+		if (map_getcell(sd.m, x, y, CELL_CHKPASS) && !pc_isdead(&sd))
+			unit_walktoxy(&sd, x, y, 4);
+		rimanda_cursore(sd, s);
 		return true;
 	}
 
