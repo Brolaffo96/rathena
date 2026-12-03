@@ -729,6 +729,8 @@ bool scegli_cella(map_session_data& sd, uint16 skill_id, int16 x, int16 y) {
 
 	negozi[n->id] = n;
 	spawna(*n);
+	// Il client chiude la finestra del Vending quando riceve l'esito dell'apertura.
+	clif_openvending_ack(sd, OPENSTORE2_SUCCESS);
 
 	int32 ore = battle_config.projectnt_mercato_durata / 60, minuti = battle_config.projectnt_mercato_durata % 60;
 	std::string durata = ore > 0 ? std::to_string(ore) + (ore == 1 ? " hour" : " hours") : "";
