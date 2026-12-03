@@ -214,7 +214,8 @@ static void versa_in_banca(map_session_data& sd, int64 zeny) {
 		sd.bank_vault += static_cast<int32>(in_banca);
 		pc_setreg2(&sd, BANK_VAULT_VAR, sd.bank_vault);
 		log_zeny(sd, LOG_TYPE_BANK, sd.status.char_id, static_cast<int32>(in_banca));
-		chrif_save(&sd, CSAVE_NORMAL);
+		if (save_settings & CHARSAVE_BANK)
+			chrif_save(&sd, CSAVE_NORMAL);
 	}
 	int64 resto = zeny - in_banca;
 	while (resto > 0) {
@@ -232,7 +233,8 @@ static void accredita(uint32 account_id, uint32 char_id, int64 zeny) {
 	if (zeny <= 0)
 		return;
 	map_session_data* sd = map_id2sd(account_id);
-	if (sd != nullptr && sd->vars_ok) {
+	// Solo a un personaggio gia' in gioco: durante il login un salvataggio scriverebbe HP 0 e niente carretto.
+	if (sd != nullptr && sd->state.active && sd->vars_ok) {
 		versa_in_banca(*sd, zeny);
 		return;
 	}
@@ -244,9 +246,7 @@ static void accredita(uint32 account_id, uint32 char_id, int64 zeny) {
 		ShowError("Mercato: %" PRId64 " zeny per l'account %u non consegnati (database e char-server assenti).\n", zeny, account_id);
 }
 
-void accrediti_login(map_session_data& sd) {
-	if (!attivo() || !tabelle_ok)
-		return;
+static void riscuoti(map_session_data& sd) {
 	if (Sql_Query(mmysql_handle, "SELECT `id`, `zeny` FROM `pnt_mercato_accrediti` WHERE `account_id` = %u", sd.status.account_id) != SQL_SUCCESS) {
 		Sql_ShowDebug(mmysql_handle);
 		return;
@@ -268,6 +268,26 @@ void accrediti_login(map_session_data& sd) {
 			Sql_ShowDebug(mmysql_handle);
 	versa_in_banca(sd, totale);
 	messaggio(sd, "Your shop sold items while you were away: " + zeny_testo(totale) + " zeny went to your bank.");
+}
+
+// Gli accrediti si versano quando il personaggio e' entrato in gioco (state.active), non durante il login.
+static TIMER_FUNC(accrediti_rimandati) {
+	map_session_data* sd = map_id2sd(id);
+	if (sd == nullptr)
+		return 0;
+	if (!sd->state.active || !sd->vars_ok) {
+		if (data < 60)
+			add_timer(tick + 2000, accrediti_rimandati, id, data + 1);
+		return 0;
+	}
+	riscuoti(*sd);
+	return 0;
+}
+
+void accrediti_login(map_session_data& sd) {
+	if (!attivo() || !tabelle_ok)
+		return;
+	add_timer(gettick() + 2000, accrediti_rimandati, sd.status.account_id, 0);
 }
 
 // ---------------------------------------------------------------- cloni
@@ -296,10 +316,11 @@ static bool spawna(s_negozio& n) {
 	nd->class_ = static_cast<int16>(n.vd.look[LOOK_BASE]);
 	nd->vd = n.vd;
 	nd->vd.dead_sit = 0;
-	unit_refresh(nd);
-	clif_pnt_insegna(*nd, n.titolo.c_str(), AREA, nullptr);
+	// Prima si registra il clone, poi si rimanda al client: cosi' arriva gia' come giocatore (clif_bl_type).
 	n.npc_id = nd->id;
 	negozio_di_npc[nd->id] = n.id;
+	unit_refresh(nd);
+	clif_pnt_insegna(*nd, n.titolo.c_str(), AREA, nullptr);
 	return true;
 }
 
@@ -415,6 +436,7 @@ void init() {
 	if (timer_scadenze == INVALID_TIMER) {
 		add_timer_func_list(scadenze, "projectnt_mercato_scadenze");
 		add_timer_func_list(chiusura_rimandata, "projectnt_mercato_chiusura");
+		add_timer_func_list(accrediti_rimandati, "projectnt_mercato_accrediti");
 		timer_scadenze = add_timer_interval(gettick() + 30000, scadenze, 0, 0, 30000);
 	}
 	controlla_tabelle();
@@ -718,16 +740,35 @@ bool scegli_cella(map_session_data& sd, uint16 skill_id, int16 x, int16 y) {
 
 // ---------------------------------------------------------------- vendita
 
+bool e_clone(int32 id) {
+	return negozio_di_npc.find(id) != negozio_di_npc.end();
+}
+
 bool lista(map_session_data& sd, int32 id) {
 	auto n = negozio_da_npc(id);
 	if (n == nullptr)
 		return false;
 	npc_data* nd = map_id2nd(id);
-	if (!searchstore_queryremote(sd, id) && (nd == nullptr || sd.m != nd->m || !check_distance_bl(&sd, nd, AREA_SIZE)))
+	// Il clone si presenta come un giocatore, quindi cliccarlo non apre il suo script: lo apre l'insegna.
+	if (n->char_id == sd.status.char_id && nd != nullptr && !searchstore_queryremote(sd, id)) {
+		if (sd.m == nd->m && check_distance_bl(&sd, nd, AREA_SIZE))
+			npc_click(&sd, nd);
 		return true;
+	}
+	mostra_lista(sd, id);
+	return true;
+}
+
+void mostra_lista(map_session_data& sd, int32 id) {
+	auto n = negozio_da_npc(id);
+	if (n == nullptr)
+		return;
+	npc_data* nd = map_id2nd(id);
+	if (!searchstore_queryremote(sd, id) && (nd == nullptr || sd.m != nd->m || !check_distance_bl(&sd, nd, AREA_SIZE)))
+		return;
 	if (!pc_can_give_items(&sd)) {
 		clif_displaymessage(sd.fd, msg_txt(&sd, 246)); // Your GM level doesn't authorize you to perform this action.
-		return true;
+		return;
 	}
 
 	std::vector<item> oggetti;
@@ -742,7 +783,6 @@ bool lista(map_session_data& sd, int32 id) {
 	}
 	sd.vended_id = static_cast<int32>(n->id);
 	clif_pnt_vendinglist(sd, id, static_cast<int32>(n->id), oggetti.data(), prezzi.data(), slot.data(), static_cast<int32>(oggetti.size()));
-	return true;
 }
 
 static int64 tassa(int64 zeny) {
@@ -828,17 +868,20 @@ bool compra(map_session_data& sd, int32 id, int32 uid, const uint8* data, int32 
 		}
 		o.it.amount -= amount;
 		salva_quantita(*n, slot);
-		righe += std::to_string(amount) + " x " + nome_oggetto(o.it) + " (" + zeny_testo(static_cast<int64>(o.prezzo) * amount) + "z)\n";
+		// La finestra delle mail non va a capo: gli oggetti sono separati da " | ".
+		if (!righe.empty())
+			righe += "  |  ";
+		righe += std::to_string(amount) + " x " + nome_oggetto(o.it) + " = " + zeny_testo(static_cast<int64>(o.prezzo) * amount) + " zeny";
 	}
 	chrif_save(&sd, CSAVE_INVENTORY);
 
 	int64 t = tassa(totale), netto = totale - t;
 	accredita(n->account_id, n->char_id, netto);
 
-	std::string testo = std::string(sd.status.name) + " bought from your shop:\n" + righe + "Total: " + zeny_testo(totale) + " zeny";
+	std::string testo = std::string(sd.status.name) + " bought from your shop:   " + righe + ".   TOTAL: " + zeny_testo(totale) + " zeny";
 	if (t > 0)
-		testo += ", tax " + zeny_testo(t) + " zeny";
-	testo += ".\n" + zeny_testo(netto) + " zeny went to your bank.";
+		testo += " (tax " + zeny_testo(t) + " zeny)";
+	testo += ".   " + zeny_testo(netto) + " zeny went to your bank.";
 	manda_mail(n->char_id, "Item sold", testo, {});
 
 	map_session_data* proprietario = map_charid2sd(n->char_id);

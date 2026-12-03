@@ -29,8 +29,13 @@ namespace projectnt::mercato {
 	int8 apri_vendita(map_session_data& sd, const char* titolo, const uint8* data, int32 count);
 	// Skill a terra: true se era la scelta della cella del negozio (e l'ha gestita).
 	bool scegli_cella(map_session_data& sd, uint16 skill_id, int16 x, int16 y);
+	// true se id e' un clone: al client si presenta come un giocatore (insegna all'altezza giusta).
+	bool e_clone(int32 id);
 	// Richiesta della lista o acquisto su un clone: true se id e' un clone (e l'ha gestita).
+	// Il proprietario che clicca la sua insegna riceve il menu del clone (chiusura).
 	bool lista(map_session_data& sd, int32 id);
+	// Lista degli oggetti, senza il menu del proprietario (comando di script pnt_negozio_apri).
+	void mostra_lista(map_session_data& sd, int32 id);
 	bool compra(map_session_data& sd, int32 id, int32 uid, const uint8* data, int32 count);
 	// Un giocatore vede arrivare un NPC: se e' un clone gli manda l'insegna.
 	void mostra_insegna(map_session_data& sd, npc_data& nd);

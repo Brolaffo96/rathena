@@ -75,7 +75,7 @@ BUILDIN_FUNC(pnt_negozio_apri)
 {
 	map_session_data* sd;
 	if (script_rid2sd(sd))
-		projectnt::mercato::lista(*sd, st->oid);
+		projectnt::mercato::mostra_lista(*sd, st->oid);
 	return SCRIPT_CMD_SUCCESS;
 }
 

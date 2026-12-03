@@ -366,6 +366,9 @@ static inline unsigned char clif_bl_type(const block_list* bl, bool walking) {
 			}
 		}
 	case BL_NPC:
+		// Project NT: mercato. Il clone venditore si presenta come un giocatore (insegna del negozio all'altezza giusta).
+		if( projectnt::mercato::e_clone( bl->id ) )
+			return 0x0; // PC_TYPE
 // From 2017-07-26 on NPC type units can also use player sprites.
 // There is one exception and this is if they are walking.
 // Since walking NPCs are not supported on official servers, the client does not know how to handle it.
