@@ -15,6 +15,8 @@
 #include "webutils.hpp"
 #include "web.hpp"
 
+#include "../custom/projectnt_mercato_web.hpp" // Project NT: mercato
+
 HANDLER_FUNC(merchantstore_save) {
 	if (!isAuthorized(req, false)) {
 		res.status = HTTP_BAD_REQUEST;
@@ -136,8 +138,12 @@ HANDLER_FUNC(merchantstore_load) {
 
 	if (stmt.NumRows() <= 0) {
 		ShowDebug("[AccountID: %d, World: \"%s\"] Not found in table, sending new info.\n", account_id, world_name);
+		// Project NT: mercato - anche senza salvataggio del client, gli oggetti dell'ultimo negozio
+		nlohmann::json nuovo = nlohmann::json::object();
+		projectnt::mercato_web::completa_load(handle, char_id, store_type, nuovo);
 		sl.unlock();
-		res.set_content("{\"Type\": 1}", "application/json");
+		nuovo["Type"] = 1;
+		res.set_content(nuovo.dump(), "application/json");
 		return;
 	}
 
@@ -153,10 +159,15 @@ HANDLER_FUNC(merchantstore_load) {
 		return;
 	}
 
+	databuf[sizeof(databuf) - 1] = 0;
+	auto response = nlohmann::json::parse(databuf, nullptr, false);
+	if (response.is_discarded() || !response.is_object())
+		response = nlohmann::json::object();
+	// Project NT: mercato - gli oggetti li prende dall'ultimo negozio chiuso (il client salva "Item": null)
+	stmt.FreeResult();
+	projectnt::mercato_web::completa_load(handle, char_id, store_type, response);
 	sl.unlock();
 
-	databuf[sizeof(databuf) - 1] = 0;
-	auto response = nlohmann::json::parse(databuf);
 	response["Type"] = 1;
 	res.set_content(response.dump(), "application/json");
 }
