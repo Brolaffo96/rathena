@@ -51,7 +51,8 @@ namespace projectnt::mercato {
 	int32 stato_negozio(map_session_data& sd, int32 npc_id);
 	// "Edit the shop": oggetti nel carrello, negozio fermo, finestra del Vending (subito dopo la fine dello script).
 	bool modifica_dal_proprietario(map_session_data& sd, int32 npc_id);
-	// Cancel nella finestra del Vending: se il negozio era in modifica torna com'era (oggetti e prezzi di prima).
+	// Cancel nella finestra del Vending: annulla la scelta della cella e, se il negozio era in modifica, lo rimette
+	// com'era (oggetti e prezzi di prima).
 	void annulla_modifica(map_session_data& sd);
 	// Catalogo (ricerca universale degli shop, searchstore.cpp). cerca: aggiunge i negozi dei cloni ai risultati,
 	// in ordine casuale. clic: true se il risultato era di un clone (X sulla minimappa, lista a distanza).

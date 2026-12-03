@@ -737,7 +737,10 @@ int8 apri_vendita(map_session_data& sd, const char* titolo, const uint8* data, i
 		return codice;
 	};
 
-	if (pc_isdead(&sd) || !sd.state.prevend || pc_istrading(&sd))
+	// OK premuto di nuovo mentre si sceglie la cella (prevend e' gia' 0): il client puo' aver perso il cursore a terra
+	// (es. clic sull'interfaccia, che lo annulla senza dirlo al server): si riparte con la nuova conferma.
+	bool sceglie = scelte.find(sd.status.char_id) != scelte.end();
+	if (pc_isdead(&sd) || (!sd.state.prevend && !sceglie) || pc_istrading(&sd))
 		return 1;
 	int32 lv = pc_checkskill(&sd, MC_VENDING);
 	if (lv <= 0 || !pc_iscarton(&sd))
@@ -1195,6 +1198,12 @@ static bool stesso_oggetto(const item& a, const item& b) {
 }
 
 void annulla_modifica(map_session_data& sd) {
+	// Cancel mentre si sceglie la cella: niente negozio (senza questo, apri_vendita rimetterebbe il cursore).
+	if (auto s = scelte.find(sd.status.char_id); s != scelte.end()) {
+		togli_celle(sd, s->second);
+		scelte.erase(s);
+	}
+
 	auto n = negozio_in_modifica(sd.status.char_id);
 	if (n == nullptr || !disponibile(sd))
 		return;
