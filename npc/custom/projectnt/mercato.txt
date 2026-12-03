@@ -3,7 +3,8 @@
 //===== Descrizione ==========================================
 //= I negozi dei giocatori li tiene un clone: un duplicato di questo NPC con l'aspetto del mercante,
 //= creato dal server (src/custom/projectnt_mercato.cpp). Qui c'e' solo cosa succede quando lo si clicca:
-//= - il proprietario puo' chiudere il negozio (gli oggetti rimasti tornano per mail);
+//= - il proprietario puo' modificare il negozio (oggetti di nuovo nel carrello e finestra del Vending,
+//=   stessa cella e scadenza) o chiuderlo (gli oggetti rimasti tornano per mail);
 //= - gli altri vedono la lista degli oggetti (come cliccando l'insegna).
 //= Il nome "PNT_Negozio" non va cambiato: il server lo cerca.
 //============================================================
@@ -17,12 +18,43 @@
 	mes "[" + strnpcinfo(1) + "]";
 	mes "This is your shop.";
 	mes "It closes in " + (.@sec / 3600) + " h " + (.@sec % 3600 / 60) + " min.";
-	switch (select("See my items:Close the shop:Cancel")) {
+
+	// Negozio in modifica: gli oggetti sono nel carrello, manca solo la conferma della finestra del Vending.
+	if (pnt_negozio_stato() == 1) {
+		mes "You are editing it: confirm the Vending window to open it again.";
+		switch (select("Continue editing:Close the shop:Cancel")) {
+		case 1:
+			close2;
+			pnt_negozio_modifica();
+			end;
+		case 2:
+			mes "Close the shop? Your items are already in your cart.";
+			if (select("Yes, close it:No") == 1) {
+				close2;
+				pnt_negozio_chiudi();
+				end;
+			}
+			close;
+		}
+		close;
+	}
+
+	switch (select("See my items:Edit the shop:Close the shop:Cancel")) {
 	case 1:
 		close2;
 		pnt_negozio_apri;
 		end;
 	case 2:
+		mes "Your items go back to your cart and the shop stops selling while you edit it.";
+		mes "Then press Import in the Vending window, change what you want and confirm.";
+		mes "Same place, same closing time.";
+		if (select("Edit it:No") == 1) {
+			close2;
+			pnt_negozio_modifica();
+			end;
+		}
+		close;
+	case 3:
 		mes "The unsold items will be sent to your mailbox.";
 		mes "Close the shop?";
 		if (select("Yes, close it:No") == 1) {

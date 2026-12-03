@@ -16154,6 +16154,15 @@ void clif_Mail_return(int32 fd, int32 mail_id, int16 fail)
 	WFIFOSET(fd,packet_len(0x274));
 }
 
+// Project NT: una mail arrivata mentre si era online conta come "non controllata" (unchecked) finche'
+// la casella non si ricarica dal char-server; letta o cancellata prima, restava accesa la "N" dell'icona.
+static void projectnt_mail_letta( map_session_data& sd ){
+	if( sd.mail.inbox.unread > 0 )
+		sd.mail.inbox.unread--;
+	else if( sd.mail.inbox.unchecked > 0 )
+		sd.mail.inbox.unchecked--;
+}
+
 /// Notification about new mail.
 /// 024a <mail id>.L <title>.40B <sender>.24B (ZC_MAIL_RECEIVE)
 /// 09e7 <result>.B (ZC_NOTIFY_UNREADMAIL)
@@ -16565,7 +16574,7 @@ void clif_Mail_read( map_session_data *sd, int32 mail_id ){
 			intif_Mail_read(mail_id);
 			clif_parse_Mail_refreshinbox(fd, sd);
 
-			sd->mail.inbox.unread--;
+			projectnt_mail_letta( *sd ); // Project NT: la "N" della mail si spegne
 			clif_Mail_new(sd, 0, msg->send_name, msg->title);
 		}
 	}
@@ -16814,7 +16823,7 @@ void clif_parse_Mail_delete(int32 fd, map_session_data *sd){
 		}
 
 		if( intif_Mail_delete(sd->status.char_id, mail_id) && msg->status == MAIL_UNREAD ){
-			sd->mail.inbox.unread--;
+			projectnt_mail_letta( *sd ); // Project NT: la "N" della mail si spegne
 			clif_Mail_new(sd,0,nullptr,nullptr);
 		}
 	}

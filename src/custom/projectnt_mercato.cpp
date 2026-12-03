@@ -59,7 +59,15 @@ struct s_negozio {
 	int32 npc_id = 0;
 	std::vector<s_oggetto> oggetti; // posizione nel vettore = slot (indice per il client)
 	bool in_chiusura = false;
+	// "Edit the shop": gli oggetti sono tornati nel carrello e il negozio non vende finche' il proprietario non
+	// conferma la finestra del Vending (entro modifica_scade, poi si chiude).
+	bool in_modifica = false;
+	time_t modifica_scade = 0;
 };
+
+// Quanto puo' durare una modifica del negozio prima che si chiuda.
+static const time_t DURATA_MODIFICA = 10 * 60;
+static TIMER_FUNC(modifica_rimandata);
 
 // Negozio impostato nella finestra del Vending, in attesa della cella.
 struct s_scelta {
@@ -351,6 +359,24 @@ void mostra_insegna(map_session_data& sd, npc_data& nd) {
 		clif_pnt_insegna(nd, n->titolo.c_str(), SELF, &sd);
 }
 
+// Ricorda oggetti e prezzi per il pulsante "Import" della finestra del Vending (web-server, projectnt_mercato_web.hpp).
+static void salva_ultimo(const s_negozio& n, const std::vector<item>& oggetti, const std::vector<uint32>& prezzi) {
+	if (Sql_Query(mmysql_handle, "DELETE FROM `pnt_mercato_ultimo` WHERE `char_id` = %u", n.char_id) != SQL_SUCCESS)
+		Sql_ShowDebug(mmysql_handle);
+	if (oggetti.empty())
+		return;
+	char titolo_sql[MESSAGE_SIZE * 2 + 1];
+	Sql_EscapeString(mmysql_handle, titolo_sql, n.titolo.c_str());
+	std::string q = std::string("INSERT INTO `pnt_mercato_ultimo` (`char_id`,`slot`,`titolo`,`prezzo`,") + COLONNE_OGGETTO + ") VALUES ";
+	for (size_t i = 0; i < oggetti.size(); i++) {
+		if (i > 0)
+			q += ",";
+		q += "(" + std::to_string(n.char_id) + "," + std::to_string(i) + ",'" + titolo_sql + "'," + std::to_string(prezzi[i]) + "," + valori_oggetto(oggetti[i]) + ")";
+	}
+	if (Sql_QueryStr(mmysql_handle, q.c_str()) != SQL_SUCCESS)
+		Sql_ShowDebug(mmysql_handle);
+}
+
 // Chiude un negozio: toglie il clone, rimanda per mail gli oggetti rimasti, li ricorda per la prossima apertura.
 // false (e il negozio resta aperto) se gli oggetti non si possono spedire perche' manca il char-server.
 static bool chiudi(std::shared_ptr<s_negozio> n, const std::string& motivo) {
@@ -368,19 +394,9 @@ static bool chiudi(std::shared_ptr<s_negozio> n, const std::string& motivo) {
 		}
 	}
 
-	if (Sql_Query(mmysql_handle, "DELETE FROM `pnt_mercato_ultimo` WHERE `char_id` = %u", n->char_id) != SQL_SUCCESS)
-		Sql_ShowDebug(mmysql_handle);
+	// Se non e' rimasto niente (tutto venduto, o chiuso durante una modifica) l'ultimo negozio salvato resta quello di prima.
 	if (!resto.empty()) {
-		char titolo_sql[MESSAGE_SIZE * 2 + 1];
-		Sql_EscapeString(mmysql_handle, titolo_sql, n->titolo.c_str());
-		std::string q = std::string("INSERT INTO `pnt_mercato_ultimo` (`char_id`,`slot`,`titolo`,`prezzo`,") + COLONNE_OGGETTO + ") VALUES ";
-		for (size_t i = 0; i < resto.size(); i++) {
-			if (i > 0)
-				q += ",";
-			q += "(" + std::to_string(n->char_id) + "," + std::to_string(i) + ",'" + titolo_sql + "'," + std::to_string(prezzi[i]) + "," + valori_oggetto(resto[i]) + ")";
-		}
-		if (Sql_QueryStr(mmysql_handle, q.c_str()) != SQL_SUCCESS)
-			Sql_ShowDebug(mmysql_handle);
+		salva_ultimo(*n, resto, prezzi);
 		manda_mail(n->char_id, "Shop closed", "Your shop \"" + n->titolo + "\" closed (" + motivo + "). The unsold items are attached.", resto);
 	}
 
@@ -398,12 +414,19 @@ static bool chiudi(std::shared_ptr<s_negozio> n, const std::string& motivo) {
 
 static TIMER_FUNC(scadenze) {
 	time_t ora = time(nullptr);
-	std::vector<std::shared_ptr<s_negozio>> finiti;
-	for (auto& [id, n] : negozi)
-		if (n->scade <= ora && !n->in_chiusura)
+	std::vector<std::shared_ptr<s_negozio>> finiti, modifiche_finite;
+	for (auto& [id, n] : negozi) {
+		if (n->in_chiusura)
+			continue;
+		if (n->scade <= ora)
 			finiti.push_back(n);
+		else if (n->in_modifica && n->modifica_scade <= ora)
+			modifiche_finite.push_back(n);
+	}
 	for (auto& n : finiti)
 		chiudi(n, "time is up");
+	for (auto& n : modifiche_finite)
+		chiudi(n, "the edit was not confirmed in time");
 	return 0;
 }
 
@@ -445,6 +468,7 @@ void init() {
 	if (timer_scadenze == INVALID_TIMER) {
 		add_timer_func_list(scadenze, "projectnt_mercato_scadenze");
 		add_timer_func_list(chiusura_rimandata, "projectnt_mercato_chiusura");
+		add_timer_func_list(modifica_rimandata, "projectnt_mercato_modifica");
 		add_timer_func_list(accrediti_rimandati, "projectnt_mercato_accrediti");
 		timer_scadenze = add_timer_interval(gettick() + 30000, scadenze, 0, 0, 30000);
 	}
@@ -497,16 +521,22 @@ void init() {
 	}
 
 	// Cloni sulla mappa (i negozi su mappe che non esistono piu' si chiudono e rimandano gli oggetti).
-	std::vector<std::shared_ptr<s_negozio>> senza_mappa;
+	// Un negozio vuoto era in modifica quando il server si e' fermato (gli oggetti erano gia' nel carrello): si chiude.
+	std::vector<std::shared_ptr<s_negozio>> senza_mappa, vuoti;
 	for (auto& n : letti) {
 		n->m = static_cast<int16>(map_mapname2mapid(n->mappa.c_str()));
-		if (n->m < 0)
+		bool vuoto = std::none_of(n->oggetti.begin(), n->oggetti.end(), [](const s_oggetto& o) { return o.it.amount > 0; });
+		if (vuoto)
+			vuoti.push_back(n);
+		else if (n->m < 0)
 			senza_mappa.push_back(n);
 		else
 			spawna(*n);
 	}
 	for (auto& n : senza_mappa)
 		chiudi(n, "the map is closed");
+	for (auto& n : vuoti)
+		chiudi(n, "the edit was interrupted");
 
 	ShowStatus("Mercato: caricati '" CL_WHITE "%d" CL_RESET "' negozi con '" CL_WHITE "%d" CL_RESET "' oggetti.\n", static_cast<int32>(letti.size()), n_oggetti);
 }
@@ -595,6 +625,71 @@ static void mostra_celle(map_session_data& sd, s_scelta& s) {
 	}
 }
 
+// Negozio del personaggio in modifica (nullptr se nessuno).
+static std::shared_ptr<s_negozio> negozio_in_modifica(uint32 char_id) {
+	for (auto& [id, n] : negozi)
+		if (n->char_id == char_id && n->in_modifica && !n->in_chiusura)
+			return n;
+	return nullptr;
+}
+
+// Dopo l'apertura il client mostra la finestra "My Shop" (quella di chi vende restando nel gioco): non serve, si chiude
+// come quando un negozio sparisce. Prima l'esito dell'apertura, che chiude la finestra del Vending.
+static void chiudi_finestre(map_session_data& sd) {
+	clif_openvending_ack(sd, OPENSTORE2_SUCCESS);
+	clif_closevendingboard(sd, SELF, &sd);
+}
+
+// Gli oggetti scelti passano dal carrello al negozio (database e memoria). false se il database non risponde.
+static bool metti_oggetti(map_session_data& sd, s_negozio& n, const std::vector<s_scelta::s_riga>& righe) {
+	std::vector<s_oggetto> nuovi;
+	std::string q = std::string("INSERT INTO `pnt_mercato_oggetti` (`negozio_id`,`slot`,`prezzo`,") + COLONNE_OGGETTO + ") VALUES ";
+	for (size_t i = 0; i < righe.size(); i++) {
+		const auto& r = righe[i];
+		item it_negozio = sd.cart.u.items_cart[r.idx];
+		it_negozio.amount = r.amount;
+		it_negozio.id = 0;
+		it_negozio.equip = 0;
+		it_negozio.equipSwitch = 0;
+		it_negozio.favorite = 0;
+		nuovi.push_back({ it_negozio, r.prezzo });
+		if (i > 0)
+			q += ",";
+		q += "(" + std::to_string(n.id) + "," + std::to_string(i) + "," + std::to_string(r.prezzo) + "," + valori_oggetto(it_negozio) + ")";
+	}
+	if (Sql_QueryStr(mmysql_handle, q.c_str()) != SQL_SUCCESS) {
+		Sql_ShowDebug(mmysql_handle);
+		return false;
+	}
+	n.oggetti = nuovi;
+	for (const auto& r : righe)
+		pc_cart_delitem(&sd, r.idx, r.amount, 0, LOG_TYPE_VENDING);
+	chrif_save(&sd, CSAVE_INVENTORY | CSAVE_CART);
+	return true;
+}
+
+// Finestra del Vending confermata durante una modifica: il negozio riparte con i nuovi oggetti, stessa cella e scadenza.
+static void conferma_modifica(map_session_data& sd, s_negozio& n, const s_scelta& s) {
+	if (!metti_oggetti(sd, n, s.righe)) {
+		clif_openvending_ack(sd, OPENSTORE2_FAILED);
+		messaggio(sd, "The shop could not be saved (database error): try again.");
+		return;
+	}
+	char titolo_sql[MESSAGE_SIZE * 2 + 1];
+	Sql_EscapeString(mmysql_handle, titolo_sql, s.titolo.c_str());
+	if (Sql_Query(mmysql_handle, "UPDATE `pnt_mercato` SET `titolo` = '%s' WHERE `id` = %u", titolo_sql, n.id) != SQL_SUCCESS)
+		Sql_ShowDebug(mmysql_handle);
+	n.titolo = s.titolo;
+	n.in_modifica = false;
+	n.modifica_scade = 0;
+
+	npc_data* nd = map_id2nd(n.npc_id);
+	if (nd != nullptr)
+		clif_pnt_insegna(*nd, n.titolo.c_str(), AREA, nullptr);
+	chiudi_finestre(sd);
+	messaggio(sd, "Your shop is open again.");
+}
+
 int8 apri_vendita(map_session_data& sd, const char* titolo, const uint8* data, int32 count) {
 	auto fallisci = [&](int8 codice) -> int8 {
 		clif_skill_fail(sd, MC_VENDING);
@@ -611,7 +706,11 @@ int8 apri_vendita(map_session_data& sd, const char* titolo, const uint8* data, i
 		return fallisci(2);
 	if (count < 1 || count > MAX_VENDING || count > 2 + lv)
 		return fallisci(3);
-	if (!puo_aprire(sd))
+	// Durante una modifica il negozio c'e' gia' (e conta nel limite dell'account).
+	auto in_modifica = negozio_in_modifica(sd.status.char_id);
+	if (in_modifica == nullptr && !puo_aprire(sd))
+		return fallisci(1);
+	if (in_modifica != nullptr && !disponibile(sd))
 		return fallisci(1);
 
 	s_scelta s;
@@ -639,6 +738,11 @@ int8 apri_vendita(map_session_data& sd, const char* titolo, const uint8* data, i
 
 	sd.state.prevend = 0;
 	sd.state.workinprogress = WIP_DISABLE_NONE;
+
+	if (in_modifica != nullptr) {
+		conferma_modifica(sd, *in_modifica, s);
+		return 0;
+	}
 
 	auto vecchia = scelte.find(sd.status.char_id);
 	if (vecchia != scelte.end())
@@ -711,35 +815,16 @@ bool scegli_cella(map_session_data& sd, uint16 skill_id, int16 x, int16 y) {
 	n->id = static_cast<uint32>(Sql_LastInsertId(mmysql_handle));
 
 	// Gli oggetti passano dal carrello al negozio.
-	std::string q = std::string("INSERT INTO `pnt_mercato_oggetti` (`negozio_id`,`slot`,`prezzo`,") + COLONNE_OGGETTO + ") VALUES ";
-	for (size_t i = 0; i < scelta.righe.size(); i++) {
-		const auto& r = scelta.righe[i];
-		item it_negozio = sd.cart.u.items_cart[r.idx];
-		it_negozio.amount = r.amount;
-		it_negozio.id = 0;
-		it_negozio.equip = 0;
-		it_negozio.equipSwitch = 0;
-		it_negozio.favorite = 0;
-		n->oggetti.push_back({ it_negozio, r.prezzo });
-		if (i > 0)
-			q += ",";
-		q += "(" + std::to_string(n->id) + "," + std::to_string(i) + "," + std::to_string(r.prezzo) + "," + valori_oggetto(it_negozio) + ")";
-	}
-	if (Sql_QueryStr(mmysql_handle, q.c_str()) != SQL_SUCCESS) {
-		Sql_ShowDebug(mmysql_handle);
+	if (!metti_oggetti(sd, *n, scelta.righe)) {
 		if (Sql_Query(mmysql_handle, "DELETE FROM `pnt_mercato` WHERE `id` = %u", n->id) != SQL_SUCCESS)
 			Sql_ShowDebug(mmysql_handle);
 		messaggio(sd, "The shop could not be opened (database error).");
 		return true;
 	}
-	for (const auto& r : scelta.righe)
-		pc_cart_delitem(&sd, r.idx, r.amount, 0, LOG_TYPE_VENDING);
-	chrif_save(&sd, CSAVE_INVENTORY | CSAVE_CART);
 
 	negozi[n->id] = n;
 	spawna(*n);
-	// Il client chiude la finestra del Vending quando riceve l'esito dell'apertura.
-	clif_openvending_ack(sd, OPENSTORE2_SUCCESS);
+	chiudi_finestre(sd);
 
 	int32 ore = battle_config.projectnt_mercato_durata / 60, minuti = battle_config.projectnt_mercato_durata % 60;
 	std::string durata = ore > 0 ? std::to_string(ore) + (ore == 1 ? " hour" : " hours") : "";
@@ -781,6 +866,10 @@ void mostra_lista(map_session_data& sd, int32 id) {
 		clif_displaymessage(sd.fd, msg_txt(&sd, 246)); // Your GM level doesn't authorize you to perform this action.
 		return;
 	}
+	if (n->in_modifica) {
+		messaggio(sd, "This shop is being edited, try again in a moment.");
+		return;
+	}
 
 	std::vector<item> oggetti;
 	std::vector<uint32> prezzi;
@@ -808,6 +897,12 @@ bool compra(map_session_data& sd, int32 id, int32 uid, const uint8* data, int32 
 		return false;
 	if (n->in_chiusura || !disponibile(sd))
 		return true;
+	if (n->in_modifica) {
+		// Lista vista prima della modifica: gli oggetti non ci sono piu'.
+		clif_buyvending(sd, 0, 0, PURCHASEMC_STORE_INCORRECT);
+		messaggio(sd, "This shop is being edited, try again in a moment.");
+		return true;
+	}
 	if (uid != static_cast<int32>(n->id)) {
 		clif_buyvending(sd, 0, 0, PURCHASEMC_STORE_INCORRECT);
 		return true;
@@ -920,6 +1015,104 @@ bool chiudi_dal_proprietario(map_session_data& sd, int32 npc_id) {
 		return false;
 	n->in_chiusura = true;
 	add_timer(gettick() + 1, chiusura_rimandata, static_cast<int32>(n->id), 0);
+	return true;
+}
+
+int32 stato_negozio(map_session_data& sd, int32 npc_id) {
+	auto n = negozio_da_npc(npc_id);
+	if (n == nullptr || n->char_id != sd.status.char_id)
+		return -1;
+	return n->in_modifica ? 1 : 0;
+}
+
+// Apre la finestra del Vending come la skill (skills/merchant/skill_vending.cpp): se nel carrello ci sono oggetti
+// appena aggiunti (senza id nel database) prima si salva il carrello e la finestra si apre quando ha finito.
+static void apri_finestra_vending(map_session_data& sd, uint16 lv) {
+	sd.state.prevend = 1;
+	sd.state.workinprogress = WIP_DISABLE_ALL;
+	sd.vend_skill_lv = lv;
+	int32 i = 0;
+	ARR_FIND(0, MAX_CART, i, sd.cart.u.items_cart[i].nameid && sd.cart.u.items_cart[i].id == 0);
+	if (i < MAX_CART) {
+		sd.state.pending_vending_ui = true;
+		intif_storage_save(&sd, &sd.cart);
+	} else {
+		sd.state.pending_vending_ui = false;
+		clif_openvendingreq(sd, 2 + lv);
+	}
+}
+
+// "Edit the shop": gli oggetti tornano nel carrello, il negozio smette di vendere e si apre la finestra del Vending
+// (con Import si ritrovano oggetti e prezzi). Se era gia' in modifica, riapre solo la finestra.
+static void avvia_modifica(map_session_data& sd, s_negozio& n) {
+	int32 lv = pc_checkskill(&sd, MC_VENDING);
+	if (lv <= 0 || !pc_iscarton(&sd)) {
+		messaggio(sd, "You need Vending and a cart to edit your shop.");
+		return;
+	}
+	if (pc_isdead(&sd) || pc_istrading(&sd) || sd.state.vending || sd.state.buyingstore || sd.state.prevend) {
+		messaggio(sd, "You can't edit your shop now.");
+		return;
+	}
+	if (n.in_modifica) {
+		apri_finestra_vending(sd, static_cast<uint16>(lv));
+		return;
+	}
+	if (!disponibile(sd))
+		return;
+
+	std::vector<item> resto;
+	std::vector<uint32> prezzi;
+	int32 peso = 0;
+	for (const s_oggetto& o : n.oggetti) {
+		if (o.it.amount <= 0)
+			continue;
+		resto.push_back(o.it);
+		prezzi.push_back(o.prezzo);
+		peso += itemdb_weight(o.it.nameid) * o.it.amount;
+	}
+	// Spazio nel carrello (conto prudente: un posto per ogni oggetto, anche se si potrebbe sommare a uno uguale).
+	if (static_cast<int32>(resto.size()) > MAX_CART - sd.cart_num || sd.cart_weight + peso > sd.cart_weight_max) {
+		messaggio(sd, "Not enough room in your cart for the items of your shop.");
+		return;
+	}
+
+	n.in_modifica = true;
+	n.modifica_scade = time(nullptr) + DURATA_MODIFICA;
+	salva_ultimo(n, resto, prezzi); // per il pulsante Import
+	if (Sql_Query(mmysql_handle, "DELETE FROM `pnt_mercato_oggetti` WHERE `negozio_id` = %u", n.id) != SQL_SUCCESS)
+		Sql_ShowDebug(mmysql_handle);
+	n.oggetti.clear();
+
+	std::vector<item> per_mail;
+	for (item& it : resto) {
+		if (pc_cart_additem(&sd, &it, it.amount, LOG_TYPE_VENDING) != ADDITEM_SUCCESS)
+			per_mail.push_back(it);
+	}
+	if (!per_mail.empty())
+		manda_mail(sd.status.char_id, "Shop items", "These items of your shop did not fit in your cart.", per_mail);
+	chrif_save(&sd, CSAVE_INVENTORY | CSAVE_CART);
+
+	messaggio(sd, "Your items are back in your cart: press Import, change what you want and confirm. "
+		"If you close the window, click your shop sign to continue (the shop closes in " + std::to_string(DURATA_MODIFICA / 60) + " minutes).");
+	apri_finestra_vending(sd, static_cast<uint16>(lv));
+}
+
+// La modifica parte dopo la fine dello script del clone (come la chiusura).
+static TIMER_FUNC(modifica_rimandata) {
+	auto it = negozi.find(static_cast<uint32>(id));
+	map_session_data* sd = map_charid2sd(static_cast<uint32>(data));
+	if (it == negozi.end() || sd == nullptr || it->second->in_chiusura || it->second->char_id != sd->status.char_id)
+		return 0;
+	avvia_modifica(*sd, *it->second);
+	return 0;
+}
+
+bool modifica_dal_proprietario(map_session_data& sd, int32 npc_id) {
+	auto n = negozio_da_npc(npc_id);
+	if (n == nullptr || n->char_id != sd.status.char_id || n->in_chiusura)
+		return false;
+	add_timer(gettick() + 1, modifica_rimandata, static_cast<int32>(n->id), static_cast<intptr_t>(sd.status.char_id));
 	return true;
 }
 

@@ -45,6 +45,10 @@ namespace projectnt::mercato {
 	// Comandi di script (NPC PNT_Negozio, npc/custom/projectnt/mercato.txt).
 	int32 secondi_rimasti(map_session_data& sd, int32 npc_id); // -1 se il clone non e' del giocatore
 	bool chiudi_dal_proprietario(map_session_data& sd, int32 npc_id);
+	// -1 se il clone non e' del giocatore, 0 negozio aperto, 1 in modifica.
+	int32 stato_negozio(map_session_data& sd, int32 npc_id);
+	// "Edit the shop": oggetti nel carrello, negozio fermo, finestra del Vending (subito dopo la fine dello script).
+	bool modifica_dal_proprietario(map_session_data& sd, int32 npc_id);
 	// @provacelle <da> <a>: mostra gli effetti a terra da..a in fila, per scegliere il verde e il rosso delle celle.
 	void prova_celle(map_session_data& sd, int32 da, int32 a);
 }

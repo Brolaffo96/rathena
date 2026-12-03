@@ -90,3 +90,27 @@ BUILDIN_FUNC(pnt_negozio_chiudi)
 	script_pushint(st, projectnt::mercato::chiudi_dal_proprietario(*sd, st->oid) ? 1 : 0);
 	return SCRIPT_CMD_SUCCESS;
 }
+
+// pnt_negozio_stato(): -1 se il clone non e' del giocatore, 0 negozio aperto, 1 in modifica.
+BUILDIN_FUNC(pnt_negozio_stato)
+{
+	map_session_data* sd;
+	if (!script_rid2sd(sd)) {
+		script_pushint(st, -1);
+		return SCRIPT_CMD_SUCCESS;
+	}
+	script_pushint(st, projectnt::mercato::stato_negozio(*sd, st->oid));
+	return SCRIPT_CMD_SUCCESS;
+}
+
+// pnt_negozio_modifica(): il proprietario modifica il negozio (subito dopo la fine dello script). 1 se va bene.
+BUILDIN_FUNC(pnt_negozio_modifica)
+{
+	map_session_data* sd;
+	if (!script_rid2sd(sd)) {
+		script_pushint(st, 0);
+		return SCRIPT_CMD_SUCCESS;
+	}
+	script_pushint(st, projectnt::mercato::modifica_dal_proprietario(*sd, st->oid) ? 1 : 0);
+	return SCRIPT_CMD_SUCCESS;
+}
