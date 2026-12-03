@@ -331,6 +331,15 @@ static void togli_clone(s_negozio& n) {
 	npc_data* nd = map_id2nd(n.npc_id);
 	n.npc_id = 0;
 	if (nd != nullptr) {
+		// Chi ha ancora aperto il dialogo del clone resterebbe bloccato (npc_id di un NPC che non c'e' piu').
+		s_mapiterator* iter = mapit_geteachpc();
+		for (map_session_data* sd = (map_session_data*)mapit_first(iter); mapit_exists(iter); sd = (map_session_data*)mapit_next(iter)) {
+			if (sd->npc_id == nd->id) {
+				clif_scriptclose(*sd, nd->id);
+				npc_event_dequeue(sd, true);
+			}
+		}
+		mapit_free(iter);
 		clif_closevendingboard(*nd, AREA, nullptr);
 		npc_unload(nd, true);
 	}

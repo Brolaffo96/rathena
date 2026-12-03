@@ -26,8 +26,11 @@
 		mes "The unsold items will be sent to your mailbox.";
 		mes "Close the shop?";
 		if (select("Yes, close it:No") == 1) {
-			pnt_negozio_chiudi();
+			// Prima si chiude il dialogo, poi il negozio (il clone sparisce).
 			mes "Your shop is closing.";
+			close2;
+			pnt_negozio_chiudi();
+			end;
 		}
 		close;
 	}
