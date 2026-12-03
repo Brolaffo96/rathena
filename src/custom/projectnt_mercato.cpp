@@ -94,19 +94,6 @@ static const char* COLONNE_OGGETTO =
 	"`option_id4`,`option_val4`,`option_parm4`,`expire_time`,`bound`,`unique_id`,`enchantgrade`";
 static const int32 N_COLONNE_OGGETTO = 28;
 
-static const char* TABELLA_OGGETTO =
-	"`nameid` int(10) unsigned NOT NULL, `amount` int(11) NOT NULL, `refine` tinyint(3) unsigned NOT NULL DEFAULT 0,"
-	"`attribute` tinyint(4) unsigned NOT NULL DEFAULT 0, `identify` tinyint(1) NOT NULL DEFAULT 1,"
-	"`card0` int(10) unsigned NOT NULL DEFAULT 0, `card1` int(10) unsigned NOT NULL DEFAULT 0,"
-	"`card2` int(10) unsigned NOT NULL DEFAULT 0, `card3` int(10) unsigned NOT NULL DEFAULT 0,"
-	"`option_id0` smallint(5) NOT NULL DEFAULT 0, `option_val0` smallint(5) NOT NULL DEFAULT 0, `option_parm0` tinyint(3) NOT NULL DEFAULT 0,"
-	"`option_id1` smallint(5) NOT NULL DEFAULT 0, `option_val1` smallint(5) NOT NULL DEFAULT 0, `option_parm1` tinyint(3) NOT NULL DEFAULT 0,"
-	"`option_id2` smallint(5) NOT NULL DEFAULT 0, `option_val2` smallint(5) NOT NULL DEFAULT 0, `option_parm2` tinyint(3) NOT NULL DEFAULT 0,"
-	"`option_id3` smallint(5) NOT NULL DEFAULT 0, `option_val3` smallint(5) NOT NULL DEFAULT 0, `option_parm3` tinyint(3) NOT NULL DEFAULT 0,"
-	"`option_id4` smallint(5) NOT NULL DEFAULT 0, `option_val4` smallint(5) NOT NULL DEFAULT 0, `option_parm4` tinyint(3) NOT NULL DEFAULT 0,"
-	"`expire_time` int(11) unsigned NOT NULL DEFAULT 0, `bound` tinyint(3) unsigned NOT NULL DEFAULT 0,"
-	"`unique_id` bigint(20) unsigned NOT NULL DEFAULT 0, `enchantgrade` tinyint(3) unsigned NOT NULL DEFAULT 0";
-
 static std::string valori_oggetto(const item& it) {
 	char buf[512];
 	std::string s;
@@ -147,30 +134,24 @@ static item leggi_oggetto(int32 primo) {
 	return it;
 }
 
-static void crea_tabelle() {
-	std::string q;
-	q = "CREATE TABLE IF NOT EXISTS `pnt_mercato` ("
-		"`id` int(11) unsigned NOT NULL AUTO_INCREMENT, `account_id` int(11) unsigned NOT NULL, `char_id` int(11) unsigned NOT NULL,"
-		"`nome` varchar(30) NOT NULL, `titolo` varchar(80) NOT NULL, `map` varchar(20) NOT NULL,"
-		"`x` smallint(5) NOT NULL, `y` smallint(5) NOT NULL, `dir` tinyint(3) NOT NULL DEFAULT 0,"
-		"`aspetto` varchar(255) NOT NULL DEFAULT '', `scade` int(11) unsigned NOT NULL,"
-		"PRIMARY KEY (`id`), KEY `account_id` (`account_id`)) ENGINE=InnoDB";
-	if (Sql_QueryStr(mmysql_handle, q.c_str()) != SQL_SUCCESS)
-		Sql_ShowDebug(mmysql_handle);
-	q = std::string("CREATE TABLE IF NOT EXISTS `pnt_mercato_oggetti` (`negozio_id` int(11) unsigned NOT NULL, `slot` tinyint(3) unsigned NOT NULL,"
-		"`prezzo` int(11) unsigned NOT NULL,") + TABELLA_OGGETTO + ", PRIMARY KEY (`negozio_id`,`slot`)) ENGINE=InnoDB";
-	if (Sql_QueryStr(mmysql_handle, q.c_str()) != SQL_SUCCESS)
-		Sql_ShowDebug(mmysql_handle);
-	// Ultimo negozio chiuso di ogni personaggio (per riaprirlo in fretta con gli stessi prezzi).
-	q = std::string("CREATE TABLE IF NOT EXISTS `pnt_mercato_ultimo` (`char_id` int(11) unsigned NOT NULL, `slot` tinyint(3) unsigned NOT NULL,"
-		"`titolo` varchar(80) NOT NULL DEFAULT '', `prezzo` int(11) unsigned NOT NULL,") + TABELLA_OGGETTO + ", PRIMARY KEY (`char_id`,`slot`)) ENGINE=InnoDB";
-	if (Sql_QueryStr(mmysql_handle, q.c_str()) != SQL_SUCCESS)
-		Sql_ShowDebug(mmysql_handle);
-	// Zeny delle vendite per account offline: vanno in banca al prossimo login.
-	q = "CREATE TABLE IF NOT EXISTS `pnt_mercato_accrediti` (`id` int(11) unsigned NOT NULL AUTO_INCREMENT,"
-		"`account_id` int(11) unsigned NOT NULL, `zeny` bigint(20) NOT NULL, PRIMARY KEY (`id`), KEY `account_id` (`account_id`)) ENGINE=InnoDB";
-	if (Sql_QueryStr(mmysql_handle, q.c_str()) != SQL_SUCCESS)
-		Sql_ShowDebug(mmysql_handle);
+// Le tabelle si creano una volta con sql-files/projectnt_mercato.sql (l'utente del server non puo' crearle).
+static bool tabelle_ok = false;
+
+static void controlla_tabelle() {
+	static const char* tabelle[] = { "pnt_mercato", "pnt_mercato_oggetti", "pnt_mercato_ultimo", "pnt_mercato_accrediti" };
+	tabelle_ok = true;
+	for (const char* t : tabelle) {
+		if (Sql_Query(mmysql_handle, "SHOW TABLES LIKE '%s'", t) != SQL_SUCCESS) {
+			Sql_ShowDebug(mmysql_handle);
+			tabelle_ok = false;
+			continue;
+		}
+		if (Sql_NumRows(mmysql_handle) == 0) {
+			ShowError("Mercato: manca la tabella '%s'. Esegui sql-files/projectnt_mercato.sql nel database (HeidiSQL, come root).\n", t);
+			tabelle_ok = false;
+		}
+		Sql_FreeResult(mmysql_handle);
+	}
 }
 
 static void salva_quantita(const s_negozio& n, int32 slot) {
@@ -203,7 +184,10 @@ static void messaggio(map_session_data& sd, const std::string& testo) {
 // ---------------------------------------------------------------- mail e banca
 
 // Manda una o piu' mail (al massimo MAIL_MAX_ITEM oggetti per mail).
-static void manda_mail(uint32 char_id, const std::string& titolo, const std::string& testo, const std::vector<item>& oggetti, int32 zeny = 0) {
+static bool manda_mail(uint32 char_id, const std::string& titolo, const std::string& testo, const std::vector<item>& oggetti, int32 zeny = 0) {
+	// Senza char-server intif_Mail_send butta via la mail (e gli oggetti): chi chiama deve controllare prima.
+	if (CheckForCharServer())
+		return false;
 	size_t i = 0;
 	do {
 		mail_message msg = {};
@@ -219,6 +203,7 @@ static void manda_mail(uint32 char_id, const std::string& titolo, const std::str
 		msg.timestamp = time(nullptr);
 		intif_Mail_send(0, &msg);
 	} while (i < oggetti.size());
+	return true;
 }
 
 // Mette zeny nella banca di un giocatore online; quello che non ci sta arriva per mail.
@@ -234,12 +219,16 @@ static void versa_in_banca(map_session_data& sd, int64 zeny) {
 	int64 resto = zeny - in_banca;
 	while (resto > 0) {
 		int32 parte = static_cast<int32>(std::min<int64>(resto, MAX_ZENY));
-		manda_mail(sd.status.char_id, "Bank full", "Your bank is full: the zeny of your shop sales are attached.", {}, parte);
+		if (!manda_mail(sd.status.char_id, "Bank full", "Your bank is full: the zeny of your shop sales are attached.", {}, parte)) {
+			// Non dovrebbe succedere (la vendita richiede il char-server): resta nel log per un GM.
+			ShowError("Mercato: %" PRId64 " zeny per l'account %u non consegnati (banca piena, char-server assente).\n", resto, sd.status.account_id);
+			break;
+		}
 		resto -= parte;
 	}
 }
 
-static void accredita(uint32 account_id, int64 zeny) {
+static void accredita(uint32 account_id, uint32 char_id, int64 zeny) {
 	if (zeny <= 0)
 		return;
 	map_session_data* sd = map_id2sd(account_id);
@@ -247,11 +236,17 @@ static void accredita(uint32 account_id, int64 zeny) {
 		versa_in_banca(*sd, zeny);
 		return;
 	}
-	if (Sql_Query(mmysql_handle, "INSERT INTO `pnt_mercato_accrediti` (`account_id`, `zeny`) VALUES (%u, %" PRId64 ")", account_id, zeny) != SQL_SUCCESS)
-		Sql_ShowDebug(mmysql_handle);
+	if (Sql_Query(mmysql_handle, "INSERT INTO `pnt_mercato_accrediti` (`account_id`, `zeny`) VALUES (%u, %" PRId64 ")", account_id, zeny) == SQL_SUCCESS)
+		return;
+	Sql_ShowDebug(mmysql_handle);
+	// Il database non risponde: gli zeny arrivano per mail al personaggio.
+	if (zeny > MAX_ZENY || !manda_mail(char_id, "Shop sale", "The zeny of your shop sale are attached.", {}, static_cast<int32>(zeny)))
+		ShowError("Mercato: %" PRId64 " zeny per l'account %u non consegnati (database e char-server assenti).\n", zeny, account_id);
 }
 
 void accrediti_login(map_session_data& sd) {
+	if (!attivo() || !tabelle_ok)
+		return;
 	if (Sql_Query(mmysql_handle, "SELECT `id`, `zeny` FROM `pnt_mercato_accrediti` WHERE `account_id` = %u", sd.status.account_id) != SQL_SUCCESS) {
 		Sql_ShowDebug(mmysql_handle);
 		return;
@@ -327,7 +322,11 @@ void mostra_insegna(map_session_data& sd, npc_data& nd) {
 }
 
 // Chiude un negozio: toglie il clone, rimanda per mail gli oggetti rimasti, li ricorda per la prossima apertura.
-static void chiudi(std::shared_ptr<s_negozio> n, const std::string& motivo) {
+// false (e il negozio resta aperto) se gli oggetti non si possono spedire perche' manca il char-server.
+static bool chiudi(std::shared_ptr<s_negozio> n, const std::string& motivo) {
+	bool ha_oggetti = std::any_of(n->oggetti.begin(), n->oggetti.end(), [](const s_oggetto& o) { return o.it.amount > 0; });
+	if (ha_oggetti && CheckForCharServer())
+		return false; // si riprova dopo (scadenze ogni 30 secondi)
 	togli_clone(*n);
 
 	std::vector<item> resto;
@@ -364,6 +363,7 @@ static void chiudi(std::shared_ptr<s_negozio> n, const std::string& motivo) {
 		messaggio(*sd, "Your shop closed (" + motivo + ")." + (resto.empty() ? std::string() : " The unsold items were sent to your mailbox."));
 
 	negozi.erase(n->id);
+	return true;
 }
 
 static TIMER_FUNC(scadenze) {
@@ -380,8 +380,12 @@ static TIMER_FUNC(scadenze) {
 // Chiusura chiesta dal clone stesso (script): si fa subito dopo, non mentre il suo script e' ancora in corso.
 static TIMER_FUNC(chiusura_rimandata) {
 	auto it = negozi.find(static_cast<uint32>(id));
-	if (it != negozi.end())
-		chiudi(it->second, "closed by you");
+	if (it != negozi.end() && !chiudi(it->second, "closed by you")) {
+		it->second->in_chiusura = false;
+		map_session_data* sd = map_charid2sd(it->second->char_id);
+		if (sd != nullptr)
+			messaggio(*sd, "The market is not available right now: your shop stays open, try again later.");
+	}
 	return 0;
 }
 
@@ -413,7 +417,9 @@ void init() {
 		add_timer_func_list(chiusura_rimandata, "projectnt_mercato_chiusura");
 		timer_scadenze = add_timer_interval(gettick() + 30000, scadenze, 0, 0, 30000);
 	}
-	crea_tabelle();
+	controlla_tabelle();
+	if (!tabelle_ok)
+		return;
 
 	if (Sql_Query(mmysql_handle, "SELECT `id`,`account_id`,`char_id`,`nome`,`titolo`,`map`,`x`,`y`,`dir`,`aspetto`,`scade` FROM `pnt_mercato`") != SQL_SUCCESS) {
 		Sql_ShowDebug(mmysql_handle);
@@ -498,7 +504,18 @@ static int32 negozi_aperti(uint32 account_id) {
 	return c;
 }
 
+// Il mercato funziona solo con le tabelle e con il char-server (salvataggi e mail).
+static bool disponibile(map_session_data& sd) {
+	if (!tabelle_ok || CheckForCharServer()) {
+		messaggio(sd, "The market is not available right now, try again later.");
+		return false;
+	}
+	return true;
+}
+
 bool puo_aprire(map_session_data& sd) {
+	if (!disponibile(sd))
+		return false;
 	int32 permessi = negozi_permessi(sd);
 	if (negozi_aperti(sd.status.account_id) >= permessi) {
 		messaggio(sd, permessi == 1 ? "You already have an open shop on this account." :
@@ -738,7 +755,7 @@ bool compra(map_session_data& sd, int32 id, int32 uid, const uint8* data, int32 
 	auto n = negozio_da_npc(id);
 	if (n == nullptr)
 		return false;
-	if (n->in_chiusura)
+	if (n->in_chiusura || !disponibile(sd))
 		return true;
 	if (uid != static_cast<int32>(n->id)) {
 		clif_buyvending(sd, 0, 0, PURCHASEMC_STORE_INCORRECT);
@@ -803,7 +820,12 @@ bool compra(map_session_data& sd, int32 id, int32 uid, const uint8* data, int32 
 		int16 slot = static_cast<int16>(*(uint16*)(data + 4 * i + 2)) - 2;
 		s_oggetto& o = n->oggetti[slot];
 		item it = o.it;
-		pc_additem(&sd, &it, amount, LOG_TYPE_VENDING);
+		if (pc_additem(&sd, &it, amount, LOG_TYPE_VENDING) != ADDITEM_SUCCESS) {
+			// Non dovrebbe succedere dopo i controlli: l'oggetto pagato arriva comunque, per mail.
+			it.amount = amount;
+			manda_mail(sd.status.char_id, "Your purchase", "Your inventory was full: the item you bought is attached.", { it });
+			messaggio(sd, "Your inventory is full: the item was sent to your mailbox.");
+		}
 		o.it.amount -= amount;
 		salva_quantita(*n, slot);
 		righe += std::to_string(amount) + " x " + nome_oggetto(o.it) + " (" + zeny_testo(static_cast<int64>(o.prezzo) * amount) + "z)\n";
@@ -811,7 +833,7 @@ bool compra(map_session_data& sd, int32 id, int32 uid, const uint8* data, int32 
 	chrif_save(&sd, CSAVE_INVENTORY);
 
 	int64 t = tassa(totale), netto = totale - t;
-	accredita(n->account_id, netto);
+	accredita(n->account_id, n->char_id, netto);
 
 	std::string testo = std::string(sd.status.name) + " bought from your shop:\n" + righe + "Total: " + zeny_testo(totale) + " zeny";
 	if (t > 0)

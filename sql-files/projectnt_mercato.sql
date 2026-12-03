@@ -1,0 +1,102 @@
+-- Project NT: mercato (src/custom/projectnt_mercato.cpp)
+-- Tabelle dei negozi tenuti dai cloni. Da eseguire una volta nel database `ragnarok`
+-- (HeidiSQL, collegati come root: l'utente ragnarok non puo' creare tabelle).
+
+-- Negozi aperti
+CREATE TABLE IF NOT EXISTS `pnt_mercato` (
+  `id` int(11) unsigned NOT NULL AUTO_INCREMENT,
+  `account_id` int(11) unsigned NOT NULL,
+  `char_id` int(11) unsigned NOT NULL,
+  `nome` varchar(30) NOT NULL,
+  `titolo` varchar(80) NOT NULL,
+  `map` varchar(20) NOT NULL,
+  `x` smallint(5) NOT NULL,
+  `y` smallint(5) NOT NULL,
+  `dir` tinyint(3) NOT NULL DEFAULT 0,
+  `aspetto` varchar(255) NOT NULL DEFAULT '',
+  `scade` int(11) unsigned NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `account_id` (`account_id`)
+) ENGINE=InnoDB;
+
+-- Oggetti in vendita (slot = posizione nella lista del negozio)
+CREATE TABLE IF NOT EXISTS `pnt_mercato_oggetti` (
+  `negozio_id` int(11) unsigned NOT NULL,
+  `slot` tinyint(3) unsigned NOT NULL,
+  `prezzo` int(11) unsigned NOT NULL,
+  `nameid` int(10) unsigned NOT NULL,
+  `amount` int(11) NOT NULL,
+  `refine` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `attribute` tinyint(4) unsigned NOT NULL DEFAULT 0,
+  `identify` tinyint(1) NOT NULL DEFAULT 1,
+  `card0` int(10) unsigned NOT NULL DEFAULT 0,
+  `card1` int(10) unsigned NOT NULL DEFAULT 0,
+  `card2` int(10) unsigned NOT NULL DEFAULT 0,
+  `card3` int(10) unsigned NOT NULL DEFAULT 0,
+  `option_id0` smallint(5) NOT NULL DEFAULT 0,
+  `option_val0` smallint(5) NOT NULL DEFAULT 0,
+  `option_parm0` tinyint(3) NOT NULL DEFAULT 0,
+  `option_id1` smallint(5) NOT NULL DEFAULT 0,
+  `option_val1` smallint(5) NOT NULL DEFAULT 0,
+  `option_parm1` tinyint(3) NOT NULL DEFAULT 0,
+  `option_id2` smallint(5) NOT NULL DEFAULT 0,
+  `option_val2` smallint(5) NOT NULL DEFAULT 0,
+  `option_parm2` tinyint(3) NOT NULL DEFAULT 0,
+  `option_id3` smallint(5) NOT NULL DEFAULT 0,
+  `option_val3` smallint(5) NOT NULL DEFAULT 0,
+  `option_parm3` tinyint(3) NOT NULL DEFAULT 0,
+  `option_id4` smallint(5) NOT NULL DEFAULT 0,
+  `option_val4` smallint(5) NOT NULL DEFAULT 0,
+  `option_parm4` tinyint(3) NOT NULL DEFAULT 0,
+  `expire_time` int(11) unsigned NOT NULL DEFAULT 0,
+  `bound` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `unique_id` bigint(20) unsigned NOT NULL DEFAULT 0,
+  `enchantgrade` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`negozio_id`, `slot`)
+) ENGINE=InnoDB;
+
+-- Ultimo negozio chiuso di ogni personaggio (per riaprirlo in fretta con gli stessi prezzi)
+CREATE TABLE IF NOT EXISTS `pnt_mercato_ultimo` (
+  `char_id` int(11) unsigned NOT NULL,
+  `slot` tinyint(3) unsigned NOT NULL,
+  `titolo` varchar(80) NOT NULL DEFAULT '',
+  `prezzo` int(11) unsigned NOT NULL,
+  `nameid` int(10) unsigned NOT NULL,
+  `amount` int(11) NOT NULL,
+  `refine` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `attribute` tinyint(4) unsigned NOT NULL DEFAULT 0,
+  `identify` tinyint(1) NOT NULL DEFAULT 1,
+  `card0` int(10) unsigned NOT NULL DEFAULT 0,
+  `card1` int(10) unsigned NOT NULL DEFAULT 0,
+  `card2` int(10) unsigned NOT NULL DEFAULT 0,
+  `card3` int(10) unsigned NOT NULL DEFAULT 0,
+  `option_id0` smallint(5) NOT NULL DEFAULT 0,
+  `option_val0` smallint(5) NOT NULL DEFAULT 0,
+  `option_parm0` tinyint(3) NOT NULL DEFAULT 0,
+  `option_id1` smallint(5) NOT NULL DEFAULT 0,
+  `option_val1` smallint(5) NOT NULL DEFAULT 0,
+  `option_parm1` tinyint(3) NOT NULL DEFAULT 0,
+  `option_id2` smallint(5) NOT NULL DEFAULT 0,
+  `option_val2` smallint(5) NOT NULL DEFAULT 0,
+  `option_parm2` tinyint(3) NOT NULL DEFAULT 0,
+  `option_id3` smallint(5) NOT NULL DEFAULT 0,
+  `option_val3` smallint(5) NOT NULL DEFAULT 0,
+  `option_parm3` tinyint(3) NOT NULL DEFAULT 0,
+  `option_id4` smallint(5) NOT NULL DEFAULT 0,
+  `option_val4` smallint(5) NOT NULL DEFAULT 0,
+  `option_parm4` tinyint(3) NOT NULL DEFAULT 0,
+  `expire_time` int(11) unsigned NOT NULL DEFAULT 0,
+  `bound` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `unique_id` bigint(20) unsigned NOT NULL DEFAULT 0,
+  `enchantgrade` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`char_id`, `slot`)
+) ENGINE=InnoDB;
+
+-- Zeny delle vendite per account offline: vanno in banca al prossimo login
+CREATE TABLE IF NOT EXISTS `pnt_mercato_accrediti` (
+  `id` int(11) unsigned NOT NULL AUTO_INCREMENT,
+  `account_id` int(11) unsigned NOT NULL,
+  `zeny` bigint(20) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `account_id` (`account_id`)
+) ENGINE=InnoDB;
