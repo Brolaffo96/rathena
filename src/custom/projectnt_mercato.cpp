@@ -1412,13 +1412,14 @@ void cerca(map_session_data& sd, const s_search_store_search& s) {
 		if (v.empty())
 			continue;
 		messaggio(sd, std::string(itemdb_ename(s.itemlist[i].itemId)) + ": " + std::to_string(quanti_negozi) +
-			(quanti_negozi == 1 ? " shop" : " shops") + ", usual price " + zeny_testo(mediana(v)) + " zeny. More: @pricecheck " +
+			(quanti_negozi == 1 ? " shop" : " shops") + ", average price " + zeny_testo(mediana(v)) + " zeny. More: @pricecheck " +
 			std::to_string(s.itemlist[i].itemId));
 	}
 }
 
 // @pricecheck: prezzi di adesso (negozi aperti) e delle vendite degli ultimi 7 giorni. Una volta ogni 3 secondi.
-// "Usual price" = mediana per pezzo: meta' dei pezzi costa meno, meta' di piu' (non la fanno salire pochi prezzi assurdi).
+// "Average price" per i giocatori, ma e' la mediana per pezzo: meta' dei pezzi costa meno, meta' di piu' (non la
+// fanno salire pochi prezzi assurdi). Niente prezzo piu' basso (scelta di Simone: si cercherebbe sempre quello).
 void controlla_prezzo(map_session_data& sd, const char* testo) {
 	static std::unordered_map<uint32, t_tick> ultima;
 	t_tick ora = gettick();
@@ -1452,9 +1453,8 @@ void controlla_prezzo(map_session_data& sd, const char* testo) {
 		messaggio(sd, "- In shops now: nobody is selling it.");
 	else {
 		int64 pezzi = pezzi_di(v);
-		uint32 minimo = std::min_element(v.begin(), v.end())->first;
 		messaggio(sd, "- In shops now: " + zeny_testo(pezzi) + (pezzi == 1 ? " piece in " : " pieces in ") + std::to_string(quanti_negozi) +
-			(quanti_negozi == 1 ? " shop" : " shops") + ". Usual price " + zeny_testo(mediana(v)) + " zeny, cheapest " + zeny_testo(minimo) + " zeny.");
+			(quanti_negozi == 1 ? " shop" : " shops") + ". Average price " + zeny_testo(mediana(v)) + " zeny.");
 	}
 
 	if (!vendite_ok)
@@ -1480,9 +1480,8 @@ void controlla_prezzo(map_session_data& sd, const char* testo) {
 	else {
 		int64 pezzi = pezzi_di(vendute);
 		messaggio(sd, "- Sold in the last 7 days: " + zeny_testo(pezzi) + (pezzi == 1 ? " piece in " : " pieces in ") + zeny_testo(vendite) +
-			(vendite == 1 ? " sale" : " sales") + ". Usual price " + zeny_testo(mediana(vendute)) + " zeny.");
+			(vendite == 1 ? " sale" : " sales") + ". Average selling price " + zeny_testo(mediana(vendute)) + " zeny.");
 	}
-	messaggio(sd, "(Usual price: half of the pieces cost less, half cost more.)");
 }
 
 bool clic(map_session_data& sd, uint32 account_id, int32 store_id, t_itemid nameid) {
