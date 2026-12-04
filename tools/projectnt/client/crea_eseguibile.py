@@ -5,6 +5,9 @@ Uso:
         ProjectNT.exe con la sessione ProjectNT_2022.yml (e il font scelto qui sotto in FONT)
     python tools/projectnt/client/crea_eseguibile.py NOME "Font" [ALTEZZA_IN_PIU]
         variante di prova ProjectNT_NOME.exe con quel font (es. Tahoma 1)
+    python tools/projectnt/client/crea_eseguibile.py --dll
+        variante di prova ProjectNT_DLL.exe che carica la nostra estensione projectnt.dll (patch WARP
+        CustomDLL con tools/projectnt/dll/projectnt_dll.yml) e copia la DLL compilata nel client.
 
 Il font si cambia con le patch WARP CustomFontName + CustomFontCharset (ANSI: con il set coreano
 del langtype 0 Windows ripiega su un font coreano, Gulim, poco leggibile) + CustomFontHgtOffset.
@@ -14,6 +17,7 @@ la corregge dopo, direttamente nell'eseguibile (vedi ADD_ALTEZZA). Niente spesso
 WARP_console genera codice non valido con quei valori.
 Dopo aver rifatto ProjectNT.exe: se serve, disattiva_dpi.py NON va applicato (scartato).
 """
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -27,6 +31,10 @@ ORIGINALE = CLIENT / "2022-04-06_Ragexe_1648707856.exe"
 # Font scelto il 27/11/2026: Tahoma, 2 pixel piu' alto (le cifre della barra HP/SP si tagliano appena
 # in alto: si sistemera' con l'estensione del client). None = font predefinito del client.
 FONT = ("Tahoma", 2)
+# Estensione del client (tools/projectnt/dll): specifica della patch CustomDLL e DLL compilata (Release/Win32)
+DLL_DIR = QUI.parent / "dll"
+DLL_SPEC = DLL_DIR / "projectnt_dll.yml"
+DLL_FILE = DLL_DIR / "bin" / "Release" / "projectnt.dll"
 
 # WARP_console scrive male i valori numerici della sessione: l'altezza in piu' esce sempre +16.
 # Si corregge dopo, nel codice che WARP aggiunge: mov eax,[esp+4] / add eax,XX / mov [esp+4],eax
@@ -39,11 +47,18 @@ def input_testo(nome, valore):
             f"        display: \"{valore}\"\n        type: 10\n    \n")
 
 
-def sessione_con_font(font, altezza):
+def sessione_con_font(font, altezza, dll=False):
     t = SESSIONE.read_text(encoding="utf-8")
-    inp = input_testo("newFont", font) + input_testo("newFontCharset", "ANSI")
-    patch = ["CustomFontName", "CustomFontCharset"]
-    if altezza:
+    inp, patch = "", []
+    if font:
+        inp += input_testo("newFont", font) + input_testo("newFontCharset", "ANSI")
+        patch += ["CustomFontName", "CustomFontCharset"]
+    if dll:
+        # Input di tipo file: WARP vuole solo il percorso (display), come $translationFile
+        inp += (f"    $customDLL:\n        data: ''\n        display: \"{DLL_SPEC.as_posix()}\"\n"
+                f"        type: 10\n    \n")
+        patch.append("CustomDLL")
+    if font and altezza:
         inp += (f"    $fontHgtOff:\n        data: '{altezza & 0xFF:02x}'\n"
                 f"        display: \"{altezza}\"\n        type: 10\n    \n")
         patch.append("CustomFontHgtOffset")
@@ -51,12 +66,14 @@ def sessione_con_font(font, altezza):
     return t + "".join(f"    - {p}\n" for p in patch)
 
 
-def crea(uscita, font=None, altezza=0):
+def crea(uscita, font=None, altezza=0, dll=False):
+    if dll and not DLL_FILE.exists():
+        sys.exit(f"Manca {DLL_FILE}: compila prima tools/projectnt/dll/projectnt_dll.vcxproj (Release / Win32)")
     with tempfile.TemporaryDirectory() as tmp:
         ses = SESSIONE
-        if font:
+        if font or dll:
             ses = Path(tmp) / "sessione.yml"
-            ses.write_text(sessione_con_font(font, altezza), encoding="utf-8", newline="\n")
+            ses.write_text(sessione_con_font(font, altezza, dll), encoding="utf-8", newline="\n")
         r = subprocess.run([str(WARP / "win32" / "WARP_console.exe"), "-using", str(ses),
                             "-from", str(ORIGINALE), "-to", str(uscita)],
                            cwd=WARP, stdin=subprocess.DEVNULL, capture_output=True, text=True)
@@ -116,8 +133,15 @@ def crea(uscita, font=None, altezza=0):
         print("Import automatico nella modifica del negozio applicato")
 
 
+    if dll:
+        shutil.copy2(DLL_FILE, CLIENT / DLL_FILE.name)
+        print(f"{DLL_FILE.name} copiata in {CLIENT}")
+
+
 if __name__ == "__main__":
-    if len(sys.argv) > 2:
+    if sys.argv[1:] == ["--dll"]:
+        crea(CLIENT / "ProjectNT_DLL.exe", *(FONT or (None, 0)), dll=True)
+    elif len(sys.argv) > 2:
         crea(CLIENT / f"ProjectNT_{sys.argv[1]}.exe", sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 0)
     else:
         crea(CLIENT / "ProjectNT.exe", *(FONT or (None, 0)))

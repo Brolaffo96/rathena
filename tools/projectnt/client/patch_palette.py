@@ -18,6 +18,9 @@ from pathlib import Path
 
 from keystone import KS_ARCH_X86, KS_MODE_32, Ks
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import xdiff_spazio  # noqa: E402  (spostamento delle cave con CustomDLL)
+
 CLIENT_EXE = Path("C:/ProjectNT/Client2022/ProjectNT.exe")
 
 # test al,al ; jne <caricato> ; mov ecx,esi ; mov [ebp-0x30],0 ; mov [ebp-0x2c],0   (file non trovato)
@@ -56,10 +59,13 @@ def applica(dati):
     sez = _sezioni(dati)
     xdiff = sez[-1]
     assert xdiff["nome"] == ".xdiff" and xdiff["vsize"] >= 0x800, "manca la sezione .xdiff di WARP"
-    if xdiff["rsize"] < 0x800:
+    sp = xdiff_spazio.spostamento(dati)   # 0, oppure di piu' con la patch CustomDLL (projectnt.dll)
+    fine_raw = 0x800 + sp
+    assert xdiff["vsize"] >= fine_raw, "sezione .xdiff troppo piccola"
+    if xdiff["rsize"] < fine_raw:
         assert len(dati) == xdiff["raw"] + xdiff["rsize"], "dati dopo l'ultima sezione"
-        dati.extend(bytes(0x800 - xdiff["rsize"]))
-        struct.pack_into("<I", dati, xdiff["h"] + 16, 0x800)
+        dati.extend(bytes(fine_raw - xdiff["rsize"]))
+        struct.pack_into("<I", dati, xdiff["h"] + 16, fine_raw)
         sez = _sezioni(dati)
         xdiff = sez[-1]
     ks = Ks(KS_ARCH_X86, KS_MODE_32)
@@ -69,7 +75,7 @@ def applica(dati):
     caricato = va + 2 + 6 + struct.unpack_from("<i", dati, i + 4)[0]   # destinazione del jne
     va_hook = va + SALTO_DA
     ritorno = va_hook + 9                                             # dopo mov ecx,esi ; mov [ebp-0x30],0
-    cave = xdiff["raw"] + 0x400
+    cave = xdiff["raw"] + 0x400 + sp
     va_cave = _off2va(sez, cave)
     codice, _ = ks.asm(f"""
         pushad

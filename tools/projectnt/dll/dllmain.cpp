@@ -1,0 +1,271 @@
+// Project NT: estensione del client (projectnt.dll), fase 0 = prova di fattibilita'.
+//
+// Come arriva nel gioco: la patch WARP CustomDLL aggiunge projectnt.dll alla tabella degli import dell'eseguibile
+// (tools/projectnt/client/crea_eseguibile.py --dll), cosi' Windows la carica da solo prima che il gioco parta.
+// Niente programmi esterni che la "iniettano" (come faceva SimpleROHook): meno problemi con gli antivirus.
+//
+// Cosa fa per ora:
+// - scrive projectnt_dll.log accanto all'eseguibile (cosa e' riuscito e cosa no);
+// - intercetta DirectDrawCreateEx (il client 2022 disegna con DirectDraw 7, tradotto da dgVoodoo in DX11/12);
+// - quando il client crea la superficie principale (lo schermo), si aggancia a Flip e Blt, cioe' al momento in cui
+//   ogni fotogramma finito va sullo schermo, e ci scrive sopra una riga "Project NT DLL - xx FPS".
+// Se la riga compare e gli FPS cambiano, sappiamo disegnare sopra il gioco a ogni fotogramma: e' la base per il
+// pannello delle impostazioni, il font della chat, le celle del mercato, ecc.
+//
+// Compilazione: Visual Studio 2022, projectnt_dll.vcxproj, Release / Win32 (il client e' a 32 bit).
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <ddraw.h>
+
+#include <cstdarg>
+#include <cstdio>
+
+namespace {
+
+const char* VERSIONE = "0.1 (fase 0)";
+
+FILE* g_log = nullptr;
+HFONT g_font = nullptr;
+
+void scrivi_log(const char* fmt, ...)
+{
+	if (g_log == nullptr)
+		return;
+	SYSTEMTIME t;
+	GetLocalTime(&t);
+	fprintf(g_log, "[%02d:%02d:%02d.%03d] ", t.wHour, t.wMinute, t.wSecond, t.wMilliseconds);
+	va_list ap;
+	va_start(ap, fmt);
+	vfprintf(g_log, fmt, ap);
+	va_end(ap);
+	fputc('\n', g_log);
+	fflush(g_log);
+}
+
+void apri_log()
+{
+	char percorso[MAX_PATH];
+	DWORD n = GetModuleFileNameA(nullptr, percorso, MAX_PATH);
+	while (n > 0 && percorso[n - 1] != '\\' && percorso[n - 1] != '/')
+		--n;
+	percorso[n] = '\0';
+	strcat_s(percorso, "projectnt_dll.log");
+	fopen_s(&g_log, percorso, "w");
+}
+
+// Sostituisce la voce idx della tabella dei metodi (vtable) di un oggetto COM. Restituisce la funzione di prima.
+// La tabella e' condivisa da tutti gli oggetti della stessa classe: chi la usa controlla "this".
+void* aggancia_vtable(void* oggetto, int idx, void* nuova)
+{
+	void** vt = *reinterpret_cast<void***>(oggetto);
+	if (vt[idx] == nuova)
+		return nullptr; // gia' agganciata
+	DWORD vecchia_protezione;
+	if (!VirtualProtect(&vt[idx], sizeof(void*), PAGE_EXECUTE_READWRITE, &vecchia_protezione))
+		return nullptr;
+	void* prima = vt[idx];
+	vt[idx] = nuova;
+	VirtualProtect(&vt[idx], sizeof(void*), vecchia_protezione, &vecchia_protezione);
+	return prima;
+}
+
+// --- Disegno sopra il gioco ---------------------------------------------------------------------------------------
+
+IDirectDrawSurface7* g_schermo = nullptr; // superficie principale
+LARGE_INTEGER g_freq = {}, g_inizio_conteggio = {};
+int g_fotogrammi = 0, g_fps = 0;
+bool g_primo_disegno = true;
+
+void disegna_sopra(IDirectDrawSurface7* superficie)
+{
+	if (superficie == nullptr)
+		return;
+
+	// FPS: fotogrammi contati in ogni secondo
+	LARGE_INTEGER ora;
+	QueryPerformanceCounter(&ora);
+	++g_fotogrammi;
+	if (ora.QuadPart - g_inizio_conteggio.QuadPart >= g_freq.QuadPart) {
+		g_fps = g_fotogrammi;
+		g_fotogrammi = 0;
+		g_inizio_conteggio = ora;
+	}
+
+	DDSURFACEDESC2 desc = {};
+	desc.dwSize = sizeof(desc);
+	int larghezza = 800;
+	if (SUCCEEDED(superficie->GetSurfaceDesc(&desc)) && (desc.dwFlags & DDSD_WIDTH))
+		larghezza = static_cast<int>(desc.dwWidth);
+
+	HDC dc;
+	HRESULT hr = superficie->GetDC(&dc);
+	if (FAILED(hr)) {
+		if (g_primo_disegno)
+			scrivi_log("GetDC sulla superficie non riuscito (0x%08lX): niente scritta", hr);
+		g_primo_disegno = false;
+		return;
+	}
+	if (g_primo_disegno) {
+		scrivi_log("Primo disegno sopra il gioco riuscito (larghezza %d)", larghezza);
+		g_primo_disegno = false;
+	}
+
+	char testo[96];
+	sprintf_s(testo, "Project NT DLL %s - %d FPS", VERSIONE, g_fps);
+	HGDIOBJ font_prima = SelectObject(dc, g_font);
+	SetBkMode(dc, TRANSPARENT);
+	SIZE dim;
+	GetTextExtentPoint32A(dc, testo, static_cast<int>(strlen(testo)), &dim);
+	int x = (larghezza - dim.cx) / 2, y = 4;
+	SetTextColor(dc, RGB(0, 0, 0));
+	TextOutA(dc, x + 1, y + 1, testo, static_cast<int>(strlen(testo)));
+	SetTextColor(dc, RGB(255, 210, 60));
+	TextOutA(dc, x, y, testo, static_cast<int>(strlen(testo)));
+	SelectObject(dc, font_prima);
+	superficie->ReleaseDC(dc);
+}
+
+// IDirectDrawSurface7: Blt = metodo 5, Flip = metodo 11
+using tBlt = HRESULT(STDMETHODCALLTYPE*)(IDirectDrawSurface7*, LPRECT, IDirectDrawSurface7*, LPRECT, DWORD, LPDDBLTFX);
+using tFlip = HRESULT(STDMETHODCALLTYPE*)(IDirectDrawSurface7*, IDirectDrawSurface7*, DWORD);
+tBlt g_blt = nullptr;
+tFlip g_flip = nullptr;
+bool g_visto_blt = false, g_visto_flip = false;
+
+// In finestra il client copia il fotogramma finito sullo schermo con Blt: si scrive sul fotogramma prima della copia.
+HRESULT STDMETHODCALLTYPE mio_blt(IDirectDrawSurface7* self, LPRECT dest, IDirectDrawSurface7* src, LPRECT rsrc, DWORD flags, LPDDBLTFX fx)
+{
+	if (self == g_schermo && src != nullptr) {
+		if (!g_visto_blt) {
+			scrivi_log("Il client presenta i fotogrammi con Blt");
+			g_visto_blt = true;
+		}
+		disegna_sopra(src);
+	}
+	return g_blt(self, dest, src, rsrc, flags, fx);
+}
+
+// A schermo intero li scambia con Flip: si scrive sul retro (back buffer) prima dello scambio.
+HRESULT STDMETHODCALLTYPE mio_flip(IDirectDrawSurface7* self, IDirectDrawSurface7* target, DWORD flags)
+{
+	if (self == g_schermo) {
+		if (!g_visto_flip) {
+			scrivi_log("Il client presenta i fotogrammi con Flip");
+			g_visto_flip = true;
+		}
+		IDirectDrawSurface7* retro = target;
+		DDSCAPS2 caps = {};
+		caps.dwCaps = DDSCAPS_BACKBUFFER;
+		if (retro == nullptr && SUCCEEDED(self->GetAttachedSurface(&caps, &retro))) {
+			disegna_sopra(retro);
+			retro->Release();
+		} else if (retro != nullptr) {
+			disegna_sopra(retro);
+		}
+	}
+	return g_flip(self, target, flags);
+}
+
+// IDirectDraw7: CreateSurface = metodo 6
+using tCreateSurface = HRESULT(STDMETHODCALLTYPE*)(IDirectDraw7*, LPDDSURFACEDESC2, IDirectDrawSurface7**, IUnknown*);
+tCreateSurface g_create_surface = nullptr;
+
+HRESULT STDMETHODCALLTYPE mio_create_surface(IDirectDraw7* self, LPDDSURFACEDESC2 desc, IDirectDrawSurface7** out, IUnknown* esterno)
+{
+	HRESULT hr = g_create_surface(self, desc, out, esterno);
+	if (SUCCEEDED(hr) && desc != nullptr && out != nullptr && *out != nullptr && (desc->dwFlags & DDSD_CAPS) &&
+	    (desc->ddsCaps.dwCaps & DDSCAPS_PRIMARYSURFACE)) {
+		g_schermo = *out;
+		scrivi_log("Superficie principale creata (back buffer: %lu)",
+		           (desc->dwFlags & DDSD_BACKBUFFERCOUNT) ? desc->dwBackBufferCount : 0);
+		if (void* p = aggancia_vtable(g_schermo, 5, reinterpret_cast<void*>(&mio_blt)))
+			g_blt = reinterpret_cast<tBlt>(p);
+		if (void* p = aggancia_vtable(g_schermo, 11, reinterpret_cast<void*>(&mio_flip)))
+			g_flip = reinterpret_cast<tFlip>(p);
+		scrivi_log("Blt %s, Flip %s", g_blt ? "agganciato" : "NON agganciato", g_flip ? "agganciato" : "NON agganciato");
+	}
+	return hr;
+}
+
+// --- DirectDrawCreateEx (import dell'eseguibile da DDRAW.dll) ------------------------------------------------------
+
+using tDirectDrawCreateEx = HRESULT(WINAPI*)(GUID*, LPVOID*, REFIID, IUnknown*);
+tDirectDrawCreateEx g_dd_create_ex = nullptr;
+
+HRESULT WINAPI mio_dd_create_ex(GUID* guid, LPVOID* dd, REFIID iid, IUnknown* esterno)
+{
+	HRESULT hr = g_dd_create_ex(guid, dd, iid, esterno);
+	scrivi_log("DirectDrawCreateEx chiamata: 0x%08lX", hr);
+	if (SUCCEEDED(hr) && dd != nullptr && *dd != nullptr) {
+		if (void* p = aggancia_vtable(*dd, 6, reinterpret_cast<void*>(&mio_create_surface)))
+			g_create_surface = reinterpret_cast<tCreateSurface>(p);
+		scrivi_log("CreateSurface %s", g_create_surface ? "agganciato" : "NON agganciato");
+	}
+	return hr;
+}
+
+// Cambia la voce di un import nella tabella degli import (IAT) dell'eseguibile.
+bool aggancia_import(const char* dll, const char* funzione, void* nuova, void** prima)
+{
+	auto base = reinterpret_cast<BYTE*>(GetModuleHandleA(nullptr));
+	auto dos = reinterpret_cast<IMAGE_DOS_HEADER*>(base);
+	auto nt = reinterpret_cast<IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
+	auto& dir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+	if (dir.VirtualAddress == 0)
+		return false;
+	for (auto imp = reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR*>(base + dir.VirtualAddress); imp->Name != 0; ++imp) {
+		if (_stricmp(reinterpret_cast<char*>(base + imp->Name), dll) != 0 || imp->OriginalFirstThunk == 0)
+			continue;
+		auto nomi = reinterpret_cast<IMAGE_THUNK_DATA*>(base + imp->OriginalFirstThunk);
+		auto indirizzi = reinterpret_cast<IMAGE_THUNK_DATA*>(base + imp->FirstThunk);
+		for (; nomi->u1.AddressOfData != 0; ++nomi, ++indirizzi) {
+			if (IMAGE_SNAP_BY_ORDINAL(nomi->u1.Ordinal))
+				continue;
+			auto nome = reinterpret_cast<IMAGE_IMPORT_BY_NAME*>(base + nomi->u1.AddressOfData);
+			if (strcmp(reinterpret_cast<char*>(nome->Name), funzione) != 0)
+				continue;
+			DWORD vecchia;
+			if (!VirtualProtect(&indirizzi->u1.Function, sizeof(void*), PAGE_READWRITE, &vecchia))
+				return false;
+			*prima = reinterpret_cast<void*>(indirizzi->u1.Function);
+			indirizzi->u1.Function = reinterpret_cast<ULONG_PTR>(nuova);
+			VirtualProtect(&indirizzi->u1.Function, sizeof(void*), vecchia, &vecchia);
+			return true;
+		}
+	}
+	return false;
+}
+
+void avvio()
+{
+	apri_log();
+	scrivi_log("projectnt.dll %s caricata", VERSIONE);
+	QueryPerformanceFrequency(&g_freq);
+	QueryPerformanceCounter(&g_inizio_conteggio);
+	g_font = CreateFontA(-15, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE, ANSI_CHARSET, OUT_DEFAULT_PRECIS,
+	                     CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH, "Tahoma");
+	bool ok = aggancia_import("DDRAW.dll", "DirectDrawCreateEx", reinterpret_cast<void*>(&mio_dd_create_ex),
+	                          reinterpret_cast<void**>(&g_dd_create_ex));
+	scrivi_log("DirectDrawCreateEx %s", ok ? "agganciata" : "NON trovata negli import");
+}
+
+} // namespace
+
+// Funzione esportata: serve solo perche' la patch WARP CustomDLL vuole almeno una funzione da importare.
+extern "C" int __stdcall PNT_Versione()
+{
+	return 1;
+}
+
+BOOL APIENTRY DllMain(HMODULE modulo, DWORD motivo, LPVOID)
+{
+	if (motivo == DLL_PROCESS_ATTACH) {
+		DisableThreadLibraryCalls(modulo);
+		avvio();
+	} else if (motivo == DLL_PROCESS_DETACH) {
+		scrivi_log("Chiusura");
+		if (g_log != nullptr)
+			fclose(g_log);
+	}
+	return TRUE;
+}

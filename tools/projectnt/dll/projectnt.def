@@ -1,0 +1,4 @@
+; Project NT: funzioni esportate da projectnt.dll (la patch WARP CustomDLL importa PNT_Versione).
+LIBRARY projectnt
+EXPORTS
+	PNT_Versione

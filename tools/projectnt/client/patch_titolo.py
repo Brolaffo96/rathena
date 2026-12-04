@@ -19,6 +19,7 @@ from keystone import KS_ARCH_X86, KS_MODE_32, Ks
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import patch_aspetto  # noqa: E402  (stesse funzioni per le sezioni)
+import xdiff_spazio  # noqa: E402  (spostamento delle cave con CustomDLL)
 
 CLIENT_EXE = Path("C:/ProjectNT/Client2022/ProjectNT.exe")
 INIZIO, FINE = 0x535f2f, 0x535f96
@@ -55,8 +56,9 @@ def _applica_centrate(dati):
     xdiff = sez[-1]
     off = AGGANCIO_C - testo["va"] + testo["raw"]
     assert dati[off:off + 8] == ORIGINALE_C, "codice del disegno del nome inatteso"
-    cave = xdiff["raw"] + 0x580
-    va_cave = xdiff["va"] + 0x580
+    sp = xdiff_spazio.spostamento(dati)   # 0, oppure di piu' con la patch CustomDLL (projectnt.dll)
+    cave = xdiff["raw"] + 0x580 + sp
+    va_cave = xdiff["va"] + 0x580 + sp
     ks = Ks(KS_ARCH_X86, KS_MODE_32)
     # sullo stack ci sono gia' gli altri argomenti: [esp] = y, [esp+4] = testo, [esp+8] = lunghezza
     codice, _ = ks.asm(f"""
@@ -111,11 +113,12 @@ def _applica_tipo1(dati):
     sez = patch_aspetto._sezioni(dati)
     testo = next(s for s in sez if s["nome"] == ".text")
     xdiff = sez[-1]
-    assert xdiff["nome"] == ".xdiff" and xdiff["rsize"] >= 0x800, "manca la sezione .xdiff allungata (patch_palette.py)"
+    sp = xdiff_spazio.spostamento(dati)   # 0, oppure di piu' con la patch CustomDLL (projectnt.dll)
+    assert xdiff["nome"] == ".xdiff" and xdiff["rsize"] >= 0x800 + sp, "manca la sezione .xdiff allungata (patch_palette.py)"
     off = AGGANCIO_T1 - testo["va"] + testo["raw"]
     assert dati[off:off + 7] == ORIGINALE_T1, "codice del type 1 inatteso"
-    cave = xdiff["raw"] + 0x500
-    va_cave = xdiff["va"] + 0x500
+    cave = xdiff["raw"] + 0x500 + sp
+    va_cave = xdiff["va"] + 0x500 + sp
     ks = Ks(KS_ARCH_X86, KS_MODE_32)
     codice, _ = ks.asm(f"""
         cmp dword ptr [edi+0x74], 0

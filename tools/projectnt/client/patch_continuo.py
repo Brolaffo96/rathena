@@ -23,6 +23,7 @@ from keystone import KS_ARCH_X86, KS_MODE_32, Ks
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import patch_aspetto  # noqa: E402  (stesse funzioni per le sezioni)
+import xdiff_spazio  # noqa: E402  (spostamento delle cave con CustomDLL)
 
 CLIENT_EXE = Path("C:/ProjectNT/Client2022/ProjectNT.exe")
 ROLLING_CUTTER = 0x7f4
@@ -55,7 +56,8 @@ def applica(dati):
     sez = patch_aspetto._sezioni(dati)
     testo = next(s for s in sez if s["nome"] == ".text")
     xdiff = sez[-1]
-    assert xdiff["nome"] == ".xdiff" and xdiff["rsize"] >= 0x800, "manca la sezione .xdiff allungata (patch_palette.py)"
+    sp = xdiff_spazio.spostamento(dati)   # 0, oppure di piu' con la patch CustomDLL (projectnt.dll)
+    assert xdiff["nome"] == ".xdiff" and xdiff["rsize"] >= 0x800 + sp, "manca la sezione .xdiff allungata (patch_palette.py)"
     ks = Ks(KS_ARCH_X86, KS_MODE_32)
     ids = [ROLLING_CUTTER] + CONTINUE
 
@@ -71,7 +73,7 @@ def applica(dati):
     assert dati[o:o + 7] == bytes.fromhex("817d08f4070000"), "fine dell'uso continuo inattesa"
 
     codice = bytearray()
-    va_cave = xdiff["va"] + CAVE
+    va_cave = xdiff["va"] + CAVE + sp
     ganci = []  # (indirizzo, lunghezza da coprire, inizio del codice nella cave)
 
     def aggiungi(asm):
@@ -94,7 +96,7 @@ def applica(dati):
     ganci.append((FINE, 7, aggiungi(asm)))
 
     blocco = bytes(codice) + FIRMA
-    cave = xdiff["raw"] + CAVE
+    cave = xdiff["raw"] + CAVE + sp
     assert cave + len(blocco) <= xdiff["raw"] + xdiff["rsize"], "spazio libero insufficiente"
     assert not any(dati[cave:cave + len(blocco)]), "lo spazio in .xdiff non e' vuoto"
     dati[cave:cave + len(blocco)] = blocco

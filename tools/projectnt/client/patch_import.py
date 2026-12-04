@@ -24,6 +24,7 @@ from keystone import KS_ARCH_X86, KS_MODE_32, Ks
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import patch_aspetto  # noqa: E402  (stesse funzioni per le sezioni)
+import xdiff_spazio  # noqa: E402  (spostamento delle cave con CustomDLL)
 
 CLIENT_EXE = Path("C:/ProjectNT/Client2022/ProjectNT.exe")
 FIRMA = b"PNTIMP01"
@@ -51,7 +52,8 @@ def applica(dati):
     sez = patch_aspetto._sezioni(dati)
     testo = next(s for s in sez if s["nome"] == ".text")
     xdiff = sez[-1]
-    assert xdiff["nome"] == ".xdiff" and xdiff["rsize"] >= 0x800, "manca la sezione .xdiff allungata (patch_palette.py)"
+    sp = xdiff_spazio.spostamento(dati)   # 0, oppure di piu' con la patch CustomDLL (projectnt.dll)
+    assert xdiff["nome"] == ".xdiff" and xdiff["rsize"] >= 0x800 + sp, "manca la sezione .xdiff allungata (patch_palette.py)"
     assert xdiff["vsize"] > SEGNALE
 
     o = _off(testo, NUM)
@@ -61,7 +63,7 @@ def applica(dati):
     assert dati[o] == 0xE8 and PREPARA + 5 + rel == FUNZ_PREPARA, "apertura della finestra del Vending inattesa"
 
     ks = Ks(KS_ARCH_X86, KS_MODE_32)
-    va_cave = xdiff["va"] + CAVE
+    va_cave = xdiff["va"] + CAVE + sp
     segnale = xdiff["va"] + SEGNALE
     asm = (
         # 1) numero di oggetti: se >= 100 e' un Edit del negozio
@@ -91,7 +93,8 @@ def applica(dati):
     va_prepara = va_cave + len(prima)
 
     blocco = codice + FIRMA
-    cave = xdiff["raw"] + CAVE
+    cave = xdiff["raw"] + CAVE + sp
+    assert CAVE + sp + len(blocco) <= SEGNALE, "il codice arriva sul segnale"
     assert cave + len(blocco) <= xdiff["raw"] + xdiff["rsize"], "spazio libero insufficiente"
     assert not any(dati[cave:cave + len(blocco)]), "lo spazio in .xdiff non e' vuoto"
     dati[cave:cave + len(blocco)] = blocco

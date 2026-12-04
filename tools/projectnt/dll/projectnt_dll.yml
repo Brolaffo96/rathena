@@ -1,0 +1,6 @@
+# Project NT: specifica per la patch WARP CustomDLL (crea_eseguibile.py --dll).
+# L'eseguibile importa PNT_Versione da projectnt.dll: Windows carica la DLL all'avvio del gioco.
+-
+  Name: projectnt.dll
+  Funcs:
+    - Name: "PNT_Versione"
