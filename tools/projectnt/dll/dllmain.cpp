@@ -6,6 +6,7 @@
 //
 // Moduli (un file per funzione nuova, elenco in projectnt.hpp):
 // - schede_skill.cpp: la finestra delle skill rifa' le schede quando cambia la classe.
+// - caccia.cpp: l'avanzamento delle quest di caccia segue il personaggio (a ogni fotogramma).
 //
 // Cosa fa questo file:
 // - scrive projectnt_dll.log accanto all'eseguibile (cosa e' riuscito e cosa no);
@@ -25,7 +26,7 @@
 #include <cstring>
 
 namespace {
-const char* VERSIONE = "0.2";
+const char* VERSIONE = "0.3";
 FILE* g_log = nullptr;
 }
 
@@ -161,6 +162,13 @@ void disegna_sopra(IDirectDrawSurface7* superficie)
 	superficie->ReleaseDC(dc);
 }
 
+// Lavori da fare a ogni fotogramma (moduli). Il fotogramma appena disegnato sta per andare sullo schermo: quello
+// che si cambia qui si vede dal fotogramma dopo.
+void ogni_fotogramma()
+{
+	caccia_ogni_fotogramma();
+}
+
 // IDirectDrawSurface7: Blt = metodo 5, Flip = metodo 11
 using tBlt = HRESULT(STDMETHODCALLTYPE*)(IDirectDrawSurface7*, LPRECT, IDirectDrawSurface7*, LPRECT, DWORD, LPDDBLTFX);
 using tFlip = HRESULT(STDMETHODCALLTYPE*)(IDirectDrawSurface7*, IDirectDrawSurface7*, DWORD);
@@ -176,6 +184,7 @@ HRESULT STDMETHODCALLTYPE mio_blt(IDirectDrawSurface7* self, LPRECT dest, IDirec
 			pnt_log("Il client presenta i fotogrammi con Blt");
 			g_visto_blt = true;
 		}
+		ogni_fotogramma();
 		disegna_sopra(src);
 	}
 	return g_blt(self, dest, src, rsrc, flags, fx);
@@ -185,6 +194,7 @@ HRESULT STDMETHODCALLTYPE mio_blt(IDirectDrawSurface7* self, LPRECT dest, IDirec
 HRESULT STDMETHODCALLTYPE mio_flip(IDirectDrawSurface7* self, IDirectDrawSurface7* target, DWORD flags)
 {
 	if (self == g_schermo) {
+		ogni_fotogramma();
 		if (!g_visto_flip) {
 			pnt_log("Il client presenta i fotogrammi con Flip");
 			g_visto_flip = true;

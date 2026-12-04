@@ -52,6 +52,7 @@
   <ItemGroup>
     <ClCompile Include="dllmain.cpp" />
     <ClCompile Include="schede_skill.cpp" />
+    <ClCompile Include="caccia.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="projectnt.hpp" />

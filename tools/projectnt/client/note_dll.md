@@ -33,6 +33,18 @@ la vtable e' subito dopo il puntatore al CompleteObjectLocator.
   (interfaccia delle quarte classi, non le schede delle skill).
 - `0x8539e0` GetJob.
 
+## Gioco e personaggio
+
+- `0xe8e300` gestore delle modalita' (CModeMgr): se [+0x58] == 1, [+4] e' la modalita' di gioco (CGameMode).
+- CGameMode: [+0xcc] mondo (CWorld), [+0x2b8] finestrella dell'avanzamento delle quest di caccia (creata da
+  0x795fc0), [+0x2bc] interfaccia delle quarte classi.
+- CWorld: [+0x2c] il proprio personaggio (CPlayer).
+- Personaggi (CRenderObject/CGameActor): [+0xac] x sullo schermo, [+0xb0] y dei piedi, [+0x5c] scala (float),
+  [+0x40c] barra HP (UIPlayerGage, messa a (x - 30, y + pixel(12) * scala) da 0x82a832).
+- `0x5ac530` pixel(n) = n * altezza dello schermo / 480, cdecl. `[0xee5be0]` schermo: [+0x24] larghezza, [+0x28] altezza.
+- Finestre (UIWindow): [+0x14] larghezza, [+0x18] altezza, [+0x28] visibile; vtable + 0x10 = Move(x, y).
+
 ## Moduli della DLL
 
 - `schede_skill.cpp`: aggancia SetJob; se la classe cambia, DeleteWindow + MakeWindow della finestra delle skill.
+- `caccia.cpp`: a ogni fotogramma (dal Blt agganciato) Move della finestrella sopra la testa del personaggio.

@@ -23,3 +23,6 @@ void* pnt_aggancia(uintptr_t indirizzo, const uint8_t* attesi, size_t n, void* n
 // Moduli
 void dll_disegno_avvio();      // dllmain.cpp: scritta con gli FPS sopra ogni fotogramma
 void schede_skill_avvio();     // schede_skill.cpp: schede della finestra delle skill al cambio di classe
+
+// Chiamate a ogni fotogramma (dal thread del gioco, prima che il fotogramma vada sullo schermo)
+void caccia_ogni_fotogramma(); // caccia.cpp: avanzamento delle quest di caccia sopra il personaggio
