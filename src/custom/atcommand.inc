@@ -24,6 +24,7 @@
 
 #include <custom/projectnt_song.hpp>
 #include <custom/projectnt_mercato.hpp>
+#include <custom/projectnt_dll.hpp>
 
 // Project NT: @buffs <skill> [<skill> ...]
 // Lancia su di te (o, con #buffs <nome>, su un altro giocatore) le skill indicate, al livello massimo,
@@ -184,5 +185,21 @@ ACMD_FUNC(pricecheck)
 		return -1;
 	}
 	projectnt::mercato::controlla_prezzo(*sd, message); // nome parziale (senza maiuscole e spazi) o id
+	return 0;
+}
+
+// Project NT: @pntping [testo]
+// Prova dei pacchetti fra il server e l'estensione del client (src/custom/projectnt_dll.hpp): la DLL scrive il testo
+// sullo schermo e risponde; il server scrive in chat il tempo di andata e ritorno.
+ACMD_FUNC(pntping)
+{
+	nullpo_retr(-1, sd);
+	if (projectnt::dll::versione(*sd) == 0) {
+		clif_displaymessage(fd, "Project NT DLL: your client has no Project NT DLL (or it did not say hello).");
+		return -1;
+	}
+	const char* testo = (message != nullptr && *message != '\0') ? message : "Ping from the server!";
+	projectnt::dll::manda_ping(*sd, testo);
+	clif_displaymessage(fd, "Project NT DLL: ping sent.");
 	return 0;
 }

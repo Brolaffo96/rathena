@@ -1,0 +1,110 @@
+// Project NT: pacchetti fra il server e l'estensione del client (projectnt.dll, tools/projectnt/dll/).
+//
+// Il client di Gravity non conosce questi pacchetti: li legge e li usa solo la nostra DLL.
+//  - 0x0CFE server -> DLL, 0x0CFF DLL -> server. Numeri liberi sia nel client 2022 sia in rAthena (04/12/2026).
+//  - Lunghezza variabile: <id>.W <lunghezza>.W <tipo>.W <dati>. Il client 2022 legge cosi' ogni pacchetto che non
+//    conosce, e la DLL lo toglie prima che il gioco lo veda.
+//  - IMPORTANTE: un client SENZA la DLL, se riceve 0x0CFE, svuota la coda dei pacchetti ricevuti (perde quelli dopo).
+//    Per questo il server manda 0x0CFE solo a chi si e' presentato (sd->pnt_dll != 0).
+//
+// Stretta di mano: appena il map-server accetta il personaggio (ZC_ACCEPT_ENTER), la DLL manda CIAO con la versione
+// del protocollo e la sua versione; il server se lo segna in sd->pnt_dll e risponde BENVENUTO. A ogni cambio di
+// map-server si ricomincia (sessione nuova).
+//
+// Prova: @pntping [testo] (GM) manda PING alla DLL, che scrive il testo sullo schermo e risponde PONG; il server
+// scrive in chat il tempo di andata e ritorno.
+#pragma once
+
+#include <cstring>
+#include <string>
+
+#include <common/showmsg.hpp>
+#include <common/socket.hpp>
+#include <common/strlib.hpp>
+#include <common/timer.hpp>
+
+#include "map/clif.hpp"
+#include "map/pc.hpp"
+
+namespace projectnt::dll {
+
+inline constexpr uint16 PACCHETTO_ZC = 0x0CFE; // server -> DLL
+inline constexpr uint16 PACCHETTO_CZ = 0x0CFF; // DLL -> server
+inline constexpr uint16 PROTOCOLLO = 1;        // da cambiare quando cambiano i pacchetti
+
+// Tipi DLL -> server
+inline constexpr uint16 CZ_CIAO = 1; // <protocollo>.W <versione della DLL>.?B (testo)
+inline constexpr uint16 CZ_PONG = 2; // <numero>.L (quello del PING)
+// Tipi server -> DLL
+inline constexpr uint16 ZC_BENVENUTO = 1; // <protocollo>.W
+inline constexpr uint16 ZC_PING = 2;      // <numero>.L <testo>.?B
+
+// Il giocatore ha la DLL? (versione del protocollo, 0 = no)
+inline uint16 versione(const map_session_data& sd) {
+	return sd.pnt_dll;
+}
+
+// Manda un pacchetto 0x0CFE (solo se il giocatore ha la DLL).
+inline bool manda(map_session_data& sd, uint16 tipo, const void* dati, size_t n) {
+	if (sd.pnt_dll == 0 || !session_isActive(sd.fd) || n > 2000)
+		return false;
+	const int32 len = static_cast<int32>(6 + n);
+	WFIFOHEAD(sd.fd, len);
+	WFIFOW(sd.fd, 0) = PACCHETTO_ZC;
+	WFIFOW(sd.fd, 2) = static_cast<uint16>(len);
+	WFIFOW(sd.fd, 4) = tipo;
+	if (n > 0)
+		memcpy(WFIFOP(sd.fd, 6), dati, n);
+	WFIFOSET(sd.fd, len);
+	return true;
+}
+
+inline bool manda_ping(map_session_data& sd, const char* testo) {
+	char dati[4 + 200] = {};
+	uint32 numero = static_cast<uint32>(gettick());
+	memcpy(dati, &numero, 4);
+	size_t t = strnlen(testo, 199);
+	memcpy(dati + 4, testo, t);
+	return manda(sd, ZC_PING, dati, 4 + t + 1);
+}
+
+// Pacchetto 0x0CFF dalla DLL (registrato in packetdb_readdb, accettato anche prima che il personaggio sia sulla mappa).
+inline void ricevi(int32 fd, map_session_data* sd) {
+	if (sd == nullptr)
+		return;
+	const uint16 len = RFIFOW(fd, 2);
+	if (len < 6)
+		return;
+	const uint16 tipo = RFIFOW(fd, 4);
+	switch (tipo) {
+		case CZ_CIAO: {
+			if (len < 8)
+				return;
+			uint16 protocollo = RFIFOW(fd, 6);
+			char versione_dll[16] = {};
+			size_t n = len - 8;
+			if (n > sizeof(versione_dll) - 1)
+				n = sizeof(versione_dll) - 1;
+			memcpy(versione_dll, RFIFOP(fd, 8), n);
+			sd->pnt_dll = protocollo != 0 ? protocollo : 1;
+			ShowInfo("Project NT: account %d usa la DLL %s (protocollo %d).\n", sd->status.account_id, versione_dll, protocollo);
+			uint16 nostro = PROTOCOLLO;
+			manda(*sd, ZC_BENVENUTO, &nostro, sizeof(nostro));
+			break;
+		}
+		case CZ_PONG: {
+			if (len < 10 || sd->state.active == 0)
+				return;
+			uint32 numero = RFIFOL(fd, 6);
+			char msg[128];
+			safesnprintf(msg, sizeof(msg), "Project NT DLL: risposta arrivata in %u ms.", static_cast<uint32>(gettick()) - numero);
+			clif_displaymessage(fd, msg);
+			break;
+		}
+		default:
+			ShowWarning("Project NT: pacchetto della DLL di tipo sconosciuto %d (account %d).\n", tipo, sd->status.account_id);
+			break;
+	}
+}
+
+} // namespace projectnt::dll

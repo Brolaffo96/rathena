@@ -20,9 +20,19 @@ void pnt_log(const char* fmt, ...);
 // (i byte copiati + un salto al resto), oppure nullptr se i byte non corrispondono.
 void* pnt_aggancia(uintptr_t indirizzo, const uint8_t* attesi, size_t n, void* nuova, const char* nome);
 
+// Versione della DLL (es. "0.4"), mandata anche al server
+const char* pnt_versione();
+
+// Scrive un avviso sullo schermo, sotto la riga della DLL, per ms millisecondi.
+void pnt_avviso(const char* testo, int ms);
+
+// Manda al server un pacchetto nostro (0x0CFF) del tipo dato. Solo dal thread del gioco. Vedi pacchetti.cpp.
+bool pnt_manda(uint16_t tipo, const void* dati, size_t n);
+
 // Moduli
 void dll_disegno_avvio();      // dllmain.cpp: scritta con gli FPS sopra ogni fotogramma
 void schede_skill_avvio();     // schede_skill.cpp: schede della finestra delle skill al cambio di classe
+void pacchetti_avvio();        // pacchetti.cpp: pacchetti fra il server e la DLL
 
 // Chiamate a ogni fotogramma (dal thread del gioco, prima che il fotogramma vada sullo schermo)
 void caccia_ogni_fotogramma(); // caccia.cpp: avanzamento delle quest di caccia sopra il personaggio

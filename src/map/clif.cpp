@@ -8,6 +8,7 @@
 #include <custom/projectnt_skills.hpp> // Project NT: uso continuo delle skill
 #include <custom/projectnt_monk.hpp> // Project NT: skill platinum del Monk
 #include <custom/projectnt_mercato.hpp> // Project NT: mercato
+#include <custom/projectnt_dll.hpp> // Project NT: pacchetti dell'estensione del client
 
 #include <cstdarg>
 #include <cstdio>
@@ -25991,7 +25992,7 @@ static int32 clif_parse(int32 fd)
 		if( !sd && packet_db[cmd].func != clif_parse_WantToConnection )
 			; //Only valid packet when there is no session
 		else
-		if( sd && sd->prev == nullptr && packet_db[cmd].func != clif_parse_LoadEndAck )
+		if( sd && sd->prev == nullptr && packet_db[cmd].func != clif_parse_LoadEndAck && packet_db[cmd].func != projectnt::dll::ricevi ) // Project NT: la DLL si presenta prima di entrare nella mappa
 			; //Only valid packet when player is not on a map
 		else
 			packet_db[cmd].func(fd, sd);
@@ -26042,6 +26043,7 @@ void packetdb_readdb(){
 
 #include "clif_packetdb.hpp"
 #include "clif_shuffle.hpp"
+	packetdb_addpacket( projectnt::dll::PACCHETTO_CZ, -1, projectnt::dll::ricevi, 0 ); // Project NT: pacchetti della DLL
 
 	ShowStatus("Using packet version: " CL_WHITE "%d" CL_RESET ".\n", PACKETVER);
 

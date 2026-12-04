@@ -936,6 +936,7 @@ public:
 	} skill_keep_using;
 
 	projectnt::MonkState pnt_monk; // Project NT: Combo Save, Combo Repeat, Relocation Target Attack
+	uint16 pnt_dll; // Project NT: protocollo dell'estensione del client (0 = senza DLL), src/custom/projectnt_dll.hpp
 
 	struct {
 		std::shared_ptr<s_captcha_data> cd;

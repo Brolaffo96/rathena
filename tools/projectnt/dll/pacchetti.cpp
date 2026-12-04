@@ -1,0 +1,150 @@
+// Project NT: pacchetti fra il server e la DLL (lato server: src/custom/projectnt_dll.hpp, stessi numeri e tipi).
+//
+// - 0x0CFE server -> DLL, 0x0CFF DLL -> server: <id>.W <lunghezza>.W <tipo>.W <dati>.
+// - Ricezione: si aggancia la funzione del client che prende il prossimo pacchetto intero dalla coda
+//   (CRagConnection::RecvPacket, 0x90b560). Se e' un nostro 0x0CFE lo si gestisce qui e si passa al pacchetto dopo:
+//   il gioco non lo vede mai. (Il client 2022 legge un pacchetto sconosciuto come pacchetto a lunghezza variabile,
+//   ma se il gioco lo riceve svuota la coda: per questo va tolto prima.)
+// - Invio: CRagConnection::SendPacket (0x90b6c0), la stessa funzione che usa il client per tutti i suoi pacchetti.
+// - Stretta di mano: quando arriva ZC_ACCEPT_ENTER (0x02EB, il map-server ha accettato il personaggio) si manda CIAO.
+//
+// Indirizzi (eseguibile 2022-04-06, trovati il 04/12/2026, appunti in tools/projectnt/client/note_dll.md):
+// - 0x90bac0  CRagConnection::instanceR(), cdecl, restituisce la connessione
+// - 0x90b560  CRagConnection::RecvPacket(char* buf, int* len) -> bool, thiscall, ret 8
+// - 0x90b6c0  CRagConnection::SendPacket(int len, char* buf) -> bool, thiscall, ret 8 (cambia l'id nel buffer)
+// - 0x7a0570  CGameMode::PollNetworkStatus: RecvPacket in un ciclo, buffer globale 0x1121a10, poi switch sull'id;
+//             un id fuori dallo switch va a 0x7aab1f -> 0x90b650 (svuota la coda)
+#include "projectnt.hpp"
+
+#include <cstring>
+
+namespace {
+
+const uint16_t PACCHETTO_ZC = 0x0CFE;
+const uint16_t PACCHETTO_CZ = 0x0CFF;
+const uint16_t PROTOCOLLO = 1;
+// ZC_ACCEPT_ENTER: con PACKETVER 20220406 rAthena manda 0x02EB (0x0A18 solo per i client 2014-2016, 0x0073 i vecchi)
+const uint16_t ZC_ACCEPT_ENTER[] = { 0x02EB, 0x0A18, 0x0073 };
+
+const uint16_t CZ_CIAO = 1, CZ_PONG = 2;
+const uint16_t ZC_BENVENUTO = 1, ZC_PING = 2;
+
+const uintptr_t CONNESSIONE = 0x90bac0;
+const uintptr_t RECV_PACKET = 0x90b560;
+const uint8_t RECV_PACKET_BYTE[] = { 0x55, 0x8b, 0xec, 0x83, 0xec, 0x18 }; // push ebp; mov ebp,esp; sub esp,0x18
+const uintptr_t SEND_PACKET = 0x90b6c0;
+const uint8_t SEND_PACKET_BYTE[] = { 0x55, 0x8b, 0xec, 0x56, 0x8b, 0xf1 };
+
+using tConnessione = void*(__cdecl*)();
+using tRecvPacket = bool(__thiscall*)(void* conn, char* buf, int* len);
+using tSendPacket = bool(__thiscall*)(void* conn, int len, char* buf);
+tRecvPacket g_recv = nullptr;
+bool g_invio_ok = false;
+
+template <typename T>
+T leggi(const char* p, int offset)
+{
+	T v;
+	memcpy(&v, p + offset, sizeof(T));
+	return v;
+}
+
+void ricevuto(const char* buf, int len)
+{
+	if (len < 6)
+		return;
+	uint16_t tipo = leggi<uint16_t>(buf, 4);
+	switch (tipo) {
+		case ZC_BENVENUTO:
+			pnt_log("pacchetti: il server ha risposto (protocollo %u)", len >= 8 ? leggi<uint16_t>(buf, 6) : 0);
+			break;
+		case ZC_PING: {
+			if (len < 10)
+				return;
+			uint32_t numero = leggi<uint32_t>(buf, 6);
+			char testo[201] = {};
+			int n = len - 10;
+			if (n > 200)
+				n = 200;
+			memcpy(testo, buf + 10, n);
+			pnt_log("pacchetti: ping dal server: \"%s\"", testo);
+			pnt_avviso(testo, 5000);
+			pnt_manda(CZ_PONG, &numero, sizeof(numero));
+			break;
+		}
+		default:
+			pnt_log("pacchetti: tipo sconosciuto %u (DLL vecchia?)", tipo);
+			break;
+	}
+}
+
+void manda_ciao()
+{
+	char dati[2 + 16] = {};
+	memcpy(dati, &PROTOCOLLO, 2);
+	const char* v = pnt_versione();
+	size_t n = strlen(v);
+	if (n > 15)
+		n = 15;
+	memcpy(dati + 2, v, n);
+	bool ok = pnt_manda(CZ_CIAO, dati, 2 + n);
+	pnt_log("pacchetti: entrati nel map-server, CIAO %s", ok ? "mandato" : "NON mandato");
+}
+
+// thiscall imitata con fastcall: "this" arriva in ecx, edx non si usa
+bool __fastcall mio_recv(void* conn, void* /*edx*/, char* buf, int* len)
+{
+	for (;;) {
+		int n = 0;
+		if (!g_recv(conn, buf, &n))
+			return false;
+		if (len != nullptr)
+			*len = n;
+		uint16_t id = leggi<uint16_t>(buf, 0);
+		if (id == PACCHETTO_ZC) {
+			__try {
+				ricevuto(buf, n);
+			} __except (EXCEPTION_EXECUTE_HANDLER) {
+				pnt_log("pacchetti: errore nel gestire un pacchetto del server (0x%08lX)", GetExceptionCode());
+			}
+			continue; // il gioco non deve vederlo: si prende il pacchetto dopo
+		}
+		for (uint16_t a : ZC_ACCEPT_ENTER)
+			if (id == a)
+				manda_ciao();
+		return true;
+	}
+}
+
+} // namespace
+
+bool pnt_manda(uint16_t tipo, const void* dati, size_t n)
+{
+	if (!g_invio_ok || n > 2000)
+		return false;
+	char buf[6 + 2000];
+	uint16_t len = static_cast<uint16_t>(6 + n);
+	memcpy(buf, &PACCHETTO_CZ, 2);
+	memcpy(buf + 2, &len, 2);
+	memcpy(buf + 4, &tipo, 2);
+	if (n > 0)
+		memcpy(buf + 6, dati, n);
+	void* conn = reinterpret_cast<tConnessione>(CONNESSIONE)();
+	if (conn == nullptr)
+		return false;
+	return reinterpret_cast<tSendPacket>(SEND_PACKET)(conn, len, buf);
+}
+
+void pacchetti_avvio()
+{
+	// L'invio si usa senza agganciarlo: si controlla solo che la funzione sia quella attesa.
+	g_invio_ok = memcmp(reinterpret_cast<void*>(SEND_PACKET), SEND_PACKET_BYTE, sizeof(SEND_PACKET_BYTE)) == 0;
+	if (!g_invio_ok) {
+		pnt_log("pacchetti: SendPacket inattesa a 0x%08X, modulo spento", static_cast<unsigned>(SEND_PACKET));
+		return;
+	}
+	g_recv = reinterpret_cast<tRecvPacket>(pnt_aggancia(RECV_PACKET, RECV_PACKET_BYTE, sizeof(RECV_PACKET_BYTE),
+	                                                    reinterpret_cast<void*>(&mio_recv), "pacchetti (RecvPacket)"));
+	if (g_recv == nullptr)
+		g_invio_ok = false; // senza ricezione niente CIAO: il server non mandera' nulla
+}

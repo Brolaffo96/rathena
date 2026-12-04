@@ -44,7 +44,23 @@ la vtable e' subito dopo il puntatore al CompleteObjectLocator.
 - `0x5ac530` pixel(n) = n * altezza dello schermo / 480, cdecl. `[0xee5be0]` schermo: [+0x24] larghezza, [+0x28] altezza.
 - Finestre (UIWindow): [+0x14] larghezza, [+0x18] altezza, [+0x28] visibile; vtable + 0x10 = Move(x, y).
 
+## Rete (CRagConnection)
+
+- `0x90bac0` CRagConnection::instanceR(), cdecl: la connessione.
+- `0x90b560` RecvPacket(char* buf, int* len) -> bool, thiscall, ret 8: prende un pacchetto intero dalla coda. La
+  lunghezza viene dalla tabella 0xed9c40 (std::map id -> lunghezza, cercata con 0x483460): un id che non c'e' viene
+  letto come pacchetto a lunghezza variabile (lunghezza nei byte 2-3).
+- `0x90b6c0` SendPacket(int len, char* buf) -> bool, thiscall, ret 8: cambia l'id nel buffer (offuscamento), quindi
+  si passa una copia. `0x90b0e0` GetPacketSize(id). `0x90b650` svuota la coda di ricezione.
+- `0x7a0570` CGameMode::PollNetworkStatus: ciclo di RecvPacket nel buffer globale 0x1121a10 (0x10000 byte), poi switch
+  su id - 0x73 (fino a 0xbb3, tabella 0x7aab40); un id fuori dallo switch va a 0x7aab1f = svuota la coda (si perdono i
+  pacchetti dopo). Per questo i nostri pacchetti si tolgono dentro RecvPacket.
+- Il client conosce id fino a 0x0cf0; rAthena accetta fino a 0x0cff (MAX_PACKET_DB). Nostri: 0x0CFE server -> DLL,
+  0x0CFF DLL -> server.
+
 ## Moduli della DLL
 
 - `schede_skill.cpp`: aggancia SetJob; se la classe cambia, DeleteWindow + MakeWindow della finestra delle skill.
 - `caccia.cpp`: a ogni fotogramma (dal Blt agganciato) Move della finestrella sopra la testa del personaggio.
+- `pacchetti.cpp`: aggancia RecvPacket (toglie i 0x0CFE), manda i 0x0CFF; CIAO all'arrivo di ZC_ACCEPT_ENTER (0x02EB).
+  Lato server `src/custom/projectnt_dll.hpp` (sd->pnt_dll, @pntping).

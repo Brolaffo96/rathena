@@ -7,6 +7,7 @@
 // Moduli (un file per funzione nuova, elenco in projectnt.hpp):
 // - schede_skill.cpp: la finestra delle skill rifa' le schede quando cambia la classe.
 // - caccia.cpp: l'avanzamento delle quest di caccia segue il personaggio (a ogni fotogramma).
+// - pacchetti.cpp: pacchetti fra il server e la DLL (stretta di mano, @pntping).
 //
 // Cosa fa questo file:
 // - scrive projectnt_dll.log accanto all'eseguibile (cosa e' riuscito e cosa no);
@@ -21,13 +22,30 @@
 
 #include <ddraw.h>
 
+#include <share.h>
+
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
 
 namespace {
-const char* VERSIONE = "0.3";
+const char* VERSIONE = "0.4";
 FILE* g_log = nullptr;
+
+// Avviso sullo schermo (pnt_avviso): testo e fino a quando resta (GetTickCount)
+char g_avviso[256] = {};
+DWORD g_avviso_fine = 0;
+}
+
+const char* pnt_versione()
+{
+	return VERSIONE;
+}
+
+void pnt_avviso(const char* testo, int ms)
+{
+	strncpy_s(g_avviso, testo, _TRUNCATE);
+	g_avviso_fine = GetTickCount() + static_cast<DWORD>(ms);
 }
 
 void pnt_log(const char* fmt, ...)
@@ -87,7 +105,7 @@ void apri_log()
 		--n;
 	percorso[n] = '\0';
 	strcat_s(percorso, "projectnt_dll.log");
-	fopen_s(&g_log, percorso, "w");
+	g_log = _fsopen(percorso, "w", _SH_DENYWR); // leggibile anche a gioco aperto
 }
 
 // Sostituisce la voce idx della tabella dei metodi (vtable) di un oggetto COM. Restituisce la funzione di prima.
@@ -158,6 +176,16 @@ void disegna_sopra(IDirectDrawSurface7* superficie)
 	TextOutA(dc, x + 1, y + 1, testo, static_cast<int>(strlen(testo)));
 	SetTextColor(dc, RGB(255, 210, 60));
 	TextOutA(dc, x, y, testo, static_cast<int>(strlen(testo)));
+	if (g_avviso[0] != '\0' && static_cast<int>(g_avviso_fine - GetTickCount()) > 0) {
+		int n = static_cast<int>(strlen(g_avviso));
+		GetTextExtentPoint32A(dc, g_avviso, n, &dim);
+		x = (larghezza - dim.cx) / 2;
+		y += dim.cy + 4;
+		SetTextColor(dc, RGB(0, 0, 0));
+		TextOutA(dc, x + 1, y + 1, g_avviso, n);
+		SetTextColor(dc, RGB(120, 230, 255));
+		TextOutA(dc, x, y, g_avviso, n);
+	}
 	SelectObject(dc, font_prima);
 	superficie->ReleaseDC(dc);
 }
@@ -309,6 +337,7 @@ BOOL APIENTRY DllMain(HMODULE modulo, DWORD motivo, LPVOID)
 		pnt_log("projectnt.dll %s caricata", VERSIONE);
 		dll_disegno_avvio();
 		schede_skill_avvio();
+		pacchetti_avvio();
 	} else if (motivo == DLL_PROCESS_DETACH) {
 		pnt_log("Chiusura");
 		if (g_log != nullptr)

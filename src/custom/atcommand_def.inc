@@ -15,3 +15,4 @@ ACMD_DEF(provacelle), // Project NT: effetti a terra per le celle del mercato
 ACMD_DEF(market), // Project NT: catalogo del mercato
 ACMD_DEF(provanegozi), // Project NT: negozi finti per provare il catalogo
 ACMD_DEF(pricecheck), // Project NT: prezzi del mercato per un oggetto
+ACMD_DEF(pntping), // Project NT: prova dei pacchetti con l'estensione del client
