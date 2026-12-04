@@ -1,10 +1,13 @@
-// Project NT: estensione del client (projectnt.dll), fase 0 = prova di fattibilita'.
+// Project NT: estensione del client (projectnt.dll): avvio, log, aggancio delle funzioni e disegno sopra il gioco.
 //
 // Come arriva nel gioco: la patch WARP CustomDLL aggiunge projectnt.dll alla tabella degli import dell'eseguibile
 // (tools/projectnt/client/crea_eseguibile.py --dll), cosi' Windows la carica da solo prima che il gioco parta.
 // Niente programmi esterni che la "iniettano" (come faceva SimpleROHook): meno problemi con gli antivirus.
 //
-// Cosa fa per ora:
+// Moduli (un file per funzione nuova, elenco in projectnt.hpp):
+// - schede_skill.cpp: la finestra delle skill rifa' le schede quando cambia la classe.
+//
+// Cosa fa questo file:
 // - scrive projectnt_dll.log accanto all'eseguibile (cosa e' riuscito e cosa no);
 // - intercetta DirectDrawCreateEx (il client 2022 disegna con DirectDraw 7, tradotto da dgVoodoo in DX11/12);
 // - quando il client crea la superficie principale (lo schermo), si aggancia a Flip e Blt, cioe' al momento in cui
@@ -13,21 +16,20 @@
 // pannello delle impostazioni, il font della chat, le celle del mercato, ecc.
 //
 // Compilazione: Visual Studio 2022, projectnt_dll.vcxproj, Release / Win32 (il client e' a 32 bit).
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
+#include "projectnt.hpp"
+
 #include <ddraw.h>
 
 #include <cstdarg>
 #include <cstdio>
+#include <cstring>
 
 namespace {
-
-const char* VERSIONE = "0.1 (fase 0)";
-
+const char* VERSIONE = "0.2";
 FILE* g_log = nullptr;
-HFONT g_font = nullptr;
+}
 
-void scrivi_log(const char* fmt, ...)
+void pnt_log(const char* fmt, ...)
 {
 	if (g_log == nullptr)
 		return;
@@ -41,6 +43,40 @@ void scrivi_log(const char* fmt, ...)
 	fputc('\n', g_log);
 	fflush(g_log);
 }
+
+void* pnt_aggancia(uintptr_t indirizzo, const uint8_t* attesi, size_t n, void* nuova, const char* nome)
+{
+	auto codice = reinterpret_cast<uint8_t*>(indirizzo);
+	if (n < 5 || memcmp(codice, attesi, n) != 0) {
+		pnt_log("%s: byte inattesi a 0x%08X, modulo spento (eseguibile diverso?)", nome, static_cast<unsigned>(indirizzo));
+		return nullptr;
+	}
+	// "trampolino": i byte originali e poi un salto al resto della funzione
+	auto tramp = static_cast<uint8_t*>(VirtualAlloc(nullptr, n + 5, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+	if (tramp == nullptr)
+		return nullptr;
+	memcpy(tramp, codice, n);
+	tramp[n] = 0xE9;
+	*reinterpret_cast<int32_t*>(tramp + n + 1) = static_cast<int32_t>(indirizzo + n - reinterpret_cast<uintptr_t>(tramp + n + 5));
+
+	DWORD vecchia;
+	if (!VirtualProtect(codice, n, PAGE_EXECUTE_READWRITE, &vecchia)) {
+		VirtualFree(tramp, 0, MEM_RELEASE);
+		return nullptr;
+	}
+	codice[0] = 0xE9;
+	*reinterpret_cast<int32_t*>(codice + 1) = static_cast<int32_t>(reinterpret_cast<uintptr_t>(nuova) - (indirizzo + 5));
+	for (size_t i = 5; i < n; ++i)
+		codice[i] = 0x90;
+	VirtualProtect(codice, n, vecchia, &vecchia);
+	FlushInstructionCache(GetCurrentProcess(), codice, n);
+	pnt_log("%s: agganciata (0x%08X)", nome, static_cast<unsigned>(indirizzo));
+	return tramp;
+}
+
+namespace {
+
+HFONT g_font = nullptr;
 
 void apri_log()
 {
@@ -101,12 +137,12 @@ void disegna_sopra(IDirectDrawSurface7* superficie)
 	HRESULT hr = superficie->GetDC(&dc);
 	if (FAILED(hr)) {
 		if (g_primo_disegno)
-			scrivi_log("GetDC sulla superficie non riuscito (0x%08lX): niente scritta", hr);
+			pnt_log("GetDC sulla superficie non riuscito (0x%08lX): niente scritta", hr);
 		g_primo_disegno = false;
 		return;
 	}
 	if (g_primo_disegno) {
-		scrivi_log("Primo disegno sopra il gioco riuscito (larghezza %d)", larghezza);
+		pnt_log("Primo disegno sopra il gioco riuscito (larghezza %d)", larghezza);
 		g_primo_disegno = false;
 	}
 
@@ -137,7 +173,7 @@ HRESULT STDMETHODCALLTYPE mio_blt(IDirectDrawSurface7* self, LPRECT dest, IDirec
 {
 	if (self == g_schermo && src != nullptr) {
 		if (!g_visto_blt) {
-			scrivi_log("Il client presenta i fotogrammi con Blt");
+			pnt_log("Il client presenta i fotogrammi con Blt");
 			g_visto_blt = true;
 		}
 		disegna_sopra(src);
@@ -150,7 +186,7 @@ HRESULT STDMETHODCALLTYPE mio_flip(IDirectDrawSurface7* self, IDirectDrawSurface
 {
 	if (self == g_schermo) {
 		if (!g_visto_flip) {
-			scrivi_log("Il client presenta i fotogrammi con Flip");
+			pnt_log("Il client presenta i fotogrammi con Flip");
 			g_visto_flip = true;
 		}
 		IDirectDrawSurface7* retro = target;
@@ -176,13 +212,13 @@ HRESULT STDMETHODCALLTYPE mio_create_surface(IDirectDraw7* self, LPDDSURFACEDESC
 	if (SUCCEEDED(hr) && desc != nullptr && out != nullptr && *out != nullptr && (desc->dwFlags & DDSD_CAPS) &&
 	    (desc->ddsCaps.dwCaps & DDSCAPS_PRIMARYSURFACE)) {
 		g_schermo = *out;
-		scrivi_log("Superficie principale creata (back buffer: %lu)",
+		pnt_log("Superficie principale creata (back buffer: %lu)",
 		           (desc->dwFlags & DDSD_BACKBUFFERCOUNT) ? desc->dwBackBufferCount : 0);
 		if (void* p = aggancia_vtable(g_schermo, 5, reinterpret_cast<void*>(&mio_blt)))
 			g_blt = reinterpret_cast<tBlt>(p);
 		if (void* p = aggancia_vtable(g_schermo, 11, reinterpret_cast<void*>(&mio_flip)))
 			g_flip = reinterpret_cast<tFlip>(p);
-		scrivi_log("Blt %s, Flip %s", g_blt ? "agganciato" : "NON agganciato", g_flip ? "agganciato" : "NON agganciato");
+		pnt_log("Blt %s, Flip %s", g_blt ? "agganciato" : "NON agganciato", g_flip ? "agganciato" : "NON agganciato");
 	}
 	return hr;
 }
@@ -195,11 +231,11 @@ tDirectDrawCreateEx g_dd_create_ex = nullptr;
 HRESULT WINAPI mio_dd_create_ex(GUID* guid, LPVOID* dd, REFIID iid, IUnknown* esterno)
 {
 	HRESULT hr = g_dd_create_ex(guid, dd, iid, esterno);
-	scrivi_log("DirectDrawCreateEx chiamata: 0x%08lX", hr);
+	pnt_log("DirectDrawCreateEx chiamata: 0x%08lX", hr);
 	if (SUCCEEDED(hr) && dd != nullptr && *dd != nullptr) {
 		if (void* p = aggancia_vtable(*dd, 6, reinterpret_cast<void*>(&mio_create_surface)))
 			g_create_surface = reinterpret_cast<tCreateSurface>(p);
-		scrivi_log("CreateSurface %s", g_create_surface ? "agganciato" : "NON agganciato");
+		pnt_log("CreateSurface %s", g_create_surface ? "agganciato" : "NON agganciato");
 	}
 	return hr;
 }
@@ -236,20 +272,18 @@ bool aggancia_import(const char* dll, const char* funzione, void* nuova, void** 
 	return false;
 }
 
-void avvio()
+} // namespace
+
+void dll_disegno_avvio()
 {
-	apri_log();
-	scrivi_log("projectnt.dll %s caricata", VERSIONE);
 	QueryPerformanceFrequency(&g_freq);
 	QueryPerformanceCounter(&g_inizio_conteggio);
 	g_font = CreateFontA(-15, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE, ANSI_CHARSET, OUT_DEFAULT_PRECIS,
 	                     CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH, "Tahoma");
 	bool ok = aggancia_import("DDRAW.dll", "DirectDrawCreateEx", reinterpret_cast<void*>(&mio_dd_create_ex),
 	                          reinterpret_cast<void**>(&g_dd_create_ex));
-	scrivi_log("DirectDrawCreateEx %s", ok ? "agganciata" : "NON trovata negli import");
+	pnt_log("DirectDrawCreateEx %s", ok ? "agganciata" : "NON trovata negli import");
 }
-
-} // namespace
 
 // Funzione esportata: serve solo perche' la patch WARP CustomDLL vuole almeno una funzione da importare.
 extern "C" int __stdcall PNT_Versione()
@@ -261,9 +295,12 @@ BOOL APIENTRY DllMain(HMODULE modulo, DWORD motivo, LPVOID)
 {
 	if (motivo == DLL_PROCESS_ATTACH) {
 		DisableThreadLibraryCalls(modulo);
-		avvio();
+		apri_log();
+		pnt_log("projectnt.dll %s caricata", VERSIONE);
+		dll_disegno_avvio();
+		schede_skill_avvio();
 	} else if (motivo == DLL_PROCESS_DETACH) {
-		scrivi_log("Chiusura");
+		pnt_log("Chiusura");
 		if (g_log != nullptr)
 			fclose(g_log);
 	}

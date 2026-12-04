@@ -124,14 +124,14 @@
 <p><b>Obiettivo.</b> Un pannello di impostazioni dentro il gioco, come quello di MyRO: scala dell'interfaccia, dimensione del font della chat, nascondere effetti e costumi degli altri, autoloot comodo, beam dei drop e altro.</p>
 <p><b>Proposta.</b> Una DLL nostra (projectnt.dll) caricata dall'eseguibile stesso, scritta da zero: SimpleROHook e' troppo vecchio e va "iniettato" da un programma esterno, cosa che allarma gli antivirus. Si fa a fasi, fermandosi se una non funziona:</p>
 <ol>
-<li><b>Fatta il 04/12/2026:</b> prova di fattibilita'. La DLL si carica con il gioco e scrive sopra ogni fotogramma (una riga con gli FPS, per ora solo nell'eseguibile di prova ProjectNT_DLL.exe).</li>
+<li><b>Fatta il 04/12/2026:</b> prova di fattibilita'. La DLL si carica con il gioco e scrive sopra ogni fotogramma (una riga con gli FPS, per ora solo nell'eseguibile di prova ProjectNT_DLL.exe). Primo modulo, fatto lo stesso giorno: quando si cambia classe la finestra delle skill rifa' subito le schede.</li>
 <li>Dimensione del font della chat.</li>
 <li>Scala dell'interfaccia (la parte piu' difficile).</li>
 <li>Il pannello con le altre voci, salvate per PC o sul server.</li>
 </ol>
 <p><b>Finestre nostre.</b> Una delle prime dopo la fase 1: il catalogo del mercato (punto 8), con l'icona per aprirlo.</p>
 <p><b>Autoloot</b> al posto della loro "Area Loot": acceso/spento, soglia, lista nera di oggetti, tipi. rAthena ha gia' @autoloot, @alootid e @autoloottype: serve un'interfaccia comoda e il salvataggio.</p>
-<p><b>Prossimi passi proposti.</b> Una cosa piccola ma utile per imparare ad agganciare le funzioni del client (le schede dello skill tree al cambio di classe, o l'avanzamento delle quest sopra il personaggio), poi i pacchetti nostri tra server e DLL (servono al catalogo del mercato e alle celle dei negozi), poi il font della chat.</p>
+<p><b>Prossimi passi proposti.</b> L'avanzamento delle quest di caccia sopra il personaggio, poi i pacchetti nostri tra server e DLL (servono al catalogo del mercato e alle celle dei negozi), poi il font della chat.</p>
 <p><b>Da decidere.</b> Priorita' tra le voci (l'elenco completo e' in CLAUDE.md). Alt+Invio (finestra / schermo intero) il client di Gravity non lo fa: si potrebbe aggiungere con la DLL.</p>
 
 <h2>18. Lancio pubblico</h2>
