@@ -1344,6 +1344,9 @@ static bool piazza_acquisto(map_session_data& sd, const s_scelta& scelta, int16 
 
 	negozi[n->id] = n;
 	spawna(*n);
+	// Chiude la finestra del buying store: l'esito 10 di 0x0812 (eseguibile 2022, 0x7bd60f) chiude le finestre 0xae e
+	// 0xaf e scrive il messaggio 3229, che nel nostro client e' "Your shop is open." (come l'esito 3 del Vending).
+	clif_buyingstore_open_failed(&sd, 10, 0);
 	messaggio(sd, "Your buying store is open: " + zeny_testo(n->budget) + " zeny are in it. It will stay open for " + durata_testo() +
 		". The items you buy arrive in your mailbox; the zeny left go to your bank when it closes.");
 	return true;
