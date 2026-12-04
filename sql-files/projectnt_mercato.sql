@@ -113,3 +113,12 @@ CREATE TABLE IF NOT EXISTS `pnt_mercato_vendite` (
   PRIMARY KEY (`id`),
   KEY `nameid_data` (`nameid`, `data`)
 ) ENGINE=InnoDB;
+
+-- Buying store dei cloni (04/12/2026): zeny rimasti per comprare (tolti al personaggio all'apertura).
+-- Un negozio con una riga qui e' un buying store; i suoi oggetti in pnt_mercato_oggetti sono quelli che compra
+-- (amount = quanti ne vuole ancora).
+CREATE TABLE IF NOT EXISTS `pnt_mercato_acquisti` (
+  `negozio_id` int(11) unsigned NOT NULL,
+  `budget` bigint(20) NOT NULL,
+  PRIMARY KEY (`negozio_id`)
+) ENGINE=InnoDB;

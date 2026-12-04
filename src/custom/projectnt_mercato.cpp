@@ -21,6 +21,7 @@
 #include "common/timer.hpp"
 #include "map/achievement.hpp"
 #include "map/battle.hpp"
+#include "map/buyingstore.hpp"
 #include "map/chrif.hpp"
 #include "map/clif.hpp"
 #include "map/intif.hpp"
@@ -67,6 +68,10 @@ struct s_negozio {
 	time_t modifica_scade = 0;
 	std::vector<s_oggetto> prima; // oggetti e prezzi prima della modifica (Cancel li rimette)
 	bool finto = false; // negozio di prova di @provanegozi: solo in memoria, niente database, banca e mail
+	// Buying store: oggetti = cosa compra (it.amount = quanti ne vuole ancora), budget = zeny rimasti per comprare
+	// (tolti al personaggio all'apertura, tabella pnt_mercato_acquisti).
+	bool acquisto = false;
+	int64 budget = 0;
 };
 
 // Quanto puo' durare una modifica del negozio prima che si chiuda.
@@ -89,7 +94,20 @@ struct s_scelta {
 	int16 m = -1;         // mappa dove si sceglie la cella (cambiando mappa la scelta finisce)
 	time_t inizio = 0;    // la scelta scade dopo DURATA_SCELTA secondi
 	bool rimando = false; // cursore gia' in arrivo (timer cursore_rimandato)
+	// Buying store: cosa compra e limite di zeny (finestra del buying store).
+	bool acquisto = false;
+	struct s_richiesta {
+		t_itemid nameid;
+		uint16 amount;
+		uint32 prezzo;
+	};
+	std::vector<s_richiesta> richieste;
+	int64 zeny_limite = 0;
 };
+// Skill del cursore a terra: Vending o Open Buying Store.
+static uint16 skill_scelta(const s_scelta& s) {
+	return s.acquisto ? ALL_BUYING_STORE : MC_VENDING;
+}
 static const time_t DURATA_SCELTA = 10 * 60;
 
 static std::unordered_map<uint32, std::shared_ptr<s_negozio>> negozi;   // id -> negozio
@@ -154,6 +172,7 @@ static item leggi_oggetto(int32 primo) {
 // Le tabelle si creano una volta con sql-files/projectnt_mercato.sql (l'utente del server non puo' crearle).
 static bool tabelle_ok = false;
 static bool vendite_ok = false;
+static bool acquisti_ok = false; // tabella pnt_mercato_acquisti (buying store)
 
 static void controlla_tabelle() {
 	static const char* tabelle[] = { "pnt_mercato", "pnt_mercato_oggetti", "pnt_mercato_ultimo", "pnt_mercato_accrediti" };
@@ -179,6 +198,15 @@ static void controlla_tabelle() {
 	}
 	if (!vendite_ok)
 		ShowWarning("Mercato: manca la tabella 'pnt_mercato_vendite' (sql-files/projectnt_mercato.sql): @pricecheck senza le vendite.\n");
+
+	// Buying store: senza la tabella il buying store dei cloni non si apre (il vending funziona lo stesso).
+	acquisti_ok = false;
+	if (Sql_Query(mmysql_handle, "SHOW TABLES LIKE 'pnt_mercato_acquisti'") == SQL_SUCCESS) {
+		acquisti_ok = Sql_NumRows(mmysql_handle) > 0;
+		Sql_FreeResult(mmysql_handle);
+	}
+	if (!acquisti_ok)
+		ShowWarning("Mercato: manca la tabella 'pnt_mercato_acquisti' (sql-files/projectnt_mercato.sql): niente buying store.\n");
 	else if (Sql_Query(mmysql_handle, "DELETE FROM `pnt_mercato_vendite` WHERE `data` < %" PRId64, static_cast<int64>(time(nullptr)) - 30 * 86400) != SQL_SUCCESS)
 		Sql_ShowDebug(mmysql_handle);
 }
@@ -358,7 +386,7 @@ static bool spawna(s_negozio& n) {
 	n.npc_id = nd->id;
 	negozio_di_npc[nd->id] = n.id;
 	unit_refresh(nd);
-	clif_pnt_insegna(*nd, n.titolo.c_str(), AREA, nullptr);
+	clif_pnt_insegna(*nd, n.titolo.c_str(), AREA, nullptr, n.acquisto);
 	return true;
 }
 
@@ -378,7 +406,10 @@ static void togli_clone(s_negozio& n) {
 			}
 		}
 		mapit_free(iter);
-		clif_closevendingboard(*nd, AREA, nullptr);
+		if (n.acquisto)
+			clif_pnt_togli_insegna_acquisto(*nd);
+		else
+			clif_closevendingboard(*nd, AREA, nullptr);
 		npc_unload(nd, true);
 	}
 }
@@ -386,7 +417,7 @@ static void togli_clone(s_negozio& n) {
 void mostra_insegna(map_session_data& sd, npc_data& nd) {
 	auto n = negozio_da_npc(nd.id);
 	if (n != nullptr)
-		clif_pnt_insegna(nd, n->titolo.c_str(), SELF, &sd);
+		clif_pnt_insegna(nd, n->titolo.c_str(), SELF, &sd, n->acquisto);
 }
 
 // Ricorda oggetti e prezzi per il pulsante "Import" della finestra del Vending (web-server, projectnt_mercato_web.hpp).
@@ -412,6 +443,21 @@ static void salva_ultimo(const s_negozio& n, const std::vector<item>& oggetti, c
 static bool chiudi(std::shared_ptr<s_negozio> n, const std::string& motivo) {
 	if (n->finto) { // negozio di prova: niente da restituire
 		togli_clone(*n);
+		negozi.erase(n->id);
+		return true;
+	}
+	if (n->acquisto) { // buying store: gli oggetti comprati sono gia' arrivati per mail, gli zeny avanzati vanno in banca
+		togli_clone(*n);
+		int64 resto = n->budget;
+		n->budget = 0;
+		if (Sql_Query(mmysql_handle, "DELETE FROM `pnt_mercato_acquisti` WHERE `negozio_id` = %u", n->id) != SQL_SUCCESS ||
+			Sql_Query(mmysql_handle, "DELETE FROM `pnt_mercato_oggetti` WHERE `negozio_id` = %u", n->id) != SQL_SUCCESS ||
+			Sql_Query(mmysql_handle, "DELETE FROM `pnt_mercato` WHERE `id` = %u", n->id) != SQL_SUCCESS)
+			Sql_ShowDebug(mmysql_handle);
+		accredita(n->account_id, n->char_id, resto);
+		map_session_data* sd = map_charid2sd(n->char_id);
+		if (sd != nullptr)
+			messaggio(*sd, "Your buying store closed (" + motivo + ")." + (resto > 0 ? " The " + zeny_testo(resto) + " zeny left went to your bank." : std::string()));
 		negozi.erase(n->id);
 		return true;
 	}
@@ -555,14 +601,31 @@ void init() {
 		negozi[n->id] = n;
 	}
 
+	// Buying store: zeny rimasti per comprare.
+	if (acquisti_ok && Sql_Query(mmysql_handle, "SELECT `negozio_id`, `budget` FROM `pnt_mercato_acquisti`") == SQL_SUCCESS) {
+		while (Sql_NextRow(mmysql_handle) == SQL_SUCCESS) {
+			Sql_GetData(mmysql_handle, 0, &d, nullptr);
+			auto n = negozi.find(static_cast<uint32>(strtoul(d, nullptr, 10)));
+			if (n == negozi.end())
+				continue;
+			Sql_GetData(mmysql_handle, 1, &d, nullptr);
+			n->second->acquisto = true;
+			n->second->budget = strtoll(d, nullptr, 10);
+		}
+		Sql_FreeResult(mmysql_handle);
+	} else if (acquisti_ok)
+		Sql_ShowDebug(mmysql_handle);
+
 	// Cloni sulla mappa (i negozi su mappe che non esistono piu' si chiudono e rimandano gli oggetti).
 	// Un negozio vuoto era in modifica quando il server si e' fermato (gli oggetti erano gia' nel carrello): si chiude.
-	std::vector<std::shared_ptr<s_negozio>> senza_mappa, vuoti;
+	std::vector<std::shared_ptr<s_negozio>> senza_mappa, vuoti, acquisti_finiti;
 	for (auto& n : letti) {
 		n->m = static_cast<int16>(map_mapname2mapid(n->mappa.c_str()));
 		bool vuoto = std::none_of(n->oggetti.begin(), n->oggetti.end(), [](const s_oggetto& o) { return o.it.amount > 0; });
-		if (vuoto)
+		if (vuoto && !n->acquisto)
 			vuoti.push_back(n);
+		else if (vuoto) // buying store che aveva finito: si chiude (zeny avanzati in banca)
+			acquisti_finiti.push_back(n);
 		else if (n->m < 0)
 			senza_mappa.push_back(n);
 		else
@@ -572,6 +635,8 @@ void init() {
 		chiudi(n, "the map is closed");
 	for (auto& n : vuoti)
 		chiudi(n, "the edit was interrupted");
+	for (auto& n : acquisti_finiti)
+		chiudi(n, "everything was bought");
 
 	ShowStatus("Mercato: caricati '" CL_WHITE "%d" CL_RESET "' negozi con '" CL_WHITE "%d" CL_RESET "' oggetti.\n", static_cast<int32>(letti.size()), n_oggetti);
 }
@@ -592,10 +657,10 @@ static int32 negozi_permessi(map_session_data& sd) {
 	return std::max(battle_config.projectnt_mercato_negozi, extra);
 }
 
-static int32 negozi_aperti(uint32 account_id) {
+static int32 negozi_aperti(uint32 account_id, bool acquisto) {
 	int32 c = 0;
 	for (auto& [id, n] : negozi)
-		if (n->account_id == account_id)
+		if (n->account_id == account_id && n->acquisto == acquisto)
 			c++;
 	return c;
 }
@@ -609,13 +674,18 @@ static bool disponibile(map_session_data& sd) {
 	return true;
 }
 
-bool puo_aprire(map_session_data& sd) {
+bool puo_aprire(map_session_data& sd, bool acquisto) {
 	if (!disponibile(sd))
 		return false;
+	if (acquisto && !acquisti_ok) {
+		messaggio(sd, "Buying stores are not available right now, try again later.");
+		return false;
+	}
 	int32 permessi = negozi_permessi(sd);
-	if (negozi_aperti(sd.status.account_id) >= permessi) {
-		messaggio(sd, permessi == 1 ? "You already have an open shop on this account." :
-			"You already have " + std::to_string(permessi) + " open shops on this account.");
+	if (negozi_aperti(sd.status.account_id, acquisto) >= permessi) {
+		const char* tipo = acquisto ? " buying store" : " shop";
+		messaggio(sd, permessi == 1 ? std::string("You already have an open") + tipo + " on this account." :
+			"You already have " + std::to_string(permessi) + " open" + tipo + "s on this account.");
 		return false;
 	}
 	return true;
@@ -623,11 +693,14 @@ bool puo_aprire(map_session_data& sd) {
 
 // Perche' una cella della mappa m non va bene per un negozio, a parte la distanza dal giocatore (nullptr = va bene).
 // Zone senza negozi: celle cell_novending (setcell negli script) e mappe con il mapflag novending.
-static const char* cella_vietata(int16 m, int16 x, int16 y) {
+// I buying store seguono le stesse zone dei negozi, piu' nobuyingstore (mapflag e celle).
+static const char* cella_vietata(int16 m, int16 x, int16 y, bool acquisto = false) {
 	if (x < 0 || y < 0 || x >= map_getmapdata(m)->xs || y >= map_getmapdata(m)->ys || !map_getcell(m, x, y, CELL_CHKPASS))
 		return "You can't open a shop on that cell.";
 	if (map_getmapflag(m, MF_NOVENDING) || map_getcell(m, x, y, CELL_CHKNOVENDING))
 		return "Shops are not allowed here.";
+	if (acquisto && (map_getmapflag(m, MF_NOBUYINGSTORE) || map_getcell(m, x, y, CELL_CHKNOBUYINGSTORE)))
+		return "Buying stores are not allowed here.";
 	if (map_getcell(m, x, y, CELL_CHKNPC))
 		return "You can't open a shop on that cell.";
 	int32 d = battle_config.min_npc_vendchat_distance;
@@ -637,10 +710,10 @@ static const char* cella_vietata(int16 m, int16 x, int16 y) {
 }
 
 // Perche' una cella non va bene per il negozio del giocatore (nullptr = va bene).
-static const char* cella_no(map_session_data& sd, int16 x, int16 y) {
+static const char* cella_no(map_session_data& sd, int16 x, int16 y, bool acquisto) {
 	if (distance_xy(sd.x, sd.y, x, y) > battle_config.projectnt_mercato_raggio + 1)
 		return "That cell is too far away.";
-	return cella_vietata(sd.m, x, y);
+	return cella_vietata(sd.m, x, y, acquisto);
 }
 
 static void togli_celle(map_session_data& sd, s_scelta& s) {
@@ -660,7 +733,7 @@ static void mostra_celle(map_session_data& sd, s_scelta& s) {
 			int16 x = static_cast<int16>(sd.x + dx), y = static_cast<int16>(sd.y + dy);
 			if (x < 0 || y < 0 || x >= map_getmapdata(sd.m)->xs || y >= map_getmapdata(sd.m)->ys || !map_getcell(sd.m, x, y, CELL_CHKPASS))
 				continue;
-			int32 unit = cella_no(sd, x, y) == nullptr ? si : no;
+			int32 unit = cella_no(sd, x, y, s.acquisto) == nullptr ? si : no;
 			if (unit != 0)
 				clif_pnt_cella(sd, ID_CELLE + s.celle++, x, y, unit);
 		}
@@ -744,7 +817,8 @@ int8 apri_vendita(map_session_data& sd, const char* titolo, const uint8* data, i
 
 	// OK premuto di nuovo mentre si sceglie la cella (prevend e' gia' 0): il client puo' aver perso il cursore a terra
 	// (es. clic sull'interfaccia, che lo annulla senza dirlo al server): si riparte con la nuova conferma.
-	bool sceglie = scelta_valida(sd) != nullptr;
+	s_scelta* in_corso = scelta_valida(sd);
+	bool sceglie = in_corso != nullptr && !in_corso->acquisto;
 	if (pc_isdead(&sd) || (!sd.state.prevend && !sceglie) || pc_istrading(&sd))
 		return 1;
 	int32 lv = pc_checkskill(&sd, MC_VENDING);
@@ -827,7 +901,7 @@ static TIMER_FUNC(cursore_rimandato) {
 		return 0;
 	s->rimando = false;
 	mostra_celle(*sd, *s);
-	clif_pnt_scegli_cella(*sd, MC_VENDING, s->skill_lv, static_cast<int16>(battle_config.projectnt_mercato_raggio));
+	clif_pnt_scegli_cella(*sd, skill_scelta(*s), s->skill_lv, static_cast<int16>(battle_config.projectnt_mercato_raggio));
 	return 0;
 }
 
@@ -845,19 +919,25 @@ void passo(map_session_data& sd) {
 		rimanda_cursore(sd, *s);
 }
 
+static bool piazza_acquisto(map_session_data& sd, const s_scelta& scelta, int16 x, int16 y);
+
 bool scegli_cella(map_session_data& sd, uint16 skill_id, int16 x, int16 y) {
-	if (skill_id != MC_VENDING || !attivo())
+	if ((skill_id != MC_VENDING && skill_id != ALL_BUYING_STORE) || !attivo())
 		return false;
 	if (scelta_valida(sd) == nullptr)
 		return true; // nessun negozio da piazzare: si ignora
 	auto it = scelte.find(sd.status.char_id);
 	s_scelta& s = it->second;
+	if (skill_scelta(s) != skill_id)
+		return true; // cursore di un'altra scelta (vecchio): si ignora
 
-	const char* perche = cella_no(sd, x, y);
-	if (perche == nullptr && map_getmapflag(sd.m, MF_NOVENDING))
+	const char* perche = cella_no(sd, x, y, s.acquisto);
+	if (perche == nullptr && map_getmapflag(sd.m, s.acquisto ? MF_NOBUYINGSTORE : MF_NOVENDING))
 		perche = msg_txt(&sd, 276); // You can't open a shop on this map
-	if (perche == nullptr && (pc_isdead(&sd) || pc_istrading(&sd) || !pc_iscarton(&sd)))
+	if (perche == nullptr && (pc_isdead(&sd) || pc_istrading(&sd) || (!s.acquisto && !pc_iscarton(&sd))))
 		perche = "You can't open a shop now.";
+	if (perche == nullptr && s.acquisto && sd.status.zeny < s.zeny_limite)
+		perche = "You don't have the zeny of your buying limit any more.";
 	if (perche != nullptr) {
 		messaggio(sd, perche);
 		// Si cammina fin li' (si cerca il posto girando con il cursore attivo) e il cursore torna.
@@ -871,6 +951,8 @@ bool scegli_cella(map_session_data& sd, uint16 skill_id, int16 x, int16 y) {
 	s_scelta scelta = s;
 	scelte.erase(it);
 
+	if (scelta.acquisto)
+		return piazza_acquisto(sd, scelta, x, y);
 	if (!puo_aprire(sd))
 		return true;
 	// Il carrello potrebbe essere cambiato mentre sceglieva la cella.
@@ -963,6 +1045,21 @@ void mostra_lista(map_session_data& sd, int32 id) {
 		messaggio(sd, "This shop is being edited, try again in a moment.");
 		return;
 	}
+	if (n->acquisto) {
+		std::vector<t_itemid> ids;
+		std::vector<uint16> quanti;
+		std::vector<uint32> prezzi;
+		for (const s_oggetto& o : n->oggetti) {
+			if (o.it.amount <= 0)
+				continue;
+			ids.push_back(o.it.nameid);
+			quanti.push_back(static_cast<uint16>(o.it.amount));
+			prezzi.push_back(o.prezzo);
+		}
+		clif_pnt_lista_acquisto(sd, id, static_cast<int32>(n->id), static_cast<uint32>(std::min<int64>(n->budget, MAX_ZENY)),
+			ids.data(), quanti.data(), prezzi.data(), static_cast<int32>(ids.size()));
+		return;
+	}
 
 	std::vector<item> oggetti;
 	std::vector<uint32> prezzi;
@@ -988,7 +1085,7 @@ bool compra(map_session_data& sd, int32 id, int32 uid, const uint8* data, int32 
 	auto n = negozio_da_npc(id);
 	if (n == nullptr)
 		return false;
-	if (n->in_chiusura || !disponibile(sd))
+	if (n->in_chiusura || !disponibile(sd) || n->acquisto)
 		return true;
 	if (n->in_modifica) {
 		// Lista vista prima della modifica: gli oggetti non ci sono piu'.
@@ -1100,6 +1197,280 @@ bool compra(map_session_data& sd, int32 id, int32 uid, const uint8* data, int32 
 	return true;
 }
 
+// ---------------------------------------------------------------- buying store
+
+// Limiti del client (come buyingstore.cpp).
+static const uint32 ACQUISTO_PREZZO_MAX = 99990000;
+static const uint16 ACQUISTO_QUANTITA_MAX = 9999;
+
+// Testo della durata di apertura ("24 hours", "1 hour 30 min").
+static std::string durata_testo() {
+	int32 ore = battle_config.projectnt_mercato_durata / 60, minuti = battle_config.projectnt_mercato_durata % 60;
+	std::string durata = ore > 0 ? std::to_string(ore) + (ore == 1 ? " hour" : " hours") : "";
+	if (minuti > 0)
+		durata += (durata.empty() ? "" : " ") + std::to_string(minuti) + " min";
+	return durata;
+}
+
+int8 apri_acquisto(map_session_data& sd, int32 zenylimit, uint8 result, const char* titolo, const PACKET_CZ_REQ_OPEN_BUYING_STORE_sub* lista, uint32 count) {
+	auto fallisci = [&](int8 codice, const char* perche) -> int8 {
+		sd.buyingstore.slots = 0;
+		clif_buyingstore_open_failed(&sd, 1, 0); // "Failed to open buying store."
+		if (perche != nullptr)
+			messaggio(sd, perche);
+		return codice;
+	};
+
+	if (!result || count == 0) { // finestra annullata: niente scelta della cella
+		sd.buyingstore.slots = 0;
+		if (auto s = scelte.find(sd.status.char_id); s != scelte.end() && s->second.acquisto) {
+			togli_celle(sd, s->second);
+			scelte.erase(s);
+		}
+		return 5;
+	}
+	// slots: messi dalla skill (buyingstore_setup), cosi' la finestra vale una volta sola per ogni licenza usata.
+	if (!battle_config.feature_buying_store || pc_istrading(&sd) || sd.buyingstore.slots == 0 || count > sd.buyingstore.slots || titolo[0] == '\0')
+		return fallisci(1, nullptr);
+	if (zenylimit <= 0 || zenylimit > sd.status.zeny)
+		return fallisci(1, "You don't have the zeny of your buying limit.");
+	if (!pc_can_give_items(&sd)) {
+		clif_displaymessage(sd.fd, msg_txt(&sd, 246)); // Your GM level doesn't authorize you to perform this action.
+		return fallisci(6, nullptr);
+	}
+	if (sd.sc.getSCE(SC_NOCHAT) && (sd.sc.getSCE(SC_NOCHAT)->val1 & MANNER_NOROOM))
+		return fallisci(2, nullptr);
+	if (map_getmapflag(sd.m, MF_NOBUYINGSTORE))
+		return fallisci(3, msg_txt(&sd, 276)); // You can't open a shop on this map
+	if (!puo_aprire(sd, true))
+		return fallisci(1, nullptr);
+
+	// Oggetti: le regole di Gravity (lista ufficiale del buying store, scambiabili, almeno uno nell'inventario).
+	// Niente controllo del peso: gli oggetti comprati arrivano per mail.
+	s_scelta s;
+	s.acquisto = true;
+	s.titolo = titolo;
+	s.zeny_limite = zenylimit;
+	int64 serve = 0;
+	for (uint32 i = 0; i < count; i++) {
+		const PACKET_CZ_REQ_OPEN_BUYING_STORE_sub& r = lista[i];
+		std::shared_ptr<item_data> id = item_db.find(r.itemId);
+		if (id == nullptr || r.amount == 0 || r.amount > ACQUISTO_QUANTITA_MAX || r.price <= 0 || r.price > ACQUISTO_PREZZO_MAX)
+			return fallisci(5, nullptr);
+		if (!id->flag.buyingstore || !itemdb_cantrade_sub(id.get(), pc_get_group_level(&sd), pc_get_group_level(&sd)))
+			return fallisci(5, (std::string(itemdb_ename(r.itemId)) + " can't be bought with a buying store.").c_str());
+		if (pc_search_inventory(&sd, r.itemId) < 0)
+			return fallisci(5, ("You need at least one " + std::string(itemdb_ename(r.itemId)) + " in your inventory to buy it.").c_str());
+		bool doppio = std::any_of(s.richieste.begin(), s.richieste.end(), [&](const s_scelta::s_richiesta& q) { return q.nameid == r.itemId; });
+		if (doppio)
+			return fallisci(5, nullptr);
+		s.richieste.push_back({ r.itemId, r.amount, r.price });
+		serve += static_cast<int64>(r.amount) * r.price;
+	}
+	// Il negozio non tiene piu' zeny di quanti ne servono per comprare tutto.
+	s.zeny_limite = std::min<int64>(s.zeny_limite, serve);
+	sd.buyingstore.slots = 0;
+
+	auto vecchia = scelte.find(sd.status.char_id);
+	if (vecchia != scelte.end())
+		togli_celle(sd, vecchia->second);
+	s.m = sd.m;
+	s.inizio = time(nullptr);
+	scelte[sd.status.char_id] = s;
+	mostra_celle(sd, scelte[sd.status.char_id]);
+	clif_pnt_scegli_cella(sd, ALL_BUYING_STORE, 1, static_cast<int16>(battle_config.projectnt_mercato_raggio));
+	messaggio(sd, "Click the cell where you want your buying store. You can walk around to find a place.");
+	return 0;
+}
+
+// Cella scelta per il buying store: il limite di zeny esce dal personaggio e resta nel negozio.
+static bool piazza_acquisto(map_session_data& sd, const s_scelta& scelta, int16 x, int16 y) {
+	if (!puo_aprire(sd, true))
+		return true;
+	if (sd.status.zeny < scelta.zeny_limite) {
+		messaggio(sd, "You don't have the zeny of your buying limit any more.");
+		return true;
+	}
+
+	auto n = std::make_shared<s_negozio>();
+	n->acquisto = true;
+	n->budget = scelta.zeny_limite;
+	n->account_id = sd.status.account_id;
+	n->char_id = sd.status.char_id;
+	n->nome = sd.status.name;
+	n->titolo = scelta.titolo;
+	n->m = sd.m;
+	n->mappa = map_getmapdata(sd.m)->name;
+	n->x = x;
+	n->y = y;
+	n->dir = static_cast<uint8>(sd.ud.dir);
+	n->vd = sd.vd;
+	n->scade = time(nullptr) + static_cast<time_t>(battle_config.projectnt_mercato_durata) * 60;
+	for (const auto& r : scelta.richieste) {
+		item it = {};
+		it.nameid = r.nameid;
+		it.amount = static_cast<int16>(r.amount);
+		it.identify = 1;
+		n->oggetti.push_back({ it, r.prezzo });
+	}
+
+	char titolo_sql[MESSAGE_SIZE * 2 + 1], nome_sql[NAME_LENGTH * 2 + 1];
+	Sql_EscapeString(mmysql_handle, titolo_sql, n->titolo.c_str());
+	Sql_EscapeString(mmysql_handle, nome_sql, n->nome.c_str());
+	if (Sql_Query(mmysql_handle, "INSERT INTO `pnt_mercato` (`account_id`,`char_id`,`nome`,`titolo`,`map`,`x`,`y`,`dir`,`aspetto`,`scade`) "
+		"VALUES (%u, %u, '%s', '%s', '%s', %d, %d, %d, '%s', %" PRId64 ")",
+		n->account_id, n->char_id, nome_sql, titolo_sql, n->mappa.c_str(), n->x, n->y, n->dir, aspetto_testo(n->vd).c_str(), static_cast<int64>(n->scade)) != SQL_SUCCESS) {
+		Sql_ShowDebug(mmysql_handle);
+		messaggio(sd, "The buying store could not be opened (database error).");
+		return true;
+	}
+	n->id = static_cast<uint32>(Sql_LastInsertId(mmysql_handle));
+
+	std::string q = std::string("INSERT INTO `pnt_mercato_oggetti` (`negozio_id`,`slot`,`prezzo`,") + COLONNE_OGGETTO + ") VALUES ";
+	for (size_t i = 0; i < n->oggetti.size(); i++)
+		q += (i > 0 ? "," : "") + std::string("(") + std::to_string(n->id) + "," + std::to_string(i) + "," + std::to_string(n->oggetti[i].prezzo) + "," + valori_oggetto(n->oggetti[i].it) + ")";
+	if (Sql_QueryStr(mmysql_handle, q.c_str()) != SQL_SUCCESS ||
+		Sql_Query(mmysql_handle, "INSERT INTO `pnt_mercato_acquisti` (`negozio_id`, `budget`) VALUES (%u, %" PRId64 ")", n->id, n->budget) != SQL_SUCCESS) {
+		Sql_ShowDebug(mmysql_handle);
+		if (Sql_Query(mmysql_handle, "DELETE FROM `pnt_mercato_oggetti` WHERE `negozio_id` = %u", n->id) != SQL_SUCCESS ||
+			Sql_Query(mmysql_handle, "DELETE FROM `pnt_mercato` WHERE `id` = %u", n->id) != SQL_SUCCESS)
+			Sql_ShowDebug(mmysql_handle);
+		messaggio(sd, "The buying store could not be opened (database error).");
+		return true;
+	}
+
+	pc_payzeny(&sd, static_cast<int32>(n->budget), LOG_TYPE_BUYING_STORE, 0);
+	chrif_save(&sd, CSAVE_NORMAL);
+
+	negozi[n->id] = n;
+	spawna(*n);
+	messaggio(sd, "Your buying store is open: " + zeny_testo(n->budget) + " zeny are in it. It will stay open for " + durata_testo() +
+		". The items you buy arrive in your mailbox; the zeny left go to your bank when it closes.");
+	return true;
+}
+
+bool vendi(map_session_data& sd, uint32 account_id, uint32 store_id, const PACKET_CZ_REQ_TRADE_BUYING_STORE_sub* lista, uint32 count) {
+	auto n = negozio_da_npc(static_cast<int32>(account_id));
+	if (n == nullptr)
+		return false;
+	auto rifiuta = [&](int16 codice, t_itemid nameid) {
+		clif_buyingstore_trade_failed_seller(&sd, codice, nameid); // 5 = "The deal has failed."
+		return true;
+	};
+	if (!n->acquisto || n->in_chiusura || n->id != store_id || !disponibile(sd))
+		return rifiuta(5, 0);
+	if (n->account_id == sd.status.account_id) {
+		messaggio(sd, "You can't sell to your own buying store.");
+		return rifiuta(5, 0);
+	}
+	npc_data* nd = map_id2nd(n->npc_id);
+	if (!searchstore_queryremote(sd, account_id) && (nd == nullptr || sd.m != nd->m || !check_distance_bl(&sd, nd, AREA_SIZE)))
+		return rifiuta(5, 0);
+	searchstore_clearremote(sd);
+	if (!pc_can_give_items(&sd)) {
+		clif_displaymessage(sd.fd, msg_txt(&sd, 246)); // Your GM level doesn't authorize you to perform this action.
+		return rifiuta(5, 0);
+	}
+
+	// Controlli (niente cambia finche' tutto non va bene).
+	static const t_itemid senza_carte[MAX_SLOTS] = {};
+	std::vector<int32> voluti;
+	for (const s_oggetto& o : n->oggetti)
+		voluti.push_back(o.it.amount);
+	int64 totale = 0;
+	for (uint32 i = 0; i < count; i++) {
+		const PACKET_CZ_REQ_TRADE_BUYING_STORE_sub& r = lista[i];
+		for (uint32 k = 0; k < i; k++)
+			if (lista[k].index == r.index)
+				return rifiuta(5, r.itemId);
+		int32 index = r.index - 2;
+		if (index < 0 || index >= MAX_INVENTORY || sd.inventory_data[index] == nullptr || r.amount == 0)
+			return rifiuta(5, r.itemId);
+		const item& it = sd.inventory.u.items_inventory[index];
+		if (it.nameid != r.itemId || it.amount < r.amount || it.expire_time || it.equip
+			|| (it.bound && !pc_can_give_bounded_items(&sd))
+			|| !itemdb_cantrade(&it, pc_get_group_level(&sd), pc_get_group_level(&sd))
+			|| memcmp(it.card, senza_carte, sizeof(senza_carte)))
+			return rifiuta(5, r.itemId);
+		size_t slot = 0;
+		while (slot < n->oggetti.size() && n->oggetti[slot].it.nameid != r.itemId)
+			slot++;
+		if (slot == n->oggetti.size() || voluti[slot] <= 0)
+			return rifiuta(5, r.itemId);
+		if (voluti[slot] < r.amount)
+			return rifiuta(6, r.itemId); // vuole meno pezzi di quelli offerti
+		voluti[slot] -= r.amount;
+		totale += static_cast<int64>(r.amount) * n->oggetti[slot].prezzo;
+		if (totale > n->budget)
+			return rifiuta(7, r.itemId); // il compratore non ha abbastanza zeny
+	}
+	if (totale <= 0)
+		return rifiuta(5, 0);
+	int64 t = tassa(totale), netto = totale - t;
+	if (static_cast<int64>(sd.status.zeny) + netto > MAX_ZENY) {
+		messaggio(sd, "You can't carry that many zeny.");
+		return rifiuta(5, 0);
+	}
+
+	// Scambio: gli oggetti escono dall'inventario e vanno per mail al compratore, gli zeny al venditore.
+	std::vector<item> comprati;
+	std::string righe;
+	for (uint32 i = 0; i < count; i++) {
+		const PACKET_CZ_REQ_TRADE_BUYING_STORE_sub& r = lista[i];
+		int32 index = r.index - 2;
+		size_t slot = 0;
+		while (n->oggetti[slot].it.nameid != r.itemId)
+			slot++;
+		s_oggetto& o = n->oggetti[slot];
+
+		item it = sd.inventory.u.items_inventory[index];
+		it.amount = static_cast<int16>(r.amount);
+		it.id = 0;
+		it.equip = 0;
+		it.equipSwitch = 0;
+		it.favorite = 0;
+		comprati.push_back(it);
+		pc_delitem(&sd, index, r.amount, 1, 0, LOG_TYPE_BUYING_STORE);
+		clif_buyingstore_delete_item(&sd, static_cast<int16>(index), r.amount, static_cast<int32>(o.prezzo));
+
+		o.it.amount -= static_cast<int16>(r.amount);
+		salva_quantita(*n, static_cast<int32>(slot));
+		if (!righe.empty())
+			righe += "  |  ";
+		righe += std::to_string(r.amount) + " x " + nome_oggetto(it) + " = " + zeny_testo(static_cast<int64>(o.prezzo) * r.amount) + " zeny";
+	}
+	n->budget -= totale;
+	if (Sql_Query(mmysql_handle, "UPDATE `pnt_mercato_acquisti` SET `budget` = %" PRId64 " WHERE `negozio_id` = %u", n->budget, n->id) != SQL_SUCCESS)
+		Sql_ShowDebug(mmysql_handle);
+	pc_getzeny(&sd, static_cast<int32>(netto), LOG_TYPE_BUYING_STORE, n->char_id);
+	chrif_save(&sd, CSAVE_NORMAL | CSAVE_INVENTORY);
+	if (t > 0)
+		messaggio(sd, "Tax: " + zeny_testo(t) + " zeny.");
+
+	// La finestra delle mail non va a capo: gli oggetti sono separati da " | ".
+	manda_mail(n->char_id, "Item bought", std::string(sd.status.name) + " sold to your buying store:   " + righe + ".   TOTAL: " +
+		zeny_testo(totale) + " zeny.   Zeny left in the store: " + zeny_testo(n->budget) + ".", comprati);
+	map_session_data* proprietario = map_charid2sd(n->char_id);
+	if (proprietario != nullptr)
+		messaggio(*proprietario, "Buying store: you bought from " + std::string(sd.status.name) + " for " + zeny_testo(totale) +
+			" zeny. The items are in your mailbox.");
+
+	// Finito: tutto comprato, o gli zeny rimasti non bastano per un pezzo di niente.
+	bool tutto = true, zeny_finiti = true;
+	for (const s_oggetto& o : n->oggetti) {
+		if (o.it.amount <= 0)
+			continue;
+		tutto = false;
+		if (o.prezzo <= n->budget)
+			zeny_finiti = false;
+	}
+	if (tutto)
+		chiudi(n, "everything was bought");
+	else if (zeny_finiti)
+		chiudi(n, "the zeny limit was reached");
+	return true;
+}
+
 // ---------------------------------------------------------------- script e comandi
 
 int32 secondi_rimasti(map_session_data& sd, int32 npc_id) {
@@ -1122,6 +1493,8 @@ int32 stato_negozio(map_session_data& sd, int32 npc_id) {
 	auto n = negozio_da_npc(npc_id);
 	if (n == nullptr || n->char_id != sd.status.char_id)
 		return -1;
+	if (n->acquisto)
+		return 2;
 	return n->in_modifica ? 1 : 0;
 }
 
@@ -1216,7 +1589,7 @@ static TIMER_FUNC(modifica_rimandata) {
 
 bool modifica_dal_proprietario(map_session_data& sd, int32 npc_id) {
 	auto n = negozio_da_npc(npc_id);
-	if (n == nullptr || n->char_id != sd.status.char_id || n->in_chiusura)
+	if (n == nullptr || n->char_id != sd.status.char_id || n->in_chiusura || n->acquisto)
 		return false;
 	add_timer(gettick() + 1, modifica_rimandata, static_cast<int32>(n->id), static_cast<intptr_t>(sd.status.char_id));
 	return true;
@@ -1363,7 +1736,7 @@ static t_offerte offerte(t_itemid nameid, int32* negozi_con = nullptr) {
 	t_offerte v;
 	int32 c = 0;
 	for (auto& [id, n] : negozi) {
-		if (n->in_modifica || n->in_chiusura || n->npc_id == 0)
+		if (n->in_modifica || n->in_chiusura || n->npc_id == 0 || n->acquisto)
 			continue;
 		bool trovato = false;
 		for (const s_oggetto& o : n->oggetti)
@@ -1381,10 +1754,12 @@ static t_offerte offerte(t_itemid nameid, int32* negozi_con = nullptr) {
 
 // Nel risultato della ricerca: account_id = id dell'NPC clone, store_id = id del negozio. Il client li rimanda
 // uguali al clic (searchstore_click), cosi' si ritrova il clone.
-void cerca(map_session_data& sd, const s_search_store_search& s) {
+void cerca(map_session_data& sd, const s_search_store_search& s, bool acquisto) {
 	std::vector<std::shared_ptr<s_search_store_info_item>> trovati;
 	for (auto& [id, n] : negozi) {
-		if (n->in_modifica || n->in_chiusura || n->npc_id == 0 || n->account_id == sd.status.account_id)
+		if (n->in_modifica || n->in_chiusura || n->npc_id == 0 || n->account_id == sd.status.account_id || n->acquisto != acquisto)
+			continue;
+		if (acquisto && n->budget <= 0)
 			continue;
 		if (sd.searchstore.mapid != 0 && n->m != sd.searchstore.mapid)
 			continue;
@@ -1402,7 +1777,7 @@ void cerca(map_session_data& sd, const s_search_store_search& s) {
 				continue;
 			if ((s.min_price && o.prezzo < s.min_price) || (s.max_price && o.prezzo > s.max_price))
 				continue;
-			if (s.card_count) { // come vending_searchall: almeno una delle carte cercate
+			if (s.card_count && !acquisto) { // come vending_searchall: almeno una delle carte cercate
 				if (itemdb_isspecial(it.card[0]))
 					continue;
 				bool carta = false;
@@ -1463,11 +1838,12 @@ void cerca(map_session_data& sd, const s_search_store_search& s) {
 			messaggio(sd, "Found " + std::to_string(totale) + " offers: showing " + std::to_string(mostrati) + " at random (" + p +
 				"). Search a more precise name to see the others.");
 		else
-			messaggio(sd, "Found " + std::to_string(mostrati) + (mostrati == 1 ? " offer (" : " offers (") + p + "), in random order.");
+			messaggio(sd, "Found " + std::to_string(mostrati) + (mostrati == 1 ? " offer (" : " offers (") + p + "), in random order." +
+				(acquisto ? " Click one to sell to that buying store." : ""));
 	}
 
 	// In chat, per ogni oggetto cercato: quante offerte e prezzo mediano (riferimento, l'ordine resta casuale).
-	for (uint32 i = 0; i < s.item_count && i < 5; i++) {
+	for (uint32 i = 0; i < s.item_count && i < 5 && !acquisto; i++) {
 		int32 quanti_negozi = 0;
 		t_offerte v = offerte(s.itemlist[i].itemId, &quanti_negozi);
 		if (v.empty())
@@ -1555,7 +1931,7 @@ bool clic(map_session_data& sd, uint32 account_id, int32 store_id, t_itemid name
 		clif_search_store_info_failed(sd, SSI_FAILED_SSILIST_CLICK_TO_OPEN_STORE);
 		return true;
 	}
-	messaggio(sd, "Shop \"" + n->titolo + "\" of " + n->nome + ": " + n->mappa + " (" + std::to_string(n->x) + ", " + std::to_string(n->y) + ").");
+	messaggio(sd, std::string(n->acquisto ? "Buying store" : "Shop") + " \"" + n->titolo + "\" of " + n->nome + ": " + n->mappa + " (" + std::to_string(n->x) + ", " + std::to_string(n->y) + ").");
 	// X sulla minimappa se il negozio e' sulla stessa mappa
 	if (sd.m == n->m)
 		clif_search_store_info_click_ack(sd, n->x, n->y);
@@ -1662,7 +2038,7 @@ int32 prova_negozi(map_session_data& sd, int32 quanti) {
 static std::vector<t_itemid> oggetti_in_vendita() {
 	std::vector<t_itemid> v;
 	for (auto& [id, n] : negozi) {
-		if (n->in_modifica || n->in_chiusura || n->npc_id == 0)
+		if (n->in_modifica || n->in_chiusura || n->npc_id == 0 || n->acquisto)
 			continue;
 		for (const s_oggetto& o : n->oggetti)
 			if (o.it.amount > 0)

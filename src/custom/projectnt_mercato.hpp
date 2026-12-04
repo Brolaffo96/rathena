@@ -8,6 +8,9 @@
 // - ogni vendita: zeny (meno la tassa) nella banca dell'account, mail al personaggio;
 // - chiusura (24 ore, negozio vuoto o clic del proprietario sul clone): gli oggetti rimasti tornano per mail;
 // - impostazioni projectnt_mercato_* in conf/import/battle_conf.txt.
+// Buying store (04/12/2026): stesso schema, il clone compra. Il limite di zeny esce subito dal personaggio e resta
+// nel negozio (tabella pnt_mercato_acquisti); a ogni vendita gli oggetti arrivano per mail al compratore e gli zeny
+// al venditore; alla chiusura gli zeny avanzati vanno in banca. Un negozio di vendita + uno di acquisto per account.
 // Il codice nei file originali e' segnato con "Project NT: mercato".
 #pragma once
 
@@ -17,6 +20,8 @@
 class map_session_data;
 struct npc_data;
 struct s_search_store_search;
+struct PACKET_CZ_REQ_OPEN_BUYING_STORE_sub;
+struct PACKET_CZ_REQ_TRADE_BUYING_STORE_sub;
 
 namespace projectnt::mercato {
 	bool attivo();
@@ -25,10 +30,15 @@ namespace projectnt::mercato {
 	// Dopo @reloadscript: i cloni sono stati tolti con gli altri NPC, si rimettono.
 	void dopo_reload();
 
-	// Vending usato: false (con messaggio) se l'account ha gia' tutti i negozi permessi.
-	bool puo_aprire(map_session_data& sd);
+	// Vending (o Open Buying Store, acquisto = true) usato: false (con messaggio) se l'account ha gia' tutti i
+	// negozi permessi di quel tipo.
+	bool puo_aprire(map_session_data& sd, bool acquisto = false);
 	// Finestra del Vending confermata (al posto di vending_openvending). Restituisce il codice di vending_openvending.
 	int8 apri_vendita(map_session_data& sd, const char* titolo, const uint8* data, int32 count);
+	// Finestra del buying store confermata (al posto di buyingstore_create, stessi codici). result 0 = annullata.
+	int8 apri_acquisto(map_session_data& sd, int32 zenylimit, uint8 result, const char* titolo, const PACKET_CZ_REQ_OPEN_BUYING_STORE_sub* lista, uint32 count);
+	// Un giocatore vende al buying store di un clone: true se account_id e' un clone (e l'ha gestita).
+	bool vendi(map_session_data& sd, uint32 account_id, uint32 store_id, const PACKET_CZ_REQ_TRADE_BUYING_STORE_sub* lista, uint32 count);
 	// Skill a terra: true se era la scelta della cella del negozio (e l'ha gestita).
 	bool scegli_cella(map_session_data& sd, uint16 skill_id, int16 x, int16 y);
 	// Il giocatore cammina: se sta scegliendo la cella del negozio, il cursore a terra torna (dopo un attimo).
@@ -49,7 +59,7 @@ namespace projectnt::mercato {
 	// Comandi di script (NPC PNT_Negozio, npc/custom/projectnt/mercato.txt).
 	int32 secondi_rimasti(map_session_data& sd, int32 npc_id); // -1 se il clone non e' del giocatore
 	bool chiudi_dal_proprietario(map_session_data& sd, int32 npc_id);
-	// -1 se il clone non e' del giocatore, 0 negozio aperto, 1 in modifica.
+	// -1 se il clone non e' del giocatore, 0 negozio aperto, 1 in modifica, 2 buying store.
 	int32 stato_negozio(map_session_data& sd, int32 npc_id);
 	// "Edit the shop": oggetti nel carrello, negozio fermo, finestra del Vending (subito dopo la fine dello script).
 	bool modifica_dal_proprietario(map_session_data& sd, int32 npc_id);
@@ -58,7 +68,7 @@ namespace projectnt::mercato {
 	void annulla_modifica(map_session_data& sd);
 	// Catalogo (ricerca universale degli shop, searchstore.cpp). cerca: aggiunge i negozi dei cloni ai risultati,
 	// in ordine casuale. clic: true se il risultato era di un clone (X sulla minimappa, lista a distanza).
-	void cerca(map_session_data& sd, const s_search_store_search& s);
+	void cerca(map_session_data& sd, const s_search_store_search& s, bool acquisto);
 	bool clic(map_session_data& sd, uint32 account_id, int32 store_id, t_itemid nameid);
 	// @pricecheck <nome o id>: prezzo mediano ("usual price") dei negozi aperti e delle vendite degli ultimi 7 giorni.
 	void controlla_prezzo(map_session_data& sd, const char* testo);

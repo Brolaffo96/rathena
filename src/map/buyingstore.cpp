@@ -21,6 +21,8 @@
 #include "npc.hpp"
 #include "pc.hpp"  // map_session_data
 
+#include <custom/projectnt_mercato.hpp> // Project NT: mercato
+
 //Autotrader
 static DBMap *buyingstore_autotrader_db; /// Holds autotrader info: char_id -> struct s_autotrader
 static void buyingstore_autotrader_remove(struct s_autotrader *at, bool remove);
@@ -84,7 +86,8 @@ int8 buyingstore_setup(map_session_data* sd, unsigned char slots){
 		return 3;
 	}
 
-	if( map_getcell(sd->m, sd->x, sd->y, CELL_CHKNOBUYINGSTORE) )
+	// Project NT: mercato. La cella del clone si sceglie dopo.
+	if( !projectnt::mercato::attivo() && map_getcell(sd->m, sd->x, sd->y, CELL_CHKNOBUYINGSTORE) )
 	{// custom: no buyingstore cells
 		clif_displaymessage(sd->fd, msg_txt(sd,204)); // "You can't open a shop on this cell."
 		return 4;
@@ -119,6 +122,10 @@ int8 buyingstore_create( map_session_data* sd, int32 zenylimit, unsigned char re
 	StringBuf buf;
 
 	nullpo_retr(1, sd);
+
+	// Project NT: mercato. Il buying store lo tiene un clone sulla cella scelta dal giocatore.
+	if( at == nullptr && projectnt::mercato::attivo() )
+		return projectnt::mercato::apri_acquisto( *sd, zenylimit, result, storename, itemlist, count );
 
 	if( !result || count == 0 )
 	{// canceled, or no items
@@ -295,6 +302,10 @@ void buyingstore_open(map_session_data* sd, uint32 account_id)
 		return;
 	}
 
+	// Project NT: mercato. Buying store di un clone.
+	if( projectnt::mercato::lista( *sd, account_id ) )
+		return;
+
 	if( !pc_can_give_items(sd) )
 	{// custom: GM is not allowed to sell
 		clif_displaymessage( sd->fd, msg_txt( sd, 246 ) ); // Your GM level doesn't authorize you to perform this action.
@@ -333,6 +344,10 @@ void buyingstore_trade( map_session_data* sd, uint32 account_id, uint32 buyer_id
 	{// nothing to do
 		return;
 	}
+
+	// Project NT: mercato. Vendita al buying store di un clone.
+	if( projectnt::mercato::vendi( *sd, account_id, buyer_id, itemlist, count ) )
+		return;
 
 	if( !battle_config.feature_buying_store || pc_istrading(sd) )
 	{// not allowed to sell

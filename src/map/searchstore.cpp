@@ -233,8 +233,8 @@ void searchstore_query(map_session_data& sd, e_searchstore_searchtype type, uint
 	dbi_destroy(iter);
 
 	// Project NT: mercato. I negozi dei cloni (in ordine casuale)
-	if( type == SEARCHTYPE_VENDING && projectnt::mercato::attivo() )
-		projectnt::mercato::cerca( sd, s );
+	if( projectnt::mercato::attivo() )
+		projectnt::mercato::cerca( sd, s, type == SEARCHTYPE_BUYING_STORE );
 
 	if( !sd.searchstore.items.empty() ) {
 		// present results

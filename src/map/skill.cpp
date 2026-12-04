@@ -941,6 +941,14 @@ bool skill_isNotOk( uint16 skill_id, map_session_data& sd ){
 				clif_skill_fail( sd, skill_id );
 				return true;
 			}
+			// Project NT: mercato. Un buying store per account; la cella si sceglie dopo.
+			if (projectnt::mercato::attivo()) {
+				if (!projectnt::mercato::puo_aprire(sd, true)) {
+					clif_skill_fail( sd, skill_id );
+					return true;
+				}
+				break;
+			}
 			if( map_getcell(sd.m,sd.x,sd.y,CELL_CHKNOBUYINGSTORE) ) {
 				clif_displaymessage (sd.fd, msg_txt(&sd,204)); // "You can't open a shop on this cell."
 				clif_skill_fail( sd, skill_id );

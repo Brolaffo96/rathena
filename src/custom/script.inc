@@ -91,7 +91,7 @@ BUILDIN_FUNC(pnt_negozio_chiudi)
 	return SCRIPT_CMD_SUCCESS;
 }
 
-// pnt_negozio_stato(): -1 se il clone non e' del giocatore, 0 negozio aperto, 1 in modifica.
+// pnt_negozio_stato(): -1 se il clone non e' del giocatore, 0 negozio aperto, 1 in modifica, 2 buying store.
 BUILDIN_FUNC(pnt_negozio_stato)
 {
 	map_session_data* sd;

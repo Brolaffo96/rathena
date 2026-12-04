@@ -7703,10 +7703,24 @@ void clif_vendinglist( map_session_data& sd, map_session_data& vsd ){
 
 
 // Project NT: mercato. Insegna del negozio sopra un clone (NPC con l'aspetto del giocatore).
-void clif_pnt_insegna( block_list& bl, const char* titolo, send_target target, block_list* tbl ){
+// acquisto: insegna del buying store (il clone compra).
+void clif_pnt_insegna( block_list& bl, const char* titolo, send_target target, block_list* tbl, bool acquisto ){
 	if( tbl == nullptr ){
 		tbl = &bl;
 	}
+
+#if PACKETVER >= 20100420
+	if( acquisto ){
+		PACKET_ZC_BUYING_STORE_ENTRY p = {};
+
+		p.packetType = HEADER_ZC_BUYING_STORE_ENTRY;
+		p.makerAID = bl.id;
+		safestrncpy( p.storeName, titolo, sizeof( p.storeName ) );
+
+		clif_send( &p, sizeof( p ), tbl, target );
+		return;
+	}
+#endif
 
 	PACKET_ZC_STORE_ENTRY p = {};
 
@@ -7762,6 +7776,44 @@ void clif_pnt_vendinglist( map_session_data& sd, int32 aid, int32 uid, const ite
 	}
 
 	clif_send( p, p->packetLength, &sd, SELF );
+}
+
+// Project NT: mercato. Toglie l'insegna del buying store di un clone.
+void clif_pnt_togli_insegna_acquisto( block_list& bl ){
+#if PACKETVER >= 20100309
+	PACKET_ZC_DISAPPEAR_BUYING_STORE_ENTRY p = {};
+
+	p.packetType = HEADER_ZC_DISAPPEAR_BUYING_STORE_ENTRY;
+	p.makerAID = bl.id;
+
+	clif_send( &p, sizeof( p ), &bl, AREA );
+#endif
+}
+
+// Project NT: mercato. Lista degli oggetti che un clone compra (come clif_buyingstore_itemlist).
+void clif_pnt_lista_acquisto( map_session_data& sd, int32 aid, int32 uid, uint32 zeny, const t_itemid* oggetti, const uint16* quantita, const uint32* prezzi, int32 n ){
+#if PACKETVER >= 20100309
+	PACKET_ZC_ACK_ITEMLIST_BUYING_STORE* p = reinterpret_cast<PACKET_ZC_ACK_ITEMLIST_BUYING_STORE*>( packet_buffer );
+
+	p->packetType = HEADER_ZC_ACK_ITEMLIST_BUYING_STORE;
+	p->packetLength = sizeof( *p );
+	p->AID = aid;
+	p->storeId = uid;
+	p->zenyLimit = zeny;
+
+	for( int32 i = 0; i < n; i++ ){
+		PACKET_ZC_ACK_ITEMLIST_BUYING_STORE_sub& entry = p->items[i];
+
+		entry.price = prezzi[i];
+		entry.amount = quantita[i];
+		entry.itemType = itemtype( oggetti[i] );
+		entry.itemId = client_nameid( oggetti[i] );
+
+		p->packetLength += static_cast<decltype(p->packetLength)>( sizeof( entry ) );
+	}
+
+	clif_send( p, p->packetLength, &sd, SELF );
+#endif
 }
 
 // Project NT: mercato. Il client mostra il cursore a terra per scegliere la cella del negozio
@@ -19323,7 +19375,8 @@ static void clif_parse_ReqOpenBuyingStore( int32 fd, map_session_data* sd ){
 		clif_displaymessage(sd->fd, msg_txt(sd, 276)); // "You can't open a shop on this map"
 		return;
 	}
-	if (map_getcell(sd->m, sd->x, sd->y, CELL_CHKNOBUYINGSTORE)) {
+	// Project NT: mercato. La cella del clone si sceglie dopo.
+	if (!projectnt::mercato::attivo() && map_getcell(sd->m, sd->x, sd->y, CELL_CHKNOBUYINGSTORE)) {
 		clif_displaymessage(sd->fd, msg_txt(sd, 204)); // "You can't open a shop on this cell."
 		return;
 	}
