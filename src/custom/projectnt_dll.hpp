@@ -38,6 +38,13 @@ inline constexpr uint16 CZ_PONG = 2; // <numero>.L (quello del PING)
 // Tipi server -> DLL
 inline constexpr uint16 ZC_BENVENUTO = 1; // <protocollo>.W
 inline constexpr uint16 ZC_PING = 2;      // <numero>.L <testo>.?B
+inline constexpr uint16 ZC_CELLE = 3;     // <x>.W <y>.W <lato>.B <stato>.B * lato * lato (righe dal basso: y, y+1, ...)
+inline constexpr uint16 ZC_CELLE_VIA = 4; // niente: toglie le celle
+
+// Stati delle celle di ZC_CELLE (mercato: dove si puo' aprire il negozio)
+inline constexpr uint8 CELLA_NIENTE = 0; // non si disegna (muro, acqua...)
+inline constexpr uint8 CELLA_SI = 1;     // verde
+inline constexpr uint8 CELLA_NO = 2;     // rosso
 
 // Il giocatore ha la DLL? (versione del protocollo, 0 = no)
 inline uint16 versione(const map_session_data& sd) {
@@ -66,6 +73,22 @@ inline bool manda_ping(map_session_data& sd, const char* testo) {
 	size_t t = strnlen(testo, 199);
 	memcpy(dati + 4, testo, t);
 	return manda(sd, ZC_PING, dati, 4 + t + 1);
+}
+
+// Celle colorate intorno al giocatore: quadrato lato x lato con l'angolo in basso a sinistra in (x, y).
+inline bool manda_celle(map_session_data& sd, int16 x, int16 y, uint8 lato, const uint8* stati) {
+	char dati[5 + 29 * 29] = {};
+	if (lato == 0 || lato > 29)
+		return false;
+	memcpy(dati, &x, 2);
+	memcpy(dati + 2, &y, 2);
+	dati[4] = static_cast<char>(lato);
+	memcpy(dati + 5, stati, static_cast<size_t>(lato) * lato);
+	return manda(sd, ZC_CELLE, dati, 5 + static_cast<size_t>(lato) * lato);
+}
+
+inline bool togli_celle(map_session_data& sd) {
+	return manda(sd, ZC_CELLE_VIA, nullptr, 0);
 }
 
 // Pacchetto 0x0CFF dalla DLL (registrato in packetdb_readdb, accettato anche prima che il personaggio sia sulla mappa).

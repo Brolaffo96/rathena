@@ -8,6 +8,7 @@
 // - schede_skill.cpp: la finestra delle skill rifa' le schede quando cambia la classe.
 // - caccia.cpp: l'avanzamento delle quest di caccia segue il personaggio (a ogni fotogramma).
 // - pacchetti.cpp: pacchetti fra il server e la DLL (stretta di mano, @pntping).
+// - celle.cpp: celle verdi/rosse sul terreno mentre si sceglie dove mettere il negozio.
 //
 // Cosa fa questo file:
 // - scrive projectnt_dll.log accanto all'eseguibile (cosa e' riuscito e cosa no);
@@ -29,7 +30,7 @@
 #include <cstring>
 
 namespace {
-const char* VERSIONE = "0.4";
+const char* VERSIONE = "0.5";
 FILE* g_log = nullptr;
 
 // Avviso sullo schermo (pnt_avviso): testo e fino a quando resta (GetTickCount)
@@ -338,6 +339,7 @@ BOOL APIENTRY DllMain(HMODULE modulo, DWORD motivo, LPVOID)
 		dll_disegno_avvio();
 		schede_skill_avvio();
 		pacchetti_avvio();
+		celle_avvio();
 	} else if (motivo == DLL_PROCESS_DETACH) {
 		pnt_log("Chiusura");
 		if (g_log != nullptr)

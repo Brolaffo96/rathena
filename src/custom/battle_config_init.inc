@@ -25,7 +25,7 @@
 	{ "projectnt_mercato_negozi", &battle_config.projectnt_mercato_negozi, 1, 1, 100, },
 	{ "projectnt_mercato_tassa", &battle_config.projectnt_mercato_tassa, 0, 0, 10000, },
 	{ "projectnt_mercato_tassa_min", &battle_config.projectnt_mercato_tassa_min, 0, 0, INT_MAX, },
-	{ "projectnt_mercato_raggio", &battle_config.projectnt_mercato_raggio, 5, 1, 14, },
+	{ "projectnt_mercato_raggio", &battle_config.projectnt_mercato_raggio, 7, 1, 14, },
 	{ "projectnt_mercato_cella_si", &battle_config.projectnt_mercato_cella_si, 0, 0, INT_MAX, },
 	{ "projectnt_mercato_cella_no", &battle_config.projectnt_mercato_cella_no, 0, 0, INT_MAX, },
 	{ "projectnt_mercato_ricerche", &battle_config.projectnt_mercato_ricerche, 10, 1, 255, },

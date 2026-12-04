@@ -27,7 +27,7 @@ const uint16_t PROTOCOLLO = 1;
 const uint16_t ZC_ACCEPT_ENTER[] = { 0x02EB, 0x0A18, 0x0073 };
 
 const uint16_t CZ_CIAO = 1, CZ_PONG = 2;
-const uint16_t ZC_BENVENUTO = 1, ZC_PING = 2;
+const uint16_t ZC_BENVENUTO = 1, ZC_PING = 2, ZC_CELLE = 3, ZC_CELLE_VIA = 4;
 
 const uintptr_t CONNESSIONE = 0x90bac0;
 const uintptr_t RECV_PACKET = 0x90b560;
@@ -72,6 +72,12 @@ void ricevuto(const char* buf, int len)
 			pnt_manda(CZ_PONG, &numero, sizeof(numero));
 			break;
 		}
+		case ZC_CELLE:
+			celle_ricevute(buf + 6, len - 6);
+			break;
+		case ZC_CELLE_VIA:
+			celle_via();
+			break;
 		default:
 			pnt_log("pacchetti: tipo sconosciuto %u (DLL vecchia?)", tipo);
 			break;

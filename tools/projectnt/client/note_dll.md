@@ -58,9 +58,20 @@ la vtable e' subito dopo il puntatore al CompleteObjectLocator.
 - Il client conosce id fino a 0x0cf0; rAthena accetta fino a 0x0cff (MAX_PACKET_DB). Nostri: 0x0CFE server -> DLL,
   0x0CFF DLL -> server.
 
+## Disegno del mondo e celle a terra
+
+- CView (vtable 0xd29cd0), metodo 3 `0x667ec0` (thiscall, ret): prepara il disegno del mondo. Matrice della vista in
+  [vista + 0x98] (3x4 float), mondo in [vista + 0x1b0], terreno in [mondo + 0x28] (C3dGround15, vtable 0xd2997c).
+- C3dGround15 metodo 14 (vtable + 0x38, `0x657270`): (matrice, x, y, colore ARGB) disegna grid.tga sulla cella, seguendo
+  l'altezza; chiama `0x6572c0` (matrice, x, y, colore, texture, uv[8]) thiscall, ret 0x18, uv a 0xe8d9b4.
+- Gestore delle texture 0xee5d28: `0x4eb3e0` GetTexture(nome da data	exture\, 0, 0), thiscall, ret 0xc.
+- `0x76f730` CGameMode: cella sotto il mouse (int* x, int* y), thiscall, ret 8. Il cursore delle skill a terra
+  (0x77a380) usa queste funzioni con i colori 0x66ff0000 / 0x660000ff; [CGameMode + 0xd0] = CView.
+
 ## Moduli della DLL
 
 - `schede_skill.cpp`: aggancia SetJob; se la classe cambia, DeleteWindow + MakeWindow della finestra delle skill.
 - `caccia.cpp`: a ogni fotogramma (dal Blt agganciato) Move della finestrella sopra la testa del personaggio.
 - `pacchetti.cpp`: aggancia RecvPacket (toglie i 0x0CFE), manda i 0x0CFF; CIAO all'arrivo di ZC_ACCEPT_ENTER (0x02EB).
   Lato server `src/custom/projectnt_dll.hpp` (sd->pnt_dll, @pntping).
+- `celle.cpp`: aggancia CView metodo 3 e disegna le celle del mercato (ZC_CELLE) con `cella.tga`; colori in `projectnt.ini`.

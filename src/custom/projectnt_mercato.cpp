@@ -36,6 +36,8 @@
 #include "map/unit.hpp"
 #include "map/vending.hpp"
 
+#include "projectnt_dll.hpp"
+
 namespace projectnt::mercato {
 
 // Nome dell'NPC modello (npc/custom/projectnt/mercato.txt): i cloni sono suoi duplicati.
@@ -717,6 +719,7 @@ static const char* cella_no(map_session_data& sd, int16 x, int16 y, bool acquist
 }
 
 static void togli_celle(map_session_data& sd, s_scelta& s) {
+	projectnt::dll::togli_celle(sd); // celle verdi/rosse disegnate dalla DLL
 	for (int32 i = 0; i < s.celle; i++)
 		clif_pnt_togli_cella(sd, ID_CELLE + i);
 	s.celle = 0;
@@ -724,10 +727,25 @@ static void togli_celle(map_session_data& sd, s_scelta& s) {
 
 static void mostra_celle(map_session_data& sd, s_scelta& s) {
 	togli_celle(sd, s);
+	int32 r = battle_config.projectnt_mercato_raggio;
+	// Con la DLL: il client colora le celle intorno (verde = si puo', rosso = no), senza effetti a terra.
+	if (projectnt::dll::versione(sd) != 0) {
+		const int32 lato = 2 * r + 1;
+		std::vector<uint8> stati(static_cast<size_t>(lato * lato), projectnt::dll::CELLA_NIENTE);
+		for (int32 dy = -r; dy <= r; dy++) {
+			for (int32 dx = -r; dx <= r; dx++) {
+				int16 x = static_cast<int16>(sd.x + dx), y = static_cast<int16>(sd.y + dy);
+				if (x < 0 || y < 0 || x >= map_getmapdata(sd.m)->xs || y >= map_getmapdata(sd.m)->ys || !map_getcell(sd.m, x, y, CELL_CHKPASS))
+					continue;
+				stati[(dy + r) * lato + (dx + r)] = cella_no(sd, x, y, s.acquisto) == nullptr ? projectnt::dll::CELLA_SI : projectnt::dll::CELLA_NO;
+			}
+		}
+		projectnt::dll::manda_celle(sd, static_cast<int16>(sd.x - r), static_cast<int16>(sd.y - r), static_cast<uint8>(lato), stati.data());
+		return;
+	}
 	int32 si = battle_config.projectnt_mercato_cella_si, no = battle_config.projectnt_mercato_cella_no;
 	if (si == 0 && no == 0)
 		return;
-	int32 r = battle_config.projectnt_mercato_raggio;
 	for (int32 dy = -r; dy <= r; dy++) {
 		for (int32 dx = -r; dx <= r; dx++) {
 			int16 x = static_cast<int16>(sd.x + dx), y = static_cast<int16>(sd.y + dy);

@@ -33,6 +33,11 @@ bool pnt_manda(uint16_t tipo, const void* dati, size_t n);
 void dll_disegno_avvio();      // dllmain.cpp: scritta con gli FPS sopra ogni fotogramma
 void schede_skill_avvio();     // schede_skill.cpp: schede della finestra delle skill al cambio di classe
 void pacchetti_avvio();        // pacchetti.cpp: pacchetti fra il server e la DLL
+void celle_avvio();            // celle.cpp: celle verdi/rosse del mercato sul terreno
+
+// Dal server (pacchetti.cpp -> celle.cpp)
+void celle_ricevute(const char* dati, int n);
+void celle_via();
 
 // Chiamate a ogni fotogramma (dal thread del gioco, prima che il fotogramma vada sullo schermo)
 void caccia_ogni_fotogramma(); // caccia.cpp: avanzamento delle quest di caccia sopra il personaggio
