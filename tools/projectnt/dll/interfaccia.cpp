@@ -323,6 +323,18 @@ void interfaccia_disegna(HDC dc, int larghezza, int altezza)
 	g_altezza = altezza;
 	aggancia_finestra();
 	aggiorna_scala();
+	// Connessione caduta o fuori dalla partita (login, scelta del personaggio): le nostre finestre si chiudono
+	// (prima il catalogo restava aperto sopra il login e la conferma bloccava il clic su "disconnected").
+	static bool in_gioco_prima = false;
+	bool in_gioco = *reinterpret_cast<int*>(0xe8e300 + 0x58) == 1; // gestore delle modalita': 1 = in gioco
+	bool persa = pnt_connessione_persa();
+	if (persa || (in_gioco_prima && !in_gioco)) {
+		if (catalogo_aperto() || conferma_aperta())
+			pnt_log("interfaccia: %s, chiudo catalogo e conferma", persa ? "connessione persa" : "uscita dalla partita");
+		catalogo_chiudi();
+		conferma_chiudi();
+	}
+	in_gioco_prima = in_gioco;
 	bool sopra = false;
 	__try {
 		catalogo_disegna(dc);

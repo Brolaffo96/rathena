@@ -135,3 +135,18 @@ la vtable e' subito dopo il puntatore al CompleteObjectLocator.
   pacchetto (`<indice>.B <totale>.B ...`, vedi `miei_dll` in projectnt_mercato.cpp). Dopo Close/Edit la DLL richiede
   la lista dopo 1,2 s, e ogni 30 s mentre la scheda e' aperta.
 - Stellina: `tema_stella` in tema.cpp (poligono a 10 punte, arancio se piena).
+- Avvisi di prezzo (fase 3): CZ_CAT_PREFERITI azione 3 `<nameid>.L <raff>.B <soglia>.L`; ZC_CAT_PREFERITI ha 23 byte per
+  preferito (soglia in fondo). Nella lista: pulsante "Set price alert" / "Alert: X z", campo con sole cifre
+  (Invio salva, Esc annulla, vuoto = toglie); con l'avviso attivo una x accanto lo toglie. Massimo 5 avvisi
+  per account (AVVISI_MAX, uguale nel server).
+- Togliere un preferito cancella la riga e quindi anche l'avviso: se il preferito ha un avviso, il primo clic sulla
+  stella chiede conferma (`g_pref_conferma`; nella lista "Sure? Remove" al posto di History e stella), il secondo lo toglie.
+
+## Connessione persa (05/12/2026)
+
+- Dopo un crash del server il catalogo restava aperto sopra il login (e la conferma, modale, bloccava i clic).
+- `pacchetti.cpp` aggancia `recv` di ws2_32: l'eseguibile la importa per numero (16), quindi `pnt_aggancia_iat`
+  (dllmain.cpp) cerca nella IAT la voce che vale `GetProcAddress(ws2_32, "recv")`. recv = 0 o errore 10052/53/54/58/60
+  -> `pnt_connessione_persa()`.
+- `interfaccia_disegna`: se la connessione e' persa o il gestore delle modalita' (0xe8e300 + 0x58) passa da 1
+  (in gioco) ad altro, `catalogo_chiudi()` e `conferma_chiudi()`.

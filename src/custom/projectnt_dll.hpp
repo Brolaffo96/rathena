@@ -44,7 +44,8 @@ inline constexpr uint16 CZ_CAT_NEGOZIO = 5; // <npc_id>.L <store_id>.L <nameid>.
 inline constexpr uint16 CZ_CAT_CONTA = 6;   // <scheda>.B <n>.B <nameid>.L * n: negozi per i suggerimenti
 inline constexpr uint16 CZ_CAT_STORIA = 7;  // <nameid>.L <giorni>.B: Price history (7 o 30 giorni)
 inline constexpr uint16 CZ_CAT_ABITUALI = 8; // <n>.B (<nameid>.L <raffinamento>.B) * n: mediane per la conferma
-inline constexpr uint16 CZ_CAT_PREFERITI = 9; // <azione>.B [<nameid>.L <raffinamento>.B]: 0 lista, 1 aggiungi, 2 togli
+inline constexpr uint16 CZ_CAT_PREFERITI = 9; // <azione>.B [<nameid>.L <raffinamento>.B [<soglia>.L]]: 0 lista, 1 aggiungi, 2 togli,
+                                              // 3 avviso di prezzo (soglia 0 = nessun avviso)
 inline constexpr uint16 CZ_CAT_MIEI = 10;     // <azione>.B [<id del negozio>.L]: 0 lista, 1 chiudi, 2 modifica (My shops)
 // Tipi server -> DLL
 inline constexpr uint16 ZC_BENVENUTO = 1; // <protocollo>.W
@@ -59,7 +60,7 @@ inline constexpr uint16 ZC_CAT_STORIA = 9;    // Price history: vedi storia_dll 
 inline constexpr uint16 ZC_CAT_ZENY = 10;     // <zeny>.L: zeny del personaggio, accanto alla ricerca
 inline constexpr uint16 ZC_CAT_COMPRABILI = 11; // <parte>.B <ultima>.B <n>.W <nameid>.L * n: oggetti che un buying
                                                // store puo' comprare (flag BuyingStore), per "Sell to stores"
-inline constexpr uint16 ZC_CAT_PREFERITI = 13; // <n>.B (<nameid>.L <raff>.B <mediana>.L <venduti>.L <in vendita>.L <negozi>.W) * n
+inline constexpr uint16 ZC_CAT_PREFERITI = 13; // <n>.B (<nameid>.L <raff>.B <mediana>.L <venduti>.L <in vendita>.L <negozi>.W <soglia>.L) * n
 inline constexpr uint16 ZC_CAT_MIEI = 14;      // <indice>.B <totale>.B <negozio> (uno per pacchetto): vedi miei_dll
 inline constexpr uint16 ZC_CAT_ABITUALI = 12;  // <prossima mezzanotte, ora unix>.L <n>.B (<nameid>.L <raffinamento>.B <mediana>.L) * n
 

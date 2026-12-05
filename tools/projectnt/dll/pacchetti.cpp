@@ -45,6 +45,28 @@ tRecvPacket g_recv = nullptr;
 tSendPacket g_send = nullptr; // SendPacket originale (agganciata per la conferma d'acquisto)
 bool g_invio_ok = false;
 
+// Connessione persa (05/12/2026: dopo un crash del server il catalogo restava aperto sopra il login).
+// Si aggancia recv di ws2_32 (l'eseguibile la importa per numero, 16): 0 = il server ha chiuso, -1 con un errore di
+// connessione = caduta. Il controllo vero lo fa interfaccia.cpp, al fotogramma dopo.
+using tWsRecv = int(__stdcall*)(uintptr_t s, char* buf, int len, int flags);
+tWsRecv g_ws_recv = nullptr;
+volatile LONG g_persa = 0;
+
+int __stdcall mio_ws_recv(uintptr_t s, char* buf, int len, int flags)
+{
+	int r = g_ws_recv(s, buf, len, flags);
+	if (r == 0 && len > 0) {
+		InterlockedExchange(&g_persa, 1);
+	} else if (r < 0) {
+		DWORD e = GetLastError(); // = WSAGetLastError
+		// WSAENETRESET, WSAECONNABORTED, WSAECONNRESET, WSAESHUTDOWN, WSAETIMEDOUT
+		if (e == 10052 || e == 10053 || e == 10054 || e == 10058 || e == 10060)
+			InterlockedExchange(&g_persa, 1);
+		SetLastError(e);
+	}
+	return r;
+}
+
 template <typename T>
 T leggi(const char* p, int offset)
 {
@@ -167,6 +189,11 @@ bool manda_vero(int len, char* buf)
 
 } // namespace
 
+bool pnt_connessione_persa()
+{
+	return InterlockedExchange(&g_persa, 0) != 0;
+}
+
 bool pnt_manda_grezzo(const char* dati, int len)
 {
 	if (!g_invio_ok || len < 2 || len > 4096)
@@ -204,6 +231,10 @@ void pacchetti_avvio()
 		g_invio_ok = false; // senza ricezione niente CIAO: il server non mandera' nulla
 		return;
 	}
+	HMODULE ws = GetModuleHandleA("ws2_32.dll");
+	bool ok = ws != nullptr && pnt_aggancia_iat(reinterpret_cast<void*>(GetProcAddress(ws, "recv")), reinterpret_cast<void*>(&mio_ws_recv),
+	                                            reinterpret_cast<void**>(&g_ws_recv));
+	pnt_log("pacchetti: recv di ws2_32 %s", ok ? "agganciata (connessione persa)" : "NON trovata negli import");
 	// Invio agganciato per la conferma d'acquisto (conferma.cpp). Se non riesce si manda lo stesso, senza conferma.
 	g_send = reinterpret_cast<tSendPacket>(pnt_aggancia(SEND_PACKET, SEND_PACKET_BYTE, sizeof(SEND_PACKET_BYTE),
 	                                                    reinterpret_cast<void*>(&mio_send), "pacchetti (SendPacket)"));

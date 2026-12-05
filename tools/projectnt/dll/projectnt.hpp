@@ -24,6 +24,10 @@ void pnt_log(const char* fmt, ...);
 // uguali ad "attesi". Al loro posto mette un salto a "nuova". Restituisce la funzione originale da chiamare
 // (i byte copiati + un salto al resto), oppure nullptr se i byte non corrispondono.
 void* pnt_aggancia(uintptr_t indirizzo, const uint8_t* attesi, size_t n, void* nuova, const char* nome);
+// Cambia nella IAT dell'eseguibile ogni voce che punta a "vera" (serve per gli import per numero, come ws2_32).
+bool pnt_aggancia_iat(void* vera, void* nuova, void** prima);
+// pacchetti.cpp: true una volta sola dopo che la connessione col server e' caduta (recv di ws2_32)
+bool pnt_connessione_persa();
 
 // Versione della DLL (es. "0.4"), mandata anche al server
 const char* pnt_versione();
@@ -103,6 +107,9 @@ void catalogo_chiedi_abituali(const std::vector<std::pair<uint32_t, uint8_t>>& o
 void conferma_visto(const char* buf, int n);       // ogni pacchetto del server che il gioco riceve
 bool conferma_intercetta(const char* buf, int len); // ogni pacchetto che il gioco manda: true = fermato
 bool conferma_aperta();
+void conferma_chiudi();  // annulla la conferma (connessione persa, ritorno al login)
+bool catalogo_aperto();
+void catalogo_chiudi();  // chiude il catalogo (connessione persa, ritorno al login)
 void conferma_disegna(HDC dc);
 void conferma_mouse(UINT msg, int x, int y, WPARAM wp);
 bool conferma_tasto(UINT msg, WPARAM wp, LPARAM lp);

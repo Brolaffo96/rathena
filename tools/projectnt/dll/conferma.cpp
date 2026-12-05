@@ -209,6 +209,12 @@ bool conferma_aperta()
 	return g_aperta;
 }
 
+void conferma_chiudi()
+{
+	if (g_aperta)
+		annulla();
+}
+
 void conferma_disegna(HDC dc)
 {
 	if (!g_aperta)

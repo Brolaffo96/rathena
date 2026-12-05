@@ -318,6 +318,33 @@ bool aggancia_import(const char* dll, const char* funzione, void* nuova, void** 
 
 } // namespace
 
+bool pnt_aggancia_iat(void* vera, void* nuova, void** prima)
+{
+	if (vera == nullptr)
+		return false;
+	auto base = reinterpret_cast<BYTE*>(GetModuleHandleA(nullptr));
+	auto dos = reinterpret_cast<IMAGE_DOS_HEADER*>(base);
+	auto nt = reinterpret_cast<IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
+	auto& dir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+	if (dir.VirtualAddress == 0)
+		return false;
+	bool trovata = false;
+	for (auto imp = reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR*>(base + dir.VirtualAddress); imp->Name != 0; ++imp) {
+		for (auto v = reinterpret_cast<IMAGE_THUNK_DATA*>(base + imp->FirstThunk); v->u1.Function != 0; ++v) {
+			if (reinterpret_cast<void*>(v->u1.Function) != vera)
+				continue;
+			DWORD vecchia;
+			if (!VirtualProtect(&v->u1.Function, sizeof(void*), PAGE_READWRITE, &vecchia))
+				continue;
+			*prima = vera;
+			v->u1.Function = reinterpret_cast<ULONG_PTR>(nuova);
+			VirtualProtect(&v->u1.Function, sizeof(void*), vecchia, &vecchia);
+			trovata = true;
+		}
+	}
+	return trovata;
+}
+
 void dll_disegno_avvio()
 {
 	QueryPerformanceFrequency(&g_freq);

@@ -126,6 +126,7 @@ enum Zona {
 	Z_LISTA, Z_LPREC, Z_LSUCC, Z_RAFF_APRI, Z_RAFF,                  // Price history: oggetti trovati, tendina del refine
 	Z_PREF, Z_STELLA_SUGG, Z_STELLA_RIGA, Z_STELLA_STORIA,            // preferiti: pulsante accanto a Search, stelline
 	Z_PREF_OFFERTE, Z_PREF_STORIA, Z_PREF_TOGLI, Z_PPREC, Z_PSUCC,    // lista dei preferiti
+	Z_AVVISO, Z_AVVISO_CAMPO, Z_AVVISO_OK, Z_AVVISO_TOGLI,           // avviso di prezzo di un preferito
 	Z_MIEI, Z_MIEI_MODIFICA, Z_MIEI_CHIUDI, Z_MPREC, Z_MSUCC          // scheda My shops
 };
 struct Area {
@@ -219,12 +220,16 @@ struct Preferito {
 	uint8_t raff = 255;
 	uint32_t mediana = 0, venduti = 0, in_vendita = 0; // vendite: 7 giorni fino a ieri, senza carte
 	uint16_t negozi = 0;
+	uint32_t soglia = 0; // avviso di prezzo: mail quando e' in vendita a questo prezzo o meno (0 = nessuno)
 };
 const size_t PREFERITI_MAX = 20;
+const int AVVISI_MAX = 5; // avvisi di prezzo per account (uguale al server)
 std::vector<Preferito> g_preferiti;
 bool g_preferiti_pronti = false;
 bool g_pref_aperti = false; // vista con la lista dei preferiti (pulsante con la stella accanto a Search)
 int g_pref_pag = 0;
+int g_avviso_k = -1;        // preferito di cui si sta scrivendo l'avviso di prezzo (-1 = nessuno)
+std::string g_avviso_testo; // cifre scritte
 
 // My shops (ZC_CAT_MIEI)
 struct OggettoMio {
@@ -248,6 +253,9 @@ std::vector<NegozioMio> g_miei, g_miei_arrivo;
 bool g_miei_pronti = false, g_miei_aperti = false;
 DWORD g_miei_chiesti = 0, g_miei_rifai = 0;
 uint32_t g_miei_conferma = 0; // negozio di cui si e' cliccato Close una volta (il secondo clic lo chiude)
+// Preferito con avviso di prezzo di cui si e' cliccata la stella una volta: il secondo clic lo toglie (con l'avviso).
+// (nameid << 8) | raff, 0 = nessuno. Chiesto da Simone il 05/12/2026.
+uint64_t g_pref_conferma = 0;
 int g_miei_pag = 0;
 
 std::vector<Area> g_aree;
@@ -762,6 +770,15 @@ const Preferito* trova_preferito(uint32_t id, int raff)
 void cambia_preferito(uint32_t id, int raff)
 {
 	const Preferito* p = trova_preferito(id, raff);
+	if (p != nullptr && p->soglia > 0) {
+		uint64_t chiave = (static_cast<uint64_t>(p->nameid) << 8) | p->raff;
+		if (g_pref_conferma != chiave) {
+			g_pref_conferma = chiave; // primo clic: si chiede conferma, l'avviso andrebbe perso
+			stato("This favorite has a price alert (" + zeny(p->soglia) + std::string(g_pref_aperti ? "): click \"Sure? Remove\" to remove both." : "): click the star again to remove both."), C_ARANCIO);
+			return;
+		}
+	}
+	g_pref_conferma = 0;
 	if (p == nullptr && g_preferiti.size() >= PREFERITI_MAX) {
 		stato("You can have up to 20 favorites: remove one first.", C_ARANCIO);
 		return;
@@ -784,6 +801,42 @@ void cambia_preferito(uint32_t id, int raff)
 		g_preferiti.push_back(n);
 		stato(nome_oggetto(id) + " added to your favorites (star next to Search).", C_VERDE, 4000);
 	}
+}
+
+// Salva l'avviso di prezzo del preferito che si sta modificando (campo vuoto o 0 = toglie l'avviso)
+void manda_avviso(int k, uint64_t v);
+
+void salva_avviso()
+{
+	if (g_avviso_k < 0 || g_avviso_k >= static_cast<int>(g_preferiti.size())) {
+		g_avviso_k = -1;
+		return;
+	}
+	manda_avviso(g_avviso_k, g_avviso_testo.empty() ? 0 : _strtoui64(g_avviso_testo.c_str(), nullptr, 10));
+}
+
+// Manda l'avviso di prezzo del preferito k (0 = toglie l'avviso)
+void manda_avviso(int k, uint64_t v)
+{
+	if (k < 0 || k >= static_cast<int>(g_preferiti.size()))
+		return;
+	Preferito& p = g_preferiti[k];
+	uint32_t soglia = static_cast<uint32_t>(std::min<uint64_t>(v, 1000000000));
+	uint8_t d[10];
+	d[0] = 3;
+	memcpy(d + 1, &p.nameid, 4);
+	d[5] = p.raff;
+	memcpy(d + 6, &soglia, 4);
+	g_avviso_k = -1;
+	if (!pnt_manda(CZ_CAT_PREFERITI, d, sizeof(d))) {
+		stato("Not connected to the server.", C_ROSSO);
+		return;
+	}
+	p.soglia = soglia;
+	if (soglia > 0)
+		stato("Alert saved: you get a mail when someone sells it for " + zeny(soglia) + " or less.", C_VERDE, 6000);
+	else
+		stato("Alert removed.", C_DEBOLE, 3000);
 }
 
 void chiedi_preferiti()
@@ -817,6 +870,7 @@ void apri_vista(int v)
 {
 	g_pref_aperti = v == 1;
 	g_miei_aperti = v == 2;
+	g_avviso_k = -1;
 	g_miei_conferma = 0;
 	g_sugg_aperti = false;
 	g_raff_tendina = false;
@@ -1394,8 +1448,11 @@ void disegna_scheda_storia(HDC dc, const RECT& a)
 void disegna_preferiti(HDC dc, const RECT& a)
 {
 	RECT titolo = { a.left, a.top, a.right, a.top + pnt_s(26) };
-	std::string tt = "Favorites (" + std::to_string(g_preferiti.size()) + " / " + std::to_string(PREFERITI_MAX) +
-	                 ")  \xB7  sales of the last 7 days until yesterday, items with cards not counted";
+	int attivi = 0;
+	for (auto& q : g_preferiti)
+		attivi += q.soglia > 0 ? 1 : 0;
+	std::string tt = "Favorites (" + std::to_string(g_preferiti.size()) + " / " + std::to_string(PREFERITI_MAX) + ")  \xB7  Price alerts (" +
+	                 std::to_string(attivi) + " / " + std::to_string(AVVISI_MAX) + ")  \xB7  Sales of the last 7 days until yesterday, items with cards not counted";
 	if (!scrivi_stato(dc, titolo))
 		pnt_scrivi(dc, titolo, tt.c_str(), C_DEBOLE, pnt_font(14, false), DT_LEFT | DT_VCENTER | DT_END_ELLIPSIS | DT_SINGLELINE);
 	RECT corpo = { a.left, titolo.bottom + pnt_s(4), a.right, a.bottom };
@@ -1426,12 +1483,44 @@ void disegna_preferiti(HDC dc, const RECT& a)
 		pnt_disegna_icona(dc, r.left + pnt_s(4), r.top + (alto - lato) / 2, lato, oggetto_icona(p.nameid));
 		int ls = pnt_s(20), hb = pnt_s(26);
 		RECT st = { r.right - pnt_s(8) - ls, r.top + (alto - ls) / 2, r.right - pnt_s(8), r.top + (alto - ls) / 2 + ls };
-		stella(dc, st, true, Z_PREF_TOGLI, k);
 		RECT bs = { st.left - pnt_s(10) - pnt_s(76), r.top + (alto - hb) / 2, st.left - pnt_s(10), r.top + (alto - hb) / 2 + hb };
-		bottone(dc, bs, "History", false, sopra(Z_PREF_STORIA, k), Z_PREF_STORIA, k);
+		if (g_pref_conferma != 0 && g_pref_conferma == ((static_cast<uint64_t>(p.nameid) << 8) | p.raff)) {
+			// secondo clic per togliere un preferito con l'avviso: al posto di History e della stella
+			RECT bc = { bs.left, bs.top, st.right, bs.bottom };
+			bottone(dc, bc, "Sure? Remove", true, sopra(Z_PREF_TOGLI, k), Z_PREF_TOGLI, k);
+		} else {
+			stella(dc, st, true, Z_PREF_TOGLI, k);
+			bottone(dc, bs, "History", false, sopra(Z_PREF_STORIA, k), Z_PREF_STORIA, k);
+		}
 		RECT bo = { bs.left - pnt_s(6) - pnt_s(76), bs.top, bs.left - pnt_s(6), bs.bottom };
 		bottone(dc, bo, "Offers", false, sopra(Z_PREF_OFFERTE, k), Z_PREF_OFFERTE, k);
-		RECT cn = { r.left + pnt_s(44), r.top, bo.left - pnt_s(10), r.bottom };
+		// Avviso di prezzo: pulsante, o campo con le cifre mentre lo si scrive (Invio salva, Esc annulla)
+		RECT ba = { bo.left - pnt_s(10) - pnt_s(150), bo.top, bo.left - pnt_s(10), bo.bottom };
+		if (g_avviso_k == k) {
+			RECT ok = { ba.right - pnt_s(40), ba.top, ba.right, ba.bottom };
+			RECT campo = { ba.left, ba.top, ok.left - pnt_s(4), ba.bottom };
+			tema_campo(dc, campo, true);
+			RECT t = { campo.left + pnt_s(6), campo.top, campo.right - pnt_s(6), campo.bottom };
+			std::string cifre = g_avviso_testo.empty() ? "" : numero(_strtoui64(g_avviso_testo.c_str(), nullptr, 10));
+			HFONT f = pnt_font(14, false);
+			if (cifre.empty())
+				pnt_scrivi(dc, t, "max price", C_DEBOLE, f, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+			else
+				pnt_scrivi(dc, t, cifre.c_str(), C_TESTO, f, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+			if ((GetTickCount() / 500) % 2 == 0)
+				tema_cursore_testo(dc, t.left + pnt_larghezza_testo(dc, cifre.c_str(), f), campo);
+			aggiungi(Z_AVVISO_CAMPO, campo, k);
+			bottone(dc, ok, "OK", true, sopra(Z_AVVISO_OK, k), Z_AVVISO_OK, k);
+		} else if (p.soglia > 0) {
+			// avviso attivo: il pulsante lo cambia, la x accanto lo toglie (chiesto da Simone il 05/12/2026)
+			RECT bx = { ba.right - pnt_s(30), ba.top, ba.right, ba.bottom };
+			RECT bv = { ba.left, ba.top, bx.left - pnt_s(4), ba.bottom };
+			bottone(dc, bv, ("Alert: " + zeny(p.soglia)).c_str(), true, sopra(Z_AVVISO, k), Z_AVVISO, k);
+			bottone(dc, bx, "x", false, sopra(Z_AVVISO_TOGLI, k), Z_AVVISO_TOGLI, k);
+		} else {
+			bottone(dc, ba, "Set price alert", false, sopra(Z_AVVISO, k), Z_AVVISO, k);
+		}
+		RECT cn = { r.left + pnt_s(44), r.top, ba.left - pnt_s(10), r.bottom };
 		RECT su = cn, giu = cn;
 		su.bottom = r.top + alto / 2 + pnt_s(1);
 		giu.top = r.top + alto / 2 + pnt_s(2);
@@ -1846,6 +1935,10 @@ void clic(const Area* a)
 		g_raff_tendina = false;
 	if (a->z != Z_MIEI_CHIUDI)
 		g_miei_conferma = 0; // "Sure? Close" vale solo per il clic subito dopo
+	if (a->z != Z_PREF_TOGLI && a->z != Z_STELLA_SUGG && a->z != Z_STELLA_RIGA && a->z != Z_STELLA_STORIA)
+		g_pref_conferma = 0; // anche "Sure? Remove" del preferito
+	if (a->z != Z_AVVISO_CAMPO && a->z != Z_AVVISO_OK && a->z != Z_AVVISO)
+		g_avviso_k = -1; // un clic altrove annulla l'avviso che si stava scrivendo
 	switch (a->z) {
 		case Z_CHIUDI: chiudi(); break;
 		case Z_RIDUCI:
@@ -1902,6 +1995,26 @@ void clic(const Area* a)
 				storia_apri(p.nameid, p.raff);
 			}
 			break;
+		case Z_AVVISO_TOGLI:
+			manda_avviso(a->indice, 0);
+			break;
+		case Z_AVVISO:
+			if (a->indice >= 0 && a->indice < static_cast<int>(g_preferiti.size())) {
+				int attivi = 0;
+				for (auto& q : g_preferiti)
+					attivi += q.soglia > 0 ? 1 : 0;
+				if (g_preferiti[a->indice].soglia == 0 && attivi >= AVVISI_MAX) {
+					stato("You can have up to " + std::to_string(AVVISI_MAX) + " price alerts: remove one first (x).", C_ARANCIO);
+					break;
+				}
+				g_avviso_k = a->indice;
+				uint32_t s = g_preferiti[a->indice].soglia;
+				g_avviso_testo = s > 0 ? std::to_string(s) : "";
+				stato("Write the max price: you get a mail when someone sells it for that or less. Enter saves, Esc cancels.", C_ACCENTO, 15000);
+			}
+			break;
+		case Z_AVVISO_CAMPO: break;
+		case Z_AVVISO_OK: salva_avviso(); break;
 		case Z_PPREC: g_pref_pag--; break;
 		case Z_PSUCC: g_pref_pag++; break;
 		case Z_MPREC: g_miei_pag--; break;
@@ -2098,8 +2211,8 @@ void catalogo_pacchetto(uint16_t tipo, const char* d, int n)
 			if (n < 1)
 				break;
 			g_preferiti.clear();
-			for (int k = 0; k < static_cast<uint8_t>(d[0]) && 1 + 19 * (k + 1) <= n; ++k) {
-				const char* p = d + 1 + 19 * k;
+			for (int k = 0; k < static_cast<uint8_t>(d[0]) && 1 + 23 * (k + 1) <= n; ++k) {
+				const char* p = d + 1 + 23 * k;
 				Preferito f;
 				memcpy(&f.nameid, p, 4);
 				f.raff = static_cast<uint8_t>(p[4]);
@@ -2107,6 +2220,7 @@ void catalogo_pacchetto(uint16_t tipo, const char* d, int n)
 				memcpy(&f.venduti, p + 9, 4);
 				memcpy(&f.in_vendita, p + 13, 4);
 				memcpy(&f.negozi, p + 17, 2);
+				memcpy(&f.soglia, p + 19, 4);
 				g_preferiti.push_back(f);
 			}
 			g_preferiti_pronti = true;
@@ -2246,6 +2360,17 @@ bool catalogo_sopra(int x, int y)
 	return area_in(x, y) != nullptr;
 }
 
+bool catalogo_aperto()
+{
+	return g_aperto;
+}
+
+void catalogo_chiudi()
+{
+	if (g_aperto)
+		chiudi();
+}
+
 void catalogo_disegna(HDC dc)
 {
 	if (!g_aperto)
@@ -2339,6 +2464,21 @@ bool catalogo_tasto(UINT msg, WPARAM wp, LPARAM)
 		return false;
 	if (msg == WM_KEYUP)
 		return true;
+	if (g_avviso_k >= 0) { // si scrive l'avviso di prezzo di un preferito: solo cifre
+		if (msg == WM_KEYDOWN) {
+			if (wp == VK_RETURN)
+				salva_avviso();
+			else if (wp == VK_ESCAPE) {
+				g_avviso_k = -1;
+				g_stato.clear();
+			} else if (wp == VK_BACK && !g_avviso_testo.empty())
+				g_avviso_testo.pop_back();
+		} else if (msg == WM_CHAR && wp >= '0' && wp <= '9' && g_avviso_testo.size() < 10) {
+			if (!(g_avviso_testo.empty() && wp == '0'))
+				g_avviso_testo += static_cast<char>(wp);
+		}
+		return true;
+	}
 	// Il campo con il fuoco: la ricerca o uno dei filtri
 	std::string& testo = g_campo == 0 ? g_testo : g_filtro[g_campo];
 	size_t& cur = g_campo == 0 ? g_cursore : g_filtro_cur[g_campo];
@@ -2352,6 +2492,8 @@ bool catalogo_tasto(UINT msg, WPARAM wp, LPARAM)
 					g_sugg_aperti = false;
 				else if (g_miei_conferma != 0)
 					g_miei_conferma = 0;
+				else if (g_pref_conferma != 0)
+					g_pref_conferma = 0;
 				else if (g_pref_aperti)
 					apri_vista(0);
 				else if (g_raff_tendina)

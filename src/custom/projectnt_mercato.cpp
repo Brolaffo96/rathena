@@ -178,6 +178,10 @@ static bool tabelle_ok = false;
 static bool vendite_ok = false;
 static bool acquisti_ok = false; // tabella pnt_mercato_acquisti (buying store)
 static bool preferiti_ok = false; // tabella pnt_mercato_preferiti (preferiti del catalogo della DLL)
+static void avvisi_prezzo(const struct s_negozio& n); // avvisi di prezzo dei preferiti (catalogo, fase 3)
+// Avvisi gia' mandati per ogni negozio: id del negozio -> ((account << 32) | (nameid << 8) | raff -> prezzo segnalato)
+static std::unordered_map<uint32, std::unordered_map<uint64, uint32>> avvisi_negozio;
+static void preferiti_dll(map_session_data& sd);
 
 static void controlla_tabelle() {
 	static const char* tabelle[] = { "pnt_mercato", "pnt_mercato_oggetti", "pnt_mercato_ultimo", "pnt_mercato_accrediti" };
@@ -474,6 +478,7 @@ static void salva_ultimo(const s_negozio& n, const std::vector<item>& oggetti, c
 // Chiude un negozio: toglie il clone, rimanda per mail gli oggetti rimasti, li ricorda per la prossima apertura.
 // false (e il negozio resta aperto) se gli oggetti non si possono spedire perche' manca il char-server.
 static bool chiudi(std::shared_ptr<s_negozio> n, const std::string& motivo) {
+	avvisi_negozio.erase(n->id);
 	if (n->finto) { // negozio di prova: niente da restituire
 		togli_clone(*n);
 		negozi.erase(n->id);
@@ -852,6 +857,7 @@ static void conferma_modifica(map_session_data& sd, s_negozio& n, const s_scelta
 	if (nd != nullptr)
 		clif_pnt_insegna(*nd, n.titolo.c_str(), AREA, nullptr);
 	chiudi_finestre(sd);
+	avvisi_prezzo(n);
 	messaggio(sd, "Your changes are saved: same place, same closing time.");
 }
 
@@ -1048,6 +1054,7 @@ bool scegli_cella(map_session_data& sd, uint16 skill_id, int16 x, int16 y) {
 
 	negozi[n->id] = n;
 	spawna(*n);
+	avvisi_prezzo(*n);
 	chiudi_finestre(sd);
 
 	int32 ore = battle_config.projectnt_mercato_durata / 60, minuti = battle_config.projectnt_mercato_durata % 60;
@@ -2168,9 +2175,10 @@ int32 prova_negozi(map_session_data& sd, int32 quanti) {
 		if (n->oggetti.empty())
 			continue;
 		negozi[n->id] = n;
-		if (spawna(*n))
+		if (spawna(*n)) {
 			fatti++;
-		else
+			avvisi_prezzo(*n); // anche i negozi finti: servono per provare gli avvisi
+		} else
 			negozi.erase(n->id);
 	}
 	return fatti;
@@ -2295,7 +2303,6 @@ static void cerca_testo(map_session_data& sd, const std::string& testo) {
 struct s_filtri_dll;
 static void apri_stato_dll(map_session_data& sd);
 static void zeny_dll(map_session_data& sd);
-static void preferiti_dll(map_session_data& sd);
 
 // Oggetti che un buying store puo' comprare: flag BuyingStore dell'item_db (rAthena lo permette solo agli oggetti
 // impilabili: niente equipaggiamenti) e scambiabili. La DLL li usa per i suggerimenti e la ricerca di "Sell to
@@ -2744,9 +2751,10 @@ static uint8 raff_preferito(t_itemid nameid, uint8 raff) {
 
 static void preferiti_dll(map_session_data& sd) {
 	using namespace projectnt::dll;
-	std::vector<std::pair<t_itemid, uint8>> lista;
+	struct s_pref { t_itemid nameid; uint8 raff; uint32 soglia; };
+	std::vector<s_pref> lista;
 	if (preferiti_ok) {
-		if (Sql_Query(mmysql_handle, "SELECT `nameid`, `refine` FROM `pnt_mercato_preferiti` WHERE `account_id` = %u ORDER BY `aggiunto`, `nameid` LIMIT %d",
+		if (Sql_Query(mmysql_handle, "SELECT `nameid`, `refine`, `soglia` FROM `pnt_mercato_preferiti` WHERE `account_id` = %u ORDER BY `aggiunto`, `nameid` LIMIT %d",
 			sd.status.account_id, static_cast<int32>(PREFERITI_MAX)) != SQL_SUCCESS)
 			Sql_ShowDebug(mmysql_handle);
 		else {
@@ -2755,15 +2763,18 @@ static void preferiti_dll(map_session_data& sd) {
 				Sql_GetData(mmysql_handle, 0, &d, nullptr);
 				t_itemid id = static_cast<t_itemid>(strtoul(d, nullptr, 10));
 				Sql_GetData(mmysql_handle, 1, &d, nullptr);
-				lista.push_back({ id, static_cast<uint8>(atoi(d)) });
+				uint8 raff = static_cast<uint8>(atoi(d));
+				Sql_GetData(mmysql_handle, 2, &d, nullptr);
+				lista.push_back({ id, raff, static_cast<uint32>(strtoul(d, nullptr, 10)) });
 			}
 			Sql_FreeResult(mmysql_handle);
 		}
 	}
-	std::vector<uint8> buf(1 + 19 * lista.size());
+	std::vector<uint8> buf(1 + 23 * lista.size());
 	buf[0] = static_cast<uint8>(lista.size());
 	for (size_t k = 0; k < lista.size(); k++) {
-		auto [nameid, raff] = lista[k];
+		t_itemid nameid = lista[k].nameid;
+		uint8 raff = lista[k].raff;
 		int64 venduti = 0;
 		uint32 med = mediana_vendite(nameid, raff, 7, &venduti);
 		int64 in_vendita = 0;
@@ -2780,7 +2791,7 @@ static void preferiti_dll(map_session_data& sd) {
 			if (trovato && negozi_con < UINT16_MAX)
 				negozi_con++;
 		}
-		uint8* p = &buf[1 + 19 * k];
+		uint8* p = &buf[1 + 23 * k];
 		uint32 v32 = nameid;
 		memcpy(p, &v32, 4);
 		p[4] = raff;
@@ -2790,8 +2801,150 @@ static void preferiti_dll(map_session_data& sd) {
 		v32 = static_cast<uint32>(std::min<int64>(in_vendita, UINT32_MAX));
 		memcpy(p + 13, &v32, 4);
 		memcpy(p + 17, &negozi_con, 2);
+		memcpy(p + 19, &lista[k].soglia, 4);
 	}
 	manda(sd, ZC_CAT_PREFERITI, buf.data(), buf.size());
+}
+
+// Avviso di prezzo su un preferito (fase 3): soglia 0 = nessun avviso.
+static const int32 AVVISI_MAX = 5;
+static void preferito_soglia(map_session_data& sd, t_itemid nameid, uint8 raff, uint32 soglia) {
+	if (!preferiti_ok) {
+		avviso_dll(sd, "Favorites are not available right now.");
+		return;
+	}
+	raff = raff_preferito(nameid, raff);
+	soglia = std::min<uint32>(soglia, MAX_ZENY);
+	if (soglia > 0) { // al massimo AVVISI_MAX avvisi per account (deciso da Simone il 05/12/2026)
+		int32 altri = 0;
+		if (Sql_Query(mmysql_handle, "SELECT COUNT(*) FROM `pnt_mercato_preferiti` WHERE `account_id` = %u AND `soglia` > 0 AND NOT (`nameid` = %u AND `refine` = %u)",
+			sd.status.account_id, nameid, raff) == SQL_SUCCESS && Sql_NextRow(mmysql_handle) == SQL_SUCCESS) {
+			char* d;
+			Sql_GetData(mmysql_handle, 0, &d, nullptr);
+			altri = atoi(d);
+		}
+		Sql_FreeResult(mmysql_handle);
+		if (altri >= AVVISI_MAX) {
+			avviso_dll(sd, "You can have up to " + std::to_string(AVVISI_MAX) + " price alerts: remove one first.");
+			preferiti_dll(sd);
+			return;
+		}
+	}
+	if (Sql_Query(mmysql_handle, "UPDATE `pnt_mercato_preferiti` SET `soglia` = %u WHERE `account_id` = %u AND `nameid` = %u AND `refine` = %u",
+		soglia, sd.status.account_id, nameid, raff) != SQL_SUCCESS)
+		Sql_ShowDebug(mmysql_handle);
+	preferiti_dll(sd);
+}
+
+// Avvisi di prezzo (fase 3, 05/12/2026): quando un negozio di vendita apre (o riparte dopo una modifica) con un
+// oggetto a un prezzo uguale o piu' basso della soglia di un preferito, il padrone del preferito riceve una mail
+// (oggetto, prezzo, negozio, posizione). Una mail per negozio e account con tutti gli oggetti trovati; mai per i
+// propri negozi. La mail va al personaggio online dell'account, altrimenti a quello che ha giocato per ultimo.
+// Contro lo spam (deciso da Simone il 05/12/2026, al posto della pausa di un'ora):
+// - lo stesso negozio avvisa una volta sola per un preferito; dopo un Edit di nuovo solo se il prezzo e' sceso sotto
+//   quello gia' segnalato (avvisi_negozio, in memoria, si svuota alla chiusura del negozio);
+// - al massimo AVVISI_GIORNO mail di avviso al giorno per account (giorno del server, da mezzanotte).
+static const int32 AVVISI_GIORNO = 20;
+static std::unordered_map<uint32, std::pair<time_t, int32>> avvisi_oggi; // account -> (mezzanotte del giorno, mail mandate)
+
+static void avvisi_prezzo(const s_negozio& n) {
+	if (!preferiti_ok || n.acquisto || n.in_modifica || n.in_chiusura)
+		return;
+	std::string ids;
+	std::unordered_set<t_itemid> visti;
+	for (const s_oggetto& o : n.oggetti)
+		if (o.it.amount > 0 && visti.insert(o.it.nameid).second)
+			ids += (ids.empty() ? "" : ",") + std::to_string(o.it.nameid);
+	if (ids.empty())
+		return;
+	if (Sql_Query(mmysql_handle, "SELECT `account_id`, `nameid`, `refine`, `soglia` FROM `pnt_mercato_preferiti` WHERE `soglia` > 0 AND `nameid` IN (%s) AND `account_id` <> %u",
+		ids.c_str(), n.account_id) != SQL_SUCCESS) {
+		Sql_ShowDebug(mmysql_handle);
+		return;
+	}
+	struct s_riga { uint32 account_id; t_itemid nameid; uint8 raff; uint32 soglia; };
+	std::vector<s_riga> righe;
+	char* d;
+	while (Sql_NextRow(mmysql_handle) == SQL_SUCCESS) {
+		s_riga r;
+		Sql_GetData(mmysql_handle, 0, &d, nullptr);
+		r.account_id = static_cast<uint32>(strtoul(d, nullptr, 10));
+		Sql_GetData(mmysql_handle, 1, &d, nullptr);
+		r.nameid = static_cast<t_itemid>(strtoul(d, nullptr, 10));
+		Sql_GetData(mmysql_handle, 2, &d, nullptr);
+		r.raff = static_cast<uint8>(atoi(d));
+		Sql_GetData(mmysql_handle, 3, &d, nullptr);
+		r.soglia = static_cast<uint32>(strtoul(d, nullptr, 10));
+		righe.push_back(r);
+	}
+	Sql_FreeResult(mmysql_handle);
+	if (righe.empty())
+		return;
+
+	std::unordered_map<uint32, std::vector<std::string>> per_account; // account -> righe della mail
+	std::unordered_map<uint32, std::vector<std::pair<uint64, uint32>>> da_segnare; // account -> (chiave, prezzo) da ricordare
+	auto& gia = avvisi_negozio[n.id];
+	std::unordered_map<uint32, std::string> primo;                    // account -> primo oggetto (titolo della mail)
+	for (const s_riga& r : righe) {
+		// l'offerta piu' bassa di quel preferito in questo negozio
+		const s_oggetto* migliore = nullptr;
+		for (const s_oggetto& o : n.oggetti)
+			if (o.it.amount > 0 && o.it.nameid == r.nameid && (r.raff == 255 || o.it.refine == r.raff) && o.prezzo <= r.soglia &&
+				(migliore == nullptr || o.prezzo < migliore->prezzo))
+				migliore = &o;
+		if (migliore == nullptr)
+			continue;
+		uint64 chiave = (static_cast<uint64>(r.account_id) << 32) | (static_cast<uint64>(r.nameid & 0xFFFFFF) << 8) | r.raff;
+		auto m = gia.find(chiave);
+		if (m != gia.end() && migliore->prezzo >= m->second)
+			continue; // questo negozio l'ha gia' segnalato a questo prezzo (o meno)
+		da_segnare[r.account_id].push_back({ chiave, migliore->prezzo });
+		std::string nome = nome_oggetto(migliore->it);
+		if (carte_dentro(migliore->it) > 0)
+			nome += " (with cards)";
+		per_account[r.account_id].push_back(nome + " for " + zeny_testo(migliore->prezzo) + " z (your alert: " + zeny_testo(r.soglia) + " z or less)");
+		if (primo.find(r.account_id) == primo.end())
+			primo[r.account_id] = nome;
+	}
+	std::string dove = "Shop \"" + n.titolo + "\" of " + n.nome + " in " + n.mappa + " (" + std::to_string(n.x) + ", " + std::to_string(n.y) + ").";
+	time_t oggi = mezzanotte_oggi();
+	for (auto& [account_id, testi] : per_account) {
+		auto& [giorno, mandate] = avvisi_oggi[account_id];
+		if (giorno != oggi) {
+			giorno = oggi;
+			mandate = 0;
+		}
+		if (mandate >= AVVISI_GIORNO)
+			continue; // tetto di oggi raggiunto (non si segna niente: domani questo negozio puo' ancora avvisare)
+		uint32 char_id = 0;
+		map_session_data* sd = map_id2sd(account_id);
+		if (sd != nullptr)
+			char_id = sd->status.char_id;
+		else if (Sql_Query(mmysql_handle, "SELECT `char_id` FROM `char` WHERE `account_id` = %u ORDER BY `last_login` DESC LIMIT 1", account_id) == SQL_SUCCESS) {
+			if (Sql_NextRow(mmysql_handle) == SQL_SUCCESS) {
+				Sql_GetData(mmysql_handle, 0, &d, nullptr);
+				char_id = static_cast<uint32>(strtoul(d, nullptr, 10));
+			}
+			Sql_FreeResult(mmysql_handle);
+		} else
+			Sql_ShowDebug(mmysql_handle);
+		if (char_id == 0)
+			continue;
+		std::string titolo = testi.size() == 1 ? "Price alert: " + primo[account_id] : "Price alert: " + std::to_string(testi.size()) + " items";
+		std::string corpo; // la finestra delle mail non va a capo con \n: separatori
+		for (const std::string& t : testi)
+			corpo += t + " | ";
+		corpo += dove + " | Open the Market Catalog (@market) to buy it.";
+		if (mandate + 1 >= AVVISI_GIORNO)
+			corpo += " | This is your last price alert mail for today (max " + std::to_string(AVVISI_GIORNO) + " a day).";
+		if (!manda_mail(char_id, titolo, corpo, {}))
+			continue;
+		mandate++;
+		for (auto& [chiave, prezzo] : da_segnare[account_id])
+			gia[chiave] = prezzo;
+		if (sd != nullptr)
+			messaggio(*sd, titolo + " (" + testi.front() + "). Details in your mailbox.");
+	}
 }
 
 static void preferito_cambia(map_session_data& sd, bool aggiungi, t_itemid nameid, uint8 raff) {
@@ -2983,6 +3136,12 @@ void catalogo_dll(map_session_data& sd, uint16 tipo, const uint8* dati, int32 n)
 				t_itemid id;
 				memcpy(&id, dati + 1, 4);
 				preferito_cambia(sd, dati[0] == 1, id, dati[5]);
+			} else if (dati[0] == 3 && n >= 10) {
+				t_itemid id;
+				uint32 soglia;
+				memcpy(&id, dati + 1, 4);
+				memcpy(&soglia, dati + 6, 4);
+				preferito_soglia(sd, id, dati[5], soglia);
 			}
 			break;
 		}
