@@ -1753,11 +1753,14 @@ static std::string nome_con_id(t_itemid nameid) {
 }
 
 // Offerte di nameid in tutti i negozi aperti (anche del giocatore stesso). negozi_con: quanti negozi lo vendono.
-static t_offerte offerte(t_itemid nameid, int32* negozi_con = nullptr) {
+// acquisto = true: buying store (prezzo che pagano, quanti ne vogliono ancora).
+static t_offerte offerte(t_itemid nameid, int32* negozi_con = nullptr, bool acquisto = false) {
 	t_offerte v;
 	int32 c = 0;
 	for (auto& [id, n] : negozi) {
-		if (n->in_modifica || n->in_chiusura || n->npc_id == 0 || n->acquisto)
+		if (n->in_modifica || n->in_chiusura || n->npc_id == 0 || n->acquisto != acquisto)
+			continue;
+		if (acquisto && n->budget <= 0)
 			continue;
 		bool trovato = false;
 		for (const s_oggetto& o : n->oggetti)
@@ -1775,7 +1778,7 @@ static t_offerte offerte(t_itemid nameid, int32* negozi_con = nullptr) {
 
 // Nel risultato della ricerca: account_id = id dell'NPC clone, store_id = id del negozio. Il client li rimanda
 // uguali al clic (searchstore_click), cosi' si ritrova il clone.
-void cerca(map_session_data& sd, const s_search_store_search& s, bool acquisto) {
+void cerca(map_session_data& sd, const s_search_store_search& s, bool acquisto, bool chat, size_t massimo_dll) {
 	std::vector<std::shared_ptr<s_search_store_info_item>> trovati;
 	for (auto& [id, n] : negozi) {
 		if (n->in_modifica || n->in_chiusura || n->npc_id == 0 || n->account_id == sd.status.account_id || n->acquisto != acquisto)
@@ -1844,7 +1847,7 @@ void cerca(map_session_data& sd, const s_search_store_search& s, bool acquisto) 
 		std::swap(trovati[i - 1], trovati[rnd_value<size_t>(0, i - 1)]);
 
 	// Oltre il massimo (searchstore_maxresults) niente finestra d'errore: si mostra una parte a caso e lo si dice in chat.
-	size_t massimo = static_cast<size_t>(std::max(battle_config.searchstore_maxresults, 1));
+	size_t massimo = massimo_dll > 0 ? massimo_dll : static_cast<size_t>(std::max(battle_config.searchstore_maxresults, 1));
 	size_t prima = sd.searchstore.items.size(), totale = prima + trovati.size();
 	for (auto& r : trovati) {
 		if (sd.searchstore.items.size() >= massimo)
@@ -1852,6 +1855,8 @@ void cerca(map_session_data& sd, const s_search_store_search& s, bool acquisto) 
 		sd.searchstore.items.push_back(r);
 	}
 	size_t mostrati = sd.searchstore.items.size();
+	if (!chat) // finestra della DLL: i numeri li mostra lei
+		return;
 	if (mostrati > 0) {
 		size_t pagine = (mostrati + SEARCHSTORE_RESULTS_PER_PAGE - 1) / SEARCHSTORE_RESULTS_PER_PAGE;
 		std::string p = std::to_string(pagine) + (pagine == 1 ? " page" : " pages");
@@ -2106,6 +2111,9 @@ static void cerca_testo(map_session_data& sd, const std::string& testo) {
 	searchstore_query(sd, SEARCHTYPE_VENDING, 0, 0, lista.data(), static_cast<uint32>(lista.size()), nullptr, 0);
 }
 
+static void apri_stato_dll(map_session_data& sd);
+static void cerca_dll(map_session_data& sd, bool acquisto, std::vector<t_itemid> ids);
+
 bool apri_catalogo(map_session_data& sd, const char* testo) {
 	if (!attivo() || !battle_config.feature_search_stores) {
 		messaggio(sd, "The market catalog is not available.");
@@ -2117,6 +2125,21 @@ bool apri_catalogo(map_session_data& sd, const char* testo) {
 		return false;
 	}
 	std::string cosa = testo != nullptr ? testo : "";
+	if (projectnt::dll::versione(sd) >= 2) {
+		// Finestra della DLL: si apre la nostra; con un testo il server cerca subito (nomi del server).
+		searchstore_close(sd);
+		apri_stato_dll(sd);
+		std::string t = cosa.substr(0, 60);
+		std::vector<uint8> buf(1 + t.size());
+		buf[0] = 0;
+		memcpy(buf.data() + 1, t.data(), t.size());
+		projectnt::dll::manda(sd, projectnt::dll::ZC_CAT_APRI, buf.data(), buf.size());
+		if (!normalizza(cosa).empty()) {
+			std::vector<t_itemid> in_vendita = oggetti_in_vendita();
+			cerca_dll(sd, false, oggetti_per_testo(cosa, &in_vendita));
+		}
+		return true;
+	}
 	if (cosa.empty() || !sd.searchstore.open) {
 		searchstore_close(sd); // se era gia' aperto si riapre con le ricerche piene
 		searchstore_open(sd, static_cast<uint16>(ricerche_catalogo()), SEARCHSTORE_EFFECT_REMOTE, 0);
@@ -2124,6 +2147,215 @@ bool apri_catalogo(map_session_data& sd, const char* testo) {
 	if (!normalizza(cosa).empty())
 		cerca_testo(sd, cosa);
 	return true;
+}
+
+// ---------------------------------------------------------------- catalogo della DLL (finestra nostra)
+//
+// Con la DLL (sd.pnt_dll) il catalogo e' una finestra disegnata dal client (tools/projectnt/dll/catalogo.cpp) al
+// posto della ricerca universale di Gravity. La DLL trova gli oggetti per nome nella tabella del client e manda gli
+// id; il server cerca nei cloni come sempre (cerca, ordine casuale) e manda le pagine con piu' informazioni:
+// mappa, coordinate, ore rimaste, prezzo abituale (mediana per pezzo dei negozi aperti). Mai il prezzo piu' basso.
+// Lo stato resta quello della ricerca di Gravity (sd.searchstore, effetto REMOTE): clic, mostra_lista e compra
+// funzionano uguali ("Open shop" apre la finestra del Vending a distanza).
+
+static const size_t DLL_RIGHE_PAGINA = 10;
+static const size_t DLL_RISULTATI_MAX = 500;
+static const size_t DLL_OGGETTI_MAX = 200; // id per ricerca
+static const t_tick DLL_PAUSA = 1000;      // ms fra due ricerche
+
+#pragma pack(push, 1)
+struct s_dll_riga {
+	uint32 npc_id, store_id, nameid;
+	uint16 amount;
+	uint32 price;
+	uint8 refine, grade;
+	uint32 card[4];
+	uint32 abituale;  // prezzo abituale di quell'oggetto (mediana per pezzo, negozi aperti dello stesso tipo)
+	uint16 negozi;    // negozi che lo vendono (o comprano)
+	char mappa[16];
+	int16 x, y;
+	uint16 minuti;    // minuti prima che il negozio chiuda
+	char titolo[40];
+	char nome[24];    // proprietario
+};
+#pragma pack(pop)
+static_assert(sizeof(s_dll_riga) == 128, "riga del catalogo della DLL: 128 byte (uguale nella DLL)");
+
+static void avviso_dll(map_session_data& sd, const std::string& testo) {
+	projectnt::dll::manda(sd, projectnt::dll::ZC_CAT_AVVISO, testo.c_str(), std::min<size_t>(testo.size(), 200));
+}
+
+// Stato della ricerca come se il catalogo di Gravity fosse aperto (senza mandare la sua finestra).
+static void apri_stato_dll(map_session_data& sd) {
+	if (!sd.searchstore.open) {
+		searchstore_clear(sd);
+		sd.searchstore.open = true;
+	}
+	sd.searchstore.uses = 255;
+	sd.searchstore.effect = SEARCHSTORE_EFFECT_REMOTE;
+	sd.searchstore.mapid = 0;
+}
+
+static void manda_pagina_dll(map_session_data& sd, size_t pagina) {
+	auto& items = sd.searchstore.items;
+	bool acquisto = sd.searchstore.type == SEARCHTYPE_BUYING_STORE;
+	size_t totale = items.size();
+	size_t pagine = (totale + DLL_RIGHE_PAGINA - 1) / DLL_RIGHE_PAGINA;
+	if (pagine == 0)
+		pagina = 0;
+	else if (pagina >= pagine)
+		pagina = pagine - 1;
+	std::vector<uint8> buf(8 + DLL_RIGHE_PAGINA * sizeof(s_dll_riga));
+	buf[0] = acquisto ? 1 : 0;
+	uint16 v16 = static_cast<uint16>(pagina);
+	memcpy(&buf[1], &v16, 2);
+	v16 = static_cast<uint16>(pagine);
+	memcpy(&buf[3], &v16, 2);
+	v16 = static_cast<uint16>(std::min<size_t>(totale, 65535));
+	memcpy(&buf[5], &v16, 2);
+	std::unordered_map<t_itemid, std::pair<uint32, uint16>> abituali;
+	time_t ora = time(nullptr);
+	uint8 n = 0;
+	for (size_t k = pagina * DLL_RIGHE_PAGINA; k < totale && n < DLL_RIGHE_PAGINA; k++, n++) {
+		const s_search_store_info_item& r = *items[k];
+		s_dll_riga riga = {};
+		riga.npc_id = r.account_id;
+		riga.store_id = static_cast<uint32>(r.store_id);
+		riga.nameid = r.nameid;
+		riga.amount = r.amount;
+		riga.price = r.price;
+		riga.refine = r.refine;
+		riga.grade = r.enchantgrade;
+		for (int32 c = 0; c < MAX_SLOTS && c < 4; c++)
+			riga.card[c] = r.card[c];
+		auto a = abituali.find(r.nameid);
+		if (a == abituali.end()) {
+			int32 quanti = 0;
+			t_offerte v = offerte(r.nameid, &quanti, acquisto);
+			a = abituali.emplace(r.nameid, std::make_pair(mediana(v), static_cast<uint16>(quanti))).first;
+		}
+		riga.abituale = a->second.first;
+		riga.negozi = a->second.second;
+		safestrncpy(riga.titolo, r.store_name, sizeof(riga.titolo));
+		if (auto neg = negozio_da_npc(static_cast<int32>(r.account_id)); neg != nullptr) {
+			safestrncpy(riga.mappa, neg->mappa.c_str(), sizeof(riga.mappa));
+			riga.x = neg->x;
+			riga.y = neg->y;
+			riga.minuti = static_cast<uint16>(std::clamp<int64>((static_cast<int64>(neg->scade) - ora) / 60, 0, 65535));
+			safestrncpy(riga.nome, neg->nome.c_str(), sizeof(riga.nome));
+		}
+		memcpy(&buf[8 + n * sizeof(s_dll_riga)], &riga, sizeof(riga));
+	}
+	buf[7] = n;
+	projectnt::dll::manda(sd, projectnt::dll::ZC_CAT_RISULTATI, buf.data(), 8 + n * sizeof(s_dll_riga));
+}
+
+// Ricerca della DLL: offerte (o buying store) degli oggetti dati, in ordine casuale, poi la prima pagina.
+static void cerca_dll(map_session_data& sd, bool acquisto, std::vector<t_itemid> ids) {
+	static std::unordered_map<uint32, t_tick> ultima;
+	t_tick ora = gettick();
+	auto u = ultima.find(sd.status.char_id);
+	if (u != ultima.end() && DIFF_TICK(ora, u->second) < DLL_PAUSA) {
+		avviso_dll(sd, "You are searching too fast: wait a moment.");
+		return;
+	}
+	ultima[sd.status.char_id] = ora;
+	if (sd.state.vending || sd.state.buyingstore || sd.state.prevend || sd.state.trading) {
+		avviso_dll(sd, "You can't search the market now.");
+		return;
+	}
+	apri_stato_dll(sd);
+	searchstore_clear(sd);
+	sd.searchstore.type = acquisto ? SEARCHTYPE_BUYING_STORE : SEARCHTYPE_VENDING;
+	std::vector<PACKET_CZ_SEARCH_STORE_INFO_item> lista;
+	for (t_itemid id : ids) {
+		if (lista.size() >= DLL_OGGETTI_MAX || !item_db.exists(id))
+			continue;
+		PACKET_CZ_SEARCH_STORE_INFO_item it = {};
+		it.itemId = id;
+		lista.push_back(it);
+	}
+	if (!lista.empty()) {
+		s_search_store_search s = {};
+		s.search_sd = &sd;
+		s.itemlist = lista.data();
+		s.item_count = static_cast<uint32>(lista.size());
+		cerca(sd, s, acquisto, false, DLL_RISULTATI_MAX);
+	}
+	if (sd.searchstore.items.empty())
+		avviso_dll(sd, acquisto ? "Nobody is buying that right now." : "Nobody is selling that right now.");
+	manda_pagina_dll(sd, 0);
+}
+
+void catalogo_dll(map_session_data& sd, uint16 tipo, const uint8* dati, int32 n) {
+	using namespace projectnt::dll;
+	if (!attivo() || sd.state.active == 0)
+		return;
+	switch (tipo) {
+		case CZ_CAT_CERCA: { // <scheda>.B <n>.B <id>.L * n
+			if (n < 2 || n < 2 + 4 * dati[1])
+				return;
+			std::vector<t_itemid> ids(dati[1]);
+			for (size_t k = 0; k < ids.size(); k++)
+				memcpy(&ids[k], dati + 2 + 4 * k, 4);
+			cerca_dll(sd, dati[0] == 1, ids);
+			break;
+		}
+		case CZ_CAT_PAGINA: { // <pagina>.W
+			if (n < 2 || !sd.searchstore.open)
+				return;
+			uint16 p;
+			memcpy(&p, dati, 2);
+			manda_pagina_dll(sd, p);
+			break;
+		}
+		case CZ_CAT_NEGOZIO: { // <npc_id>.L <store_id>.L <nameid>.L
+			if (n < 12)
+				return;
+			uint32 npc_id, store_id, nameid;
+			memcpy(&npc_id, dati, 4);
+			memcpy(&store_id, dati + 4, 4);
+			memcpy(&nameid, dati + 8, 4);
+			auto neg = negozio_da_npc(static_cast<int32>(npc_id));
+			bool ok = neg != nullptr && neg->id == store_id && !neg->in_modifica && !neg->in_chiusura &&
+				std::any_of(neg->oggetti.begin(), neg->oggetti.end(), [nameid](const s_oggetto& o) { return o.it.amount > 0 && o.it.nameid == nameid; });
+			if (!ok || !sd.searchstore.open || sd.searchstore.items.empty()) {
+				avviso_dll(sd, "This offer is no longer available: search again.");
+				return;
+			}
+			if (sd.state.vending || sd.state.buyingstore || sd.state.prevend || sd.state.trading) {
+				avviso_dll(sd, "You can't open a shop now.");
+				return;
+			}
+			sd.searchstore.effect = SEARCHSTORE_EFFECT_REMOTE;
+			clic(sd, npc_id, static_cast<int32>(store_id), nameid);
+			break;
+		}
+		case CZ_CAT_CONTA: { // <scheda>.B <n>.B <id>.L * n -> <scheda>.B <n>.B (<id>.L <negozi>.W <pezzi>.L) * n
+			if (n < 2 || n < 2 + 4 * dati[1])
+				return;
+			bool acquisto = dati[0] == 1;
+			uint8 quanti = std::min<uint8>(dati[1], 30);
+			std::vector<uint8> buf(2 + 10 * quanti);
+			buf[0] = dati[0];
+			buf[1] = quanti;
+			for (uint8 k = 0; k < quanti; k++) {
+				t_itemid id;
+				memcpy(&id, dati + 2 + 4 * k, 4);
+				int32 negozi_con = 0;
+				t_offerte v = offerte(id, &negozi_con, acquisto);
+				uint16 ng = static_cast<uint16>(negozi_con);
+				uint32 pezzi = static_cast<uint32>(std::min<int64>(pezzi_di(v), UINT32_MAX));
+				memcpy(&buf[2 + 10 * k], &id, 4);
+				memcpy(&buf[6 + 10 * k], &ng, 2);
+				memcpy(&buf[8 + 10 * k], &pezzi, 4);
+			}
+			manda(sd, ZC_CAT_CONTE, buf.data(), buf.size());
+			break;
+		}
+		default:
+			break;
+	}
 }
 
 void ricerca_rifiutata(map_session_data& sd, int32 secondi) {

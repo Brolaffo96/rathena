@@ -64,9 +64,22 @@ la vtable e' subito dopo il puntatore al CompleteObjectLocator.
   [vista + 0x98] (3x4 float), mondo in [vista + 0x1b0], terreno in [mondo + 0x28] (C3dGround15, vtable 0xd2997c).
 - C3dGround15 metodo 14 (vtable + 0x38, `0x657270`): (matrice, x, y, colore ARGB) disegna grid.tga sulla cella, seguendo
   l'altezza; chiama `0x6572c0` (matrice, x, y, colore, texture, uv[8]) thiscall, ret 0x18, uv a 0xe8d9b4.
-- Gestore delle texture 0xee5d28: `0x4eb3e0` GetTexture(nome da data	exture\, 0, 0), thiscall, ret 0xc.
+- Gestore delle texture 0xee5d28: `0x4eb3e0` GetTexture(nome da data\texture\, 0, 0), thiscall, ret 0xc.
 - `0x76f730` CGameMode: cella sotto il mouse (int* x, int* y), thiscall, ret 8. Il cursore delle skill a terra
   (0x77a380) usa queste funzioni con i colori 0x66ff0000 / 0x660000ff; [CGameMode + 0xd0] = CView.
+
+## Oggetti, file e finestre (catalogo del mercato, 05/12/2026)
+
+- Tabella degli oggetti: `[0x1118abc]` = gestore (lo usa la funzione Lua AddItem 0x66a9d0); a +8 una std::map<int, voce>
+  (MSVC: testa, quanti; nodo +0 sx, +4 padre, +8 dx, +0xd nil, +0x10 id, +0x14 voce). Voce: +0x04 nome non identificato,
+  +0x1c risorsa non identificata, +0x40 nome identificato, +0x58 risorsa identificata, +0x7c slot.
+- File dai GRF: CFile 0x4f8880 costruttore, 0x4f9010 Open(nome, 0, aggiungi_data, 0) (con 1 mette "data\" davanti),
+  0x4f88f0 distruttore; [+8] dati, [+0x10] lunghezza. Icone: `data\texture\유저인터페이스\item\<risorsa>.bmp`.
+- CBitmapRes: vtable 0xd67828 (+0x114/+0x118 misure, +0x11c pixel).
+- Mouse: messaggi di Windows (CMouse, gestore a 0x907a40), niente DirectInput; HWND del gioco in 0x113b810.
+- Vending: lista ZC 0x0b3d (12 + 64 byte per oggetto), acquisto CZ 0x0801. Conferma di Gravity:
+  UIMerchantItemPurchaseMSGWnd (id 0xe6, vtable 0xd2647c), il suo OK (0x61c37b) fa CGameMode->SendMsg(0x53, [+0xac],
+  [+0xb0]); la crea UIMerchantItemPurchaseWnd::SendMsg a 0x61ca23 (MakeWindow 0xe6): li' la DLL mette la SendMsg diretta.
 
 ## Moduli della DLL
 
@@ -75,3 +88,6 @@ la vtable e' subito dopo il puntatore al CompleteObjectLocator.
 - `pacchetti.cpp`: aggancia RecvPacket (toglie i 0x0CFE), manda i 0x0CFF; CIAO all'arrivo di ZC_ACCEPT_ENTER (0x02EB).
   Lato server `src/custom/projectnt_dll.hpp` (sd->pnt_dll, @pntping).
 - `celle.cpp`: aggancia CView metodo 3 e disegna le celle del mercato (ZC_CELLE) con `cella.tga`; colori in `projectnt.ini`.
+- `oggetti.cpp`: nomi e icone degli oggetti dal client. `interfaccia.cpp`: disegno delle finestre nostre, mouse e tastiera.
+- `catalogo.cpp`: finestra del catalogo del mercato (pacchetti ZC/CZ_CAT_*, lato server `catalogo_dll`).
+- `conferma.cpp`: conferma d'acquisto nei negozi (ferma 0x0801 in SendPacket, sostituisce la finestrella di Gravity).

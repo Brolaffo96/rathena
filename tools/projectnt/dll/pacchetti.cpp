@@ -6,6 +6,7 @@
 //   il gioco non lo vede mai. (Il client 2022 legge un pacchetto sconosciuto come pacchetto a lunghezza variabile,
 //   ma se il gioco lo riceve svuota la coda: per questo va tolto prima.)
 // - Invio: CRagConnection::SendPacket (0x90b6c0), la stessa funzione che usa il client per tutti i suoi pacchetti.
+//   E' agganciata anche lei: l'acquisto nei negozi (0x0801) passa dalla conferma (conferma.cpp).
 // - Stretta di mano: quando arriva ZC_ACCEPT_ENTER (0x02EB, il map-server ha accettato il personaggio) si manda CIAO.
 //
 // Indirizzi (eseguibile 2022-04-06, trovati il 04/12/2026, appunti in tools/projectnt/client/note_dll.md):
@@ -22,12 +23,13 @@ namespace {
 
 const uint16_t PACCHETTO_ZC = 0x0CFE;
 const uint16_t PACCHETTO_CZ = 0x0CFF;
-const uint16_t PROTOCOLLO = 1;
+const uint16_t PROTOCOLLO = 2; // 2: catalogo del mercato
 // ZC_ACCEPT_ENTER: con PACKETVER 20220406 rAthena manda 0x02EB (0x0A18 solo per i client 2014-2016, 0x0073 i vecchi)
 const uint16_t ZC_ACCEPT_ENTER[] = { 0x02EB, 0x0A18, 0x0073 };
 
 const uint16_t CZ_CIAO = 1, CZ_PONG = 2;
 const uint16_t ZC_BENVENUTO = 1, ZC_PING = 2, ZC_CELLE = 3, ZC_CELLE_VIA = 4;
+const uint16_t ZC_CAT_APRI = 5, ZC_CAT_RISULTATI = 6, ZC_CAT_CONTE = 7, ZC_CAT_AVVISO = 8;
 
 const uintptr_t CONNESSIONE = 0x90bac0;
 const uintptr_t RECV_PACKET = 0x90b560;
@@ -39,6 +41,7 @@ using tConnessione = void*(__cdecl*)();
 using tRecvPacket = bool(__thiscall*)(void* conn, char* buf, int* len);
 using tSendPacket = bool(__thiscall*)(void* conn, int len, char* buf);
 tRecvPacket g_recv = nullptr;
+tSendPacket g_send = nullptr; // SendPacket originale (agganciata per la conferma d'acquisto)
 bool g_invio_ok = false;
 
 template <typename T>
@@ -77,6 +80,12 @@ void ricevuto(const char* buf, int len)
 			break;
 		case ZC_CELLE_VIA:
 			celle_via();
+			break;
+		case ZC_CAT_APRI:
+		case ZC_CAT_RISULTATI:
+		case ZC_CAT_CONTE:
+		case ZC_CAT_AVVISO:
+			catalogo_pacchetto(tipo, buf + 6, len - 6);
 			break;
 		default:
 			pnt_log("pacchetti: tipo sconosciuto %u (DLL vecchia?)", tipo);
@@ -118,11 +127,47 @@ bool __fastcall mio_recv(void* conn, void* /*edx*/, char* buf, int* len)
 		for (uint16_t a : ZC_ACCEPT_ENTER)
 			if (id == a)
 				manda_ciao();
+		__try {
+			conferma_visto(buf, n); // lista del negozio e zeny (per la conferma d'acquisto)
+		} __except (EXCEPTION_EXECUTE_HANDLER) {
+		}
 		return true;
 	}
 }
 
+bool __fastcall mio_send(void* conn, void* /*edx*/, int len, char* buf)
+{
+	bool fermato = false;
+	__try {
+		fermato = buf != nullptr && conferma_intercetta(buf, len);
+	} __except (EXCEPTION_EXECUTE_HANDLER) {
+		fermato = false;
+	}
+	if (fermato)
+		return true; // lo mandera' la conferma (pnt_manda_grezzo)
+	return g_send(conn, len, buf);
+}
+
+bool manda_vero(int len, char* buf)
+{
+	void* conn = reinterpret_cast<tConnessione>(CONNESSIONE)();
+	if (conn == nullptr)
+		return false;
+	if (g_send != nullptr)
+		return g_send(conn, len, buf);
+	return reinterpret_cast<tSendPacket>(SEND_PACKET)(conn, len, buf);
+}
+
 } // namespace
+
+bool pnt_manda_grezzo(const char* dati, int len)
+{
+	if (!g_invio_ok || len < 2 || len > 4096)
+		return false;
+	char buf[4096];
+	memcpy(buf, dati, len); // SendPacket cambia l'id nel buffer: si passa una copia
+	return manda_vero(len, buf);
+}
 
 bool pnt_manda(uint16_t tipo, const void* dati, size_t n)
 {
@@ -135,10 +180,7 @@ bool pnt_manda(uint16_t tipo, const void* dati, size_t n)
 	memcpy(buf + 4, &tipo, 2);
 	if (n > 0)
 		memcpy(buf + 6, dati, n);
-	void* conn = reinterpret_cast<tConnessione>(CONNESSIONE)();
-	if (conn == nullptr)
-		return false;
-	return reinterpret_cast<tSendPacket>(SEND_PACKET)(conn, len, buf);
+	return manda_vero(len, buf);
 }
 
 void pacchetti_avvio()
@@ -151,6 +193,11 @@ void pacchetti_avvio()
 	}
 	g_recv = reinterpret_cast<tRecvPacket>(pnt_aggancia(RECV_PACKET, RECV_PACKET_BYTE, sizeof(RECV_PACKET_BYTE),
 	                                                    reinterpret_cast<void*>(&mio_recv), "pacchetti (RecvPacket)"));
-	if (g_recv == nullptr)
+	if (g_recv == nullptr) {
 		g_invio_ok = false; // senza ricezione niente CIAO: il server non mandera' nulla
+		return;
+	}
+	// Invio agganciato per la conferma d'acquisto (conferma.cpp). Se non riesce si manda lo stesso, senza conferma.
+	g_send = reinterpret_cast<tSendPacket>(pnt_aggancia(SEND_PACKET, SEND_PACKET_BYTE, sizeof(SEND_PACKET_BYTE),
+	                                                    reinterpret_cast<void*>(&mio_send), "pacchetti (SendPacket)"));
 }

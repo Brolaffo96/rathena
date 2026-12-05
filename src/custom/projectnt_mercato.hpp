@@ -68,7 +68,8 @@ namespace projectnt::mercato {
 	void annulla_modifica(map_session_data& sd);
 	// Catalogo (ricerca universale degli shop, searchstore.cpp). cerca: aggiunge i negozi dei cloni ai risultati,
 	// in ordine casuale. clic: true se il risultato era di un clone (X sulla minimappa, lista a distanza).
-	void cerca(map_session_data& sd, const s_search_store_search& s, bool acquisto);
+	// chat = false e massimo_dll: ricerca della finestra della DLL (niente messaggi in chat, piu' risultati).
+	void cerca(map_session_data& sd, const s_search_store_search& s, bool acquisto, bool chat = true, size_t massimo_dll = 0);
 	bool clic(map_session_data& sd, uint32 account_id, int32 store_id, t_itemid nameid);
 	// @pricecheck <nome o id>: prezzo mediano ("usual price") dei negozi aperti e delle vendite degli ultimi 7 giorni.
 	void controlla_prezzo(map_session_data& sd, const char* testo);
@@ -83,5 +84,7 @@ namespace projectnt::mercato {
 	int32 ricerche_catalogo();
 
 	// @provacelle <da> <a>: mostra gli effetti a terra da..a in fila, per scegliere il verde e il rosso delle celle.
+	// Pacchetto della finestra del catalogo della DLL (projectnt_dll.hpp, tipi CZ_CAT_*).
+	void catalogo_dll(map_session_data& sd, uint16 tipo, const uint8* dati, int32 n);
 	void prova_celle(map_session_data& sd, int32 da, int32 a);
 }

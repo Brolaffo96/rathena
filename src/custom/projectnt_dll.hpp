@@ -26,20 +26,31 @@
 #include "map/clif.hpp"
 #include "map/pc.hpp"
 
+#include "projectnt_mercato.hpp"
+
 namespace projectnt::dll {
 
 inline constexpr uint16 PACCHETTO_ZC = 0x0CFE; // server -> DLL
 inline constexpr uint16 PACCHETTO_CZ = 0x0CFF; // DLL -> server
-inline constexpr uint16 PROTOCOLLO = 1;        // da cambiare quando cambiano i pacchetti
+inline constexpr uint16 PROTOCOLLO = 2;        // da cambiare quando cambiano i pacchetti (2: catalogo del mercato)
 
 // Tipi DLL -> server
 inline constexpr uint16 CZ_CIAO = 1; // <protocollo>.W <versione della DLL>.?B (testo)
 inline constexpr uint16 CZ_PONG = 2; // <numero>.L (quello del PING)
+// Catalogo del mercato (finestra della DLL, projectnt_mercato.cpp: catalogo_dll). Scheda 0 = Buy, 1 = Sell to stores.
+inline constexpr uint16 CZ_CAT_CERCA = 3;   // <scheda>.B <n>.B <nameid>.L * n
+inline constexpr uint16 CZ_CAT_PAGINA = 4;  // <pagina>.W
+inline constexpr uint16 CZ_CAT_NEGOZIO = 5; // <npc_id>.L <store_id>.L <nameid>.L: "Open shop"
+inline constexpr uint16 CZ_CAT_CONTA = 6;   // <scheda>.B <n>.B <nameid>.L * n: negozi per i suggerimenti
 // Tipi server -> DLL
 inline constexpr uint16 ZC_BENVENUTO = 1; // <protocollo>.W
 inline constexpr uint16 ZC_PING = 2;      // <numero>.L <testo>.?B
 inline constexpr uint16 ZC_CELLE = 3;     // <x>.W <y>.W <lato>.B <stato>.B * lato * lato (righe dal basso: y, y+1, ...)
 inline constexpr uint16 ZC_CELLE_VIA = 4; // niente: toglie le celle
+inline constexpr uint16 ZC_CAT_APRI = 5;      // <scheda>.B <testo cercato>.?B: apre la finestra del catalogo
+inline constexpr uint16 ZC_CAT_RISULTATI = 6; // <scheda>.B <pagina>.W <pagine>.W <totale>.W <n>.B <riga>.128B * n
+inline constexpr uint16 ZC_CAT_CONTE = 7;     // <scheda>.B <n>.B (<nameid>.L <negozi>.W <pezzi>.L) * n
+inline constexpr uint16 ZC_CAT_AVVISO = 8;    // <testo>.?B: riga di stato della finestra
 
 // Stati delle celle di ZC_CELLE (mercato: dove si puo' aprire il negozio)
 inline constexpr uint8 CELLA_NIENTE = 0; // non si disegna (muro, acqua...)
@@ -124,6 +135,12 @@ inline void ricevi(int32 fd, map_session_data* sd) {
 			clif_displaymessage(fd, msg);
 			break;
 		}
+		case CZ_CAT_CERCA:
+		case CZ_CAT_PAGINA:
+		case CZ_CAT_NEGOZIO:
+		case CZ_CAT_CONTA:
+			projectnt::mercato::catalogo_dll(*sd, tipo, static_cast<const uint8*>(RFIFOP(fd, 6)), len - 6);
+			break;
 		default:
 			ShowWarning("Project NT: pacchetto della DLL di tipo sconosciuto %d (account %d).\n", tipo, sd->status.account_id);
 			break;

@@ -7,10 +7,15 @@
 #pragma once
 
 #define WIN32_LEAN_AND_MEAN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
 #include <windows.h>
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
+#include <vector>
 
 // Scrive una riga in projectnt_dll.log (accanto all'eseguibile), con l'ora.
 void pnt_log(const char* fmt, ...);
@@ -29,11 +34,16 @@ void pnt_avviso(const char* testo, int ms);
 // Manda al server un pacchetto nostro (0x0CFF) del tipo dato. Solo dal thread del gioco. Vedi pacchetti.cpp.
 bool pnt_manda(uint16_t tipo, const void* dati, size_t n);
 
+// Manda al server un pacchetto del client gia' pronto (id compreso), senza passare dalla conferma d'acquisto.
+bool pnt_manda_grezzo(const char* dati, int len);
+
 // Moduli
 void dll_disegno_avvio();      // dllmain.cpp: scritta con gli FPS sopra ogni fotogramma
 void schede_skill_avvio();     // schede_skill.cpp: schede della finestra delle skill al cambio di classe
 void pacchetti_avvio();        // pacchetti.cpp: pacchetti fra il server e la DLL
 void celle_avvio();            // celle.cpp: celle verdi/rosse del mercato sul terreno
+void conferma_avvio();         // conferma.cpp: conferma d'acquisto nei negozi (al posto di quella di Gravity)
+void oggetti_avvio();          // oggetti.cpp: nomi e icone degli oggetti dal client
 
 // Dal server (pacchetti.cpp -> celle.cpp)
 void celle_ricevute(const char* dati, int n);
@@ -41,3 +51,51 @@ void celle_via();
 
 // Chiamate a ogni fotogramma (dal thread del gioco, prima che il fotogramma vada sullo schermo)
 void caccia_ogni_fotogramma(); // caccia.cpp: avanzamento delle quest di caccia sopra il personaggio
+
+// --- Oggetti del client (oggetti.cpp) ---
+struct PntOggetto {
+	uint32_t id = 0;
+	std::string nome, risorsa; // nome identificato (inglese) e nome della risorsa (icona)
+	int slot = 0;
+};
+struct PntIcona {
+	int w = 0, h = 0;
+	std::vector<uint32_t> pixel; // BGRA premoltiplicati, righe dall'alto
+};
+bool oggetti_pronti();                       // la tabella del client e' stata letta (prova a leggerla)
+const PntOggetto* oggetto(uint32_t id);
+std::vector<const PntOggetto*> oggetti_cerca(const char* testo, size_t massimo); // per nome (parziale) o id
+const PntIcona* oggetto_icona(uint32_t id);  // nullptr se non c'e'
+
+// --- Finestre nostre (interfaccia.cpp): disegno GDI scalato, mouse e tastiera dalla finestra del gioco ---
+void interfaccia_disegna(HDC dc, int larghezza, int altezza); // a ogni fotogramma (dllmain.cpp)
+float pnt_scala();
+int pnt_s(float v);                       // misura scalata
+HFONT pnt_font(int px, bool grassetto);   // Tahoma, px a scala 1
+void pnt_riempi(HDC dc, const RECT& r, COLORREF c);
+void pnt_bordo(HDC dc, const RECT& r, COLORREF c);
+void pnt_tondo(HDC dc, const RECT& r, COLORREF pieno, COLORREF bordo, int raggio);
+void pnt_scrivi(HDC dc, const RECT& r, const char* testo, COLORREF c, HFONT f, UINT formato);
+int pnt_larghezza_testo(HDC dc, const char* testo, HFONT f);
+void pnt_disegna_icona(HDC dc, int x, int y, int lato, const PntIcona* icona);
+bool pnt_dentro(const RECT& r, int x, int y);
+void pnt_numero(char* out, size_t n, int64_t v); // 1234567 -> "1,234,567"
+int pnt_schermo_larghezza();
+int pnt_schermo_altezza();
+
+// --- Catalogo del mercato (catalogo.cpp) ---
+void catalogo_pacchetto(uint16_t tipo, const char* dati, int n);
+void catalogo_disegna(HDC dc);
+bool catalogo_sopra(int x, int y);
+bool catalogo_mouse(UINT msg, int x, int y, WPARAM wp); // true = preso (non va al gioco)
+void catalogo_clic_fuori(UINT msg);
+bool catalogo_tasto(UINT msg, WPARAM wp, LPARAM lp);
+uint32_t catalogo_prezzo_abituale(uint32_t nameid);     // 0 se non lo conosce
+
+// --- Conferma d'acquisto (conferma.cpp) ---
+void conferma_visto(const char* buf, int n);       // ogni pacchetto del server che il gioco riceve
+bool conferma_intercetta(const char* buf, int len); // ogni pacchetto che il gioco manda: true = fermato
+bool conferma_aperta();
+void conferma_disegna(HDC dc);
+void conferma_mouse(UINT msg, int x, int y, WPARAM wp);
+bool conferma_tasto(UINT msg, WPARAM wp, LPARAM lp);

@@ -30,7 +30,7 @@
 #include <cstring>
 
 namespace {
-const char* VERSIONE = "0.5";
+const char* VERSIONE = "0.6";
 FILE* g_log = nullptr;
 
 // Avviso sullo schermo (pnt_avviso): testo e fino a quando resta (GetTickCount)
@@ -149,9 +149,13 @@ void disegna_sopra(IDirectDrawSurface7* superficie)
 
 	DDSURFACEDESC2 desc = {};
 	desc.dwSize = sizeof(desc);
-	int larghezza = 800;
-	if (SUCCEEDED(superficie->GetSurfaceDesc(&desc)) && (desc.dwFlags & DDSD_WIDTH))
-		larghezza = static_cast<int>(desc.dwWidth);
+	int larghezza = 800, altezza = 600;
+	if (SUCCEEDED(superficie->GetSurfaceDesc(&desc))) {
+		if (desc.dwFlags & DDSD_WIDTH)
+			larghezza = static_cast<int>(desc.dwWidth);
+		if (desc.dwFlags & DDSD_HEIGHT)
+			altezza = static_cast<int>(desc.dwHeight);
+	}
 
 	HDC dc;
 	HRESULT hr = superficie->GetDC(&dc);
@@ -188,6 +192,7 @@ void disegna_sopra(IDirectDrawSurface7* superficie)
 		TextOutA(dc, x, y, g_avviso, n);
 	}
 	SelectObject(dc, font_prima);
+	interfaccia_disegna(dc, larghezza, altezza); // finestre nostre (catalogo, conferma)
 	superficie->ReleaseDC(dc);
 }
 
@@ -340,6 +345,8 @@ BOOL APIENTRY DllMain(HMODULE modulo, DWORD motivo, LPVOID)
 		schede_skill_avvio();
 		pacchetti_avvio();
 		celle_avvio();
+		oggetti_avvio();
+		conferma_avvio();
 	} else if (motivo == DLL_PROCESS_DETACH) {
 		pnt_log("Chiusura");
 		if (g_log != nullptr)

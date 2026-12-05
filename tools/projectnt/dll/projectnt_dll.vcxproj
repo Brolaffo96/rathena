@@ -55,6 +55,10 @@
     <ClCompile Include="caccia.cpp" />
     <ClCompile Include="pacchetti.cpp" />
     <ClCompile Include="celle.cpp" />
+    <ClCompile Include="oggetti.cpp" />
+    <ClCompile Include="interfaccia.cpp" />
+    <ClCompile Include="catalogo.cpp" />
+    <ClCompile Include="conferma.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="projectnt.hpp" />
