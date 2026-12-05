@@ -32,7 +32,7 @@ namespace projectnt::dll {
 
 inline constexpr uint16 PACCHETTO_ZC = 0x0CFE; // server -> DLL
 inline constexpr uint16 PACCHETTO_CZ = 0x0CFF; // DLL -> server
-inline constexpr uint16 PROTOCOLLO = 2;        // da cambiare quando cambiano i pacchetti (2: catalogo del mercato)
+inline constexpr uint16 PROTOCOLLO = 3;        // da cambiare quando cambiano i pacchetti (2: catalogo del mercato, 3: costo a distanza)
 
 // Tipi DLL -> server
 inline constexpr uint16 CZ_CIAO = 1; // <protocollo>.W <versione della DLL>.?B (testo)
@@ -53,7 +53,7 @@ inline constexpr uint16 ZC_PING = 2;      // <numero>.L <testo>.?B
 inline constexpr uint16 ZC_CELLE = 3;     // <x>.W <y>.W <lato>.B <stato>.B * lato * lato (righe dal basso: y, y+1, ...)
 inline constexpr uint16 ZC_CELLE_VIA = 4; // niente: toglie le celle
 inline constexpr uint16 ZC_CAT_APRI = 5;      // <scheda>.B <testo cercato>.?B: apre la finestra del catalogo
-inline constexpr uint16 ZC_CAT_RISULTATI = 6; // <scheda>.B <pagina>.W <pagine>.W <totale>.W <n>.B <riga>.128B * n
+inline constexpr uint16 ZC_CAT_RISULTATI = 6; // <scheda>.B <pagina>.W <pagine>.W <totale>.W <n>.B <riga>.136B * n
 inline constexpr uint16 ZC_CAT_CONTE = 7;     // <scheda>.B <n>.B (<nameid>.L <negozi>.W <pezzi>.L) * n
 inline constexpr uint16 ZC_CAT_AVVISO = 8;    // <testo>.?B: riga di stato della finestra
 inline constexpr uint16 ZC_CAT_STORIA = 9;    // Price history: vedi storia_dll in projectnt_mercato.cpp
@@ -62,6 +62,7 @@ inline constexpr uint16 ZC_CAT_COMPRABILI = 11; // <parte>.B <ultima>.B <n>.W <n
                                                // store puo' comprare (flag BuyingStore), per "Sell to stores"
 inline constexpr uint16 ZC_CAT_PREFERITI = 13; // <n>.B (<nameid>.L <raff>.B <mediana>.L <venduti>.L <in vendita>.L <negozi>.W <soglia>.L) * n
 inline constexpr uint16 ZC_CAT_MIEI = 14;      // <indice>.B <totale>.B <negozio> (uno per pacchetto): vedi miei_dll
+inline constexpr uint16 ZC_CAT_FEE = 15;       // costo a distanza e percorso di un negozio aperto: vedi fee_dll in projectnt_mercato.cpp
 inline constexpr uint16 ZC_CAT_ABITUALI = 12;  // <prossima mezzanotte, ora unix>.L <n>.B (<nameid>.L <raffinamento>.B <mediana>.L) * n
 
 // Stati delle celle di ZC_CELLE (mercato: dove si puo' aprire il negozio)

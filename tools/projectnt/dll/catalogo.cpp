@@ -105,9 +105,12 @@ struct Riga {
 	uint8_t tipo;        // tipo dell'oggetto per il client (finestra delle informazioni, tasto destro)
 	uint32_t posizione;  // posizione dell'equipaggiamento (confronto con quello indossato)
 	char nome[24];
+	uint32_t fee;        // costo a distanza da dove si trova il giocatore (0 sulla stessa mappa)
+	uint8_t qui;         // 1 = negozio sulla mappa del giocatore (si compra di persona, nell'inventario)
+	uint8_t riserva[3];
 };
 #pragma pack(pop)
-static_assert(sizeof(Riga) == 128, "riga del catalogo: 128 byte come nel server");
+static_assert(sizeof(Riga) == 136, "riga del catalogo: 136 byte come nel server");
 
 // Colori: dal tema (tema.cpp, [tema] in projectnt.ini)
 #define C_TESTO tema_colore(PntColore::Testo)
@@ -127,7 +130,8 @@ enum Zona {
 	Z_PREF, Z_STELLA_SUGG, Z_STELLA_RIGA, Z_STELLA_STORIA,            // preferiti: pulsante accanto a Search, stelline
 	Z_PREF_OFFERTE, Z_PREF_STORIA, Z_PREF_TOGLI, Z_PPREC, Z_PSUCC,    // lista dei preferiti
 	Z_AVVISO, Z_AVVISO_CAMPO, Z_AVVISO_OK, Z_AVVISO_TOGLI,           // avviso di prezzo di un preferito
-	Z_MIEI, Z_MIEI_MODIFICA, Z_MIEI_CHIUDI, Z_MPREC, Z_MSUCC          // scheda My shops
+	Z_MIEI, Z_MIEI_MODIFICA, Z_MIEI_CHIUDI, Z_MPREC, Z_MSUCC,         // scheda My shops
+	Z_MIEI_OGGETTO, Z_MIEI_RIGA                                       // slot di un oggetto (suggerimento), riga della lista
 };
 struct Area {
 	Zona z;
@@ -241,7 +245,7 @@ struct OggettoMio {
 };
 struct NegozioMio {
 	uint32_t id = 0;
-	bool acquisto = false, mio = false;
+	bool acquisto = false, mio = false, qui = false; // qui = sei sulla mappa del negozio (Edit solo li')
 	uint8_t stato = 0; // 0 aperto, 1 in modifica, 2 in chiusura
 	uint32_t secondi = 0, budget = 0;
 	DWORD ricevuto = 0;
@@ -257,6 +261,7 @@ uint32_t g_miei_conferma = 0; // negozio di cui si e' cliccato Close una volta (
 // (nameid << 8) | raff, 0 = nessuno. Chiesto da Simone il 05/12/2026.
 uint64_t g_pref_conferma = 0;
 int g_miei_pag = 0;
+uint32_t g_miei_scelto = 0; // negozio scelto nella lista di My shops (id)
 
 std::vector<Area> g_aree;
 std::vector<Area> g_aree_prima; // del fotogramma prima: per l'evidenziazione sotto il mouse (si decide prima di disegnare)
@@ -1185,7 +1190,13 @@ void disegna_risultati(HDC dc, const RECT& area)
 				{ "  \xB7  " + dove + " " + std::to_string(rg.x) + ", " + std::to_string(rg.y), C_DEBOLE },
 				{ "  \xB7  " + tempo(rg.minuti) + " left", rg.minuti < 60 ? C_ARANCIO : C_DEBOLE } };
 			scrivi_pezzi(dc, sotto_r, riga2, pnt_font(13, false), DT_TOP);
-			pnt_scrivi(dc, cp, prezzo.c_str(), C_TESTO, pnt_font(15, true), DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+			// prezzo sopra, sotto il costo a distanza (gli oggetti arrivano per mail) o "On this map" (di persona, gratis)
+			RECT cp1 = cp, cp2 = cp;
+			cp1.bottom = sopra_r.bottom;
+			cp2.top = sotto_r.top;
+			pnt_scrivi(dc, cp1, prezzo.c_str(), C_TESTO, pnt_font(15, true), DT_RIGHT | DT_BOTTOM | DT_SINGLELINE);
+			std::string fee = rg.qui ? std::string("On this map") : "Fee " + zeny(rg.fee);
+			pnt_scrivi(dc, cp2, fee.c_str(), rg.qui ? C_VERDE : C_ACCENTO, pnt_font(13, false), DT_RIGHT | DT_TOP | DT_SINGLELINE);
 		}
 		bottone(dc, b, apri, false, sopra(Z_APRI, static_cast<int>(i)), Z_APRI, static_cast<int>(i));
 	}
@@ -1553,105 +1564,203 @@ void disegna_preferiti(HDC dc, const RECT& a)
 // Scheda My shops: i negozi dell'account, due per pagina, con gli oggetti
 void disegna_miei(HDC dc, const RECT& a)
 {
-	RECT titolo = { a.left, a.top, a.right, a.top + pnt_s(26) };
-	if (!scrivi_stato(dc, titolo))
-		pnt_scrivi(dc, titolo, "Your shops (all the characters of your account)", C_DEBOLE, pnt_font(14, false),
-		           DT_LEFT | DT_VCENTER | DT_END_ELLIPSIS | DT_SINGLELINE);
-	RECT corpo = { a.left, titolo.bottom + pnt_s(4), a.right, a.bottom };
+	// Prototipo A2 (scelto da Simone il 05/12/2026): a sinistra la lista dei negozi come la posta (RODEX), con la
+	// banda del titolo di Gravity, lo slot del primo oggetto e la riga scelta azzurra con la striscia del tipo; a
+	// destra il negozio scelto con gli slot dell'inventario (12 per la vendita, 5 per l'acquisto, 6 per riga).
 	if (!g_miei_pronti) {
-		pnt_scrivi(dc, corpo, "Loading...", C_DEBOLE, pnt_font(15, false), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+		pnt_scrivi(dc, a, "Loading...", C_DEBOLE, pnt_font(15, false), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 		return;
 	}
 	if (g_miei.empty()) {
-		pnt_scrivi(dc, corpo, "You have no shops open. Open one with Vending or Open Buying Store.", C_DEBOLE, pnt_font(15, false),
-		           DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+		RECT r = a;
+		if (!scrivi_stato(dc, r, DT_CENTER | DT_VCENTER))
+			pnt_scrivi(dc, r, "You have no shops open. Open one with Vending or Open Buying Store.", C_DEBOLE, pnt_font(15, false),
+			           DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 		return;
 	}
-	const int PER_PAGINA = 2;
 	int n = static_cast<int>(g_miei.size());
-	int pagine = (n + PER_PAGINA - 1) / PER_PAGINA;
-	g_miei_pag = std::min(std::max(g_miei_pag, 0), pagine - 1);
-	int piede = pagine > 1 ? pnt_s(36) : 0;
-	int alto = (corpo.bottom - piede - corpo.top) / PER_PAGINA;
+	int scelto = 0;
+	for (int i = 0; i < n; ++i)
+		if (g_miei[i].id == g_miei_scelto)
+			scelto = i;
+	g_miei_scelto = g_miei[scelto].id;
 	DWORD ora = GetTickCount();
-	for (int i = 0; i < PER_PAGINA; ++i) {
-		int k = g_miei_pag * PER_PAGINA + i;
-		if (k >= n)
-			break;
-		const NegozioMio& m = g_miei[k];
-		RECT c = { corpo.left, corpo.top + alto * i, corpo.right, corpo.top + alto * (i + 1) - pnt_s(8) };
-		tema_grafico_fondo(dc, c);
-		int pad = pnt_s(10);
-		// Testata: tipo e titolo, pulsanti Edit (solo vendita, solo il personaggio del negozio) e Close (due clic)
-		int hb = pnt_s(28);
-		RECT bc = { c.right - pad - pnt_s(110), c.top + pad, c.right - pad, c.top + pad + hb };
-		bool conferma = g_miei_conferma == m.id;
-		bottone(dc, bc, conferma ? "Sure? Close" : "Close", conferma, sopra(Z_MIEI_CHIUDI, k), Z_MIEI_CHIUDI, k, m.stato != 2);
-		RECT be = { bc.left - pnt_s(8) - pnt_s(90), bc.top, bc.left - pnt_s(8), bc.bottom };
-		if (!m.acquisto)
-			bottone(dc, be, "Edit", false, sopra(Z_MIEI_MODIFICA, k), Z_MIEI_MODIFICA, k, m.mio && m.stato != 2);
-		RECT t1 = { c.left + pad, c.top + pad, (m.acquisto ? bc.left : be.left) - pnt_s(10), c.top + pad + pnt_s(20) };
-		std::vector<Pezzo> riga1 = { { m.acquisto ? "Buying  " : "Selling  ", m.acquisto ? C_ARANCIO : C_VERDE }, { m.titolo, C_TESTO } };
-		scrivi_pezzi(dc, t1, riga1, pnt_font(16, true), DT_VCENTER);
+	auto secondi_rimasti = [&](const NegozioMio& m) {
 		uint32_t passati = (ora - m.ricevuto) / 1000;
-		uint32_t secondi = m.secondi > passati ? m.secondi - passati : 0;
-		RECT t2 = { t1.left, t1.bottom + pnt_s(2), t1.right, t1.bottom + pnt_s(20) };
-		std::vector<Pezzo> riga2 = { { m.nome, C_DEBOLE },
-			{ "  \xB7  " + citta(m.mappa.c_str()) + " " + std::to_string(m.x) + ", " + std::to_string(m.y), C_DEBOLE },
-			{ "  \xB7  " + tempo(static_cast<uint16_t>(std::min<uint32_t>(secondi / 60, 65535))) + " left", secondi < 3600 ? C_ARANCIO : C_DEBOLE } };
-		if (!m.acquisto && !m.mio)
-			riga2.push_back({ "  \xB7  log in with " + m.nome + " to edit", C_DEBOLE });
+		return m.secondi > passati ? m.secondi - passati : 0u;
+	};
+	auto ore = [&](const NegozioMio& m) {
+		return tempo(static_cast<uint16_t>(std::min<uint32_t>(secondi_rimasti(m) / 60, 65535))) + " left";
+	};
+	const int MAX_VENDITA = 12, MAX_ACQUISTO = 5, COLONNE = 6;
+
+	// --- Lista a sinistra ---
+	RECT lista = { a.left, a.top, a.left + pnt_s(270), a.bottom };
+	pnt_riempi(dc, lista, tema_colore(PntColore::Sfondo));
+	pnt_bordo(dc, lista, tema_colore(PntColore::Bordo));
+	RECT banda = { lista.left, lista.top, lista.right, lista.top + pnt_s(24) };
+	// Negozi aperti / massimo per account: oggi 1 vendita + 1 acquisto. Col premium (#PNT_NEGOZI) il massimo andra'
+	// chiesto al server insieme alla lista (da fare piu' avanti, deciso da Simone il 05/12/2026).
+	const int NEGOZI_MAX = 2;
+	std::string tl = "Your shops (" + std::to_string(n) + " / " + std::to_string(std::max(n, NEGOZI_MAX)) + ")";
+	tema_barra_titolo(dc, banda, tl.c_str());
+	int alto = pnt_s(62);
+	int piede_lista = pnt_s(34);
+	int posti = std::max(1, static_cast<int>(lista.bottom - banda.bottom - piede_lista) / alto);
+	int pagine = (n + posti - 1) / posti;
+	if (pagine <= 1)
+		posti = std::max(posti, static_cast<int>(lista.bottom - banda.bottom) / alto);
+	pagine = (n + posti - 1) / posti;
+	g_miei_pag = std::min(std::max(g_miei_pag, 0), pagine - 1);
+	int k = pnt_k(), slot = 32 * k;
+	for (int i = 0; i < posti; ++i) {
+		int kk = g_miei_pag * posti + i;
+		if (kk >= n)
+			break;
+		const NegozioMio& m = g_miei[kk];
+		RECT r = { lista.left + 1, banda.bottom + i * alto, lista.right - 1, banda.bottom + (i + 1) * alto };
+		if (kk == scelto) {
+			pnt_riempi(dc, r, tema_colore(PntColore::Sopra));
+			RECT striscia = { r.left, r.top, r.left + pnt_s(4), r.bottom };
+			pnt_riempi(dc, striscia, m.acquisto ? C_ARANCIO : C_VERDE);
+		} else if (sopra(Z_MIEI_RIGA, kk)) {
+			pnt_riempi(dc, r, tema_colore(PntColore::RigaAlt));
+		}
+		aggiungi(Z_MIEI_RIGA, r, kk);
+		tema_slot(dc, r.left + pnt_s(10), r.top + (alto - slot) / 2, m.oggetti.empty() ? nullptr : oggetto_icona(m.oggetti[0].nameid));
+		int tx = r.left + pnt_s(10) + slot + pnt_s(8);
+		int lh = pnt_s(17);
+		RECT t1 = { tx, r.top + pnt_s(4), r.right - pnt_s(6), r.top + pnt_s(4) + lh + pnt_s(2) };
+		std::vector<Pezzo> riga1 = { { m.acquisto ? "Buying  " : "Selling  ", m.acquisto ? C_ARANCIO : C_VERDE }, { m.titolo, C_TESTO } };
+		scrivi_pezzi(dc, t1, riga1, pnt_font(14, true), DT_VCENTER);
+		RECT t2 = { tx, t1.bottom, r.right - pnt_s(6), t1.bottom + lh };
+		std::string s2 = m.nome + "  \xB7  " + citta(m.mappa.c_str()) + " " + std::to_string(m.x) + ", " + std::to_string(m.y);
+		pnt_scrivi(dc, t2, s2.c_str(), C_DEBOLE, pnt_font(12, false), DT_LEFT | DT_VCENTER | DT_END_ELLIPSIS | DT_SINGLELINE);
+		RECT t3 = { tx, t2.bottom, r.right - pnt_s(6), t2.bottom + lh };
+		std::string s3 = ore(m) + "  \xB7  " + std::to_string(m.oggetti.size()) + " / " + std::to_string(m.acquisto ? MAX_ACQUISTO : MAX_VENDITA) + " items";
 		if (m.stato == 1)
-			riga2.push_back({ "  \xB7  being edited", C_ARANCIO });
+			s3 += "  \xB7  editing";
 		else if (m.stato == 2)
-			riga2.push_back({ "  \xB7  closing...", C_ROSSO });
-		if (m.acquisto)
-			riga2.push_back({ "  \xB7  zeny left " + zeny(m.budget), C_TESTO });
-		scrivi_pezzi(dc, t2, riga2, pnt_font(13, false), DT_VCENTER);
-		// Oggetti: due colonne
-		int y0 = std::max(t2.bottom, bc.bottom) + pnt_s(8);
-		int hr = pnt_s(26), colonne = 2, gap = pnt_s(16);
-		int wcol = (c.right - c.left - 2 * pad - gap) / colonne;
-		int righe = std::max(1, static_cast<int>(c.bottom - pad - y0) / hr);
-		int capienza = righe * colonne;
-		int quanti = static_cast<int>(m.oggetti.size());
-		if (quanti == 0) {
-			RECT v = { c.left + pad, y0, c.right - pad, y0 + hr };
-			pnt_scrivi(dc, v, m.stato == 1 ? "The items are back in your cart while you edit the shop." : "Nothing left.", C_DEBOLE,
-			           pnt_font(13, false), DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-		}
-		for (int j = 0; j < quanti && j < capienza; ++j) {
-			RECT r = { c.left + pad + (j / righe) * (wcol + gap), y0 + (j % righe) * hr, 0, 0 };
-			r.right = r.left + wcol;
-			r.bottom = r.top + hr;
-			if (j == capienza - 1 && quanti > capienza) {
-				pnt_scrivi(dc, r, ("and " + std::to_string(quanti - j) + " more").c_str(), C_DEBOLE, pnt_font(13, false), DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-				break;
-			}
-			const OggettoMio& o = m.oggetti[j];
-			int li = pnt_s(20);
-			pnt_disegna_icona(dc, r.left, r.top + (hr - li) / 2, li, oggetto_icona(o.nameid));
-			bool finito = o.quanti == 0;
-			COLORREF col = finito ? C_DEBOLE : C_TESTO;
-			RECT p = { r.right - pnt_s(120), r.top, r.right, r.bottom };
-			pnt_scrivi(dc, p, zeny(o.prezzo).c_str(), col, pnt_font(13, !finito), DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
-			RECT nn = { r.left + li + pnt_s(6), r.top, p.left - pnt_s(8), r.bottom };
-			std::string s = nome_raff(o.nameid, o.refine) + (o.carte ? " (cards)" : "");
-			s += finito ? std::string(m.acquisto ? "  \xB7  done" : "  \xB7  sold out")
-			            : std::string(m.acquisto ? "  \xB7  wants " : "  \xB7  x") + std::to_string(o.quanti);
-			pnt_scrivi(dc, nn, s.c_str(), col, pnt_font(13, false), DT_LEFT | DT_VCENTER | DT_END_ELLIPSIS | DT_SINGLELINE);
-		}
+			s3 += "  \xB7  closing";
+		pnt_scrivi(dc, t3, s3.c_str(), secondi_rimasti(m) < 3600 || m.stato != 0 ? C_ARANCIO : C_DEBOLE, pnt_font(12, false),
+		           DT_LEFT | DT_VCENTER | DT_END_ELLIPSIS | DT_SINGLELINE);
+		tema_tratteggio(dc, r.left + pnt_s(6), r.right - pnt_s(6), r.bottom - 1);
 	}
 	if (pagine > 1) {
-		RECT pg = { corpo.left, corpo.bottom - piede + pnt_s(4), corpo.right - pnt_s(14), corpo.bottom - pnt_s(2) };
+		RECT pg = { lista.left + pnt_s(8), lista.bottom - piede_lista + pnt_s(4), lista.right - pnt_s(8), lista.bottom - pnt_s(4) };
+		RECT prec = { pg.left, pg.top, pg.left + pnt_s(34), pg.bottom };
 		RECT succ = { pg.right - pnt_s(34), pg.top, pg.right, pg.bottom };
-		RECT np = { succ.left - pnt_s(120), pg.top, succ.left, pg.bottom };
-		RECT prec = { np.left - pnt_s(34), pg.top, np.left, pg.bottom };
 		bottone(dc, prec, "<", false, sopra(Z_MPREC), Z_MPREC, 0, g_miei_pag > 0);
 		bottone(dc, succ, ">", false, sopra(Z_MSUCC), Z_MSUCC, 0, g_miei_pag + 1 < pagine);
-		std::string t = "Page " + std::to_string(g_miei_pag + 1) + " / " + std::to_string(pagine);
-		pnt_scrivi(dc, np, t.c_str(), C_TESTO, pnt_font(14, false), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+		RECT np = { prec.right, pg.top, succ.left, pg.bottom };
+		std::string t = std::to_string(g_miei_pag + 1) + " / " + std::to_string(pagine);
+		pnt_scrivi(dc, np, t.c_str(), C_TESTO, pnt_font(13, false), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 	}
+
+	// --- Negozio scelto a destra ---
+	const NegozioMio& m = g_miei[scelto];
+	RECT d = { lista.right + pnt_s(14), a.top, a.right, a.bottom };
+	RECT t1 = { d.left, d.top + pnt_s(2), d.right, d.top + pnt_s(26) };
+	std::vector<Pezzo> riga1 = { { m.acquisto ? "Buying  " : "Selling  ", m.acquisto ? C_ARANCIO : C_VERDE }, { m.titolo, C_TESTO } };
+	scrivi_pezzi(dc, t1, riga1, pnt_font(17, true), DT_VCENTER);
+	RECT t2 = { d.left, t1.bottom, d.right, t1.bottom + pnt_s(20) };
+	int maxi = m.acquisto ? MAX_ACQUISTO : MAX_VENDITA;
+	std::vector<Pezzo> riga2 = { { m.nome, C_DEBOLE },
+		{ "  \xB7  " + citta(m.mappa.c_str()) + " " + std::to_string(m.x) + ", " + std::to_string(m.y), C_DEBOLE },
+		{ "  \xB7  " + ore(m), secondi_rimasti(m) < 3600 ? C_ARANCIO : C_DEBOLE },
+		{ "  \xB7  " + std::to_string(m.oggetti.size()) + " / " + std::to_string(maxi) + " items", C_DEBOLE } };
+	if (m.stato == 1)
+		riga2.push_back({ "  \xB7  being edited (the items are back in your cart)", C_ARANCIO });
+	else if (m.stato == 2)
+		riga2.push_back({ "  \xB7  closing...", C_ROSSO });
+	scrivi_pezzi(dc, t2, riga2, pnt_font(13, false), DT_VCENTER);
+	int ys = t2.bottom + pnt_s(8);
+	tema_tratteggio(dc, d.left, d.right, ys);
+	// Slot, 6 per riga
+	int righe = (maxi + COLONNE - 1) / COLONNE;
+	int wcella = (d.right - d.left) / COLONNE;
+	int alto_riga = slot + pnt_s(44);
+	int y0 = ys + pnt_s(12);
+	std::string suggerimento;
+	int quanti = static_cast<int>(m.oggetti.size());
+	int64_t totale = 0;
+	for (int j = 0; j < righe * COLONNE && j < maxi; ++j) {
+		int cx = d.left + (j % COLONNE) * wcella, cy = y0 + (j / COLONNE) * alto_riga;
+		int sx = cx + (wcella - slot) / 2;
+		const OggettoMio* o = j < quanti ? &m.oggetti[j] : nullptr;
+		tema_slot(dc, sx, cy, o != nullptr ? oggetto_icona(o->nameid) : nullptr);
+		if (o == nullptr)
+			continue;
+		totale += static_cast<int64_t>(o->prezzo) * o->quanti;
+		bool finito = o->quanti == 0;
+		RECT rs = { sx, cy, sx + slot, cy + slot };
+		aggiungi(Z_MIEI_OGGETTO, rs, scelto * 16 + j);
+		// quantita' in basso a destra dello slot, come nell'inventario
+		RECT rq = { sx, cy, sx + slot + pnt_s(4), cy + slot + pnt_s(2) };
+		std::string q = finito ? (m.acquisto ? "done" : "sold") : std::to_string(o->quanti);
+		pnt_scrivi(dc, rq, q.c_str(), finito ? C_ARANCIO : C_TESTO, pnt_font(11, true), DT_RIGHT | DT_BOTTOM | DT_SINGLELINE);
+		RECT rn = { cx + pnt_s(2), cy + slot + pnt_s(2), cx + wcella - pnt_s(2), cy + slot + pnt_s(20) };
+		std::string nome = nome_raff(o->nameid, o->refine);
+		pnt_scrivi(dc, rn, nome.c_str(), finito ? C_DEBOLE : C_TESTO, pnt_font(12, false), DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+		RECT rp = { cx, rn.bottom, cx + wcella, rn.bottom + pnt_s(18) };
+		std::string prezzo = zeny(o->prezzo) + (m.acquisto ? " each" : "");
+		pnt_scrivi(dc, rp, prezzo.c_str(), finito ? C_DEBOLE : C_TESTO, pnt_font(12, !finito), DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+		if (sopra(Z_MIEI_OGGETTO, scelto * 16 + j)) {
+			// quello che non c'e' gia' sotto lo slot: quanto rende (o costa) tutto il blocco (Simone, 05/12/2026)
+			int64_t blocco = static_cast<int64_t>(o->prezzo) * o->quanti;
+			if (finito)
+				suggerimento = m.acquisto ? "Done: you bought all you wanted" : "Sold out";
+			else if (m.acquisto)
+				suggerimento = "Buying all " + std::to_string(o->quanti) + " costs " + zeny(blocco);
+			else
+				suggerimento = "Selling all " + std::to_string(o->quanti) + " earns you " + zeny(blocco);
+			if (o->carte)
+				suggerimento += "  \xB7  with cards";
+		}
+	}
+	// Riga del totale sotto gli slot
+	int yt = y0 + righe * alto_riga + pnt_s(2);
+	tema_tratteggio(dc, d.left, d.right, yt);
+	RECT rt = { d.left, yt + pnt_s(4), d.right, yt + pnt_s(26) };
+	if (m.acquisto) {
+		std::vector<Pezzo> pt = { { "Zeny left in the shop:  ", C_DEBOLE }, { zeny(m.budget), C_TESTO },
+			{ "  \xB7  to buy everything: " + zeny(totale), C_DEBOLE } };
+		scrivi_pezzi(dc, rt, pt, pnt_font(13, false), DT_VCENTER);
+	} else {
+		std::vector<Pezzo> pt = { { "If everything sells:  ", C_DEBOLE }, { zeny(totale), C_VERDE } };
+		scrivi_pezzi(dc, rt, pt, pnt_font(13, false), DT_VCENTER);
+	}
+	// Piede: fondo chiaro, messaggi e pulsanti Edit (solo vendita, solo il personaggio del negozio) e Close (due clic)
+	int hp = pnt_s(40);
+	RECT piede = { d.left - pnt_s(14), d.bottom - hp, a.right, a.bottom };
+	pnt_riempi(dc, piede, tema_colore(PntColore::Pannello));
+	RECT linea = { piede.left, piede.top, piede.right, piede.top + 1 };
+	pnt_riempi(dc, linea, tema_colore(PntColore::Bordo));
+	int hb = pnt_s(28);
+	RECT bc = { piede.right - pnt_s(8) - pnt_s(100), piede.top + (hp - hb) / 2, piede.right - pnt_s(8), piede.top + (hp - hb) / 2 + hb };
+	bool conferma = g_miei_conferma == m.id;
+	bottone(dc, bc, conferma ? "Sure? Close" : "Close", conferma, sopra(Z_MIEI_CHIUDI, scelto), Z_MIEI_CHIUDI, scelto, m.stato != 2);
+	RECT be = { bc.left - pnt_s(8) - pnt_s(100), bc.top, bc.left - pnt_s(8), bc.bottom };
+	if (!m.acquisto)
+		bottone(dc, be, "Edit", false, sopra(Z_MIEI_MODIFICA, scelto), Z_MIEI_MODIFICA, scelto, m.mio && m.qui && m.stato != 2);
+	RECT msg = { d.left, piede.top, (m.acquisto ? bc.left : be.left) - pnt_s(10), piede.bottom };
+	// Perche' Edit e' spento: accanto al pulsante, arancio come un avviso (Simone, 05/12/2026)
+	std::string perche;
+	if (!m.acquisto && !m.mio)
+		perche = "Log in with " + m.nome + " to edit";
+	else if (!m.acquisto && !m.qui)
+		perche = "Go to " + citta(m.mappa.c_str()) + " to edit";
+	if (!perche.empty() && m.stato == 0) {
+		HFONT fa = pnt_font(13, true);
+		int wa = pnt_larghezza_testo(dc, perche.c_str(), fa);
+		RECT ra = { std::max<LONG>(msg.left, msg.right - wa), msg.top, msg.right, msg.bottom };
+		pnt_scrivi(dc, ra, perche.c_str(), C_ARANCIO, fa, DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+		msg.right = ra.left - pnt_s(12);
+	}
+	if (!scrivi_stato(dc, msg))
+		pnt_scrivi(dc, msg, "Mouse over an item: total of the stack", C_DEBOLE, pnt_font(12, false), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+	if (!suggerimento.empty())
+		tema_suggerimento(dc, g_hover_x + pnt_s(14), g_hover_y + pnt_s(20), suggerimento.c_str());
 }
 
 // Tendina del refine (+0..+10), sopra a tutto
@@ -1740,7 +1849,7 @@ void disegna_finestra(HDC dc)
 	// Corpo: colonna dei filtri (Advanced, offerte) e a destra il contenuto
 	int corpo = y + 1;
 	RECT destra = { f.left + pad, corpo + pnt_s(6), f.right - pad, f.bottom - pnt_s(6) };
-	g_h_filtri = 0;
+	// g_h_filtri resta quello di Buy anche nelle altre schede: stessa altezza minima per tutte (Simone, 05/12/2026)
 	if (vista_offerte() && g_filtri_chiusi) {
 		// Filtri chiusi: resta solo la linea con il pulsante per riaprirli (i filtri scelti valgono lo stesso)
 		RECT sep = { f.left + pad + pnt_s(11), corpo, f.left + pad + pnt_s(12), f.bottom - 1 };
@@ -2017,6 +2126,10 @@ void clic(const Area* a)
 		case Z_AVVISO_OK: salva_avviso(); break;
 		case Z_PPREC: g_pref_pag--; break;
 		case Z_PSUCC: g_pref_pag++; break;
+		case Z_MIEI_RIGA:
+			if (a->indice >= 0 && a->indice < static_cast<int>(g_miei.size()))
+				g_miei_scelto = g_miei[a->indice].id;
+			break;
 		case Z_MPREC: g_miei_pag--; break;
 		case Z_MSUCC: g_miei_pag++; break;
 		case Z_MIEI_MODIFICA:
@@ -2250,7 +2363,8 @@ void catalogo_pacchetto(uint16_t tipo, const char* d, int n)
 			memcpy(&m.y, d + 34, 2);
 			m.nome.assign(d + 36, strnlen(d + 36, 24));
 			m.titolo.assign(d + 60, strnlen(d + 60, 40));
-			m.mio = d[100] != 0;
+			m.mio = (d[100] & 1) != 0;
+			m.qui = (d[100] & 2) != 0;
 			m.ricevuto = GetTickCount();
 			int righe = static_cast<uint8_t>(d[101]);
 			for (int k = 0; k < righe && 102 + 12 * (k + 1) <= n; ++k) {
@@ -2363,6 +2477,19 @@ bool catalogo_sopra(int x, int y)
 bool catalogo_aperto()
 {
 	return g_aperto;
+}
+
+bool catalogo_rect(RECT& r)
+{
+	if (!g_aperto)
+		return false;
+	r = finestra();
+	return true;
+}
+
+bool catalogo_trascinato()
+{
+	return g_aperto && g_trascina;
 }
 
 void catalogo_chiudi()

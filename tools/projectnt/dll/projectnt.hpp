@@ -70,6 +70,23 @@ bool oggetti_pronti();                       // la tabella del client e' stata l
 const PntOggetto* oggetto(uint32_t id);
 std::vector<const PntOggetto*> oggetti_cerca(const char* testo, size_t massimo); // per nome (parziale) o id
 const PntIcona* oggetto_icona(uint32_t id);  // nullptr se non c'e'
+// Pezzo dell'interfaccia di Gravity: data/texture/(interfaccia utente)/basic_interface/<nome>.bmp (nullptr se non c'e')
+const PntIcona* pnt_pezzo_ui(const char* nome); // "^nome": nella cartella dell'interfaccia, non in basic_interface
+bool pnt_leggi_file(const char* nome, std::vector<uint8_t>& dati); // file dei GRF o di data (come il gioco)
+void cursore_disegna(HDC dc, int x, int y); // cursore.cpp: il cursore del gioco sopra le nostre finestre
+void profilo_avvio(); // profilo.cpp: misura delle finestre di Gravity (projectnt_diagnosi.ini [diagnosi] profilo = 1)
+using pnt_conta_invalidate_t = void (*)(void* finestra, uintptr_t chi);
+void pnt_conta_invalidate(pnt_conta_invalidate_t f); // ridisegno.cpp: avvisa (profilo) a ogni Invalidate lasciato passare
+void pnt_tempi_interfaccia(double freq, double secondi); // interfaccia.cpp: tempi delle finestre nostre nel log del profilo
+void pnt_profilo_nostre(bool dentro); // profilo.cpp: campioni durante il ridisegno delle finestre nostre
+void ridisegno_avvio(); // ridisegno.cpp: equipaggiamento e skill tree non ridisegnati a vuoto a ogni fotogramma
+int pnt_k(); // scala intera dei pezzi di Gravity (1 fino a ~1,5, poi 2, ...): pixel interi = bordi nitidi
+// Riquadro di Gravity in nove pezzi (es. "sysbox_comparison": _lu _mu _ru _lm _bg _rm _ld _md _rd)
+bool tema_riquadro(HDC dc, const RECT& r, const char* base);
+// Slot dell'inventario (ombra azzurrina, itemwin_mid) con l'icona sopra; lato = 32 * pnt_k()
+void tema_slot(HDC dc, int x, int y, const PntIcona* icona);
+void tema_suggerimento(HDC dc, int x, int y, const char* testo); // riquadretto vicino al mouse
+void tema_tratteggio(HDC dc, int x0, int x1, int y); // linea tratteggiata (come le righe della posta)
 
 // --- Finestre nostre (interfaccia.cpp): disegno GDI scalato, mouse e tastiera dalla finestra del gioco ---
 void interfaccia_disegna(HDC dc, int larghezza, int altezza); // a ogni fotogramma (dllmain.cpp)
@@ -83,6 +100,8 @@ void pnt_scrivi(HDC dc, const RECT& r, const char* testo, COLORREF c, HFONT f, U
 void pnt_linea(HDC dc, int x0, int y0, int x1, int y1, COLORREF c, int spessore);
 int pnt_larghezza_testo(HDC dc, const char* testo, HFONT f);
 void pnt_disegna_icona(HDC dc, int x, int y, int lato, const PntIcona* icona);
+// Disegna un pezzo (o la sua parte sx, sy, sw, sh) stirato nel rettangolo x, y, w, h (trasparenza compresa)
+void pnt_disegna_pezzo(HDC dc, int x, int y, int w, int h, const PntIcona* t, int sx = 0, int sy = 0, int sw = -1, int sh = -1);
 bool pnt_dentro(const RECT& r, int x, int y);
 void pnt_numero(char* out, size_t n, int64_t v); // 1234567 -> "1,234,567"
 int pnt_schermo_larghezza();
@@ -107,8 +126,14 @@ void catalogo_chiedi_abituali(const std::vector<std::pair<uint32_t, uint8_t>>& o
 void conferma_visto(const char* buf, int n);       // ogni pacchetto del server che il gioco riceve
 bool conferma_intercetta(const char* buf, int len); // ogni pacchetto che il gioco manda: true = fermato
 bool conferma_aperta();
+void conferma_fee(const char* d, int n); // ZC_CAT_FEE: costo a distanza del negozio che si sta aprendo
 void conferma_chiudi();  // annulla la conferma (connessione persa, ritorno al login)
 bool catalogo_aperto();
+bool catalogo_rect(RECT& r);   // finestra del catalogo (false se chiuso)
+bool catalogo_trascinato();    // si sta trascinando (semitrasparente come le finestre di Gravity)
+bool conferma_rect(RECT& r);   // riquadro della conferma (dall'ultimo disegno)
+bool conferma_trascinata();
+void pnt_ridisegna();          // qualcosa e' cambiato: le nostre finestre si ridisegnano (interfaccia.cpp)
 void catalogo_chiudi();  // chiude il catalogo (connessione persa, ritorno al login)
 void conferma_disegna(HDC dc);
 void conferma_mouse(UINT msg, int x, int y, WPARAM wp);

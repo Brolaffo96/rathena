@@ -6,7 +6,7 @@
 //   Voce: +0x04 nome non identificato, +0x1c risorsa non identificata, +0x40 nome identificato,
 //         +0x58 risorsa identificata (std::string MSVC: 16 byte o puntatore, +0x10 lunghezza, +0x14 capacita'),
 //         +0x7c numero di slot (dal 6o argomento di AddItem).
-// Icone: data\texture\<유저인터페이스>\item\<risorsa>.bmp, lette con la classe dei file del client (CFile: legge dai
+// Icone: data\texture\<interfaccia utente, in coreano>\item\<risorsa>.bmp, lette con la classe dei file del client (CFile: legge dai
 //   GRF e dalla cartella data come il gioco): 0x4f8880 costruttore, 0x4f9010 Open(nome, 0, 0, 0) -> bool (con il
 //   terzo argomento 1 il client mette "data\" davanti al nome: qui il nome e' gia' completo),
 //   0x4f88f0 distruttore; dopo Open: [+8] dati, [+0x10] lunghezza. BMP a 8, 24 o 32 bit; il magenta e' trasparente.
@@ -240,6 +240,11 @@ bool costruisci_protetto()
 
 } // namespace
 
+bool pnt_leggi_file(const char* nome, std::vector<uint8_t>& dati)
+{
+	return leggi_file(nome, dati);
+}
+
 void oggetti_avvio()
 {
 	g_ok = memcmp(reinterpret_cast<void*>(ADD_ITEM), ADD_ITEM_BYTE, sizeof(ADD_ITEM_BYTE)) == 0;
@@ -318,6 +323,29 @@ std::vector<const PntOggetto*> oggetti_cerca(const char* testo, size_t massimo)
 	for (size_t i = 0; i < t.size() && r.size() < massimo; ++i)
 		r.push_back(&g_oggetti[t[i].k]);
 	return r;
+}
+
+const PntIcona* pnt_pezzo_ui(const char* nome)
+{
+	static std::unordered_map<std::string, PntIcona> pezzi;
+	if (!g_file_ok || nome == nullptr)
+		return nullptr;
+	auto i = pezzi.find(nome);
+	if (i != pezzi.end())
+		return i->second.w > 0 ? &i->second : nullptr;
+	// cartella basic_interface: la stessa delle icone (CARTELLA_ICONE) senza "item" in fondo
+	std::string cartella = CARTELLA_ICONE;
+	cartella.resize(cartella.size() - 5);
+	std::string percorso = nome[0] == '^' ? cartella + (nome + 1) : cartella + "basic_interface\\" + nome;
+	PntIcona t;
+	std::vector<uint8_t> dati;
+	if (!leggi_file(percorso + ".bmp", dati) || !decodifica_bmp(dati.data(), dati.size(), t)) {
+		pnt_log("interfaccia: pezzo %s non trovato nei GRF", nome);
+		t = PntIcona();
+	}
+	auto& posto = pezzi[nome];
+	posto = std::move(t);
+	return posto.w > 0 ? &posto : nullptr;
 }
 
 const PntIcona* oggetto_icona(uint32_t id)

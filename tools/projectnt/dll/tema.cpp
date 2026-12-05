@@ -8,6 +8,12 @@
 //   tinta = colore base delle cornici: se c'e', titolo, bordi, accento e selezione si calcolano da lei
 //   sfondo, pannello, titolo, riga_alt, sopra, bordo, testo, debole, accento, verde, arancio, rosso, campo = un ruolo
 // Piu' avanti la tinta la dara' il pannello delle impostazioni (o il colore scelto per le finestre di Gravity).
+//
+// Stile Ragnarok (05/12/2026, bozza approvata da Simone): barra del titolo, pulsanti, campi, schede, caselle e
+// pulsanti della barra del titolo sono i pezzi veri di Gravity (data\texture\<interfaccia utente, in coreano>\basic_interface, letti
+// dai GRF con pnt_pezzo_ui), disegnati in tre parti (bordi in proporzione all'altezza, centro stirato). Il resto
+// (fondo, righe, grafico, stella) usa colori chiari come le finestre del gioco. Se un pezzo manca si torna al disegno
+// semplice con i colori.
 #include "projectnt.hpp"
 
 #include <algorithm>
@@ -23,23 +29,23 @@ const char* NOMI[] = { "sfondo", "pannello", "titolo", "riga_alt", "sopra", "bor
 const int N_COLORI = static_cast<int>(sizeof(NOMI) / sizeof(NOMI[0]));
 static_assert(N_COLORI == static_cast<int>(PntColore::Quanti), "un nome per ogni colore");
 
-// Colori predefiniti (quelli provati con il catalogo, 04/12/2026)
+// Colori predefiniti: chiari, come le finestre di Gravity (stile Ragnarok, 05/12/2026)
 const COLORREF PREDEFINITI[] = {
-	RGB(28, 32, 44),    // sfondo
-	RGB(36, 41, 56),    // pannello
-	RGB(44, 51, 72),    // titolo
-	RGB(40, 46, 64),    // riga_alt (una riga si' e una no: ben visibile, deciso il 05/12/2026)
-	RGB(48, 57, 82),    // sopra
-	RGB(70, 80, 108),   // bordo
-	RGB(232, 235, 242), // testo
-	RGB(150, 160, 180), // debole
-	RGB(79, 163, 255),  // accento
-	RGB(76, 195, 138),  // verde
-	RGB(255, 184, 77),  // arancio
-	RGB(255, 107, 107), // rosso
-	RGB(20, 23, 32),    // campo
-	RGB(255, 255, 255), // testo_acceso (sui pulsanti accesi)
-	RGB(8, 9, 14),      // ombra
+	RGB(255, 255, 255), // sfondo
+	RGB(246, 248, 252), // pannello
+	RGB(228, 234, 246), // titolo (intestazioni delle liste)
+	RGB(241, 245, 252), // riga_alt (una riga si' e una no: ben visibile, deciso il 05/12/2026)
+	RGB(214, 226, 248), // sopra
+	RGB(176, 186, 206), // bordo
+	RGB(0, 0, 0),       // testo
+	RGB(112, 116, 128), // debole
+	RGB(40, 92, 190),   // accento
+	RGB(22, 128, 52),   // verde
+	RGB(204, 106, 0),   // arancio
+	RGB(196, 36, 36),   // rosso
+	RGB(255, 255, 255), // campo
+	RGB(0, 0, 0),       // testo_acceso (sui pulsanti accesi: i pezzi di Gravity sono chiari)
+	RGB(150, 158, 176), // ombra
 };
 
 COLORREF g_colori[N_COLORI];
@@ -101,6 +107,57 @@ void carica()
 		leggi_colore(percorso, NOMI[k], g_colori[k]);
 }
 
+// Tre pezzi di Gravity in orizzontale (sinistra, centro, destra): bordi larghi in proporzione all'altezza del
+// rettangolo, centro stirato. false se un pezzo non c'e' (si disegna allora con i colori).
+// Un pezzo alto quanto si vuole senza sfocare: le righe in alto e in basso (un terzo ciascuna) a scala intera,
+// solo quelle in mezzo stirate. (05/12/2026: stirare tutto il pezzo di 1,8 volte faceva i bordi "sfocati".)
+void pezzo_alto(HDC dc, int x, int y, int w, int h, const PntIcona* t)
+{
+	int k = pnt_k();
+	int ts = t->h / 3, bs = t->h / 3, ms = t->h - ts - bs;
+	int th = ts * k, bh = bs * k;
+	if (ms <= 0 || h < th + bh + 1) {
+		pnt_disegna_pezzo(dc, x, y, w, h, t);
+		return;
+	}
+	pnt_disegna_pezzo(dc, x, y, w, th, t, 0, 0, t->w, ts);
+	pnt_disegna_pezzo(dc, x, y + th, w, h - th - bh, t, 0, ts, t->w, ms);
+	pnt_disegna_pezzo(dc, x, y + h - bh, w, bh, t, 0, t->h - bs, t->w, bs);
+}
+
+// Tre pezzi di Gravity in orizzontale (sinistra, centro, destra): bordi a scala intera (pnt_k), centro stirato.
+// false se un pezzo non c'e' (si disegna allora con i colori).
+bool tre_pezzi(HDC dc, const RECT& r, const char* sx, const char* mx, const char* dx)
+{
+	const PntIcona* a = pnt_pezzo_ui(sx);
+	const PntIcona* m = pnt_pezzo_ui(mx);
+	const PntIcona* b = pnt_pezzo_ui(dx);
+	if (a == nullptr || m == nullptr || b == nullptr)
+		return false;
+	int w = r.right - r.left, h = r.bottom - r.top;
+	if (w <= 0 || h <= 0)
+		return true;
+	int k = pnt_k();
+	int wa = std::min(a->w * k, w / 2);
+	int wb = std::min(b->w * k, w - wa);
+	pezzo_alto(dc, r.left, r.top, wa, h, a);
+	pezzo_alto(dc, r.right - wb, r.top, wb, h, b);
+	if (w - wa - wb > 0)
+		pezzo_alto(dc, r.left + wa, r.top, w - wa - wb, h, m);
+	return true;
+}
+
+// Pulsante di Gravity (btn_out / btn_over / btn_press / btn_disable) per lo stato
+bool pulsante_gravity(HDC dc, const RECT& r, PntStato stato)
+{
+	const char* n = stato == PntStato::Spento ? "disable" : stato == PntStato::Acceso ? "press" : (stato == PntStato::Sopra || stato == PntStato::AccesoSopra) ? "over" : "out";
+	char sx[32], mx[32], dx[32];
+	sprintf_s(sx, "btn_%s_left", n);
+	sprintf_s(mx, "btn_%s_mid", n);
+	sprintf_s(dx, "btn_%s_right", n);
+	return tre_pezzi(dc, r, sx, mx, dx);
+}
+
 } // namespace
 
 COLORREF tema_colore(PntColore c)
@@ -120,14 +177,19 @@ void tema_finestra(HDC dc, const RECT& f)
 
 void tema_ombra(HDC dc, const RECT& f)
 {
-	RECT o = { f.left + pnt_s(4), f.top + pnt_s(4), f.right + pnt_s(4), f.bottom + pnt_s(4) };
+	// ombra leggera di un pixel scalato (le finestre di Gravity non ne hanno: serve solo a staccare la conferma)
+	RECT o = { f.left + pnt_s(2), f.bottom, f.right + pnt_s(2), f.bottom + pnt_s(2) };
 	pnt_riempi(dc, o, tema_colore(PntColore::Ombra));
+	RECT d = { f.right, f.top + pnt_s(2), f.right + pnt_s(2), f.bottom + pnt_s(2) };
+	pnt_riempi(dc, d, tema_colore(PntColore::Ombra));
 }
 
 void tema_barra_titolo(HDC dc, const RECT& r, const char* titolo, const PntIcona* icona)
 {
-	pnt_riempi(dc, r, tema_colore(PntColore::Titolo));
-	pnt_bordo(dc, r, tema_colore(PntColore::Bordo));
+	if (!tre_pezzi(dc, r, "titlebar_left", "titlebar_mid", "titlebar_right")) {
+		pnt_riempi(dc, r, tema_colore(PntColore::Titolo));
+		pnt_bordo(dc, r, tema_colore(PntColore::Bordo));
+	}
 	RECT t = { r.left + pnt_s(12), r.top, r.right, r.bottom };
 	if (icona != nullptr) {
 		int lato = r.bottom - r.top - pnt_s(4);
@@ -139,12 +201,29 @@ void tema_barra_titolo(HDC dc, const RECT& r, const char* titolo, const PntIcona
 
 void tema_pulsante_titolo(HDC dc, const RECT& r, const char* simbolo, bool sopra, bool chiudi)
 {
+	// pulsanti tondi di Gravity: x = chiudi, - = riduci (anche per "+", la finestra ridotta)
+	const PntIcona* t = pnt_pezzo_ui(chiudi ? (sopra ? "sys_close_on" : "sys_close_off") : (sopra ? "sys_mini_on" : "sys_mini_off"));
+	if (t != nullptr) {
+		// lato a scala intera (11, 22, 33 pixel...): nitido
+		int k = std::max<int>(1, std::min<int>(r.right - r.left, r.bottom - r.top) * 85 / 100 / t->w);
+		int lato = t->w * k;
+		pnt_disegna_pezzo(dc, (r.left + r.right - lato) / 2, (r.top + r.bottom - lato) / 2, lato, lato, t);
+		return;
+	}
 	COLORREF c = !sopra ? tema_colore(PntColore::Testo) : chiudi ? tema_colore(PntColore::Rosso) : tema_colore(PntColore::Accento);
 	pnt_scrivi(dc, r, simbolo, c, pnt_font(16, true), DT_CENTER | DT_VCENTER);
 }
 
 void tema_bottone(HDC dc, const RECT& r, const char* testo, PntStato stato, bool grassetto)
 {
+	if (pulsante_gravity(dc, r, stato)) {
+		COLORREF c = stato == PntStato::Spento ? tema_colore(PntColore::Debole) : tema_colore(PntColore::Testo);
+		bool g = grassetto || stato == PntStato::Acceso || stato == PntStato::AccesoSopra;
+		RECT t = r;
+		t.bottom -= std::max<LONG>(1, (r.bottom - r.top) / 20); // i pezzi hanno l'ombra in basso: testo un filo piu' su
+		pnt_scrivi(dc, t, testo, c, pnt_font(13, g), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+		return;
+	}
 	COLORREF pieno, bordo, scritta;
 	switch (stato) {
 		case PntStato::Acceso:
@@ -181,6 +260,13 @@ void tema_bottone(HDC dc, const RECT& r, const char* testo, PntStato stato, bool
 
 void tema_campo(HDC dc, const RECT& r, bool fuoco)
 {
+	if (tre_pezzi(dc, r, "txtbox_l", "txtbox_m", "txtbox_r")) {
+		if (fuoco) { // il campo dove si scrive: contorno dell'accento
+			RECT b = { r.left + 1, r.top + 1, r.right - 1, r.bottom - 1 };
+			pnt_bordo(dc, b, tema_colore(PntColore::Accento));
+		}
+		return;
+	}
 	pnt_tondo(dc, r, tema_colore(PntColore::Campo), fuoco ? tema_colore(PntColore::Accento) : tema_colore(PntColore::Bordo), pnt_s(8));
 }
 
@@ -192,8 +278,8 @@ void tema_cursore_testo(HDC dc, int x, const RECT& campo)
 
 void tema_tendina(HDC dc, const RECT& r)
 {
-	pnt_riempi(dc, r, tema_colore(PntColore::Pannello));
-	pnt_bordo(dc, r, tema_colore(PntColore::Accento));
+	pnt_riempi(dc, r, tema_colore(PntColore::Sfondo));
+	pnt_bordo(dc, r, tema_colore(PntColore::Bordo));
 }
 
 void tema_intestazione(HDC dc, const RECT& r)
@@ -229,6 +315,12 @@ void tema_separatore(HDC dc, int x0, int x1, int y)
 
 void tema_angolo(HDC dc, const RECT& f)
 {
+	// angolo a righe dell'inventario (interfaccia\btn_resize.bmp, 13x13)
+	if (const PntIcona* t = pnt_pezzo_ui("^btn_resize")) {
+		int lato = t->w * pnt_k();
+		pnt_disegna_pezzo(dc, f.right - lato - 1, f.bottom - lato - 1, lato, lato, t);
+		return;
+	}
 	for (int k = 1; k <= 3; ++k) {
 		RECT l = { f.right - pnt_s(4.0f * k) - 2, f.bottom - pnt_s(4), f.right - pnt_s(4.0f * k), f.bottom - 2 };
 		pnt_riempi(dc, l, tema_colore(PntColore::Debole));
@@ -238,7 +330,17 @@ void tema_angolo(HDC dc, const RECT& f)
 void tema_spunta(HDC dc, const RECT& r, const char* testo, bool acceso, bool sopra)
 {
 	int lato = pnt_s(16);
+	if (pnt_pezzo_ui("rodexsystem\\renewal\\checkbox_off") != nullptr)
+		lato = 14 * pnt_k(); // la casella di Gravity e' 14x14: a scala intera
 	RECT q = { r.left, r.top + (r.bottom - r.top - lato) / 2, r.left + lato, r.top + (r.bottom - r.top - lato) / 2 + lato };
+	const PntIcona* casella = pnt_pezzo_ui(acceso ? "rodexsystem\\renewal\\checkbox_on" : "rodexsystem\\renewal\\checkbox_off");
+	if (casella != nullptr) {
+		pnt_disegna_pezzo(dc, q.left, q.top, lato, lato, casella);
+		RECT tx = { q.right + pnt_s(6), r.top, r.right, r.bottom };
+		pnt_scrivi(dc, tx, testo, sopra || acceso ? tema_colore(PntColore::Testo) : tema_colore(PntColore::Debole), pnt_font(13, false),
+		           DT_LEFT | DT_VCENTER | DT_END_ELLIPSIS);
+		return;
+	}
 	COLORREF bordo = sopra || acceso ? tema_colore(PntColore::Accento) : tema_colore(PntColore::Bordo);
 	pnt_tondo(dc, q, acceso ? tema_colore(PntColore::Accento) : tema_colore(PntColore::Campo), bordo, pnt_s(4));
 	if (acceso) {
@@ -322,6 +424,14 @@ void tema_stella(HDC dc, const RECT& r, bool piena, bool sopra)
 
 void tema_chip(HDC dc, const RECT& r, const char* testo, bool acceso, bool sopra, bool attivo)
 {
+	PntStato st = !attivo ? PntStato::Spento : acceso ? PntStato::Acceso : sopra ? PntStato::Sopra : PntStato::Normale;
+	if (pulsante_gravity(dc, r, st)) {
+		COLORREF c = !attivo ? tema_spento() : tema_colore(PntColore::Testo);
+		RECT t = r;
+		t.bottom -= std::max<LONG>(1, (r.bottom - r.top) / 20);
+		pnt_scrivi(dc, t, testo, c, pnt_font(13, acceso), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+		return;
+	}
 	COLORREF pieno, scritta;
 	if (!attivo) {
 		pieno = tema_colore(PntColore::Pannello);
@@ -344,6 +454,12 @@ int tema_larghezza_chip(HDC dc, const char* testo)
 
 void tema_scheda(HDC dc, const RECT& r, const char* testo, bool acceso, bool sopra, bool attivo)
 {
+	// schede di Gravity: tab_a = scelta (azzurra), tab = le altre
+	if (acceso ? tre_pezzi(dc, r, "tab_a_l", "tab_a_m", "tab_a_r") : tre_pezzi(dc, r, "tab_l", "tab_m", "tab_r")) {
+		COLORREF c = !attivo ? tema_spento() : (acceso || sopra) ? tema_colore(PntColore::Testo) : tema_colore(PntColore::Debole);
+		pnt_scrivi(dc, r, testo, c, pnt_font(14, acceso), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+		return;
+	}
 	COLORREF scritta = !attivo ? mescola(tema_colore(PntColore::Debole), tema_colore(PntColore::Sfondo), 50)
 	                 : acceso ? tema_colore(PntColore::Accento) : sopra ? tema_colore(PntColore::Testo) : tema_colore(PntColore::Debole);
 	if (acceso)
@@ -365,10 +481,77 @@ void tema_etichetta(HDC dc, const RECT& r, const char* testo)
 
 void tema_campo_spento(HDC dc, const RECT& r)
 {
-	pnt_tondo(dc, r, tema_colore(PntColore::Pannello), tema_colore(PntColore::Bordo), pnt_s(8));
+	pnt_riempi(dc, r, mescola(tema_colore(PntColore::Pannello), tema_colore(PntColore::Bordo), 25));
+	pnt_bordo(dc, r, tema_colore(PntColore::Bordo));
 }
 
 COLORREF tema_spento()
 {
-	return mescola(tema_colore(PntColore::Debole), tema_colore(PntColore::Pannello), 50);
+	return mescola(tema_colore(PntColore::Debole), tema_colore(PntColore::Pannello), 35);
+}
+
+// --- Pezzi nuovi (My shops, 05/12/2026) ------------------------------------------------------------------------------
+
+int pnt_k()
+{
+	return std::max(1, static_cast<int>(lround(pnt_scala())));
+}
+
+bool tema_riquadro(HDC dc, const RECT& r, const char* base)
+{
+	const char* parti[9] = { "_lu", "_mu", "_ru", "_lm", "_bg", "_rm", "_ld", "_md", "_rd" };
+	const PntIcona* t[9];
+	for (int i = 0; i < 9; ++i) {
+		std::string n = std::string(base) + parti[i];
+		t[i] = pnt_pezzo_ui(n.c_str());
+		if (t[i] == nullptr) {
+			pnt_riempi(dc, r, tema_colore(PntColore::Pannello));
+			pnt_bordo(dc, r, tema_colore(PntColore::Bordo));
+			return false;
+		}
+	}
+	int k = pnt_k();
+	int wl = t[0]->w * k, wr = t[2]->w * k, ht = t[0]->h * k, hb = t[6]->h * k;
+	int x0 = r.left, x1 = r.left + wl, x2 = r.right - wr, x3 = r.right;
+	int y0 = r.top, y1 = r.top + ht, y2 = r.bottom - hb, y3 = r.bottom;
+	if (x2 < x1 || y2 < y1) {
+		pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, t[4]);
+		return true;
+	}
+	int xs[4] = { x0, x1, x2, x3 }, ys[4] = { y0, y1, y2, y3 };
+	for (int j = 0; j < 3; ++j)
+		for (int i = 0; i < 3; ++i)
+			pnt_disegna_pezzo(dc, xs[i], ys[j], xs[i + 1] - xs[i], ys[j + 1] - ys[j], t[j * 3 + i]);
+	return true;
+}
+
+void tema_slot(HDC dc, int x, int y, const PntIcona* icona)
+{
+	int k = pnt_k(), lato = 32 * k;
+	if (const PntIcona* ombra = pnt_pezzo_ui("itemwin_mid"))
+		pnt_disegna_pezzo(dc, x, y, lato, lato, ombra);
+	if (icona != nullptr) // icona 24x24 al centro, a scala intera come nell'inventario
+		pnt_disegna_icona(dc, x + 4 * k, y + 4 * k, 24 * k, icona);
+}
+
+void tema_suggerimento(HDC dc, int x, int y, const char* testo)
+{
+	HFONT f = pnt_font(13, false);
+	int w = pnt_larghezza_testo(dc, testo, f) + pnt_s(14), h = pnt_s(24);
+	int sw = pnt_schermo_larghezza();
+	if (sw > 0 && x + w > sw)
+		x = sw - w;
+	RECT r = { x, y, x + w, y + h };
+	pnt_riempi(dc, r, RGB(255, 255, 238));
+	pnt_bordo(dc, r, tema_colore(PntColore::Bordo));
+	pnt_scrivi(dc, r, testo, tema_colore(PntColore::Testo), f, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+}
+
+void tema_tratteggio(HDC dc, int x0, int x1, int y)
+{
+	int passo = std::max(2, pnt_k() * 2);
+	for (int x = x0; x < x1; x += passo * 2) {
+		RECT r = { x, y, std::min(x + passo, x1), y + pnt_k() };
+		pnt_riempi(dc, r, tema_colore(PntColore::Bordo));
+	}
 }

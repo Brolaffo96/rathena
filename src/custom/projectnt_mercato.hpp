@@ -55,6 +55,10 @@ namespace projectnt::mercato {
 	void mostra_insegna(map_session_data& sd, npc_data& nd);
 	// Al login: accrediti arrivati mentre l'account era offline.
 	void accrediti_login(map_session_data& sd);
+	// Mail (RODEX): gli oggetti si ritirano e si allegano solo in citta' (mapflag town), cosi' le mail (e gli acquisti
+	// a distanza, che arrivano per mail) non riempiono ne' svuotano l'inventario di chi caccia. Lettura e zeny ovunque.
+	// false (con messaggio) fuori citta'. Chiamata da clif_parse_Mail_getattach e clif_parse_Mail_setattach.
+	bool mail_oggetti_ok(map_session_data& sd, bool ritiro);
 
 	// Comandi di script (NPC PNT_Negozio, npc/custom/projectnt/mercato.txt).
 	int32 secondi_rimasti(map_session_data& sd, int32 npc_id); // -1 se il clone non e' del giocatore

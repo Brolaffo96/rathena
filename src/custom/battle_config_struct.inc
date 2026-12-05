@@ -26,6 +26,8 @@ int32 projectnt_mercato_durata; // minuti di apertura di un negozio
 int32 projectnt_mercato_negozi; // negozi per account (la variabile #PNT_NEGOZI dell'account puo' alzarlo)
 int32 projectnt_mercato_tassa; // tassa sulle vendite su 10000 (100 = 1%)
 int32 projectnt_mercato_tassa_min; // vendite sotto questo totale senza tassa
+int32 projectnt_mercato_fee_mappa; // costo a distanza: zeny per ogni mappa attraversata a piedi
+int32 projectnt_mercato_fee_max; // costo a distanza verso una mappa che non si raggiunge (niente percorso)
 int32 projectnt_mercato_raggio; // distanza massima della cella del negozio dal giocatore
 int32 projectnt_mercato_cella_si; // effetto a terra delle celle libere (0 = niente)
 int32 projectnt_mercato_cella_no; // effetto a terra delle celle occupate (0 = niente)

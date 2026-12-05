@@ -374,6 +374,8 @@ BOOL APIENTRY DllMain(HMODULE modulo, DWORD motivo, LPVOID)
 		celle_avvio();
 		oggetti_avvio();
 		conferma_avvio();
+		ridisegno_avvio();
+		profilo_avvio();
 	} else if (motivo == DLL_PROCESS_DETACH) {
 		pnt_log("Chiusura");
 		if (g_log != nullptr)

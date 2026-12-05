@@ -16768,6 +16768,15 @@ void clif_parse_Mail_getattach( int32 fd, map_session_data *sd ){
 
 	msg = &sd->mail.inbox.msg[i];
 
+	// Project NT: mercato. Gli oggetti delle mail si ritirano solo in citta' (src/custom/projectnt_mercato.cpp).
+	if( attachment&MAIL_ATT_ITEM && !projectnt::mercato::mail_oggetti_ok( *sd, true ) ){
+		attachment &= ~MAIL_ATT_ITEM;
+		if( attachment == MAIL_ATT_NONE ){
+			clif_mail_getattachment( sd, msg, 1, MAIL_ATT_ITEM );
+			return;
+		}
+	}
+
 	if( attachment&MAIL_ATT_ZENY && msg->zeny < 1 ){
 		attachment &= ~MAIL_ATT_ZENY;
 	}
@@ -16943,6 +16952,12 @@ void clif_parse_Mail_setattach(int32 fd, map_session_data *sd){
 		return;
 
 	if( mail_invalid_operation( sd ) ){
+		return;
+	}
+
+	// Project NT: mercato. Oggetti allegati solo in citta' (src/custom/projectnt_mercato.cpp).
+	if( !projectnt::mercato::mail_oggetti_ok( *sd, false ) ){
+		clif_Mail_setattachment( sd, idx, amount, MAIL_ATTACH_ERROR );
 		return;
 	}
 

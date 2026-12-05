@@ -150,3 +150,127 @@ la vtable e' subito dopo il puntatore al CompleteObjectLocator.
   -> `pnt_connessione_persa()`.
 - `interfaccia_disegna`: se la connessione e' persa o il gestore delle modalita' (0xe8e300 + 0x58) passa da 1
   (in gioco) ad altro, `catalogo_chiudi()` e `conferma_chiudi()`.
+
+## Stile Ragnarok delle finestre nostre (05/12/2026)
+
+- `pnt_pezzo_ui(nome)` (oggetti.cpp) legge `data	exture\<interfaccia utente>asic_interface\<nome>.bmp` con CFile
+  (stessa cartella delle icone, senza `item\`), magenta trasparente, in memoria per nome.
+- `pnt_disegna_pezzo` (interfaccia.cpp): AlphaBlend di un pezzo stirato nel rettangolo.
+- `tema.cpp`: `tre_pezzi` (bordi in proporzione all'altezza, centro stirato). Pezzi usati: `titlebar_left/mid/right`,
+  `sys_close_off/on`, `sys_mini_off/on`, `btn_out/over/press/disable_left/mid/right`, `txtbox_l/m/r`, `tab_l/m/r`,
+  `tab_a_l/m/r` (scheda scelta), `rodexsystem
+enewal\checkbox_on/off`. Senza un pezzo si torna al disegno coi colori.
+- Colori predefiniti chiari (fondo bianco, testo nero); `[tema]` di projectnt.ini vale ancora per le parti disegnate da noi.
+- Bordi nitidi (05/12/2026): i pezzi si disegnano a scala intera `pnt_k()` (= scala arrotondata, minimo 1);
+  bordi a sinistra/destra larghi `w * k`, in verticale un terzo in alto e uno in basso a `k`, solo il centro stirato
+  (`pezzo_alto`). Stirare tutto di 1,8 volte faceva i bordi sfocati.
+- `pnt_pezzo_ui("^nome")` = cartella dell'interfaccia (es. `^btn_resize`, l'angolo a righe dell'inventario).
+- My shops (prototipo A2, scelto da Simone il 05/12/2026): a sinistra la lista dei negozi come la posta (banda
+  `titlebar` in testa, slot del primo oggetto, riga scelta azzurra con la striscia del tipo, `tema_tratteggio` fra le
+  righe, pagine se non entrano); a destra il negozio scelto (`g_miei_scelto`): slot `itemwin_mid` (`tema_slot`) 6 per
+  riga, 12 in vendita e 5 in acquisto, nome e prezzo sotto, totale, piede chiaro con Edit/Close e i messaggi.
+- Cambio di mappa (05/12/2026): `mio_recv` chiude catalogo e conferma quando arriva ZC_NPCACK_MAPMOVE 0x0091 o
+  ZC_NPCACK_SERVERMOVE 0x0092 / 0x0AC7 (restavano sopra la schermata di caricamento).
+- ZC_CAT_MIEI byte 100: bit 0 = personaggio del negozio, bit 1 = sulla mappa del negozio. Edit solo con tutti e due
+  (anche il server rifiuta la modifica da un'altra mappa). Suggerimento degli slot: totale del blocco (prezzo x quantita').
+
+## Avviso accanto a Edit (patch 0053)
+
+In My shops, se Edit e' spento, accanto al pulsante (a sinistra, arancio grassetto) c'e' il perche':
+"Log in with <personaggio> to edit" o "Go to <citta'> to edit".
+
+## Mercato a distanza (patch 0054, 05/12/2026)
+
+- Protocollo 3: le righe del catalogo (ZC_CAT_RISULTATI) sono di 136 byte, con `fee` (costo a distanza da dove
+  si trova il giocatore) e `qui` (negozio sulla stessa mappa). La riga mostra "Fee N z" oppure "On this map".
+  Una DLL vecchia (protocollo 2) riceve il catalogo di Gravity.
+- ZC_CAT_FEE 15, prima di ogni lista di negozio: `<npc_id>.L <costo>.L <a distanza>.B <n>.B` e n tratti da 39 byte
+  `<da>.16B <a>.16B <costo>.L <mappe>.W <tipo>.B` (0 a piedi, 1 Kafra, 2 NPC/nave, 3 nessun percorso).
+  `conferma.cpp` lo somma al totale: righe Items / Remote fee (?) / Total, avviso "items will arrive by mail"; sopra il
+  "?" un tooltip con i tratti ("Prontera > Morocc (Kafra) 1,200 z", "Morocc > Anthell02 (5 maps) 1,000 z").
+- Server: `src/custom/projectnt_viaggi.hpp` (Dijkstra sui warp caricati + `db/import/projectnt_viaggi.txt` da
+  `tools/projectnt/viaggi_mercato.py`).
+
+## Tassa nella finestra del Vending (client)
+
+La finestra del Vending scrive "Total amount" togliendo una tassa calcolata dal client: funzione 0x4769e0
+(prezzo a 64 bit -> percentuale): `prezzo >= 10.000.001 ? 5 : 0` (regola kRO). Il server non la applica (il mercato
+usa `projectnt_mercato_tassa`). Per far vedere la nostra tassa basta una patch di 6 byte all'inizio della funzione:
+`mov eax, N; ret` (B8 N 00 00 00 C3) per una tassa fissa del N% (solo percentuali intere), oppure `xor eax, eax; ret`
+(31 C0 C3) per nessuna tassa. Da fare quando si decide la tassa (05/12/2026: per ora 0).
+
+## Cursore del gioco sopra le nostre finestre (patch 0055)
+
+0x660d90 = metodo del modo di gioco (ecx = [0xe8e304]) che disegna il cursore con data\sprite\cursors.act/.spr:
+azione in [modo + 0x50], fotogramma gia' animato in [modo + 0x54] (calcolato con timeGetTime - [modo + 0x24]),
+posizione del mouse in [0xe9ab7c]/[0xe9ab80] (+ [modo + 0x30]/[+0x34]), disegno con 0x660f60. Il cursore e' nel
+fotogramma, sotto le finestre della DLL: `cursore.cpp` legge gli stessi file e ridisegna gli strati di quel
+fotogramma sopra le nostre finestre (offset dello strato = centro dell'immagine rispetto alla punta).
+Patch 0056: come sopra le finestre di Gravity, sempre l'azione 0 (freccia normale), un fotogramma ogni 4 x 24 ms
+(stesso conto di 0x660d90 per l'azione 0), anche se sotto c'e' un mostro o un NPC. Se i file non
+si leggono torna la freccia di Windows (riga "cursore:" in projectnt_dll.log).
+Catalogo: la fee ("Fee N z" / "On this map") ora sta sotto il prezzo, non piu' in fondo alla seconda riga.
+
+## Finestre di Gravity: trasparenza, ordine, FPS (patch 0057)
+
+UIWindow (vtable 0xd71958): +0x14 larghezza, +0x18 altezza, +0x1c x, +0x20 y, +0x24 superficie, +0x28 visibile.
+Move = vtable+0x10 (0xa935c0). Trasparenza: metodo vtable+0x94 (0xa8fb90), [+0x38] alfa voluto, [+0x40] alfa di
+adesso, [+0x3c] tick: un passo ogni 16 ms verso quello voluto. Trascinando il gioco mette 0xAA (0x50f4a9), al rilascio 0xFF.
+UIWindowMgr = 0xee87c8: il disegno (0x641660) scorre la std::list in [mgr+0x174] (nodo: +0 next, +8 finestra);
+l'ultima disegnata e' quella sopra. Cliccare una finestra la porta in fondo alla lista.
+
+`interfaccia.cpp` ora:
+- disegna catalogo e conferma in due bitmap in memoria (Strato) e le rifa' solo se serve (mouse/tasti sopra di
+  loro, pacchetti del catalogo, apertura/chiusura, ogni 250 ms per i tempi); a ogni fotogramma solo AlphaBlend.
+  Prima si ridisegnava tutto il catalogo (GDI, icone, testi) a ogni fotogramma: era questo a far calare gli FPS;
+- trascinando: alfa 170 (0xAA), stesso passo di Gravity (1 ogni 16 ms);
+- ordine: le finestre di Gravity aperte dal giocatore (entro 1 s da un clic/tasto dato al gioco) o cliccate stanno
+  sopra le nostre (`g_sopra`): i loro rettangoli si tolgono dal disegno (ExcludeClipRect) e i clic li' vanno al gioco.
+  Un clic sul catalogo lo riporta sopra (svuota `g_sopra`). Si ignorano le finestre vuote o grandi quanto lo schermo.
+
+## FPS con equipaggiamento e skill tree (patch 0058-0059)
+
+Ridisegno: in 0xa8d990 (vtable+0x98) se [finestra + 0x58] == 1 si chiama OnDraw (vtable+0x44) e si azzera il flag;
+Invalidate (vtable+0x8c, 0xa934b0) lo mette a 1 (e lo passa al genitore [+0x10] se [genitore + 0x78] == 1).
+Misura con `profilo.cpp` (acceso da `projectnt_diagnosi.ini` [diagnosi] profilo = 1, file solo locale): senza
+finestre ~58 FPS e <1 ms di finestre; con l'equipaggiamento 28 FPS, OnDraw di UIEquipWnd 17 ms a ogni fotogramma;
+con lo skill tree ~40 FPS, OnDraw di UINewSkillListWnd 6 ms a ogni fotogramma.
+Causa: il giro del gestore (0x63ff4a-0x63ffcb) chiama Invalidate a ogni fotogramma su [gestore + 0x398], 0x1c8
+(UIEquipWnd), 0x1cc, 0x3c0, 0x39c, 0x2ac (UINewSkillListWnd, se [0x1133ce4] == 0), 0x36e0; anche UIShortCutWnd e
+UIQuikSlotWnd da 0x63dc5c (economiche). `ridisegno.cpp` aggancia Invalidate e salta le chiamate che tornano a
+0x63ff6e (equip) e 0x63ffbf (skill) se la finestra e' passata da meno di `[interfaccia] ridisegno_ms` (100; 0 = come
+Gravity). Le altre richieste passano subito.
+Patch 0060-0062: campionatore in `profilo.cpp` (thread che ferma il gioco ogni ~1 ms durante l'OnDraw) e tempi delle
+funzioni GDI della tabella delle importazioni (slot 0xcdb07c-0xcdb0d0). I testi delle finestre passano da 0xa975e0
+-> 0x4d70e0 (GetDC della superficie, GetCurrentObject, SetBkMode) -> 0x4d9cb0 -> 0x4da040 (SelectObject +
+GetTextExtentPoint32W [+ GetCharABCWidthsW]) / 0x4da1a0 (SelectObject + TextOutW) -> 0x4d7470 (ReleaseDC).
+Per un OnDraw di UIEquipWnd: 538 GetTextExtentPoint32W = 19,6 ms su 24,6 (36 us l'una), 364 TextOutW 1,9 ms,
+1623 SelectObject 1,3 ms. UINewSkillListWnd: 269 GetTextExtentPoint32W = 3 ms su 5,2.
+`ridisegno.cpp` ricorda le misure (slot 0xcdb09c): chiave LOGFONTW + GetTextCharacterExtra + testo, al massimo
+50000 voci; `[interfaccia] misure_testi = 0` la spegne.
+Risultato (provato da Simone, 05/12/2026): OnDraw di UIEquipWnd 3,8 ms (GetTextExtentPoint32W 0,57 ms), skill tree
+2,3 ms; con l'equipaggiamento aperto ~55 FPS (prima 28), come senza finestre.
+
+## Controlli anti-trucchi del client: cosa NON deviare (05/12/2026)
+
+- **TextOutW**: 0x909530 (e 0x9094af, 0x9094ff) fa GetProcAddress(gdi32, "TextOutW") e lo confronta con la tabella
+  delle importazioni (0xcdb098). Se e' deviata (o c'e' un debugger) a caso (rand) mostra il messaggio 800
+  "At least one hazardous program has been detected..." (o 0x359), segna [[0x113bf78] + 0xd] = 1, chiude la
+  connessione (0x90b000) e il gioco (0x661ae0). Successo con la misura della patch 0061-0063 (deviava TextOutW):
+  tolta nella 0064. Le altre funzioni GDI non sono controllate (GetTextExtentPoint32W deviata da ridisegno.cpp va bene).
+- Altri confronti con la tabella (controlli dello speedhack, 0xb6c27f-0xb6c35b): WSASend, send,
+  QueryPerformanceCounter, GetTickCount: non deviarle. `recv` (pacchetti.cpp) non e' controllata.
+
+## FPS delle finestre nostre (patch 0063-0064)
+Catalogo: un ridisegno ~9,7 ms; muovendo il mouse si ridisegnava a ogni fotogramma (36 FPS). Ora: misure dei testi
+ricordate e ExtTextOut al posto di DrawText (`pnt_scrivi`), copia sullo schermo solo del rettangolo disegnato
+(da ~550.000 a meno pixel), ridisegni dovuti al solo mouse al massimo ogni 50 ms (`MOUSE_MS`).
+Patch 0064 (provata): mouse sopra il catalogo 45 FPS (prima 36), niente piu' "hazardous program". Campioni del
+ridisegno del catalogo (~10 ms): ~68% chiamate GDI (win32u: AlphaBlend dei pezzi e delle icone, testi, riempimenti),
+~30% i due giri sui pixel di `rendi`. Il campionatore ora conta anche la DLL ("dll+0xOFFSET"): la mappa delle
+funzioni e' `bin/Release/projectnt.map` (GenerateMapFile), da tenere insieme alla DLL della prova.
+Patch 0065: `pnt_disegna_pezzo` dentro uno strato fonde a mano nella memoria dello strato (niente AlphaBlend del GDI),
+giri sui pixel con SSE2 (4 pixel per volta).
+Risultato 0065 (provata da Simone, 05/12/2026): ridisegno del catalogo da ~10 a ~4,3 ms, mouse sopra il catalogo
+~50 FPS (senza finestre ~53-55), conferma 1,6 ms. Resta la copia sullo schermo, 0,9 ms per fotogramma: il
+rettangolo disegnato resta di ~550.000 pixel (qualcosa riempie anche il margine: da guardare se serve). Misura spenta.

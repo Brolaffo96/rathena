@@ -15,6 +15,9 @@
 //   finestra d'acquisto (UIMerchantItemPurchaseWnd::SendMsg, 0x61ca23) al posto di MakeWindow(0xe6) si fa subito
 //   quello che fa il suo OK (0x61c37b): CGameMode->SendMsg(0x53, [wnd+0xd8], [wnd+0xe4], 0, 0), che manda 0x0801
 //   (fermato qui sopra). Solo con la DLL: senza, resta la conferma di Gravity.
+// - Acquisto a distanza (dal catalogo, da un'altra mappa; 05/12/2026): prima della lista il server manda ZC_CAT_FEE con
+//   il costo del viaggio e il percorso. La conferma lo somma al totale ("Remote fee", con un "?" che mostra i tratti
+//   del percorso) e avvisa che gli oggetti arrivano per mail (si ritirano solo in citta').
 #include "projectnt.hpp"
 
 #include <algorithm>
@@ -44,6 +47,20 @@ struct Acquisto {
 	uint8_t refine;
 	bool carte;
 };
+
+struct Tratto {
+	std::string da, a;
+	int32_t costo;
+	uint16_t mappe;
+	uint8_t tipo; // 0 a piedi, 1 Kafra, 2 NPC (nave, guida...), 3 nessun percorso
+};
+uint32_t g_fee_aid = 0;   // negozio a cui si riferisce l'ultimo ZC_CAT_FEE
+int64_t g_fee_arrivata = 0;
+bool g_fee_remoto = false;
+std::vector<Tratto> g_fee_tratti;
+int64_t g_fee = 0;        // costo dell'acquisto in conferma (0 di persona)
+bool g_hover_fee = false;
+RECT g_fee_q = {};
 
 uint32_t g_lista_aid = 0;
 std::vector<Voce> g_lista;
@@ -85,7 +102,15 @@ std::string nome(uint32_t id, uint8_t refine)
 
 bool puo_comprare()
 {
-	return g_zeny < 0 || g_totale <= g_zeny;
+	return g_zeny < 0 || g_totale + g_fee <= g_zeny;
+}
+
+std::string mappa_bella(const std::string& m)
+{
+	std::string s = m;
+	if (!s.empty())
+		s[0] = static_cast<char>(toupper(static_cast<unsigned char>(s[0])));
+	return s;
 }
 
 void compra()
@@ -93,7 +118,7 @@ void compra()
 	if (!puo_comprare())
 		return;
 	bool ok = pnt_manda_grezzo(g_pacchetto.data(), static_cast<int>(g_pacchetto.size()));
-	pnt_log("conferma: acquisto da %s %s", zeny(g_totale).c_str(), ok ? "mandato" : "NON mandato");
+	pnt_log("conferma: acquisto da %s (+ %s di viaggio) %s", zeny(g_totale).c_str(), zeny(g_fee).c_str(), ok ? "mandato" : "NON mandato");
 	g_aperta = false;
 }
 
@@ -134,6 +159,29 @@ void conferma_avvio()
 	VirtualProtect(p, sizeof(MSG_NOSTRO), vecchia, &vecchia);
 	FlushInstructionCache(GetCurrentProcess(), p, sizeof(MSG_NOSTRO));
 	pnt_log("conferma: finestrella di conferma di Gravity sostituita dalla nostra");
+}
+
+void conferma_fee(const char* d, int n)
+{
+	if (n < 10)
+		return;
+	memcpy(&g_fee_aid, d, 4);
+	int32_t f;
+	memcpy(&f, d + 4, 4);
+	g_fee_arrivata = f;
+	g_fee_remoto = d[8] != 0;
+	int quanti = static_cast<uint8_t>(d[9]);
+	g_fee_tratti.clear();
+	for (int i = 0; i < quanti && 10 + (i + 1) * 39 <= n; ++i) {
+		const char* r = d + 10 + i * 39;
+		Tratto t;
+		t.da.assign(r, strnlen(r, 16));
+		t.a.assign(r + 16, strnlen(r + 16, 16));
+		memcpy(&t.costo, r + 32, 4);
+		memcpy(&t.mappe, r + 36, 2);
+		t.tipo = static_cast<uint8_t>(r[38]);
+		g_fee_tratti.push_back(t);
+	}
 }
 
 void conferma_visto(const char* buf, int n)
@@ -198,6 +246,8 @@ bool conferma_intercetta(const char* buf, int len)
 	g_pacchetto.assign(buf, buf + len);
 	g_compra = std::move(compra);
 	g_totale = totale;
+	g_fee = (g_fee_aid == aid && g_fee_remoto) ? g_fee_arrivata : 0;
+	g_hover_fee = false;
 	g_aperta = true;
 	g_dx = g_dy = 0; // si apre sempre al centro
 	g_trascina = false;
@@ -207,6 +257,19 @@ bool conferma_intercetta(const char* buf, int len)
 bool conferma_aperta()
 {
 	return g_aperta;
+}
+
+bool conferma_rect(RECT& r)
+{
+	if (!g_aperta || g_box.right <= g_box.left)
+		return false;
+	r = g_box;
+	return true;
+}
+
+bool conferma_trascinata()
+{
+	return g_aperta && g_trascina;
 }
 
 void conferma_chiudi()
@@ -235,7 +298,9 @@ void conferma_disegna(HDC dc)
 		avvisi.insert(avvisi.begin(), "You don't have enough zeny.");
 	int righe = static_cast<int>(std::min<size_t>(g_compra.size(), 8));
 	int w = pnt_s(520);
+	bool remoto = g_fee_aid == g_lista_aid && g_fee_remoto;
 	int h = pnt_s(34) + pnt_s(14) + righe * pnt_s(34) + (g_compra.size() > 8 ? pnt_s(22) : 0) + pnt_s(12) + pnt_s(28) +
+	        (remoto ? pnt_s(26) + pnt_s(28) + pnt_s(22) : 0) +
 	        (g_zeny >= 0 ? pnt_s(24) : 0) + static_cast<int>(avvisi.size()) * pnt_s(22) + pnt_s(14) + pnt_s(36) + pnt_s(14);
 	// al centro, spostata di quanto si e' trascinata; sempre con il titolo dentro lo schermo
 	int x0 = std::max(-w + pnt_s(80), std::min((sw - w) / 2 + g_dx, sw - pnt_s(80)));
@@ -274,13 +339,36 @@ void conferma_disegna(HDC dc)
 	y += pnt_s(6);
 	tema_separatore(dc, b.left + pad, b.right - pad, y);
 	y += pnt_s(6);
+	g_fee_q = {};
+	if (remoto) {
+		// Oggetti + costo del viaggio, poi il totale
+		RECT ri = { b.left + pad, y, b.right - pad, y + pnt_s(26) };
+		pnt_scrivi(dc, ri, "Items", TESTO, pnt_font(14, false), DT_LEFT | DT_VCENTER);
+		pnt_scrivi(dc, ri, zeny(g_totale).c_str(), TESTO, pnt_font(14, true), DT_RIGHT | DT_VCENTER);
+		y += pnt_s(26);
+		RECT rf = { b.left + pad, y, b.right - pad, y + pnt_s(28) };
+		HFONT ff = pnt_font(14, false);
+		const char* et = "Remote fee";
+		pnt_scrivi(dc, rf, et, TESTO, ff, DT_LEFT | DT_VCENTER);
+		int lq = pnt_s(18), xq = rf.left + pnt_larghezza_testo(dc, et, ff) + pnt_s(8);
+		g_fee_q = { xq, rf.top + (pnt_s(28) - lq) / 2, xq + lq, rf.top + (pnt_s(28) - lq) / 2 + lq };
+		tema_bottone(dc, g_fee_q, "?", g_hover_fee ? PntStato::Sopra : PntStato::Normale, false);
+		pnt_scrivi(dc, rf, zeny(g_fee).c_str(), ARANCIO, pnt_font(14, true), DT_RIGHT | DT_VCENTER);
+		y += pnt_s(28);
+	}
 	RECT tot = { b.left + pad, y, b.right - pad, y + pnt_s(28) };
 	pnt_scrivi(dc, tot, "Total", TESTO, pnt_font(15, true), DT_LEFT | DT_VCENTER);
-	pnt_scrivi(dc, tot, zeny(g_totale).c_str(), VERDE, pnt_font(16, true), DT_RIGHT | DT_VCENTER);
+	pnt_scrivi(dc, tot, zeny(g_totale + g_fee).c_str(), VERDE, pnt_font(16, true), DT_RIGHT | DT_VCENTER);
 	y += pnt_s(28);
+	if (remoto) {
+		RECT rm = { b.left + pad, y, b.right - pad, y + pnt_s(22) };
+		pnt_scrivi(dc, rm, "The shop is far away: the items will arrive by mail (take them in a town).", DEBOLE, pnt_font(13, false),
+		           DT_LEFT | DT_VCENTER | DT_END_ELLIPSIS);
+		y += pnt_s(22);
+	}
 	if (g_zeny >= 0) {
 		RECT z = { b.left + pad, y, b.right - pad, y + pnt_s(24) };
-		std::string s = "Your zeny: " + zeny(g_zeny) + "  ->  " + (puo_comprare() ? zeny(g_zeny - g_totale) : std::string("not enough"));
+		std::string s = "Your zeny: " + zeny(g_zeny) + "  ->  " + (puo_comprare() ? zeny(g_zeny - g_totale - g_fee) : std::string("not enough"));
 		pnt_scrivi(dc, z, s.c_str(), puo_comprare() ? DEBOLE : ROSSO, pnt_font(13, false), DT_LEFT | DT_VCENTER);
 		y += pnt_s(24);
 	}
@@ -296,6 +384,59 @@ void conferma_disegna(HDC dc)
 	bool ok = puo_comprare();
 	tema_bottone(dc, g_si, "Buy (Enter)", !ok ? PntStato::Spento : g_hover_si ? PntStato::AccesoSopra : PntStato::Acceso, true);
 	tema_bottone(dc, g_no, "Cancel (Esc)", g_hover_no ? PntStato::Sopra : PntStato::Normale, false);
+
+	// Tooltip del "?": i tratti del percorso con il loro costo, poi il totale
+	if (remoto && g_hover_fee) {
+		HFONT f = pnt_font(13, false), fb = pnt_font(13, true);
+		std::vector<std::pair<std::string, std::string>> righe_t;
+		for (const Tratto& t : g_fee_tratti) {
+			std::string s;
+			if (t.tipo == 3)
+				s = "No route to " + mappa_bella(t.a) + ": fixed fee";
+			else {
+				s = mappa_bella(t.da) + " > " + mappa_bella(t.a);
+				if (t.tipo == 1)
+					s += "  (Kafra)";
+				else if (t.tipo == 2)
+					s += "  (travel)";
+				else
+					s += "  (" + std::to_string(t.mappe) + (t.mappe == 1 ? " map)" : " maps)");
+			}
+			righe_t.push_back({ s, zeny(t.costo) });
+		}
+		int wl = 0, wr = 0;
+		for (auto& r : righe_t) {
+			wl = std::max(wl, pnt_larghezza_testo(dc, r.first.c_str(), f));
+			wr = std::max(wr, pnt_larghezza_testo(dc, r.second.c_str(), f));
+		}
+		wr = std::max(wr, pnt_larghezza_testo(dc, zeny(g_fee).c_str(), fb));
+		int rh = pnt_s(22), pp = pnt_s(10);
+		int tw = pp + wl + pnt_s(24) + wr + pp;
+		int th = pp + rh + static_cast<int>(righe_t.size()) * rh + pnt_s(6) + rh + pp;
+		int tx = std::min<int>(g_fee_q.left, sw - tw), ty = g_fee_q.bottom + pnt_s(6);
+		if (ty + th > sh)
+			ty = g_fee_q.top - pnt_s(6) - th;
+		RECT tr = { tx, ty, tx + tw, ty + th };
+		tema_ombra(dc, tr);
+		pnt_riempi(dc, tr, RGB(255, 255, 238));
+		pnt_bordo(dc, tr, tema_colore(PntColore::Bordo));
+		int yy = ty + pp;
+		RECT rt = { tx + pp, yy, tr.right - pp, yy + rh };
+		pnt_scrivi(dc, rt, "Cheapest way to the shop", TESTO, fb, DT_LEFT | DT_VCENTER);
+		yy += rh;
+		for (auto& r : righe_t) {
+			RECT rr = { tx + pp, yy, tr.right - pp, yy + rh };
+			pnt_scrivi(dc, rr, r.first.c_str(), TESTO, f, DT_LEFT | DT_VCENTER);
+			pnt_scrivi(dc, rr, r.second.c_str(), TESTO, f, DT_RIGHT | DT_VCENTER);
+			yy += rh;
+		}
+		yy += pnt_s(3);
+		tema_separatore(dc, tx + pp, tr.right - pp, yy);
+		yy += pnt_s(3);
+		RECT rr = { tx + pp, yy, tr.right - pp, yy + rh };
+		pnt_scrivi(dc, rr, "Remote fee", TESTO, fb, DT_LEFT | DT_VCENTER);
+		pnt_scrivi(dc, rr, zeny(g_fee).c_str(), ARANCIO, fb, DT_RIGHT | DT_VCENTER);
+	}
 }
 
 void conferma_mouse(UINT msg, int x, int y, WPARAM)
@@ -313,6 +454,7 @@ void conferma_mouse(UINT msg, int x, int y, WPARAM)
 	}
 	g_hover_si = pnt_dentro(g_si, x, y);
 	g_hover_no = pnt_dentro(g_no, x, y);
+	g_hover_fee = pnt_dentro(g_fee_q, x, y);
 	if ((msg == WM_LBUTTONDOWN || msg == WM_LBUTTONDBLCLK) && pnt_dentro(g_titolo, x, y)) {
 		g_trascina = true;
 		g_presa_x = x;

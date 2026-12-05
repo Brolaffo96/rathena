@@ -39,6 +39,7 @@
 #include "map/vending.hpp"
 
 #include "projectnt_dll.hpp"
+#include "projectnt_viaggi.hpp"
 
 namespace projectnt::mercato {
 
@@ -182,6 +183,7 @@ static void avvisi_prezzo(const struct s_negozio& n); // avvisi di prezzo dei pr
 // Avvisi gia' mandati per ogni negozio: id del negozio -> ((account << 32) | (nameid << 8) | raff -> prezzo segnalato)
 static std::unordered_map<uint32, std::unordered_map<uint64, uint32>> avvisi_negozio;
 static void preferiti_dll(map_session_data& sd);
+static void avviso_dll(map_session_data& sd, const std::string& testo);
 
 static void controlla_tabelle() {
 	static const char* tabelle[] = { "pnt_mercato", "pnt_mercato_oggetti", "pnt_mercato_ultimo", "pnt_mercato_accrediti" };
@@ -385,6 +387,13 @@ static TIMER_FUNC(accrediti_rimandati) {
 	}
 	riscuoti(*sd);
 	return 0;
+}
+
+bool mail_oggetti_ok(map_session_data& sd, bool ritiro) {
+	if (map_getmapflag(sd.m, MF_TOWN))
+		return true;
+	messaggio(sd, ritiro ? "You can take the items of a mail only in a town (zeny anywhere)." : "You can attach items to a mail only in a town.");
+	return false;
 }
 
 void accrediti_login(map_session_data& sd) {
@@ -681,6 +690,7 @@ void init() {
 
 void dopo_reload() {
 	negozio_di_npc.clear();
+	projectnt::viaggi::azzera(); // i warp possono essere cambiati
 	for (auto& [id, n] : negozi) {
 		n->npc_id = 0; // gli NPC sono gia' stati tolti dal reload
 		if (n->m >= 0)
@@ -1086,6 +1096,48 @@ bool lista(map_session_data& sd, int32 id) {
 	return true;
 }
 
+// Acquisto o vendita a distanza: aperto dal catalogo, da un'altra mappa. Sulla stessa mappa vale come di persona
+// (niente costo, oggetti nell'inventario), anche se il negozio e' lontano.
+static bool a_distanza(map_session_data& sd, int32 id_remoto, const npc_data* nd) {
+	return searchstore_queryremote(sd, id_remoto) && nd != nullptr && sd.m != nd->m;
+}
+
+static std::string nome_mappa(int16 m) {
+	map_data* md = map_getmapdata(m);
+	return md != nullptr ? md->name : "?";
+}
+
+// Costo a distanza e percorso, per la conferma d'acquisto della DLL (tooltip del "?"), a ogni lista aperta:
+// <npc_id>.L <costo>.L <a distanza>.B <n>.B (<da>.16B <a>.16B <costo>.L <mappe>.W <tipo>.B) * n
+// tipo: 0 a piedi, 1 Kafra, 2 NPC (nave, guida...), 3 nessun percorso (costo fisso).
+static void fee_dll(map_session_data& sd, int32 npc_id, bool remoto, int16 m) {
+	if (projectnt::dll::versione(sd) < 3)
+		return;
+	std::vector<projectnt::viaggi::s_tratto> tratti;
+	int32 costo = 0;
+	if (remoto) {
+		costo = projectnt::viaggi::costo(sd.m, m);
+		tratti = projectnt::viaggi::percorso(sd.m, m);
+	}
+	if (tratti.size() > 20)
+		tratti.resize(20);
+	std::vector<uint8> buf(10 + tratti.size() * 39);
+	memcpy(&buf[0], &npc_id, 4);
+	memcpy(&buf[4], &costo, 4);
+	buf[8] = remoto ? 1 : 0;
+	buf[9] = static_cast<uint8>(tratti.size());
+	for (size_t i = 0; i < tratti.size(); i++) {
+		uint8* r = &buf[10 + i * 39];
+		const auto& t = tratti[i];
+		safestrncpy(reinterpret_cast<char*>(r), nome_mappa(t.da).c_str(), 16);
+		safestrncpy(reinterpret_cast<char*>(r + 16), nome_mappa(t.a).c_str(), 16);
+		memcpy(r + 32, &t.costo, 4);
+		memcpy(r + 36, &t.mappe, 2);
+		r[38] = t.etichetta.empty() ? 0 : t.etichetta == "Kafra" ? 1 : t.etichetta == "?" ? 3 : 2;
+	}
+	projectnt::dll::manda(sd, projectnt::dll::ZC_CAT_FEE, buf.data(), buf.size());
+}
+
 void mostra_lista(map_session_data& sd, int32 id) {
 	auto n = negozio_da_npc(id);
 	if (n == nullptr)
@@ -1101,6 +1153,7 @@ void mostra_lista(map_session_data& sd, int32 id) {
 		messaggio(sd, "This shop is being edited, try again in a moment.");
 		return;
 	}
+	fee_dll(sd, id, a_distanza(sd, id, nd), n->m);
 	if (n->acquisto) {
 		std::vector<t_itemid> ids;
 		std::vector<uint16> quanti;
@@ -1160,6 +1213,10 @@ bool compra(map_session_data& sd, int32 id, int32 uid, const uint8* data, int32 
 	npc_data* nd = map_id2nd(id);
 	if (!searchstore_queryremote(sd, id) && (nd == nullptr || sd.m != nd->m || !check_distance_bl(&sd, nd, AREA_SIZE)))
 		return true;
+	// A distanza (dal catalogo, da un'altra mappa): gli oggetti arrivano per mail (si ritirano solo in citta') e si
+	// paga il viaggio. Cosi' il catalogo non rifornisce chi caccia lontano dalla citta' (deciso il 05/12/2026).
+	bool remoto = a_distanza(sd, id, nd);
+	int64 fee = remoto ? projectnt::viaggi::costo(sd.m, n->m) : 0;
 	searchstore_clearremote(sd);
 	if (!pc_can_give_items(&sd) || count < 1 || count > static_cast<int32>(n->oggetti.size()))
 		return true;
@@ -1177,9 +1234,19 @@ bool compra(map_session_data& sd, int32 id, int32 uid, const uint8* data, int32 
 			return true;
 		const s_oggetto& o = n->oggetti[slot];
 		totale += static_cast<int64>(o.prezzo) * amount;
-		if (totale > sd.status.zeny || totale > MAX_ZENY) {
+		if (totale + fee > sd.status.zeny || totale > MAX_ZENY) {
 			clif_buyvending(sd, slot, amount, PURCHASEMC_NO_ZENY);
+			if (fee > 0 && totale <= sd.status.zeny)
+				messaggio(sd, "Not enough zeny for the items and the remote fee (" + zeny_testo(fee) + " zeny).");
 			return true;
+		}
+		if (rimasti[slot] < amount) {
+			clif_buyvending(sd, slot, rimasti[slot], PURCHASEMC_OUT_OF_STOCK);
+			return true;
+		}
+		if (remoto) { // per mail: niente peso ne' posti nell'inventario
+			rimasti[slot] -= amount;
+			continue;
 		}
 		peso += itemdb_weight(o.it.nameid) * amount;
 		if (peso + sd.weight > sd.max_weight) {
@@ -1205,14 +1272,20 @@ bool compra(map_session_data& sd, int32 id, int32 uid, const uint8* data, int32 
 
 	pc_payzeny(&sd, static_cast<int32>(totale), LOG_TYPE_VENDING, n->char_id);
 	achievement_update_objective(&sd, AG_SPEND_ZENY, 1, static_cast<int32>(totale));
+	if (fee > 0) // gli zeny del viaggio spariscono (escono dal gioco)
+		pc_payzeny(&sd, static_cast<int32>(fee), LOG_TYPE_OTHER, 0);
 
 	std::string righe;
+	std::vector<item> per_mail;
 	for (int32 i = 0; i < count; i++) {
 		int16 amount = static_cast<int16>(*(uint16*)(data + 4 * i + 0));
 		int16 slot = static_cast<int16>(*(uint16*)(data + 4 * i + 2)) - 2;
 		s_oggetto& o = n->oggetti[slot];
 		item it = o.it;
-		if (pc_additem(&sd, &it, amount, LOG_TYPE_VENDING) != ADDITEM_SUCCESS) {
+		if (remoto) {
+			it.amount = amount;
+			per_mail.push_back(it);
+		} else if (pc_additem(&sd, &it, amount, LOG_TYPE_VENDING) != ADDITEM_SUCCESS) {
 			// Non dovrebbe succedere dopo i controlli: l'oggetto pagato arriva comunque, per mail.
 			it.amount = amount;
 			manda_mail(sd.status.char_id, "Your purchase", "Your inventory was full: the item you bought is attached.", { it });
@@ -1226,6 +1299,11 @@ bool compra(map_session_data& sd, int32 id, int32 uid, const uint8* data, int32 
 		if (!righe.empty())
 			righe += "  |  ";
 		righe += std::to_string(amount) + " x " + nome_oggetto(o.it) + " = " + zeny_testo(static_cast<int64>(o.prezzo) * amount) + " zeny";
+	}
+	if (remoto) {
+		manda_mail(sd.status.char_id, "Your purchase", "You bought from \"" + n->titolo + "\" (" + n->mappa + "):   " + righe +
+			".   Remote fee: " + zeny_testo(fee) + " zeny.   Take the items in a town.", per_mail);
+		messaggio(sd, "Remote purchase: " + zeny_testo(totale) + " zeny + " + zeny_testo(fee) + " zeny remote fee. The items were sent to your mailbox.");
 	}
 	chrif_save(&sd, CSAVE_INVENTORY);
 
@@ -1425,7 +1503,16 @@ bool vendi(map_session_data& sd, uint32 account_id, uint32 store_id, const PACKE
 	npc_data* nd = map_id2nd(n->npc_id);
 	if (!searchstore_queryremote(sd, account_id) && (nd == nullptr || sd.m != nd->m || !check_distance_bl(&sd, nd, AREA_SIZE)))
 		return rifiuta(5, 0);
+	// A distanza (dal catalogo, da un'altra mappa): solo da una citta' (niente inventario svuotato in dungeon) e il
+	// viaggio si paga con quello che si incassa.
+	bool remoto = a_distanza(sd, static_cast<int32>(account_id), nd);
+	int64 fee = remoto ? projectnt::viaggi::costo(sd.m, n->m) : 0;
 	searchstore_clearremote(sd);
+	if (remoto && !map_getmapflag(sd.m, MF_TOWN)) {
+		messaggio(sd, "You can sell to a buying store far away only from a town. Here you can sell only to stores on this map.");
+		avviso_dll(sd, "Sell from a town (or go to the store's map)");
+		return rifiuta(5, 0);
+	}
 	if (!pc_can_give_items(&sd)) {
 		clif_displaymessage(sd.fd, msg_txt(&sd, 246)); // Your GM level doesn't authorize you to perform this action.
 		return rifiuta(5, 0);
@@ -1466,6 +1553,11 @@ bool vendi(map_session_data& sd, uint32 account_id, uint32 store_id, const PACKE
 	if (totale <= 0)
 		return rifiuta(5, 0);
 	int64 t = tassa(totale), netto = totale - t;
+	if (netto <= fee) {
+		messaggio(sd, "The remote fee (" + zeny_testo(fee) + " zeny) is higher than what you would get.");
+		return rifiuta(5, 0);
+	}
+	netto -= fee;
 	if (static_cast<int64>(sd.status.zeny) + netto > MAX_ZENY) {
 		messaggio(sd, "You can't carry that many zeny.");
 		return rifiuta(5, 0);
@@ -1505,6 +1597,8 @@ bool vendi(map_session_data& sd, uint32 account_id, uint32 store_id, const PACKE
 	chrif_save(&sd, CSAVE_NORMAL | CSAVE_INVENTORY);
 	if (t > 0)
 		messaggio(sd, "Tax: " + zeny_testo(t) + " zeny.");
+	if (fee > 0)
+		messaggio(sd, "Remote sale: " + zeny_testo(totale) + " zeny - " + zeny_testo(fee) + " zeny remote fee = " + zeny_testo(netto) + " zeny.");
 
 	// La finestra delle mail non va a capo: gli oggetti sono separati da " | ".
 	manda_mail(n->char_id, "Item bought", std::string(sd.status.name) + " sold to your buying store:   " + righe + ".   TOTAL: " +
@@ -2344,7 +2438,7 @@ bool apri_catalogo(map_session_data& sd, const char* testo) {
 		return false;
 	}
 	std::string cosa = testo != nullptr ? testo : "";
-	if (projectnt::dll::versione(sd) >= 2) {
+	if (projectnt::dll::versione(sd) >= 3) { // 3: righe con il costo a distanza (una DLL vecchia usa il catalogo di Gravity)
 		// Finestra della DLL: si apre la nostra; con un testo il server cerca subito (nomi del server).
 		searchstore_close(sd);
 		apri_stato_dll(sd);
@@ -2402,9 +2496,12 @@ struct s_dll_riga {
 	uint8 tipo;       // tipo dell'oggetto come lo vede il client (finestra delle informazioni di Gravity, tasto destro)
 	uint32 posizione; // posizione dell'equipaggiamento (per il confronto con quello indossato)
 	char nome[24];    // proprietario
+	uint32 fee;       // costo a distanza da dove si trova il giocatore (0 sulla stessa mappa)
+	uint8 qui;        // 1 = negozio sulla mappa del giocatore (si compra di persona)
+	uint8 riserva[3];
 };
 #pragma pack(pop)
-static_assert(sizeof(s_dll_riga) == 128, "riga del catalogo della DLL: 128 byte (uguale nella DLL)");
+static_assert(sizeof(s_dll_riga) == 136, "riga del catalogo della DLL: 136 byte (uguale nella DLL)");
 
 static void avviso_dll(map_session_data& sd, const std::string& testo) {
 	projectnt::dll::manda(sd, projectnt::dll::ZC_CAT_AVVISO, testo.c_str(), std::min<size_t>(testo.size(), 200));
@@ -2491,6 +2588,8 @@ static void manda_pagina_dll(map_session_data& sd, size_t pagina) {
 			riga.y = neg->y;
 			riga.minuti = static_cast<uint16>(std::clamp<int64>((static_cast<int64>(neg->scade) - ora) / 60, 0, 65535));
 			safestrncpy(riga.nome, neg->nome.c_str(), sizeof(riga.nome));
+			riga.qui = sd.m == neg->m ? 1 : 0;
+			riga.fee = static_cast<uint32>(projectnt::viaggi::costo(sd.m, neg->m));
 		}
 		memcpy(&buf[8 + n * sizeof(s_dll_riga)], &riga, sizeof(riga));
 	}
@@ -3011,7 +3110,8 @@ static void miei_dll(map_session_data& sd) {
 		memcpy(&buf[34], &n.y, 2);
 		memcpy(&buf[36], n.nome.c_str(), std::min<size_t>(n.nome.size(), 23));
 		memcpy(&buf[60], n.titolo.c_str(), std::min<size_t>(n.titolo.size(), 39));
-		buf[100] = n.char_id == sd.status.char_id ? 1 : 0;
+		// bit 0: e' il personaggio che l'ha aperto; bit 1: e' sulla mappa del negozio (Edit solo li', Simone 05/12/2026)
+		buf[100] = (n.char_id == sd.status.char_id ? 1 : 0) | (sd.m == n.m ? 2 : 0);
 		buf[101] = static_cast<uint8>(righe);
 		for (size_t i = 0; i < righe; i++) {
 			const s_oggetto& o = n.oggetti[i];
@@ -3176,6 +3276,8 @@ void catalogo_dll(map_session_data& sd, uint16 tipo, const uint8* dati, int32 n)
 					avviso_dll(sd, "Buying stores can't be edited: close it and open a new one.");
 				else if (ng->char_id != sd.status.char_id)
 					avviso_dll(sd, "Only " + ng->nome + " can edit this shop.");
+				else if (sd.m != ng->m)
+					avviso_dll(sd, "Go to the shop (" + ng->mappa + " " + std::to_string(ng->x) + ", " + std::to_string(ng->y) + ") to edit it.");
 				else
 					add_timer(gettick() + 1, modifica_rimandata, static_cast<int32>(ng->id), static_cast<intptr_t>(sd.status.char_id));
 			}
