@@ -4,11 +4,13 @@
 
 #include <algorithm>
 #include <cinttypes>
+#include <cmath>
 #include <cstdio>
 #include <ctime>
 #include <memory>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #include "common/malloc.hpp"
@@ -175,6 +177,7 @@ static item leggi_oggetto(int32 primo) {
 static bool tabelle_ok = false;
 static bool vendite_ok = false;
 static bool acquisti_ok = false; // tabella pnt_mercato_acquisti (buying store)
+static bool preferiti_ok = false; // tabella pnt_mercato_preferiti (preferiti del catalogo della DLL)
 
 static void controlla_tabelle() {
 	static const char* tabelle[] = { "pnt_mercato", "pnt_mercato_oggetti", "pnt_mercato_ultimo", "pnt_mercato_accrediti" };
@@ -200,6 +203,13 @@ static void controlla_tabelle() {
 	}
 	if (!vendite_ok)
 		ShowWarning("Mercato: manca la tabella 'pnt_mercato_vendite' (sql-files/projectnt_mercato.sql): @pricecheck senza le vendite.\n");
+	else if (Sql_Query(mmysql_handle, "SHOW COLUMNS FROM `pnt_mercato_vendite` LIKE 'carte'") == SQL_SUCCESS) {
+		// Colonna aggiunta il 05/12/2026 (Price history senza le vendite con carte): si crea da sola se manca.
+		bool c = Sql_NumRows(mmysql_handle) > 0;
+		Sql_FreeResult(mmysql_handle);
+		if (!c && Sql_Query(mmysql_handle, "ALTER TABLE `pnt_mercato_vendite` ADD COLUMN `carte` tinyint(3) unsigned NOT NULL DEFAULT 0 AFTER `refine`") != SQL_SUCCESS)
+			Sql_ShowDebug(mmysql_handle);
+	}
 
 	// Buying store: senza la tabella il buying store dei cloni non si apre (il vending funziona lo stesso).
 	acquisti_ok = false;
@@ -209,16 +219,37 @@ static void controlla_tabelle() {
 	}
 	if (!acquisti_ok)
 		ShowWarning("Mercato: manca la tabella 'pnt_mercato_acquisti' (sql-files/projectnt_mercato.sql): niente buying store.\n");
+
+	// Preferiti del catalogo (05/12/2026): senza la tabella il catalogo funziona lo stesso, senza preferiti.
+	preferiti_ok = false;
+	if (Sql_Query(mmysql_handle, "SHOW TABLES LIKE 'pnt_mercato_preferiti'") == SQL_SUCCESS) {
+		preferiti_ok = Sql_NumRows(mmysql_handle) > 0;
+		Sql_FreeResult(mmysql_handle);
+	}
+	if (!preferiti_ok)
+		ShowWarning("Mercato: manca la tabella 'pnt_mercato_preferiti' (sql-files/projectnt_mercato.sql, come root): niente preferiti nel catalogo.\n");
 	else if (Sql_Query(mmysql_handle, "DELETE FROM `pnt_mercato_vendite` WHERE `data` < %" PRId64, static_cast<int64>(time(nullptr)) - 30 * 86400) != SQL_SUCCESS)
 		Sql_ShowDebug(mmysql_handle);
 }
 
-// Una vendita nello storico (prezzo di un pezzo).
+// Carte incastonate in un oggetto (0 per gli oggetti forgiati, creati, uova di pet).
+static int32 carte_dentro(const item& it) {
+	if (itemdb_isspecial(it.card[0]))
+		return 0;
+	int32 c = 0;
+	for (int32 k = 0; k < MAX_SLOTS; k++)
+		if (it.card[k] != 0)
+			c++;
+	return c;
+}
+
+// Una vendita nello storico (prezzo di un pezzo), con raffinamento e numero di carte (la Price history non conta
+// i pezzi con carte: il prezzo lo fanno le carte, non l'oggetto).
 static void registra_vendita(const item& it, int32 amount, uint32 prezzo) {
 	if (!vendite_ok)
 		return;
-	if (Sql_Query(mmysql_handle, "INSERT INTO `pnt_mercato_vendite` (`nameid`,`refine`,`amount`,`prezzo`,`data`) VALUES (%u, %d, %d, %u, %" PRId64 ")",
-		it.nameid, static_cast<int32>(it.refine), amount, prezzo, static_cast<int64>(time(nullptr))) != SQL_SUCCESS)
+	if (Sql_Query(mmysql_handle, "INSERT INTO `pnt_mercato_vendite` (`nameid`,`refine`,`carte`,`amount`,`prezzo`,`data`) VALUES (%u, %d, %d, %d, %u, %" PRId64 ")",
+		it.nameid, static_cast<int32>(it.refine), carte_dentro(it), amount, prezzo, static_cast<int64>(time(nullptr))) != SQL_SUCCESS)
 		Sql_ShowDebug(mmysql_handle);
 }
 
@@ -1778,14 +1809,22 @@ static t_offerte offerte(t_itemid nameid, int32* negozi_con = nullptr, bool acqu
 
 // Nel risultato della ricerca: account_id = id dell'NPC clone, store_id = id del negozio. Il client li rimanda
 // uguali al clic (searchstore_click), cosi' si ritrova il clone.
-void cerca(map_session_data& sd, const s_search_store_search& s, bool acquisto, bool chat, size_t massimo_dll) {
+void cerca(map_session_data& sd, const s_search_store_search& s, bool acquisto, bool chat, size_t massimo_dll, const s_cerca_extra* extra) {
+	s_cerca_extra nessuno;
+	const s_cerca_extra& ex = extra != nullptr ? *extra : nessuno;
 	std::vector<std::shared_ptr<s_search_store_info_item>> trovati;
+	// Oggetti cercati: con il catalogo della DLL possono essere migliaia (tutto quello in vendita), quindi un insieme.
+	std::unordered_set<t_itemid> cercati;
+	for (uint32 i = 0; i < s.item_count; i++)
+		cercati.insert(s.itemlist[i].itemId);
 	for (auto& [id, n] : negozi) {
 		if (n->in_modifica || n->in_chiusura || n->npc_id == 0 || n->account_id == sd.status.account_id || n->acquisto != acquisto)
 			continue;
 		if (acquisto && n->budget <= 0)
 			continue;
 		if (sd.searchstore.mapid != 0 && n->m != sd.searchstore.mapid)
+			continue;
+		if (ex.mappa >= 0 && n->m != ex.mappa)
 			continue;
 		// Un solo risultato per negozio e per oggetto uguale (stesso raffinamento e carte), il piu' economico:
 		// dividere una pila in tante righe non da' piu' posti nel catalogo.
@@ -1794,10 +1833,13 @@ void cerca(map_session_data& sd, const s_search_store_search& s, bool acquisto, 
 			const item& it = o.it;
 			if (it.amount <= 0)
 				continue;
-			bool cercato = false;
-			for (uint32 i = 0; i < s.item_count && !cercato; i++)
-				cercato = (s.itemlist[i].itemId == it.nameid);
-			if (!cercato)
+			if (cercati.count(it.nameid) == 0)
+				continue;
+			if (it.refine < ex.raff_min || it.refine > ex.raff_max)
+				continue;
+			if (ex.modo_carte == 1 && carte_dentro(it) == 0) // With cards
+				continue;
+			if (ex.modo_carte == 2 && carte_dentro(it) > 0)  // No cards
 				continue;
 			if ((s.min_price && o.prezzo < s.min_price) || (s.max_price && o.prezzo > s.max_price))
 				continue;
@@ -1868,19 +1910,68 @@ void cerca(map_session_data& sd, const s_search_store_search& s, bool acquisto, 
 				(acquisto ? " Click one to sell to that buying store." : ""));
 	}
 
-	// In chat, per ogni oggetto cercato: quante offerte e prezzo mediano (riferimento, l'ordine resta casuale).
+	// In chat, per ogni oggetto cercato: quanti negozi (niente prezzo delle offerte, vedi @pricecheck).
 	for (uint32 i = 0; i < s.item_count && i < 5 && !acquisto; i++) {
 		int32 quanti_negozi = 0;
 		t_offerte v = offerte(s.itemlist[i].itemId, &quanti_negozi);
 		if (v.empty())
 			continue;
 		messaggio(sd, std::string(itemdb_ename(s.itemlist[i].itemId)) + ": " + std::to_string(quanti_negozi) +
-			(quanti_negozi == 1 ? " shop" : " shops") + ", average price " + zeny_testo(mediana(v)) + " zeny. More: @pricecheck " +
+			(quanti_negozi == 1 ? " shop" : " shops") + ". Past sales: @pricecheck " +
 			std::to_string(s.itemlist[i].itemId));
 	}
 }
 
-// @pricecheck: prezzi di adesso (negozi aperti) e delle vendite degli ultimi 7 giorni. Una volta ogni 3 secondi.
+// Mezzanotte di oggi (ora del server): le vendite si contano solo fino a ieri, cosi' non si vede il mercato di oggi
+// (deciso da Simone il 05/12/2026).
+static time_t mezzanotte_oggi() {
+	time_t ora = time(nullptr);
+	tm l = {};
+#ifdef _WIN32
+	localtime_s(&l, &ora);
+#else
+	localtime_r(&ora, &l);
+#endif
+	l.tm_hour = l.tm_min = l.tm_sec = 0;
+	l.tm_isdst = -1;
+	return mktime(&l);
+}
+
+// Prezzo mediano per pezzo delle vendite degli ultimi `giorni` giorni (fino a ieri), senza i pezzi con carte.
+// raff 255 = tutti i raffinamenti. 0 se non c'e' nessuna vendita. Per l'avviso della conferma d'acquisto (DLL).
+static uint32 mediana_vendite(t_itemid nameid, uint8 raff, int32 giorni = 7, int64* pezzi = nullptr) {
+	if (pezzi != nullptr)
+		*pezzi = 0;
+	if (!vendite_ok)
+		return 0;
+	time_t fine = mezzanotte_oggi(), inizio = fine - static_cast<time_t>(giorni) * 86400;
+	std::string filtro_raff = raff == 255 ? "" : " AND `refine` = " + std::to_string(raff);
+	if (Sql_Query(mmysql_handle, "SELECT `prezzo`, `amount` FROM `pnt_mercato_vendite` WHERE `nameid` = %u AND `data` >= %" PRId64
+		" AND `data` < %" PRId64 " AND `carte` = 0%s", nameid, static_cast<int64>(inizio), static_cast<int64>(fine), filtro_raff.c_str()) != SQL_SUCCESS) {
+		Sql_ShowDebug(mmysql_handle);
+		return 0;
+	}
+	t_offerte v;
+	char* d;
+	while (Sql_NextRow(mmysql_handle) == SQL_SUCCESS) {
+		Sql_GetData(mmysql_handle, 0, &d, nullptr);
+		uint32 p = static_cast<uint32>(strtoul(d, nullptr, 10));
+		Sql_GetData(mmysql_handle, 1, &d, nullptr);
+		v.push_back({ p, strtoll(d, nullptr, 10) });
+	}
+	Sql_FreeResult(mmysql_handle);
+	if (pezzi != nullptr)
+		*pezzi = pezzi_di(v);
+	return v.empty() ? 0 : mediana(v);
+}
+
+static bool raffinabile(t_itemid nameid) {
+	std::shared_ptr<item_data> id = item_db.find(nameid);
+	return id != nullptr && (id->type == IT_WEAPON || id->type == IT_ARMOR) && !id->flag.no_refine;
+}
+
+// @pricecheck: pezzi in vendita adesso (senza prezzi: deciso da Simone il 05/12/2026, il prezzo delle offerte spinge
+// a cercare il piu' basso) e vendite degli ultimi 7 giorni fino a ieri, senza i pezzi con carte. Una volta ogni 3 s.
 // "Average price" per i giocatori, ma e' la mediana per pezzo: meta' dei pezzi costa meno, meta' di piu' (non la
 // fanno salire pochi prezzi assurdi). Niente prezzo piu' basso (scelta di Simone: si cercherebbe sempre quello).
 void controlla_prezzo(map_session_data& sd, const char* testo) {
@@ -1917,15 +2008,16 @@ void controlla_prezzo(map_session_data& sd, const char* testo) {
 	else {
 		int64 pezzi = pezzi_di(v);
 		messaggio(sd, "- In shops now: " + zeny_testo(pezzi) + (pezzi == 1 ? " piece in " : " pieces in ") + std::to_string(quanti_negozi) +
-			(quanti_negozi == 1 ? " shop" : " shops") + ". Average price " + zeny_testo(mediana(v)) + " zeny.");
+			(quanti_negozi == 1 ? " shop." : " shops."));
 	}
 
 	if (!vendite_ok)
 		return;
 	t_offerte vendute;
 	int32 vendite = 0;
-	if (Sql_Query(mmysql_handle, "SELECT `prezzo`, `amount` FROM `pnt_mercato_vendite` WHERE `nameid` = %u AND `data` >= %" PRId64,
-		nameid, static_cast<int64>(time(nullptr)) - 7 * 86400) != SQL_SUCCESS) {
+	time_t fine = mezzanotte_oggi();
+	if (Sql_Query(mmysql_handle, "SELECT `prezzo`, `amount` FROM `pnt_mercato_vendite` WHERE `nameid` = %u AND `data` >= %" PRId64
+		" AND `data` < %" PRId64 " AND `carte` = 0", nameid, static_cast<int64>(fine) - 7 * 86400, static_cast<int64>(fine)) != SQL_SUCCESS) {
 		Sql_ShowDebug(mmysql_handle);
 		return;
 	}
@@ -1939,10 +2031,10 @@ void controlla_prezzo(map_session_data& sd, const char* testo) {
 	}
 	Sql_FreeResult(mmysql_handle);
 	if (vendute.empty())
-		messaggio(sd, "- Sold in the last 7 days: nothing.");
+		messaggio(sd, "- Sold in the last 7 days (until yesterday, without cards): nothing.");
 	else {
 		int64 pezzi = pezzi_di(vendute);
-		messaggio(sd, "- Sold in the last 7 days: " + zeny_testo(pezzi) + (pezzi == 1 ? " piece in " : " pieces in ") + zeny_testo(vendite) +
+		messaggio(sd, "- Sold in the last 7 days (until yesterday, without cards): " + zeny_testo(pezzi) + (pezzi == 1 ? " piece in " : " pieces in ") + zeny_testo(vendite) +
 			(vendite == 1 ? " sale" : " sales") + ". Average selling price " + zeny_testo(mediana(vendute)) + " zeny.");
 	}
 }
@@ -1989,9 +2081,15 @@ int32 prova_negozi(map_session_data& sd, int32 quanti) {
 	static const char* citta[] = { "prontera", "geffen", "payon", "morocc", "alberta", "izlude", "aldebaran", "comodo" };
 	// Pochi oggetti ripetuti, cosi' una ricerca da' tante pagine.
 	static const t_itemid oggetti[] = { 501, 502, 503, 504, 505, 506, 601, 602, 645, 656, 657, 909, 914, 938, 984, 985,
-		1010, 1011, 7135, 7136, 7137, 2301, 2501, 1201, 4001 };
+		1010, 1011, 7135, 7136, 7137, 2301, 2501, 1201, 4001,
+		1102, 1202, 2102, 2302, 2402, 2502, 2602 }; // equipaggiamenti con slot: a volte con carte dentro
 	static const int32 classi[] = { 5, 10, 18, 4006, 4011, 4019 }; // Merchant, Blacksmith, Alchemist e i trans
 	static uint32 prossimo = 2000000000u; // id dei negozi finti (lontani da quelli del database)
+	static std::vector<std::shared_ptr<item_data>> carte; // tutte le carte, per riempire gli slot
+	if (carte.empty())
+		for (auto& [cid, c] : item_db)
+			if (c->type == IT_CARD && c->equip != 0)
+				carte.push_back(c);
 
 	int32 fatti = 0;
 	for (int32 k = 0; k < quanti && k < 1000; k++) {
@@ -2045,8 +2143,26 @@ int32 prova_negozi(map_session_data& sd, int32 quanti) {
 			it.amount = static_cast<int16>(itemdb_isstackable2(id.get()) ? rnd_value<int32>(1, 100) : 1);
 			if (!itemdb_isstackable2(id.get()) && id->type != IT_CARD)
 				it.refine = static_cast<char>(rnd_value<int32>(0, 7));
-			uint32 base = std::max<uint32>(id->value_buy, 10);
-			uint32 prezzo = static_cast<uint32>(static_cast<uint64>(base) * rnd_value<int32>(50, 300) / 100);
+			// Slot: ognuno pieno a meta' delle volte, con una carta della posizione giusta (per provare il filtro Card)
+			if ((id->type == IT_WEAPON || id->type == IT_ARMOR) && !carte.empty()) {
+				for (int32 sl = 0; sl < id->slots && sl < MAX_SLOTS; sl++) {
+					if (rnd_value<int32>(0, 1) == 0)
+						continue;
+					for (int32 t = 0; t < 30; t++) {
+						auto& c = carte[rnd_value<size_t>(0, carte.size() - 1)];
+						if (c->equip & id->equip) {
+							it.card[sl] = c->nameid;
+							break;
+						}
+					}
+				}
+			}
+			// prezzo base come le vendite finte di @provavendite (anche il raffinamento: +35% per livello), cosi'
+			// l'esagerato (5-8 volte) supera davvero la soglia dell'avviso (+300%) anche per gli oggetti raffinati
+			uint32 base = static_cast<uint32>(std::max<uint32>(id->value_buy, 10) * (1.0 + 0.35 * it.refine));
+			// Un oggetto su 10 a un prezzo esagerato (5-8 volte): per provare l'avviso della conferma d'acquisto (+300%).
+			int32 per_cento = rnd_value<int32>(1, 10) == 1 ? rnd_value<int32>(500, 800) : rnd_value<int32>(50, 300);
+			uint32 prezzo = static_cast<uint32>(static_cast<uint64>(base) * per_cento / 100);
 			n->oggetti.push_back({ it, std::max<uint32>(prezzo, 1) });
 		}
 		if (n->oggetti.empty())
@@ -2060,22 +2176,87 @@ int32 prova_negozi(map_session_data& sd, int32 quanti) {
 	return fatti;
 }
 
-// Oggetti in vendita adesso (cloni e negozi normali), senza ripetizioni.
-static std::vector<t_itemid> oggetti_in_vendita() {
+// @provavendite <giorni>: vendite finte nello storico (pnt_mercato_vendite) per i `giorni` giorni prima di oggi, per
+// provare la Price history, @pricecheck e l'avviso della conferma. Oggetti dei negozi finti di @provanegozi, prezzi
+// intorno al prezzo di vendita all'NPC (piu' alti con il raffinamento), a volte con carte. Mai oggi (non si mostra).
+// @provavendite 0 svuota TUTTO lo storico (anche le vendite vere): solo per il server di prova.
+// Restituisce quante vendite ha scritto (o -1 se la tabella non c'e').
+int32 prova_vendite(int32 giorni) {
+	if (!vendite_ok)
+		return -1;
+	if (giorni <= 0) {
+		if (Sql_Query(mmysql_handle, "TRUNCATE TABLE `pnt_mercato_vendite`") != SQL_SUCCESS) {
+			Sql_ShowDebug(mmysql_handle);
+			return -1;
+		}
+		return 0;
+	}
+	giorni = std::min(giorni, 30);
+	static const t_itemid oggetti[] = { 501, 502, 503, 504, 505, 506, 601, 602, 645, 656, 657, 909, 914, 938, 984, 985,
+		1010, 1011, 7135, 7136, 7137, 2301, 2501, 1201, 4001, 1102, 1202, 2102, 2302, 2402, 2502, 2602 };
+	std::vector<std::shared_ptr<item_data>> carte;
+	for (auto& [cid, c] : item_db)
+		if (c->type == IT_CARD && c->equip != 0)
+			carte.push_back(c);
+	time_t fine = mezzanotte_oggi();
+	int32 scritte = 0;
+	for (int32 g = 1; g <= giorni; g++) {
+		std::string valori;
+		for (t_itemid nameid : oggetti) {
+			std::shared_ptr<item_data> id = item_db.find(nameid);
+			if (id == nullptr)
+				continue;
+			bool equip = id->type == IT_WEAPON || id->type == IT_ARMOR;
+			bool raffinabile = equip && !id->flag.no_refine;
+			// andamento: il prezzo sale e scende un po' da un giorno all'altro (onda + caso)
+			double onda = 1.0 + 0.15 * sin((g + nameid % 7) * 0.9);
+			int32 quante = rnd_value<int32>(0, equip ? 4 : 8);
+			for (int32 v = 0; v < quante; v++) {
+				int32 raff = raffinabile ? std::min(rnd_value<int32>(0, 4) + rnd_value<int32>(0, 3), 10) : 0;
+				int32 n_carte = 0;
+				if (equip && id->slots > 0 && !carte.empty() && rnd_value<int32>(1, 100) <= 25)
+					n_carte = rnd_value<int32>(1, std::min<int32>(id->slots, MAX_SLOTS));
+				double base = std::max<uint32>(id->value_buy, 10) * onda * (1.0 + 0.35 * raff) * (n_carte > 0 ? 4.0 : 1.0);
+				uint32 prezzo = static_cast<uint32>(std::max(1.0, base * rnd_value<int32>(80, 125) / 100.0));
+				int32 amount = itemdb_isstackable2(id.get()) ? rnd_value<int32>(1, 30) : 1;
+				int64 quando = static_cast<int64>(fine) - static_cast<int64>(g) * 86400 + rnd_value<int32>(0, 86399);
+				if (!valori.empty())
+					valori += ",";
+				valori += "(" + std::to_string(nameid) + "," + std::to_string(raff) + "," + std::to_string(n_carte) + "," +
+					std::to_string(amount) + "," + std::to_string(prezzo) + "," + std::to_string(quando) + ")";
+				scritte++;
+			}
+		}
+		if (!valori.empty() && Sql_Query(mmysql_handle, "INSERT INTO `pnt_mercato_vendite` (`nameid`,`refine`,`carte`,`amount`,`prezzo`,`data`) VALUES %s",
+			valori.c_str()) != SQL_SUCCESS) {
+			Sql_ShowDebug(mmysql_handle);
+			return -1;
+		}
+	}
+	return scritte;
+}
+
+// Oggetti in vendita adesso (cloni e negozi normali), senza ripetizioni. acquisto = true: quelli che i buying
+// store (cloni) vogliono comprare.
+static std::vector<t_itemid> oggetti_in_vendita(bool acquisto = false) {
 	std::vector<t_itemid> v;
 	for (auto& [id, n] : negozi) {
-		if (n->in_modifica || n->in_chiusura || n->npc_id == 0 || n->acquisto)
+		if (n->in_modifica || n->in_chiusura || n->npc_id == 0 || n->acquisto != acquisto)
+			continue;
+		if (acquisto && n->budget <= 0)
 			continue;
 		for (const s_oggetto& o : n->oggetti)
 			if (o.it.amount > 0)
 				v.push_back(o.it.nameid);
 	}
-	DBIterator* iter = db_iterator(vending_getdb());
-	for (map_session_data* pl = (map_session_data*)dbi_first(iter); dbi_exists(iter); pl = (map_session_data*)dbi_next(iter))
-		for (int32 k = 0; k < pl->vend_num; k++)
-			if (pl->vending[k].amount > 0 && pl->vending[k].index >= 0 && pl->vending[k].index < MAX_CART)
-				v.push_back(pl->cart.u.items_cart[pl->vending[k].index].nameid);
-	dbi_destroy(iter);
+	if (!acquisto) {
+		DBIterator* iter = db_iterator(vending_getdb());
+		for (map_session_data* pl = (map_session_data*)dbi_first(iter); dbi_exists(iter); pl = (map_session_data*)dbi_next(iter))
+			for (int32 k = 0; k < pl->vend_num; k++)
+				if (pl->vending[k].amount > 0 && pl->vending[k].index >= 0 && pl->vending[k].index < MAX_CART)
+					v.push_back(pl->cart.u.items_cart[pl->vending[k].index].nameid);
+		dbi_destroy(iter);
+	}
 	std::sort(v.begin(), v.end());
 	v.erase(std::unique(v.begin(), v.end()), v.end());
 	return v;
@@ -2111,8 +2292,39 @@ static void cerca_testo(map_session_data& sd, const std::string& testo) {
 	searchstore_query(sd, SEARCHTYPE_VENDING, 0, 0, lista.data(), static_cast<uint32>(lista.size()), nullptr, 0);
 }
 
+struct s_filtri_dll;
 static void apri_stato_dll(map_session_data& sd);
-static void cerca_dll(map_session_data& sd, bool acquisto, std::vector<t_itemid> ids);
+static void zeny_dll(map_session_data& sd);
+static void preferiti_dll(map_session_data& sd);
+
+// Oggetti che un buying store puo' comprare: flag BuyingStore dell'item_db (rAthena lo permette solo agli oggetti
+// impilabili: niente equipaggiamenti) e scambiabili. La DLL li usa per i suggerimenti e la ricerca di "Sell to
+// stores" (chiesto da Simone il 05/12/2026). A pezzi: un pacchetto per la DLL tiene al massimo 2000 byte.
+static void comprabili_dll(map_session_data& sd) {
+	static std::vector<t_itemid> lista;
+	static size_t quanti_db = 0;
+	if (lista.empty() || quanti_db != item_db.size()) { // rifatta dopo @reloaditemdb
+		lista.clear();
+		for (auto& [nameid, id] : item_db)
+			if (id->flag.buyingstore && itemdb_cantrade_sub(id.get(), 0, 0))
+				lista.push_back(nameid);
+		quanti_db = item_db.size();
+	}
+	const size_t PER_PEZZO = 450;
+	size_t pezzi = std::max<size_t>(1, (lista.size() + PER_PEZZO - 1) / PER_PEZZO);
+	for (size_t p = 0; p < pezzi; p++) {
+		size_t da = p * PER_PEZZO, n = std::min(PER_PEZZO, lista.size() - std::min(da, lista.size()));
+		std::vector<uint8> buf(4 + 4 * n);
+		buf[0] = static_cast<uint8>(p);
+		buf[1] = p + 1 == pezzi ? 1 : 0;
+		uint16 n16 = static_cast<uint16>(n);
+		memcpy(&buf[2], &n16, 2);
+		for (size_t k = 0; k < n; k++)
+			memcpy(&buf[4 + 4 * k], &lista[da + k], 4);
+		projectnt::dll::manda(sd, projectnt::dll::ZC_CAT_COMPRABILI, buf.data(), buf.size());
+	}
+}
+static void cerca_dll(map_session_data& sd, bool acquisto, std::vector<t_itemid> ids, const s_filtri_dll* filtri = nullptr);
 
 bool apri_catalogo(map_session_data& sd, const char* testo) {
 	if (!attivo() || !battle_config.feature_search_stores) {
@@ -2134,6 +2346,9 @@ bool apri_catalogo(map_session_data& sd, const char* testo) {
 		buf[0] = 0;
 		memcpy(buf.data() + 1, t.data(), t.size());
 		projectnt::dll::manda(sd, projectnt::dll::ZC_CAT_APRI, buf.data(), buf.size());
+		zeny_dll(sd);
+		comprabili_dll(sd);
+		preferiti_dll(sd); // per le stelline (e la lista dei preferiti)
 		if (!normalizza(cosa).empty()) {
 			std::vector<t_itemid> in_vendita = oggetti_in_vendita();
 			cerca_dll(sd, false, oggetti_per_testo(cosa, &in_vendita));
@@ -2170,12 +2385,15 @@ struct s_dll_riga {
 	uint32 price;
 	uint8 refine, grade;
 	uint32 card[4];
-	uint32 abituale;  // prezzo abituale di quell'oggetto (mediana per pezzo, negozi aperti dello stesso tipo)
+	uint32 abituale;  // mediana delle vendite (7 giorni fino a ieri, stesso raffinamento, senza carte); 0 con carte.
+	                  // Non si mostra: serve solo all'avviso "+50%" della conferma d'acquisto (DLL).
 	uint16 negozi;    // negozi che lo vendono (o comprano)
 	char mappa[16];
 	int16 x, y;
 	uint16 minuti;    // minuti prima che il negozio chiuda
-	char titolo[40];
+	char titolo[35];
+	uint8 tipo;       // tipo dell'oggetto come lo vede il client (finestra delle informazioni di Gravity, tasto destro)
+	uint32 posizione; // posizione dell'equipaggiamento (per il confronto con quello indossato)
 	char nome[24];    // proprietario
 };
 #pragma pack(pop)
@@ -2183,6 +2401,12 @@ static_assert(sizeof(s_dll_riga) == 128, "riga del catalogo della DLL: 128 byte 
 
 static void avviso_dll(map_session_data& sd, const std::string& testo) {
 	projectnt::dll::manda(sd, projectnt::dll::ZC_CAT_AVVISO, testo.c_str(), std::min<size_t>(testo.size(), 200));
+}
+
+// Zeny del personaggio, accanto alla ricerca (all'apertura e a ogni pagina: dopo un acquisto cambiano).
+static void zeny_dll(map_session_data& sd) {
+	int32 z = sd.status.zeny;
+	projectnt::dll::manda(sd, projectnt::dll::ZC_CAT_ZENY, &z, sizeof(z));
 }
 
 // Stato della ricerca come se il catalogo di Gravity fosse aperto (senza mandare la sua finestra).
@@ -2197,6 +2421,7 @@ static void apri_stato_dll(map_session_data& sd) {
 }
 
 static void manda_pagina_dll(map_session_data& sd, size_t pagina) {
+	zeny_dll(sd);
 	auto& items = sd.searchstore.items;
 	bool acquisto = sd.searchstore.type == SEARCHTYPE_BUYING_STORE;
 	size_t totale = items.size();
@@ -2213,7 +2438,7 @@ static void manda_pagina_dll(map_session_data& sd, size_t pagina) {
 	memcpy(&buf[3], &v16, 2);
 	v16 = static_cast<uint16>(std::min<size_t>(totale, 65535));
 	memcpy(&buf[5], &v16, 2);
-	std::unordered_map<t_itemid, std::pair<uint32, uint16>> abituali;
+	std::unordered_map<uint64, std::pair<uint32, uint16>> abituali; // (nameid << 8 | raffinamento) -> (mediana vendite, negozi)
 	time_t ora = time(nullptr);
 	uint8 n = 0;
 	for (size_t k = pagina * DLL_RIGHE_PAGINA; k < totale && n < DLL_RIGHE_PAGINA; k++, n++) {
@@ -2228,15 +2453,31 @@ static void manda_pagina_dll(map_session_data& sd, size_t pagina) {
 		riga.grade = r.enchantgrade;
 		for (int32 c = 0; c < MAX_SLOTS && c < 4; c++)
 			riga.card[c] = r.card[c];
-		auto a = abituali.find(r.nameid);
+		bool con_carte = false;
+		if (!itemdb_isspecial(r.card[0]))
+			for (int32 c = 0; c < MAX_SLOTS; c++)
+				con_carte = con_carte || r.card[c] != 0;
+		uint8 raff = raffinabile(r.nameid) ? static_cast<uint8>(r.refine) : 255;
+		uint64 chiave = (static_cast<uint64>(r.nameid) << 8) | raff;
+		auto a = abituali.find(chiave);
 		if (a == abituali.end()) {
 			int32 quanti = 0;
-			t_offerte v = offerte(r.nameid, &quanti, acquisto);
-			a = abituali.emplace(r.nameid, std::make_pair(mediana(v), static_cast<uint16>(quanti))).first;
+			offerte(r.nameid, &quanti, acquisto);
+			a = abituali.emplace(chiave, std::make_pair(acquisto ? 0u : mediana_vendite(r.nameid, raff), static_cast<uint16>(quanti))).first;
 		}
-		riga.abituale = a->second.first;
+		riga.abituale = con_carte ? 0 : a->second.first;
 		riga.negozi = a->second.second;
 		safestrncpy(riga.titolo, r.store_name, sizeof(riga.titolo));
+		if (std::shared_ptr<item_data> id = item_db.find(r.nameid); id != nullptr) {
+			// come itemtype() di clif.cpp
+			int32 t = id->type;
+			if (t == IT_SHADOWGEAR)
+				t = (id->equip & EQP_SHADOW_WEAPON) ? IT_WEAPON : IT_ARMOR;
+			else if (t == IT_PETEGG)
+				t = IT_ARMOR;
+			riga.tipo = static_cast<uint8>(t);
+			riga.posizione = static_cast<uint32>(pc_equippoint_sub(&sd, id.get()));
+		}
 		if (auto neg = negozio_da_npc(static_cast<int32>(r.account_id)); neg != nullptr) {
 			safestrncpy(riga.mappa, neg->mappa.c_str(), sizeof(riga.mappa));
 			riga.x = neg->x;
@@ -2250,8 +2491,70 @@ static void manda_pagina_dll(map_session_data& sd, size_t pagina) {
 	projectnt::dll::manda(sd, projectnt::dll::ZC_CAT_RISULTATI, buf.data(), 8 + n * sizeof(s_dll_riga));
 }
 
+// Filtri della vista Advanced. Dopo gli id di CZ_CAT_CERCA, se ci sono:
+// <tipi>.B <raff. minimo>.B <raff. massimo>.B <prezzo minimo>.L <prezzo massimo>.L <solo il mio job>.B <n carte>.B <carta>.L * n
+// [<tipi d'arma>.L <modo carte>.B <mappa>.16B]   (parte 2, facoltativa: bit = 1 << weapon_type, 0 = tutte;
+// modo carte 0 tutto / 1 con carte / 2 senza carte; mappa "" = ovunque)
+// tipi: bit dei tipi (0 = tutti); raff. massimo 255 e prezzo massimo 0 = nessun limite; carte: almeno una di queste
+// incastonata nell'equipaggiamento. Senza oggetti cercati ma con un filtro si cerca fra tutti gli oggetti in vendita.
+// Tutti i filtri valgono prima del limite dei risultati (DLL_RISULTATI_MAX), non dopo.
+enum : uint8 { F_ARMA = 1, F_ARMATURA = 2, F_COSTUME = 4, F_CARTA = 8, F_USABILE = 16, F_MUNIZIONI = 32, F_ALTRO = 64 };
+static const size_t DLL_CARTE_MAX = 50;
+static const size_t DLL_OGGETTI_FILTRI_MAX = 20000; // oggetti diversi in vendita guardati con i soli filtri
+
+struct s_filtri_dll {
+	uint8 tipi = 0;
+	uint8 raff_min = 0, raff_max = 255;
+	uint32 prezzo_min = 0, prezzo_max = 0;
+	bool classe = false;
+	std::vector<t_itemid> carte;
+	uint32 armi = 0;
+	uint8 modo_carte = 0;
+	int16 mappa = -1;
+
+	bool vuoti() const {
+		return tipi == 0 && raff_min == 0 && raff_max == 255 && prezzo_min == 0 && prezzo_max == 0 && !classe && carte.empty() &&
+			armi == 0 && modo_carte == 0 && mappa < 0;
+	}
+};
+
+// Tipo dell'oggetto per i filtri (gli stessi della DLL: Weapon, Armor, Costume, Card, Usable, Ammo, Misc).
+static uint8 tipo_dll(const item_data& id) {
+	switch (id.type) {
+		case IT_WEAPON:
+			return F_ARMA;
+		case IT_ARMOR:
+		case IT_SHADOWGEAR:
+		case IT_PETARMOR:
+			return (id.equip & EQP_COSTUME) ? F_COSTUME : F_ARMATURA;
+		case IT_CARD:
+			return F_CARTA;
+		case IT_HEALING:
+		case IT_USABLE:
+		case IT_DELAYCONSUME:
+		case IT_CASH:
+			return F_USABILE;
+		case IT_AMMO:
+			return F_MUNIZIONI;
+		default:
+			return F_ALTRO;
+	}
+}
+
+// "Solo per la mia classe": equipaggiamenti che la classe (e il sesso) del personaggio puo' mettere. Stessa regola
+// di pc_job_can_use_item (pc.cpp, static: non si puo' chiamare da qui). Gli altri oggetti passano sempre.
+static bool per_la_classe(const map_session_data& sd, const item_data& id) {
+	if (id.type != IT_WEAPON && id.type != IT_ARMOR && id.type != IT_SHADOWGEAR)
+		return true;
+	uint64 job = 1ULL << (sd.class_ & MAPID_FIRSTMASK);
+	size_t i = (sd.class_ & JOBL_2_1) ? 1 : (sd.class_ & JOBL_2_2) ? 2 : 0;
+	if ((id.class_base[i] & job) == 0)
+		return false;
+	return id.sex == SEX_BOTH || id.sex == sd.status.sex;
+}
+
 // Ricerca della DLL: offerte (o buying store) degli oggetti dati, in ordine casuale, poi la prima pagina.
-static void cerca_dll(map_session_data& sd, bool acquisto, std::vector<t_itemid> ids) {
+static void cerca_dll(map_session_data& sd, bool acquisto, std::vector<t_itemid> ids, const s_filtri_dll* filtri) {
 	static std::unordered_map<uint32, t_tick> ultima;
 	t_tick ora = gettick();
 	auto u = ultima.find(sd.status.char_id);
@@ -2267,24 +2570,310 @@ static void cerca_dll(map_session_data& sd, bool acquisto, std::vector<t_itemid>
 	apri_stato_dll(sd);
 	searchstore_clear(sd);
 	sd.searchstore.type = acquisto ? SEARCHTYPE_BUYING_STORE : SEARCHTYPE_VENDING;
+	bool con_filtri = filtri != nullptr && !filtri->vuoti();
+	if (ids.empty() && con_filtri) // solo filtri: tutto quello che c'e' nei negozi
+		ids = oggetti_in_vendita(acquisto);
 	std::vector<PACKET_CZ_SEARCH_STORE_INFO_item> lista;
-	for (t_itemid id : ids) {
-		if (lista.size() >= DLL_OGGETTI_MAX || !item_db.exists(id))
+	for (t_itemid nameid : ids) {
+		if (lista.size() >= (con_filtri ? DLL_OGGETTI_FILTRI_MAX : DLL_OGGETTI_MAX))
+			break;
+		std::shared_ptr<item_data> id = item_db.find(nameid);
+		if (id == nullptr)
+			continue;
+		if (con_filtri && filtri->tipi != 0 && (tipo_dll(*id) & filtri->tipi) == 0)
+			continue;
+		if (con_filtri && filtri->classe && !per_la_classe(sd, *id))
+			continue;
+		if (con_filtri && filtri->armi != 0 && id->type == IT_WEAPON && id->subtype < 32 && (filtri->armi & (1u << id->subtype)) == 0)
 			continue;
 		PACKET_CZ_SEARCH_STORE_INFO_item it = {};
-		it.itemId = id;
+		it.itemId = nameid;
 		lista.push_back(it);
 	}
+	std::vector<PACKET_CZ_SEARCH_STORE_INFO_item> carte;
+	if (con_filtri)
+		for (t_itemid c : filtri->carte) {
+			PACKET_CZ_SEARCH_STORE_INFO_item it = {};
+			it.itemId = c;
+			carte.push_back(it);
+		}
 	if (!lista.empty()) {
 		s_search_store_search s = {};
 		s.search_sd = &sd;
 		s.itemlist = lista.data();
 		s.item_count = static_cast<uint32>(lista.size());
-		cerca(sd, s, acquisto, false, DLL_RISULTATI_MAX);
+		if (con_filtri) {
+			s.min_price = filtri->prezzo_min;
+			s.max_price = filtri->prezzo_max;
+			s.cardlist = carte.empty() ? nullptr : carte.data();
+			s.card_count = static_cast<uint32>(carte.size());
+		}
+		s_cerca_extra ex;
+		if (con_filtri) {
+			ex.raff_min = filtri->raff_min;
+			ex.raff_max = filtri->raff_max;
+			ex.modo_carte = filtri->modo_carte;
+			ex.mappa = filtri->mappa;
+		}
+		cerca(sd, s, acquisto, false, DLL_RISULTATI_MAX, &ex);
 	}
 	if (sd.searchstore.items.empty())
-		avviso_dll(sd, acquisto ? "Nobody is buying that right now." : "Nobody is selling that right now.");
+		avviso_dll(sd, con_filtri ? "Nothing matches these filters right now." :
+			acquisto ? "Nobody is buying that right now." : "Nobody is selling that right now.");
 	manda_pagina_dll(sd, 0);
+}
+
+// Price history: pezzi in vendita adesso (senza prezzo), vendite degli ultimi 7 o 30 giorni FINO A IERI con, per ogni giorno,
+// prezzo medio (mediana per pezzo, come @pricecheck) e pezzi venduti. Mai il prezzo piu' basso (regola di Simone).
+// Equipaggiamento raffinabile: solo quel raffinamento; mai i pezzi con carte (contati a parte, "con carte").
+// -> <nameid>.L <giorni>.B <abituale>.L <negozi>.W <in vendita>.L <venduti>.L <vendite>.W <medio delle vendite>.L
+//    <raffinamento>.B (255 = oggetto non raffinabile) <pezzi venduti con carte>.L
+//    <n>.B (<prezzo medio>.L <pezzi>.L) * n   (dal giorno piu' vecchio a oggi; 0 0 = nessuna vendita quel giorno)
+static void storia_dll(map_session_data& sd, t_itemid nameid, uint8 giorni, uint8 raff) {
+	static std::unordered_map<uint32, t_tick> ultima;
+	t_tick ora_tick = gettick();
+	auto u = ultima.find(sd.status.char_id);
+	if (u != ultima.end() && DIFF_TICK(ora_tick, u->second) < 200) { // tabella con indice (nameid, data): basta poco
+		avviso_dll(sd, "Wait a moment and click again.");
+		return;
+	}
+	ultima[sd.status.char_id] = ora_tick;
+	std::shared_ptr<item_data> id = item_db.find(nameid);
+	if (id == nullptr)
+		return;
+	giorni = giorni >= 30 ? 30 : 7;
+	// Equipaggiamento raffinabile: storia di un raffinamento (0-10, predefinito +0); gli altri oggetti: tutto.
+	bool raffinabile = (id->type == IT_WEAPON || id->type == IT_ARMOR) && !id->flag.no_refine;
+	if (!raffinabile)
+		raff = 255;
+	else if (raff > 10)
+		raff = 0;
+
+	// Offerte di adesso dello stesso raffinamento e senza carte
+	int32 negozi_con = 0;
+	t_offerte adesso;
+	for (auto& [nid, n] : negozi) {
+		if (n->in_modifica || n->in_chiusura || n->npc_id == 0 || n->acquisto)
+			continue;
+		bool trovato = false;
+		for (const s_oggetto& o : n->oggetti)
+			if (o.it.amount > 0 && o.it.nameid == nameid && (raff == 255 || o.it.refine == raff) && carte_dentro(o.it) == 0) {
+				adesso.push_back({ o.prezzo, o.it.amount });
+				trovato = true;
+			}
+		if (trovato)
+			negozi_con++;
+	}
+	int64 con_carte = 0; // pezzi venduti con carte, non contati
+	std::vector<t_offerte> per_giorno(giorni);
+	t_offerte tutte;
+	int32 vendite = 0;
+	time_t fine = mezzanotte_oggi(), inizio = fine - static_cast<time_t>(giorni) * 86400; // fino a ieri
+	if (vendite_ok) {
+		if (Sql_Query(mmysql_handle, "SELECT `prezzo`, `amount`, `data`, `refine`, `carte` FROM `pnt_mercato_vendite` WHERE `nameid` = %u AND `data` >= %" PRId64
+			" AND `data` < %" PRId64, nameid, static_cast<int64>(inizio), static_cast<int64>(fine)) != SQL_SUCCESS)
+			Sql_ShowDebug(mmysql_handle);
+		else {
+			char* d;
+			while (Sql_NextRow(mmysql_handle) == SQL_SUCCESS) {
+				Sql_GetData(mmysql_handle, 0, &d, nullptr);
+				uint32 p = static_cast<uint32>(strtoul(d, nullptr, 10));
+				Sql_GetData(mmysql_handle, 1, &d, nullptr);
+				int64 q = strtoll(d, nullptr, 10);
+				Sql_GetData(mmysql_handle, 2, &d, nullptr);
+				int64 quando = strtoll(d, nullptr, 10);
+				Sql_GetData(mmysql_handle, 3, &d, nullptr);
+				int32 r = atoi(d);
+				Sql_GetData(mmysql_handle, 4, &d, nullptr);
+				int32 c = atoi(d);
+				if (raff != 255 && r != raff)
+					continue;
+				if (c > 0) {
+					con_carte += q;
+					continue;
+				}
+				int64 k = std::clamp<int64>((quando - inizio) / 86400, 0, giorni - 1);
+				per_giorno[k].push_back({ p, q });
+				tutte.push_back({ p, q });
+				vendite++;
+			}
+			Sql_FreeResult(mmysql_handle);
+		}
+	}
+
+	std::vector<uint8> buf(31 + 8 * giorni);
+	auto metti = [&](size_t o, const void* v, size_t l) { memcpy(&buf[o], v, l); };
+	uint32 v32 = nameid;
+	metti(0, &v32, 4);
+	buf[4] = giorni;
+	v32 = 0; // prezzo delle offerte di adesso: non si manda piu' (deciso da Simone il 05/12/2026)
+	metti(5, &v32, 4);
+	uint16 v16 = static_cast<uint16>(std::min<int32>(negozi_con, 65535));
+	metti(9, &v16, 2);
+	v32 = static_cast<uint32>(std::min<int64>(pezzi_di(adesso), UINT32_MAX));
+	metti(11, &v32, 4);
+	v32 = static_cast<uint32>(std::min<int64>(pezzi_di(tutte), UINT32_MAX));
+	metti(15, &v32, 4);
+	v16 = static_cast<uint16>(std::min<int32>(vendite, 65535));
+	metti(19, &v16, 2);
+	v32 = mediana(tutte);
+	metti(21, &v32, 4);
+	buf[25] = raffinabile ? raff : 255;
+	v32 = static_cast<uint32>(std::min<int64>(con_carte, UINT32_MAX));
+	metti(26, &v32, 4);
+	buf[30] = giorni;
+	for (uint8 k = 0; k < giorni; k++) {
+		v32 = mediana(per_giorno[k]);
+		metti(31 + 8 * k, &v32, 4);
+		v32 = static_cast<uint32>(std::min<int64>(pezzi_di(per_giorno[k]), UINT32_MAX));
+		metti(35 + 8 * k, &v32, 4);
+	}
+	projectnt::dll::manda(sd, projectnt::dll::ZC_CAT_STORIA, buf.data(), buf.size());
+}
+
+// ---------------------------------------------------------------- catalogo della DLL, parte B (05/12/2026)
+
+// Preferiti: al massimo 20 per account, salvati nel database (pnt_mercato_preferiti). Un preferito e' un oggetto con un
+// raffinamento (255 = non raffinabile). Per ognuno la DLL riceve le vendite (7 giorni fino a ieri, senza carte: mediana
+// e pezzi) e quanti pezzi sono in vendita adesso (stesso raffinamento, senza carte). Mai il prezzo delle offerte.
+static const size_t PREFERITI_MAX = 20;
+
+static uint8 raff_preferito(t_itemid nameid, uint8 raff) {
+	return raffinabile(nameid) ? std::min<uint8>(raff, 10) : 255;
+}
+
+static void preferiti_dll(map_session_data& sd) {
+	using namespace projectnt::dll;
+	std::vector<std::pair<t_itemid, uint8>> lista;
+	if (preferiti_ok) {
+		if (Sql_Query(mmysql_handle, "SELECT `nameid`, `refine` FROM `pnt_mercato_preferiti` WHERE `account_id` = %u ORDER BY `aggiunto`, `nameid` LIMIT %d",
+			sd.status.account_id, static_cast<int32>(PREFERITI_MAX)) != SQL_SUCCESS)
+			Sql_ShowDebug(mmysql_handle);
+		else {
+			char* d;
+			while (Sql_NextRow(mmysql_handle) == SQL_SUCCESS) {
+				Sql_GetData(mmysql_handle, 0, &d, nullptr);
+				t_itemid id = static_cast<t_itemid>(strtoul(d, nullptr, 10));
+				Sql_GetData(mmysql_handle, 1, &d, nullptr);
+				lista.push_back({ id, static_cast<uint8>(atoi(d)) });
+			}
+			Sql_FreeResult(mmysql_handle);
+		}
+	}
+	std::vector<uint8> buf(1 + 19 * lista.size());
+	buf[0] = static_cast<uint8>(lista.size());
+	for (size_t k = 0; k < lista.size(); k++) {
+		auto [nameid, raff] = lista[k];
+		int64 venduti = 0;
+		uint32 med = mediana_vendite(nameid, raff, 7, &venduti);
+		int64 in_vendita = 0;
+		uint16 negozi_con = 0;
+		for (auto& [nid, ng] : negozi) {
+			if (ng->in_modifica || ng->in_chiusura || ng->npc_id == 0 || ng->acquisto)
+				continue;
+			bool trovato = false;
+			for (const s_oggetto& o : ng->oggetti)
+				if (o.it.amount > 0 && o.it.nameid == nameid && (raff == 255 || o.it.refine == raff) && carte_dentro(o.it) == 0) {
+					in_vendita += o.it.amount;
+					trovato = true;
+				}
+			if (trovato && negozi_con < UINT16_MAX)
+				negozi_con++;
+		}
+		uint8* p = &buf[1 + 19 * k];
+		uint32 v32 = nameid;
+		memcpy(p, &v32, 4);
+		p[4] = raff;
+		memcpy(p + 5, &med, 4);
+		v32 = static_cast<uint32>(std::min<int64>(venduti, UINT32_MAX));
+		memcpy(p + 9, &v32, 4);
+		v32 = static_cast<uint32>(std::min<int64>(in_vendita, UINT32_MAX));
+		memcpy(p + 13, &v32, 4);
+		memcpy(p + 17, &negozi_con, 2);
+	}
+	manda(sd, ZC_CAT_PREFERITI, buf.data(), buf.size());
+}
+
+static void preferito_cambia(map_session_data& sd, bool aggiungi, t_itemid nameid, uint8 raff) {
+	if (!preferiti_ok) {
+		avviso_dll(sd, "Favorites are not available right now.");
+		return;
+	}
+	if (item_db.find(nameid) == nullptr)
+		return;
+	raff = raff_preferito(nameid, raff);
+	if (aggiungi) {
+		int32 quanti = 0;
+		if (Sql_Query(mmysql_handle, "SELECT COUNT(*) FROM `pnt_mercato_preferiti` WHERE `account_id` = %u", sd.status.account_id) == SQL_SUCCESS &&
+			Sql_NextRow(mmysql_handle) == SQL_SUCCESS) {
+			char* d;
+			Sql_GetData(mmysql_handle, 0, &d, nullptr);
+			quanti = atoi(d);
+		}
+		Sql_FreeResult(mmysql_handle);
+		if (quanti >= static_cast<int32>(PREFERITI_MAX))
+			avviso_dll(sd, "You can have up to 20 favorites: remove one first.");
+		else if (Sql_Query(mmysql_handle, "INSERT IGNORE INTO `pnt_mercato_preferiti` (`account_id`, `nameid`, `refine`, `aggiunto`) VALUES (%u, %u, %u, %" PRId64 ")",
+			sd.status.account_id, nameid, raff, static_cast<int64>(time(nullptr))) != SQL_SUCCESS)
+			Sql_ShowDebug(mmysql_handle);
+	} else if (Sql_Query(mmysql_handle, "DELETE FROM `pnt_mercato_preferiti` WHERE `account_id` = %u AND `nameid` = %u AND `refine` = %u",
+		sd.status.account_id, nameid, raff) != SQL_SUCCESS)
+		Sql_ShowDebug(mmysql_handle);
+	preferiti_dll(sd);
+}
+
+// My shops: i negozi dell'account (tutti i personaggi), uno per pacchetto ZC_CAT_MIEI:
+// <indice>.B <totale>.B <id>.L <acquisto>.B <stato>.B <secondi rimasti>.L <budget>.L <mappa>.16B <x>.W <y>.W
+// <personaggio>.24B <titolo>.40B <mio>.B <n>.B (<nameid>.L <raffinamento>.B <carte>.B <quantita'>.W <prezzo>.L) * n
+// stato: 0 aperto, 1 in modifica, 2 in chiusura. mio: 1 se e' di questo personaggio (solo lui puo' modificarlo).
+static void miei_dll(map_session_data& sd) {
+	using namespace projectnt::dll;
+	std::vector<std::shared_ptr<s_negozio>> miei;
+	for (auto& [id, n] : negozi)
+		if (n->account_id == sd.status.account_id && !n->finto)
+			miei.push_back(n);
+	std::sort(miei.begin(), miei.end(), [](const auto& a, const auto& b) { return a->id < b->id; });
+	if (miei.empty()) {
+		uint8 vuoto[2] = { 0, 0 };
+		manda(sd, ZC_CAT_MIEI, vuoto, sizeof(vuoto));
+		return;
+	}
+	size_t totale = std::min<size_t>(miei.size(), 50);
+	time_t ora = time(nullptr);
+	for (size_t k = 0; k < totale; k++) {
+		const s_negozio& n = *miei[k];
+		size_t righe = std::min<size_t>(n.oggetti.size(), 100);
+		std::vector<uint8> buf(104 + 12 * righe);
+		buf[0] = static_cast<uint8>(k);
+		buf[1] = static_cast<uint8>(totale);
+		memcpy(&buf[2], &n.id, 4);
+		buf[6] = n.acquisto ? 1 : 0;
+		buf[7] = n.in_chiusura ? 2 : n.in_modifica ? 1 : 0;
+		uint32 v32 = static_cast<uint32>(std::max<int64>(0, static_cast<int64>(n.scade - ora)));
+		memcpy(&buf[8], &v32, 4);
+		v32 = static_cast<uint32>(std::min<int64>(std::max<int64>(n.budget, 0), UINT32_MAX));
+		memcpy(&buf[12], &v32, 4);
+		memcpy(&buf[16], n.mappa.c_str(), std::min<size_t>(n.mappa.size(), 15));
+		memcpy(&buf[32], &n.x, 2);
+		memcpy(&buf[34], &n.y, 2);
+		memcpy(&buf[36], n.nome.c_str(), std::min<size_t>(n.nome.size(), 23));
+		memcpy(&buf[60], n.titolo.c_str(), std::min<size_t>(n.titolo.size(), 39));
+		buf[100] = n.char_id == sd.status.char_id ? 1 : 0;
+		buf[101] = static_cast<uint8>(righe);
+		for (size_t i = 0; i < righe; i++) {
+			const s_oggetto& o = n.oggetti[i];
+			uint8* p = &buf[102 + 12 * i];
+			v32 = o.it.nameid;
+			memcpy(p, &v32, 4);
+			p[4] = static_cast<uint8>(o.it.refine);
+			p[5] = carte_dentro(o.it) > 0 ? 1 : 0;
+			uint16 q = static_cast<uint16>(std::max<int32>(0, o.it.amount));
+			memcpy(p + 6, &q, 2);
+			memcpy(p + 8, &o.prezzo, 4);
+		}
+		buf.resize(102 + 12 * righe);
+		manda(sd, ZC_CAT_MIEI, buf.data(), buf.size());
+	}
 }
 
 void catalogo_dll(map_session_data& sd, uint16 tipo, const uint8* dati, int32 n) {
@@ -2292,13 +2881,59 @@ void catalogo_dll(map_session_data& sd, uint16 tipo, const uint8* dati, int32 n)
 	if (!attivo() || sd.state.active == 0)
 		return;
 	switch (tipo) {
-		case CZ_CAT_CERCA: { // <scheda>.B <n>.B <id>.L * n
+		case CZ_CAT_CERCA: { // <scheda>.B <n>.B <id>.L * n [filtri, vedi s_filtri_dll]
 			if (n < 2 || n < 2 + 4 * dati[1])
 				return;
 			std::vector<t_itemid> ids(dati[1]);
 			for (size_t k = 0; k < ids.size(); k++)
 				memcpy(&ids[k], dati + 2 + 4 * k, 4);
-			cerca_dll(sd, dati[0] == 1, ids);
+			int32 o = 2 + 4 * dati[1];
+			if (n < o + 13) {
+				cerca_dll(sd, dati[0] == 1, ids);
+				break;
+			}
+			s_filtri_dll f;
+			f.tipi = dati[o];
+			f.raff_min = dati[o + 1];
+			f.raff_max = dati[o + 2];
+			memcpy(&f.prezzo_min, dati + o + 3, 4);
+			memcpy(&f.prezzo_max, dati + o + 7, 4);
+			f.classe = dati[o + 11] != 0;
+			uint8 nc = dati[o + 12];
+			for (int32 k = 0; k < nc && k < static_cast<int32>(DLL_CARTE_MAX) && o + 13 + 4 * (k + 1) <= n; k++) {
+				t_itemid c;
+				memcpy(&c, dati + o + 13 + 4 * k, 4);
+				f.carte.push_back(c);
+			}
+			if (nc > 0 && f.carte.empty()) // carta cercata ma nessuna valida: niente risultati, non "tutte"
+				f.carte.push_back(0);
+			int32 o2 = o + 13 + 4 * nc;
+			if (n >= o2 + 21) { // parte 2: tipi d'arma, carte/slot liberi, citta'
+				memcpy(&f.armi, dati + o2, 4);
+				f.modo_carte = dati[o2 + 4] <= 2 ? dati[o2 + 4] : 0;
+				char mappa[MAP_NAME_LENGTH] = {};
+				memcpy(mappa, dati + o2 + 5, std::min<size_t>(16, sizeof(mappa) - 1));
+				if (mappa[0] != '\0') {
+					f.mappa = static_cast<int16>(map_mapname2mapid(mappa));
+					if (f.mappa < 0) {
+						avviso_dll(sd, "Nobody has a shop there.");
+						break;
+					}
+				}
+			}
+			if (ids.empty() && f.vuoti()) {
+				avviso_dll(sd, "Write an item name or choose a filter.");
+				break;
+			}
+			cerca_dll(sd, dati[0] == 1, ids, &f);
+			break;
+		}
+		case CZ_CAT_STORIA: { // <nameid>.L <giorni>.B [<raffinamento>.B, 255 = predefinito]
+			if (n < 5)
+				return;
+			t_itemid nameid;
+			memcpy(&nameid, dati, 4);
+			storia_dll(sd, nameid, dati[4], n >= 6 ? dati[5] : 255);
 			break;
 		}
 		case CZ_CAT_PAGINA: { // <pagina>.W
@@ -2329,6 +2964,86 @@ void catalogo_dll(map_session_data& sd, uint16 tipo, const uint8* dati, int32 n)
 			}
 			sd.searchstore.effect = SEARCHSTORE_EFFECT_REMOTE;
 			clic(sd, npc_id, static_cast<int32>(store_id), nameid);
+			break;
+		}
+		case CZ_CAT_PREFERITI: { // <azione>.B [<nameid>.L <raffinamento>.B]
+			static std::unordered_map<uint32, t_tick> ultima; // la lista fa una query per preferito: non troppo spesso
+			t_tick ora_tick = gettick();
+			auto u = ultima.find(sd.status.char_id);
+			if (u != ultima.end() && DIFF_TICK(ora_tick, u->second) < 300) {
+				avviso_dll(sd, "Wait a moment and click again.");
+				return;
+			}
+			ultima[sd.status.char_id] = ora_tick;
+			if (n < 1)
+				return;
+			if (dati[0] == 0) {
+				preferiti_dll(sd);
+			} else if ((dati[0] == 1 || dati[0] == 2) && n >= 6) {
+				t_itemid id;
+				memcpy(&id, dati + 1, 4);
+				preferito_cambia(sd, dati[0] == 1, id, dati[5]);
+			}
+			break;
+		}
+		case CZ_CAT_MIEI: { // <azione>.B [<id del negozio>.L]
+			if (n < 1)
+				return;
+			if (dati[0] == 0) {
+				miei_dll(sd);
+				break;
+			}
+			if (n < 5)
+				return;
+			uint32 id;
+			memcpy(&id, dati + 1, 4);
+			auto it = negozi.find(id);
+			if (it == negozi.end() || it->second->account_id != sd.status.account_id || it->second->finto) {
+				avviso_dll(sd, "This shop is already closed.");
+				miei_dll(sd);
+				break;
+			}
+			std::shared_ptr<s_negozio> ng = it->second;
+			if (ng->in_chiusura) {
+				avviso_dll(sd, "This shop is already closing.");
+				break;
+			}
+			if (dati[0] == 1) { // chiudi: da qualunque personaggio dell'account (oggetti e zeny vanno a chi l'ha aperto)
+				ng->in_chiusura = true;
+				add_timer(gettick() + 1, chiusura_rimandata, static_cast<int32>(ng->id), 0);
+				avviso_dll(sd, "Closing the shop...");
+			} else if (dati[0] == 2) { // modifica: solo il personaggio che l'ha aperto (gli oggetti tornano nel suo carrello)
+				if (ng->acquisto)
+					avviso_dll(sd, "Buying stores can't be edited: close it and open a new one.");
+				else if (ng->char_id != sd.status.char_id)
+					avviso_dll(sd, "Only " + ng->nome + " can edit this shop.");
+				else
+					add_timer(gettick() + 1, modifica_rimandata, static_cast<int32>(ng->id), static_cast<intptr_t>(sd.status.char_id));
+			}
+			break;
+		}
+		case CZ_CAT_ABITUALI: { // <n>.B (<id>.L <raff>.B) * n -> <mezzanotte>.L <n>.B (<id>.L <raff>.B <mediana>.L) * n
+			// La DLL le tiene fino alla prossima mezzanotte del server (le vendite contano fino a ieri) e chiede solo
+			// gli oggetti che non conosce ancora.
+			// la DLL li chiede quando si apre un negozio: per l'avviso "prezzo molto piu' alto del solito" della
+			// conferma d'acquisto (la DLL non mostra mai il numero). Mediana delle vendite: 7 giorni fino a ieri.
+			if (n < 1 || n < 1 + 5 * dati[0])
+				return;
+			uint8 quanti = std::min<uint8>(dati[0], 100);
+			std::vector<uint8> buf(5 + 9 * quanti);
+			uint32 fine = static_cast<uint32>(mezzanotte_oggi() + 86400);
+			memcpy(&buf[0], &fine, 4);
+			buf[4] = quanti;
+			for (uint8 k = 0; k < quanti; k++) {
+				t_itemid id;
+				memcpy(&id, dati + 1 + 5 * k, 4);
+				uint8 raff = dati[5 + 5 * k];
+				uint32 med = mediana_vendite(id, raffinabile(id) ? raff : 255);
+				memcpy(&buf[5 + 9 * k], &id, 4);
+				buf[9 + 9 * k] = raff;
+				memcpy(&buf[10 + 9 * k], &med, 4);
+			}
+			manda(sd, ZC_CAT_ABITUALI, buf.data(), buf.size());
 			break;
 		}
 		case CZ_CAT_CONTA: { // <scheda>.B <n>.B <id>.L * n -> <scheda>.B <n>.B (<id>.L <negozi>.W <pezzi>.L) * n

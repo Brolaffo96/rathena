@@ -76,6 +76,7 @@ void pnt_riempi(HDC dc, const RECT& r, COLORREF c);
 void pnt_bordo(HDC dc, const RECT& r, COLORREF c);
 void pnt_tondo(HDC dc, const RECT& r, COLORREF pieno, COLORREF bordo, int raggio);
 void pnt_scrivi(HDC dc, const RECT& r, const char* testo, COLORREF c, HFONT f, UINT formato);
+void pnt_linea(HDC dc, int x0, int y0, int x1, int y1, COLORREF c, int spessore);
 int pnt_larghezza_testo(HDC dc, const char* testo, HFONT f);
 void pnt_disegna_icona(HDC dc, int x, int y, int lato, const PntIcona* icona);
 bool pnt_dentro(const RECT& r, int x, int y);
@@ -90,7 +91,13 @@ bool catalogo_sopra(int x, int y);
 bool catalogo_mouse(UINT msg, int x, int y, WPARAM wp); // true = preso (non va al gioco)
 void catalogo_clic_fuori(UINT msg);
 bool catalogo_tasto(UINT msg, WPARAM wp, LPARAM lp);
-uint32_t catalogo_prezzo_abituale(uint32_t nameid);     // 0 se non lo conosce
+
+// info_oggetto.cpp: finestra delle informazioni di Gravity (con il confronto con l'equipaggiamento indossato) per un
+// oggetto qualsiasi, messa accanto al rettangolo `evita` (il catalogo). false se il gioco ha dato un errore.
+bool pnt_info_oggetto(uint32_t nameid, uint8_t tipo, uint32_t posizione, uint8_t refine, const uint32_t carte[4], const RECT& evita);
+uint32_t catalogo_prezzo_abituale(uint32_t nameid, int refine); // mediana delle vendite (senza carte), 0 se non la conosce
+// chiede al server la mediana delle vendite di questi oggetti (id, raffinamento): per l'avviso della conferma d'acquisto
+void catalogo_chiedi_abituali(const std::vector<std::pair<uint32_t, uint8_t>>& oggetti);
 
 // --- Conferma d'acquisto (conferma.cpp) ---
 void conferma_visto(const char* buf, int n);       // ogni pacchetto del server che il gioco riceve
@@ -107,7 +114,7 @@ enum class PntStato { Normale, Sopra, Acceso, AccesoSopra, Spento };
 COLORREF tema_colore(PntColore c);
 void tema_finestra(HDC dc, const RECT& f);
 void tema_ombra(HDC dc, const RECT& f);
-void tema_barra_titolo(HDC dc, const RECT& r, const char* titolo);
+void tema_barra_titolo(HDC dc, const RECT& r, const char* titolo, const PntIcona* icona = nullptr); // icona a sinistra
 void tema_pulsante_titolo(HDC dc, const RECT& r, const char* simbolo, bool sopra, bool chiudi);
 void tema_bottone(HDC dc, const RECT& r, const char* testo, PntStato stato, bool grassetto);
 void tema_campo(HDC dc, const RECT& r, bool fuoco);
@@ -119,3 +126,19 @@ void tema_bollino(HDC dc, const RECT& r, const char* testo, PntColore colore);
 int tema_larghezza_bollino(HDC dc, const char* testo);
 void tema_separatore(HDC dc, int x0, int x1, int y);
 void tema_angolo(HDC dc, const RECT& f);
+void tema_spunta(HDC dc, const RECT& r, const char* testo, bool acceso, bool sopra); // casella da spuntare
+void tema_chip(HDC dc, const RECT& r, const char* testo, bool acceso, bool sopra, bool attivo = true); // filtro a pillola
+int tema_larghezza_chip(HDC dc, const char* testo);
+void tema_scheda(HDC dc, const RECT& r, const char* testo, bool acceso, bool sopra, bool attivo = true); // scheda (Buy, Offers...)
+int tema_larghezza_scheda(HDC dc, const char* testo);
+void tema_etichetta(HDC dc, const RECT& r, const char* testo); // titoletto di un gruppo di filtri
+void tema_campo_spento(HDC dc, const RECT& r); // campo di testo che ora non si usa
+COLORREF tema_spento();                        // testo delle cose spente
+void tema_casella(HDC dc, const RECT& r, const char* titolo, const char* valore, PntColore colore); // numero in evidenza
+// Grafico (Price history): fondo, righe guida, barre, linea con punti
+void tema_grafico_fondo(HDC dc, const RECT& r);
+void tema_grafico_guida(HDC dc, int x0, int x1, int y);
+void tema_grafico_barra(HDC dc, const RECT& r, bool sopra);
+void tema_grafico_linea(HDC dc, int x0, int y0, int x1, int y1);
+void tema_grafico_punto(HDC dc, int x, int y, bool sopra);
+void tema_stella(HDC dc, const RECT& r, bool piena, bool sopra); // stellina dei preferiti (piena = e' un preferito)

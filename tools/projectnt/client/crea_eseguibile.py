@@ -2,12 +2,15 @@
 
 Uso:
     python tools/projectnt/client/crea_eseguibile.py
-        ProjectNT.exe con la sessione ProjectNT_2022.yml (e il font scelto qui sotto in FONT)
+        ProjectNT.exe con la sessione ProjectNT_2022.yml (e il font scelto qui sotto in FONT) che carica la nostra
+        estensione projectnt.dll (dal 05/12/2026, per la patch agli amici) e copia la DLL compilata nel client
+    python tools/projectnt/client/crea_eseguibile.py --senza-dll
+        ProjectNT_SenzaDLL.exe: come prima del 05/12/2026, senza l'estensione (per capire se un problema e' della DLL)
     python tools/projectnt/client/crea_eseguibile.py NOME "Font" [ALTEZZA_IN_PIU]
         variante di prova ProjectNT_NOME.exe con quel font (es. Tahoma 1)
     python tools/projectnt/client/crea_eseguibile.py --dll
-        variante di prova ProjectNT_DLL.exe che carica la nostra estensione projectnt.dll (patch WARP
-        CustomDLL con tools/projectnt/dll/projectnt_dll.yml) e copia la DLL compilata nel client.
+        ProjectNT_DLL.exe, uguale a ProjectNT.exe (la usa Simone per le prove; patch WARP CustomDLL con
+        tools/projectnt/dll/projectnt_dll.yml).
 
 Il font si cambia con le patch WARP CustomFontName + CustomFontCharset (ANSI: con il set coreano
 del langtype 0 Windows ripiega su un font coreano, Gulim, poco leggibile) + CustomFontHgtOffset.
@@ -141,7 +144,9 @@ def crea(uscita, font=None, altezza=0, dll=False):
 if __name__ == "__main__":
     if sys.argv[1:] == ["--dll"]:
         crea(CLIENT / "ProjectNT_DLL.exe", *(FONT or (None, 0)), dll=True)
+    elif sys.argv[1:] == ["--senza-dll"]:
+        crea(CLIENT / "ProjectNT_SenzaDLL.exe", *(FONT or (None, 0)))
     elif len(sys.argv) > 2:
         crea(CLIENT / f"ProjectNT_{sys.argv[1]}.exe", sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 0)
     else:
-        crea(CLIENT / "ProjectNT.exe", *(FONT or (None, 0)))
+        crea(CLIENT / "ProjectNT.exe", *(FONT or (None, 0)), dll=True)

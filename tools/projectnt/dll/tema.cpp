@@ -10,6 +10,8 @@
 // Piu' avanti la tinta la dara' il pannello delle impostazioni (o il colore scelto per le finestre di Gravity).
 #include "projectnt.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -26,7 +28,7 @@ const COLORREF PREDEFINITI[] = {
 	RGB(28, 32, 44),    // sfondo
 	RGB(36, 41, 56),    // pannello
 	RGB(44, 51, 72),    // titolo
-	RGB(32, 37, 51),    // riga_alt
+	RGB(40, 46, 64),    // riga_alt (una riga si' e una no: ben visibile, deciso il 05/12/2026)
 	RGB(48, 57, 82),    // sopra
 	RGB(70, 80, 108),   // bordo
 	RGB(232, 235, 242), // testo
@@ -122,11 +124,16 @@ void tema_ombra(HDC dc, const RECT& f)
 	pnt_riempi(dc, o, tema_colore(PntColore::Ombra));
 }
 
-void tema_barra_titolo(HDC dc, const RECT& r, const char* titolo)
+void tema_barra_titolo(HDC dc, const RECT& r, const char* titolo, const PntIcona* icona)
 {
 	pnt_riempi(dc, r, tema_colore(PntColore::Titolo));
 	pnt_bordo(dc, r, tema_colore(PntColore::Bordo));
 	RECT t = { r.left + pnt_s(12), r.top, r.right, r.bottom };
+	if (icona != nullptr) {
+		int lato = r.bottom - r.top - pnt_s(4);
+		pnt_disegna_icona(dc, r.left + pnt_s(6), r.top + pnt_s(2), lato, icona);
+		t.left = r.left + pnt_s(10) + lato;
+	}
 	pnt_scrivi(dc, t, titolo, tema_colore(PntColore::Testo), pnt_font(14, true), DT_LEFT | DT_VCENTER | DT_END_ELLIPSIS);
 }
 
@@ -226,4 +233,142 @@ void tema_angolo(HDC dc, const RECT& f)
 		RECT l = { f.right - pnt_s(4.0f * k) - 2, f.bottom - pnt_s(4), f.right - pnt_s(4.0f * k), f.bottom - 2 };
 		pnt_riempi(dc, l, tema_colore(PntColore::Debole));
 	}
+}
+
+void tema_spunta(HDC dc, const RECT& r, const char* testo, bool acceso, bool sopra)
+{
+	int lato = pnt_s(16);
+	RECT q = { r.left, r.top + (r.bottom - r.top - lato) / 2, r.left + lato, r.top + (r.bottom - r.top - lato) / 2 + lato };
+	COLORREF bordo = sopra || acceso ? tema_colore(PntColore::Accento) : tema_colore(PntColore::Bordo);
+	pnt_tondo(dc, q, acceso ? tema_colore(PntColore::Accento) : tema_colore(PntColore::Campo), bordo, pnt_s(4));
+	if (acceso) {
+		COLORREF c = tema_colore(PntColore::TestoAcceso);
+		int sp = pnt_s(2);
+		pnt_linea(dc, q.left + lato * 22 / 100, q.top + lato / 2, q.left + lato * 42 / 100, q.top + lato * 72 / 100, c, sp);
+		pnt_linea(dc, q.left + lato * 42 / 100, q.top + lato * 72 / 100, q.left + lato * 78 / 100, q.top + lato * 28 / 100, c, sp);
+	}
+	RECT t = { q.right + pnt_s(6), r.top, r.right, r.bottom };
+	pnt_scrivi(dc, t, testo, sopra ? tema_colore(PntColore::Testo) : tema_colore(PntColore::Debole), pnt_font(13, false),
+	           DT_LEFT | DT_VCENTER | DT_END_ELLIPSIS);
+}
+
+void tema_casella(HDC dc, const RECT& r, const char* titolo, const char* valore, PntColore colore)
+{
+	pnt_tondo(dc, r, tema_colore(PntColore::Pannello), tema_colore(PntColore::Bordo), pnt_s(8));
+	int h = r.bottom - r.top;
+	RECT a = { r.left + pnt_s(10), r.top + pnt_s(4), r.right - pnt_s(10), r.top + h * 45 / 100 };
+	RECT b = { r.left + pnt_s(10), r.top + h * 40 / 100, r.right - pnt_s(10), r.bottom - pnt_s(4) };
+	pnt_scrivi(dc, a, titolo, tema_colore(PntColore::Debole), pnt_font(12, false), DT_LEFT | DT_VCENTER | DT_END_ELLIPSIS);
+	pnt_scrivi(dc, b, valore, tema_colore(colore), pnt_font(17, true), DT_LEFT | DT_VCENTER | DT_END_ELLIPSIS);
+}
+
+void tema_grafico_fondo(HDC dc, const RECT& r)
+{
+	pnt_riempi(dc, r, tema_colore(PntColore::Campo));
+	pnt_bordo(dc, r, tema_colore(PntColore::Bordo));
+}
+
+void tema_grafico_guida(HDC dc, int x0, int x1, int y)
+{
+	RECT l = { x0, y, x1, y + 1 };
+	pnt_riempi(dc, l, mescola(tema_colore(PntColore::Campo), tema_colore(PntColore::Bordo), 60));
+}
+
+// Barre dei pezzi venduti: accento attenuato (la linea del prezzo resta in primo piano)
+void tema_grafico_barra(HDC dc, const RECT& r, bool sopra)
+{
+	COLORREF c = mescola(tema_colore(PntColore::Campo), tema_colore(PntColore::Accento), sopra ? 75 : 45);
+	pnt_riempi(dc, r, c);
+}
+
+// Linea del prezzo medio
+void tema_grafico_linea(HDC dc, int x0, int y0, int x1, int y1)
+{
+	pnt_linea(dc, x0, y0, x1, y1, tema_colore(PntColore::Verde), pnt_s(2));
+}
+
+void tema_grafico_punto(HDC dc, int x, int y, bool sopra)
+{
+	int r = pnt_s(sopra ? 5.0f : 3.5f);
+	RECT q = { x - r, y - r, x + r + 1, y + r + 1 };
+	pnt_tondo(dc, q, sopra ? tema_colore(PntColore::Testo) : tema_colore(PntColore::Verde), tema_colore(PntColore::Verde), r * 2);
+}
+
+// Stellina dei preferiti (catalogo): piena e arancio se l'oggetto e' un preferito, altrimenti solo il contorno
+void tema_stella(HDC dc, const RECT& r, bool piena, bool sopra)
+{
+	int cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2 + 1;
+	double R = std::min(r.right - r.left, r.bottom - r.top) / 2.0 - 1, rr = R * 0.45;
+	POINT p[10];
+	for (int k = 0; k < 10; ++k) {
+		double a = -3.14159265358979 / 2 + k * 3.14159265358979 / 5, l = k % 2 == 0 ? R : rr;
+		p[k] = { cx + static_cast<LONG>(lround(l * cos(a))), cy + static_cast<LONG>(lround(l * sin(a))) };
+	}
+	COLORREF bordo = piena ? tema_colore(PntColore::Arancio) : sopra ? tema_colore(PntColore::Testo) : tema_colore(PntColore::Debole);
+	if (piena && sopra)
+		bordo = mescola(bordo, RGB(255, 255, 255), 30);
+	HPEN pn = CreatePen(PS_SOLID, std::max(1, pnt_s(1.5f)), bordo);
+	HBRUSH b = piena ? CreateSolidBrush(bordo) : static_cast<HBRUSH>(GetStockObject(NULL_BRUSH));
+	HGDIOBJ vp = SelectObject(dc, pn), vb = SelectObject(dc, b);
+	Polygon(dc, p, 10);
+	SelectObject(dc, vp);
+	SelectObject(dc, vb);
+	DeleteObject(pn);
+	if (piena)
+		DeleteObject(b);
+}
+
+// --- Filtri a pillola, schede, etichette (catalogo, seconda bozza approvata da Simone) -----------------------------
+
+void tema_chip(HDC dc, const RECT& r, const char* testo, bool acceso, bool sopra, bool attivo)
+{
+	COLORREF pieno, scritta;
+	if (!attivo) {
+		pieno = tema_colore(PntColore::Pannello);
+		scritta = mescola(tema_colore(PntColore::Debole), tema_colore(PntColore::Pannello), 50);
+	} else if (acceso) {
+		pieno = sopra ? mescola(tema_colore(PntColore::Accento), RGB(255, 255, 255), 20) : tema_colore(PntColore::Accento);
+		scritta = tema_colore(PntColore::TestoAcceso);
+	} else {
+		pieno = sopra ? tema_colore(PntColore::Sopra) : tema_colore(PntColore::Titolo);
+		scritta = sopra ? tema_colore(PntColore::Testo) : tema_colore(PntColore::Debole);
+	}
+	pnt_tondo(dc, r, pieno, pieno, pnt_s(6));
+	pnt_scrivi(dc, r, testo, scritta, pnt_font(13, acceso), DT_CENTER | DT_VCENTER);
+}
+
+int tema_larghezza_chip(HDC dc, const char* testo)
+{
+	return pnt_larghezza_testo(dc, testo, pnt_font(13, true)) + pnt_s(16);
+}
+
+void tema_scheda(HDC dc, const RECT& r, const char* testo, bool acceso, bool sopra, bool attivo)
+{
+	COLORREF scritta = !attivo ? mescola(tema_colore(PntColore::Debole), tema_colore(PntColore::Sfondo), 50)
+	                 : acceso ? tema_colore(PntColore::Accento) : sopra ? tema_colore(PntColore::Testo) : tema_colore(PntColore::Debole);
+	if (acceso)
+		pnt_tondo(dc, r, mescola(tema_colore(PntColore::Sfondo), tema_colore(PntColore::Accento), 22), tema_colore(PntColore::Accento), pnt_s(6));
+	else if (sopra && attivo)
+		pnt_tondo(dc, r, tema_colore(PntColore::Sopra), tema_colore(PntColore::Sopra), pnt_s(6));
+	pnt_scrivi(dc, r, testo, scritta, pnt_font(14, acceso), DT_CENTER | DT_VCENTER);
+}
+
+int tema_larghezza_scheda(HDC dc, const char* testo)
+{
+	return pnt_larghezza_testo(dc, testo, pnt_font(14, true)) + pnt_s(24);
+}
+
+void tema_etichetta(HDC dc, const RECT& r, const char* testo)
+{
+	pnt_scrivi(dc, r, testo, tema_colore(PntColore::Debole), pnt_font(13, true), DT_LEFT | DT_BOTTOM | DT_END_ELLIPSIS);
+}
+
+void tema_campo_spento(HDC dc, const RECT& r)
+{
+	pnt_tondo(dc, r, tema_colore(PntColore::Pannello), tema_colore(PntColore::Bordo), pnt_s(8));
+}
+
+COLORREF tema_spento()
+{
+	return mescola(tema_colore(PntColore::Debole), tema_colore(PntColore::Pannello), 50);
 }

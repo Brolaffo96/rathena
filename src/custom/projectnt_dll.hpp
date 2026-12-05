@@ -42,6 +42,10 @@ inline constexpr uint16 CZ_CAT_CERCA = 3;   // <scheda>.B <n>.B <nameid>.L * n
 inline constexpr uint16 CZ_CAT_PAGINA = 4;  // <pagina>.W
 inline constexpr uint16 CZ_CAT_NEGOZIO = 5; // <npc_id>.L <store_id>.L <nameid>.L: "Open shop"
 inline constexpr uint16 CZ_CAT_CONTA = 6;   // <scheda>.B <n>.B <nameid>.L * n: negozi per i suggerimenti
+inline constexpr uint16 CZ_CAT_STORIA = 7;  // <nameid>.L <giorni>.B: Price history (7 o 30 giorni)
+inline constexpr uint16 CZ_CAT_ABITUALI = 8; // <n>.B (<nameid>.L <raffinamento>.B) * n: mediane per la conferma
+inline constexpr uint16 CZ_CAT_PREFERITI = 9; // <azione>.B [<nameid>.L <raffinamento>.B]: 0 lista, 1 aggiungi, 2 togli
+inline constexpr uint16 CZ_CAT_MIEI = 10;     // <azione>.B [<id del negozio>.L]: 0 lista, 1 chiudi, 2 modifica (My shops)
 // Tipi server -> DLL
 inline constexpr uint16 ZC_BENVENUTO = 1; // <protocollo>.W
 inline constexpr uint16 ZC_PING = 2;      // <numero>.L <testo>.?B
@@ -51,6 +55,13 @@ inline constexpr uint16 ZC_CAT_APRI = 5;      // <scheda>.B <testo cercato>.?B: 
 inline constexpr uint16 ZC_CAT_RISULTATI = 6; // <scheda>.B <pagina>.W <pagine>.W <totale>.W <n>.B <riga>.128B * n
 inline constexpr uint16 ZC_CAT_CONTE = 7;     // <scheda>.B <n>.B (<nameid>.L <negozi>.W <pezzi>.L) * n
 inline constexpr uint16 ZC_CAT_AVVISO = 8;    // <testo>.?B: riga di stato della finestra
+inline constexpr uint16 ZC_CAT_STORIA = 9;    // Price history: vedi storia_dll in projectnt_mercato.cpp
+inline constexpr uint16 ZC_CAT_ZENY = 10;     // <zeny>.L: zeny del personaggio, accanto alla ricerca
+inline constexpr uint16 ZC_CAT_COMPRABILI = 11; // <parte>.B <ultima>.B <n>.W <nameid>.L * n: oggetti che un buying
+                                               // store puo' comprare (flag BuyingStore), per "Sell to stores"
+inline constexpr uint16 ZC_CAT_PREFERITI = 13; // <n>.B (<nameid>.L <raff>.B <mediana>.L <venduti>.L <in vendita>.L <negozi>.W) * n
+inline constexpr uint16 ZC_CAT_MIEI = 14;      // <indice>.B <totale>.B <negozio> (uno per pacchetto): vedi miei_dll
+inline constexpr uint16 ZC_CAT_ABITUALI = 12;  // <prossima mezzanotte, ora unix>.L <n>.B (<nameid>.L <raffinamento>.B <mediana>.L) * n
 
 // Stati delle celle di ZC_CELLE (mercato: dove si puo' aprire il negozio)
 inline constexpr uint8 CELLA_NIENTE = 0; // non si disegna (muro, acqua...)
@@ -139,6 +150,10 @@ inline void ricevi(int32 fd, map_session_data* sd) {
 		case CZ_CAT_PAGINA:
 		case CZ_CAT_NEGOZIO:
 		case CZ_CAT_CONTA:
+		case CZ_CAT_STORIA:
+		case CZ_CAT_ABITUALI:
+		case CZ_CAT_PREFERITI:
+		case CZ_CAT_MIEI:
 			projectnt::mercato::catalogo_dll(*sd, tipo, static_cast<const uint8*>(RFIFOP(fd, 6)), len - 6);
 			break;
 		default:

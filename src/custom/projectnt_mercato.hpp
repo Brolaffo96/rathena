@@ -69,7 +69,14 @@ namespace projectnt::mercato {
 	// Catalogo (ricerca universale degli shop, searchstore.cpp). cerca: aggiunge i negozi dei cloni ai risultati,
 	// in ordine casuale. clic: true se il risultato era di un clone (X sulla minimappa, lista a distanza).
 	// chat = false e massimo_dll: ricerca della finestra della DLL (niente messaggi in chat, piu' risultati).
-	void cerca(map_session_data& sd, const s_search_store_search& s, bool acquisto, bool chat = true, size_t massimo_dll = 0);
+	// extra: filtri del catalogo della DLL che la ricerca di Gravity non ha, applicati prima del limite dei risultati.
+	struct s_cerca_extra {
+		uint8 raff_min = 0, raff_max = 255; // raffinamento accettato
+		uint8 modo_carte = 0;                // 0 tutto, 1 con almeno una carta, 2 con almeno uno slot libero
+		int16 mappa = -1;                    // solo i negozi di questa mappa (-1 = ovunque)
+	};
+	void cerca(map_session_data& sd, const s_search_store_search& s, bool acquisto, bool chat = true, size_t massimo_dll = 0,
+		const s_cerca_extra* extra = nullptr);
 	bool clic(map_session_data& sd, uint32 account_id, int32 store_id, t_itemid nameid);
 	// @pricecheck <nome o id>: prezzo mediano ("usual price") dei negozi aperti e delle vendite degli ultimi 7 giorni.
 	void controlla_prezzo(map_session_data& sd, const char* testo);
@@ -80,6 +87,9 @@ namespace projectnt::mercato {
 	void ricerca_rifiutata(map_session_data& sd, int32 secondi);
 	// @provanegozi <quanti>: negozi finti solo in memoria per provare il catalogo; 0 li toglie. Quanti creati/tolti.
 	int32 prova_negozi(map_session_data& sd, int32 quanti);
+	// @provavendite <giorni>: vendite finte nello storico nei giorni prima di oggi; 0 svuota tutto lo storico.
+	// Quante vendite scritte, -1 se la tabella manca o il database da' errore.
+	int32 prova_vendite(int32 giorni);
 	// Ricerche per ogni apertura del catalogo (projectnt_mercato_ricerche).
 	int32 ricerche_catalogo();
 

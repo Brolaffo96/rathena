@@ -171,6 +171,29 @@ ACMD_FUNC(provanegozi)
 	return 0;
 }
 
+// Project NT: mercato. @provavendite <giorni>: vendite finte nello storico nei giorni prima di oggi (massimo 30), per
+// provare la Price history. @provavendite 0 svuota TUTTO lo storico delle vendite (solo sul server di prova).
+ACMD_FUNC(provavendite)
+{
+	nullpo_retr(-1, sd);
+
+	int32 giorni = -1;
+	if (!message || sscanf(message, "%11d", &giorni) < 1 || giorni < 0) {
+		clif_displaymessage(fd, "Uso: @provavendite <giorni> (es. @provavendite 30), @provavendite 0 svuota tutto lo storico");
+		return -1;
+	}
+	int32 n = projectnt::mercato::prova_vendite(giorni);
+	char testo[CHAT_SIZE_MAX];
+	if (n < 0)
+		safesnprintf(testo, sizeof(testo), "Storico delle vendite non disponibile (tabella pnt_mercato_vendite, vedi la console).");
+	else if (giorni == 0)
+		safesnprintf(testo, sizeof(testo), "Storico delle vendite svuotato.");
+	else
+		safesnprintf(testo, sizeof(testo), "Vendite finte scritte: %d, negli ultimi %d giorni prima di oggi.", n, std::min(giorni, 30));
+	clif_displaymessage(fd, testo);
+	return 0;
+}
+
 // Project NT: mercato. @pricecheck <nome o id dell'oggetto>: prezzi nei negozi e vendite degli ultimi 7 giorni.
 ACMD_FUNC(pricecheck)
 {

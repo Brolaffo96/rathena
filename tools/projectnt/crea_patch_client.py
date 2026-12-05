@@ -356,7 +356,10 @@ def main():
         imp = impronta(cartella_script / "stylist_palette.py", dati_client, stylist_palette.PACCHETTI,
                        stylist_palette.CLIENT_2023)
         if grandi.da_rifare("stylist.grf", imp):
-            file_stylist, massimi, _ = stylist_palette.file_client(dati_client)
+            file_stylist, massimi, saltati = stylist_palette.file_client(dati_client)
+            for riga in saltati:
+                if "sistemate" in riga:
+                    print(f"  {riga}")
             (uscita / "stylist.grf").write_bytes(crea_grf(file_stylist))
             grandi.fatto("stylist.grf", imp)
             print(f"stylist.grf: {len(file_stylist)} file; nel server e nell'NPC servono {massimi}")

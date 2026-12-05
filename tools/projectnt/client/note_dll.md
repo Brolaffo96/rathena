@@ -81,6 +81,21 @@ la vtable e' subito dopo il puntatore al CompleteObjectLocator.
   UIMerchantItemPurchaseMSGWnd (id 0xe6, vtable 0xd2647c), il suo OK (0x61c37b) fa CGameMode->SendMsg(0x53, [+0xac],
   [+0xb0]); la crea UIMerchantItemPurchaseWnd::SendMsg a 0x61ca23 (MakeWindow 0xe6): li' la DLL mette la SendMsg diretta.
 
+## Finestra delle informazioni di un oggetto (tasto destro, 05/12/2026)
+
+- `ITEM_INFO` (circa 0xe8 byte): costruttore `0x92c970` (thiscall), `0x9305f0` SetItemId(id) (thiscall, ret 4, scrive
+  l'id come testo in +0x2c). Campi (da 0x7e0970, lista del negozio 0x0800): +0x00 tipo, +0x04 indice, +0x08 posizione
+  dell'equipaggiamento, +0x0c 0 o 0x8000, +0x10 quantita', +0x14/+0x18 prezzo, +0x1c carte (4 x 4), +0x2c e +0x44
+  std::string (distruttore `0x4771c0`), +0x5c identificato, +0x5d rotto, +0x60 raffinamento, +0x70 aspetto,
+  +0x8c numero di opzioni, +0x90 opzioni (5 x 5 byte).
+- Finestra 0x0c = UIItemCollectionWnd (vtable 0xd1dde8, costruttore 0x571e10, in [UIWindowMgr + 0x1fc]);
+  0xea = UIItemCollection_ComparisonWnd (vtable 0xd1df70). Si riempiono con SendMsg(0, 0x18, &info, 1, 0, 0)
+  (vtable + 0x88), che copia l'oggetto.
+- Confronto (0x534973): se [0xee89c4] != 0 e byte [0x113947e] != 0, CSession `0x852150`(&info) (thiscall, ret 4) da'
+  l'oggetto indossato nella posizione [+0x08], poi MakeWindow(0xea); senza oggetto DeleteWindow(0xea).
+- Modulo `info_oggetto.cpp` (`pnt_info_oggetto`), usato dal catalogo: la riga del server porta `tipo` (come itemtype()
+  di clif.cpp) e `posizione` (pc_equippoint_sub); il titolo del negozio nella riga e' sceso a 35 caratteri.
+
 ## Moduli della DLL
 
 - `schede_skill.cpp`: aggancia SetJob; se la classe cambia, DeleteWindow + MakeWindow della finestra delle skill.
@@ -90,5 +105,33 @@ la vtable e' subito dopo il puntatore al CompleteObjectLocator.
 - `celle.cpp`: aggancia CView metodo 3 e disegna le celle del mercato (ZC_CELLE) con `cella.tga`; colori in `projectnt.ini`.
 - `oggetti.cpp`: nomi e icone degli oggetti dal client. `interfaccia.cpp`: disegno delle finestre nostre, mouse e tastiera.
 - `catalogo.cpp`: finestra del catalogo del mercato (pacchetti ZC/CZ_CAT_*, lato server `catalogo_dll`).
+  Fase 2 (05/12/2026): filtri della vista Advanced (in coda a CZ_CAT_CERCA: `<tipi>.B <raff min>.B <raff max>.B
+  <prezzo min>.L <prezzo max>.L <classe>.B <n>.B <carta>.L*n` + parte 2 `<tipi d'arma>.L <modo carte>.B <mappa>.16B`;
+  tipi a bit come `F_ARMA`... nel server, tipi d'arma 1 << weapon_type, raff max 255 e prezzo max 0 = nessun limite)
+  e Price history (CZ_CAT_STORIA `<nameid>.L <giorni>.B` -> ZC_CAT_STORIA, formato in `storia_dll`). ZC_CAT_ZENY 10
+  `<zeny>.L` all'apertura e a ogni pagina. Campi di testo: `g_campo` (0 ricerca, 1-2 prezzo, 3 carta, 4-5 refine),
+  Tab passa al campo dopo nella vista Advanced. Un clic dentro la finestra lascia la tastiera al catalogo (Invio cerca).
+  Disposizione della seconda bozza: colonna dei filtri a sinistra (pillole `tema_chip`; la finestra non scende mai
+  sotto l'altezza della colonna, `g_h_filtri`, ne' oltre lo schermo), righe su due linee senza intestazione.
+  Price history e' una scheda in alto (`g_storia_aperta`): ricerca di oggetti (lista `g_storia_lista`), tendina del
+  refine +0..+10 (CZ_CAT_STORIA `<nameid>.L <giorni>.B <raff>.B`, 255 = predefinito); ZC_CAT_STORIA ha in piu'
+  `<raff>.B` (255 = non raffinabile) e `<pezzi venduti con carte>.L` dopo il medio, poi `<n>.B` a +30.
+  Modo carte: 0 Any, 1 With cards (solo allora vale il nome della carta), 2 No cards. Icona del titolo: oggetto 670.
+  Nessun prezzo di riferimento delle offerte (Simone, 05/12/2026): `abituale` delle righe e' la mediana delle vendite
+  (7 giorni fino a ieri, stesso raffinamento, 0 con carte) e serve solo all'avviso +300% di `conferma.cpp`
+  (`catalogo_prezzo_abituale(nameid, refine)`); `abituale` di ZC_CAT_STORIA vale sempre 0; il grafico finisce ieri.
 - `conferma.cpp`: conferma d'acquisto nei negozi (ferma 0x0801 in SendPacket, sostituisce la finestrella di Gravity).
+  All'arrivo della lista 0x0b3d chiede al server le mediane degli oggetti (CZ_CAT_ABITUALI 8 -> ZC_CAT_ABITUALI 12),
+  cosi' l'avviso vale anche senza aver cercato l'oggetto nel catalogo. Una volta al giorno per oggetto: la
+  risposta porta la prossima mezzanotte del server e la DLL svuota le mediane solo allora. Si trascina dalla barra del titolo.
 - `tema.cpp`: colori (ruoli, `[tema]` di projectnt.ini) e pezzi delle finestre nostre; le finestre non disegnano da sole.
+
+## Catalogo, parte B (05/12/2026)
+
+- Preferiti: CZ_CAT_PREFERITI 9 (`<azione>.B [<nameid>.L <raff>.B]`, 0 lista, 1 aggiungi, 2 togli) -> ZC_CAT_PREFERITI 13
+  (`<n>.B (<nameid>.L <raff>.B <mediana>.L <venduti>.L <in vendita>.L <negozi>.W) * n`). Il server la manda anche
+  all'apertura del catalogo (per le stelline). Raff 255 = non raffinabile; la DLL tratta 255 come +0 quando cerca.
+- My shops: CZ_CAT_MIEI 10 (`<azione>.B [<id>.L]`, 0 lista, 1 chiudi, 2 modifica) -> ZC_CAT_MIEI 14, un negozio per
+  pacchetto (`<indice>.B <totale>.B ...`, vedi `miei_dll` in projectnt_mercato.cpp). Dopo Close/Edit la DLL richiede
+  la lista dopo 1,2 s, e ogni 30 s mentre la scheda e' aperta.
+- Stellina: `tema_stella` in tema.cpp (poligono a 10 punte, arancio se piena).

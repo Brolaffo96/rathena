@@ -6,7 +6,11 @@
 // - Il pulsante "Buy" della finestra del Vending manda CZ_PC_PURCHASE_ITEMLIST_FROMMC2 0x0801 (12 byte di testa, poi
 //   quantita' .W e indice .W per oggetto). Lo si ferma in SendPacket (pacchetti.cpp), si mostra la nostra finestra e
 //   lo si manda solo con "Buy" (Invio); "Cancel" (Esc) non compra niente.
-// - Avvisi: zeny che non bastano (Buy spento) e prezzo molto sopra il prezzo abituale (se il catalogo lo conosce).
+// - Avvisi: zeny che non bastano (Buy spento) e prezzo molto sopra il prezzo delle vendite passate dello stesso
+//   raffinamento (mai per gli oggetti con carte, che costano per le carte). All'arrivo della lista del negozio la DLL
+//   chiede al server la mediana delle vendite di quegli oggetti (CZ_CAT_ABITUALI -> ZC_CAT_ABITUALI, catalogo.cpp):
+//   prima l'avviso valeva solo per gli oggetti gia' visti in una ricerca del catalogo (05/12/2026).
+// - La finestra si trascina dalla barra del titolo (05/12/2026).
 // - La finestrella di conferma di Gravity (UIMerchantItemPurchaseMSGWnd, id 0xe6) non si apre piu': nel "Buy" della
 //   finestra d'acquisto (UIMerchantItemPurchaseWnd::SendMsg, 0x61ca23) al posto di MakeWindow(0xe6) si fa subito
 //   quello che fa il suo OK (0x61c37b): CGameMode->SendMsg(0x53, [wnd+0xd8], [wnd+0xe4], 0, 0), che manda 0x0801
@@ -31,12 +35,14 @@ struct Voce {
 	uint32_t nameid, prezzo;
 	uint16_t quantita;
 	uint8_t refine;
+	bool carte;
 };
 
 struct Acquisto {
 	uint32_t nameid, prezzo;
 	uint16_t quanti;
 	uint8_t refine;
+	bool carte;
 };
 
 uint32_t g_lista_aid = 0;
@@ -49,7 +55,10 @@ std::vector<char> g_pacchetto;
 std::vector<Acquisto> g_compra;
 int64_t g_totale = 0;
 bool g_hover_si = false, g_hover_no = false;
-RECT g_si = {}, g_no = {}, g_box = {};
+RECT g_si = {}, g_no = {}, g_box = {}, g_titolo = {};
+int g_dx = 0, g_dy = 0;                  // spostamento dal centro dello schermo (trascinando il titolo)
+bool g_trascina = false;
+int g_presa_x = 0, g_presa_y = 0, g_presa_dx = 0, g_presa_dy = 0;
 
 template <typename T>
 T leggi(const char* p, int o)
@@ -142,8 +151,20 @@ void conferma_visto(const char* buf, int n)
 			v.indice = leggi<int16_t>(buf, o + 6);
 			v.nameid = leggi<uint32_t>(buf, o + 9);
 			v.refine = static_cast<uint8_t>(buf[o + 62]);
+			// carte a o + 15 (4 x 4 byte); card[0] 254/255/0xFF00: forgiato, creato, uovo (niente carte)
+			uint32_t c0 = leggi<uint32_t>(buf, o + 15);
+			v.carte = false;
+			if (c0 != 254 && c0 != 255 && c0 != 0xFF00)
+				for (int c = 0; c < 4; ++c)
+					v.carte = v.carte || leggi<uint32_t>(buf, o + 15 + 4 * c) != 0;
 			g_lista.push_back(v);
 		}
+		// prezzi di riferimento per l'avviso della conferma (senza carte: per quelli non c'e' avviso)
+		std::vector<std::pair<uint32_t, uint8_t>> chiedi;
+		for (auto& v : g_lista)
+			if (!v.carte && std::find(chiedi.begin(), chiedi.end(), std::make_pair(v.nameid, v.refine)) == chiedi.end())
+				chiedi.push_back({ v.nameid, v.refine });
+		catalogo_chiedi_abituali(chiedi);
 	} else if (id == ZC_LONGPAR_CHANGE && n >= 8 && leggi<uint16_t>(buf, 2) == SP_ZENY) {
 		g_zeny = leggi<int32_t>(buf, 4);
 	}
@@ -169,7 +190,7 @@ bool conferma_intercetta(const char* buf, int len)
 			pnt_log("conferma: oggetto %d non nella lista, lasciato passare", indice);
 			return false;
 		}
-		compra.push_back({ v->nameid, v->prezzo, quanti, v->refine });
+		compra.push_back({ v->nameid, v->prezzo, quanti, v->refine, v->carte });
 		totale += static_cast<int64_t>(v->prezzo) * quanti;
 	}
 	if (compra.empty())
@@ -178,6 +199,8 @@ bool conferma_intercetta(const char* buf, int len)
 	g_compra = std::move(compra);
 	g_totale = totale;
 	g_aperta = true;
+	g_dx = g_dy = 0; // si apre sempre al centro
+	g_trascina = false;
 	return true;
 }
 
@@ -196,11 +219,11 @@ void conferma_disegna(HDC dc)
 	// Avvisi di prezzo
 	std::vector<std::string> avvisi;
 	for (auto& a : g_compra) {
-		uint32_t ab = catalogo_prezzo_abituale(a.nameid);
-		if (ab > 0 && static_cast<uint64_t>(a.prezzo) * 2 > static_cast<uint64_t>(ab) * 3) {
-			int p = static_cast<int>((static_cast<double>(a.prezzo) - ab) * 100.0 / ab + 0.5);
-			avvisi.push_back(nome(a.nameid, a.refine) + " costs " + std::to_string(p) + "% more than its usual price (" + zeny(ab) + ").");
-		}
+		uint32_t ab = a.carte ? 0 : catalogo_prezzo_abituale(a.nameid, a.refine);
+		// Testo vago, senza percentuale ne' prezzo (deciso da Simone il 05/12/2026): non deve far capire quanto si vende.
+		// Soglia: +300% sulla mediana delle vendite, cioe' piu' di 4 volte (+50% capitava troppo spesso, 05/12/2026).
+		if (ab > 0 && static_cast<uint64_t>(a.prezzo) > static_cast<uint64_t>(ab) * 4)
+			avvisi.push_back(nome(a.nameid, a.refine) + ": this price is much higher than usual. Check it before buying.");
 	}
 	if (!puo_comprare())
 		avvisi.insert(avvisi.begin(), "You don't have enough zeny.");
@@ -208,11 +231,17 @@ void conferma_disegna(HDC dc)
 	int w = pnt_s(520);
 	int h = pnt_s(34) + pnt_s(14) + righe * pnt_s(34) + (g_compra.size() > 8 ? pnt_s(22) : 0) + pnt_s(12) + pnt_s(28) +
 	        (g_zeny >= 0 ? pnt_s(24) : 0) + static_cast<int>(avvisi.size()) * pnt_s(22) + pnt_s(14) + pnt_s(36) + pnt_s(14);
-	RECT b = { (sw - w) / 2, (sh - h) / 2, (sw + w) / 2, (sh + h) / 2 };
+	// al centro, spostata di quanto si e' trascinata; sempre con il titolo dentro lo schermo
+	int x0 = std::max(-w + pnt_s(80), std::min((sw - w) / 2 + g_dx, sw - pnt_s(80)));
+	int y0 = std::max(0, std::min((sh - h) / 2 + g_dy, sh - pnt_s(34)));
+	g_dx = x0 - (sw - w) / 2;
+	g_dy = y0 - (sh - h) / 2;
+	RECT b = { x0, y0, x0 + w, y0 + h };
 	g_box = b;
 	tema_ombra(dc, b);
 	tema_finestra(dc, b);
 	RECT t = { b.left, b.top, b.right, b.top + pnt_s(34) };
+	g_titolo = t;
 	tema_barra_titolo(dc, t, "Confirm purchase");
 	int y = t.bottom + pnt_s(14);
 	int pad = pnt_s(16);
@@ -267,8 +296,25 @@ void conferma_mouse(UINT msg, int x, int y, WPARAM)
 {
 	if (!g_aperta)
 		return;
+	if (g_trascina) {
+		if (msg == WM_MOUSEMOVE) {
+			g_dx = g_presa_dx + (x - g_presa_x);
+			g_dy = g_presa_dy + (y - g_presa_y);
+		} else if (msg == WM_LBUTTONUP) {
+			g_trascina = false;
+		}
+		return;
+	}
 	g_hover_si = pnt_dentro(g_si, x, y);
 	g_hover_no = pnt_dentro(g_no, x, y);
+	if ((msg == WM_LBUTTONDOWN || msg == WM_LBUTTONDBLCLK) && pnt_dentro(g_titolo, x, y)) {
+		g_trascina = true;
+		g_presa_x = x;
+		g_presa_y = y;
+		g_presa_dx = g_dx;
+		g_presa_dy = g_dy;
+		return;
+	}
 	if (msg == WM_LBUTTONUP) {
 		if (g_hover_si)
 			compra();

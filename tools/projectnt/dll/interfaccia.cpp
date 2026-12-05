@@ -209,6 +209,16 @@ void pnt_tondo(HDC dc, const RECT& r, COLORREF pieno, COLORREF bordo, int raggio
 	SelectObject(dc, b);
 }
 
+void pnt_linea(HDC dc, int x0, int y0, int x1, int y1, COLORREF c, int spessore)
+{
+	HPEN penna = CreatePen(PS_SOLID, spessore < 1 ? 1 : spessore, c);
+	HGDIOBJ p = SelectObject(dc, penna);
+	MoveToEx(dc, x0, y0, nullptr);
+	LineTo(dc, x1, y1);
+	SelectObject(dc, p);
+	DeleteObject(penna);
+}
+
 void pnt_scrivi(HDC dc, const RECT& r, const char* testo, COLORREF c, HFONT f, UINT formato)
 {
 	HGDIOBJ prima = SelectObject(dc, f);

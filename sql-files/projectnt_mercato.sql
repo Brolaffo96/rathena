@@ -107,12 +107,15 @@ CREATE TABLE IF NOT EXISTS `pnt_mercato_vendite` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `nameid` int(10) unsigned NOT NULL,
   `refine` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `carte` tinyint(3) unsigned NOT NULL DEFAULT 0, -- carte incastonate (05/12/2026)
   `amount` int(11) NOT NULL,
   `prezzo` int(11) unsigned NOT NULL,
   `data` int(11) unsigned NOT NULL,
   PRIMARY KEY (`id`),
   KEY `nameid_data` (`nameid`, `data`)
 ) ENGINE=InnoDB;
+-- Tabella creata prima del 05/12/2026: aggiungere la colonna a mano con root (l'utente del server non ha ALTER):
+-- ALTER TABLE `pnt_mercato_vendite` ADD COLUMN `carte` tinyint(3) unsigned NOT NULL DEFAULT 0 AFTER `refine`;
 
 -- Buying store dei cloni (04/12/2026): zeny rimasti per comprare (tolti al personaggio all'apertura).
 -- Un negozio con una riga qui e' un buying store; i suoi oggetti in pnt_mercato_oggetti sono quelli che compra
@@ -121,4 +124,16 @@ CREATE TABLE IF NOT EXISTS `pnt_mercato_acquisti` (
   `negozio_id` int(11) unsigned NOT NULL,
   `budget` bigint(20) NOT NULL,
   PRIMARY KEY (`negozio_id`)
+) ENGINE=InnoDB;
+
+-- Preferiti del catalogo (05/12/2026): al massimo 20 per account. refine 255 = oggetto non raffinabile.
+-- soglia: per gli avvisi di prezzo (fase 3, mail quando qualcuno lo mette in vendita sotto quel prezzo), 0 = nessuno.
+CREATE TABLE IF NOT EXISTS `pnt_mercato_preferiti` (
+  `account_id` int(11) unsigned NOT NULL,
+  `nameid` int(10) unsigned NOT NULL,
+  `refine` tinyint(3) unsigned NOT NULL DEFAULT 255,
+  `soglia` int(11) unsigned NOT NULL DEFAULT 0,
+  `aggiunto` int(11) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`account_id`, `nameid`, `refine`),
+  KEY `nameid` (`nameid`)
 ) ENGINE=InnoDB;
