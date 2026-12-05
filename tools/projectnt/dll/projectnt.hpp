@@ -99,3 +99,23 @@ bool conferma_aperta();
 void conferma_disegna(HDC dc);
 void conferma_mouse(UINT msg, int x, int y, WPARAM wp);
 bool conferma_tasto(UINT msg, WPARAM wp, LPARAM lp);
+
+// --- Tema delle finestre nostre (tema.cpp): colori per ruolo da projectnt.ini [tema], pezzi delle finestre ---
+enum class PntColore { Sfondo, Pannello, Titolo, RigaAlt, Sopra, Bordo, Testo, Debole, Accento, Verde, Arancio, Rosso, Campo,
+                       TestoAcceso, Ombra, Quanti };
+enum class PntStato { Normale, Sopra, Acceso, AccesoSopra, Spento };
+COLORREF tema_colore(PntColore c);
+void tema_finestra(HDC dc, const RECT& f);
+void tema_ombra(HDC dc, const RECT& f);
+void tema_barra_titolo(HDC dc, const RECT& r, const char* titolo);
+void tema_pulsante_titolo(HDC dc, const RECT& r, const char* simbolo, bool sopra, bool chiudi);
+void tema_bottone(HDC dc, const RECT& r, const char* testo, PntStato stato, bool grassetto);
+void tema_campo(HDC dc, const RECT& r, bool fuoco);
+void tema_cursore_testo(HDC dc, int x, const RECT& campo);
+void tema_tendina(HDC dc, const RECT& r);
+void tema_intestazione(HDC dc, const RECT& r);
+void tema_riga(HDC dc, const RECT& r, int indice, bool sopra);
+void tema_bollino(HDC dc, const RECT& r, const char* testo, PntColore colore);
+int tema_larghezza_bollino(HDC dc, const char* testo);
+void tema_separatore(HDC dc, int x0, int x1, int y);
+void tema_angolo(HDC dc, const RECT& f);

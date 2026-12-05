@@ -190,9 +190,8 @@ void conferma_disegna(HDC dc)
 {
 	if (!g_aperta)
 		return;
-	const COLORREF SFONDO = RGB(28, 32, 44), TITOLO = RGB(44, 51, 72), BORDO = RGB(79, 163, 255);
-	const COLORREF TESTO = RGB(232, 235, 242), DEBOLE = RGB(150, 160, 180), VERDE = RGB(76, 195, 138);
-	const COLORREF ARANCIO = RGB(255, 184, 77), ROSSO = RGB(255, 107, 107);
+	const COLORREF TESTO = tema_colore(PntColore::Testo), DEBOLE = tema_colore(PntColore::Debole);
+	const COLORREF VERDE = tema_colore(PntColore::Verde), ARANCIO = tema_colore(PntColore::Arancio), ROSSO = tema_colore(PntColore::Rosso);
 	int sw = pnt_schermo_larghezza(), sh = pnt_schermo_altezza();
 	// Avvisi di prezzo
 	std::vector<std::string> avvisi;
@@ -211,15 +210,10 @@ void conferma_disegna(HDC dc)
 	        (g_zeny >= 0 ? pnt_s(24) : 0) + static_cast<int>(avvisi.size()) * pnt_s(22) + pnt_s(14) + pnt_s(36) + pnt_s(14);
 	RECT b = { (sw - w) / 2, (sh - h) / 2, (sw + w) / 2, (sh + h) / 2 };
 	g_box = b;
-	// ombra leggera dietro
-	RECT ombra = { b.left + pnt_s(4), b.top + pnt_s(4), b.right + pnt_s(4), b.bottom + pnt_s(4) };
-	pnt_riempi(dc, ombra, RGB(8, 9, 14));
-	pnt_riempi(dc, b, SFONDO);
-	pnt_bordo(dc, b, BORDO);
+	tema_ombra(dc, b);
+	tema_finestra(dc, b);
 	RECT t = { b.left, b.top, b.right, b.top + pnt_s(34) };
-	pnt_riempi(dc, t, TITOLO);
-	RECT tt = { t.left + pnt_s(14), t.top, t.right, t.bottom };
-	pnt_scrivi(dc, tt, "Confirm purchase", TESTO, pnt_font(15, true), DT_LEFT | DT_VCENTER);
+	tema_barra_titolo(dc, t, "Confirm purchase");
 	int y = t.bottom + pnt_s(14);
 	int pad = pnt_s(16);
 	for (int k = 0; k < righe; ++k) {
@@ -243,8 +237,7 @@ void conferma_disegna(HDC dc)
 		y += pnt_s(22);
 	}
 	y += pnt_s(6);
-	RECT linea = { b.left + pad, y, b.right - pad, y + 1 };
-	pnt_riempi(dc, linea, RGB(70, 80, 108));
+	tema_separatore(dc, b.left + pad, b.right - pad, y);
 	y += pnt_s(6);
 	RECT tot = { b.left + pad, y, b.right - pad, y + pnt_s(28) };
 	pnt_scrivi(dc, tot, "Total", TESTO, pnt_font(15, true), DT_LEFT | DT_VCENTER);
@@ -266,10 +259,8 @@ void conferma_disegna(HDC dc)
 	g_no = { b.right - pad - bw, y, b.right - pad, y + bh };
 	g_si = { g_no.left - pnt_s(10) - bw, y, g_no.left - pnt_s(10), y + bh };
 	bool ok = puo_comprare();
-	pnt_tondo(dc, g_si, ok ? (g_hover_si ? RGB(110, 185, 255) : BORDO) : RGB(36, 41, 56), ok ? BORDO : RGB(70, 80, 108), pnt_s(8));
-	pnt_scrivi(dc, g_si, "Buy (Enter)", ok ? RGB(255, 255, 255) : DEBOLE, pnt_font(14, true), DT_CENTER | DT_VCENTER);
-	pnt_tondo(dc, g_no, g_hover_no ? RGB(48, 57, 82) : TITOLO, RGB(70, 80, 108), pnt_s(8));
-	pnt_scrivi(dc, g_no, "Cancel (Esc)", TESTO, pnt_font(14, false), DT_CENTER | DT_VCENTER);
+	tema_bottone(dc, g_si, "Buy (Enter)", !ok ? PntStato::Spento : g_hover_si ? PntStato::AccesoSopra : PntStato::Acceso, true);
+	tema_bottone(dc, g_no, "Cancel (Esc)", g_hover_no ? PntStato::Sopra : PntStato::Normale, false);
 }
 
 void conferma_mouse(UINT msg, int x, int y, WPARAM)

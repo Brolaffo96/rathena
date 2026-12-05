@@ -42,12 +42,13 @@ struct Riga {
 #pragma pack(pop)
 static_assert(sizeof(Riga) == 128, "riga del catalogo: 128 byte come nel server");
 
-// Colori
-const COLORREF C_SFONDO = RGB(28, 32, 44), C_PANNELLO = RGB(36, 41, 56), C_TITOLO = RGB(44, 51, 72);
-const COLORREF C_RIGA_ALT = RGB(32, 37, 51), C_SOPRA = RGB(48, 57, 82), C_BORDO = RGB(70, 80, 108);
-const COLORREF C_TESTO = RGB(232, 235, 242), C_DEBOLE = RGB(150, 160, 180), C_ACCENTO = RGB(79, 163, 255);
-const COLORREF C_VERDE = RGB(76, 195, 138), C_ARANCIO = RGB(255, 184, 77), C_ROSSO = RGB(255, 107, 107);
-const COLORREF C_CAMPO = RGB(20, 23, 32);
+// Colori: dal tema (tema.cpp, [tema] in projectnt.ini)
+#define C_TESTO tema_colore(PntColore::Testo)
+#define C_DEBOLE tema_colore(PntColore::Debole)
+#define C_ACCENTO tema_colore(PntColore::Accento)
+#define C_VERDE tema_colore(PntColore::Verde)
+#define C_ARANCIO tema_colore(PntColore::Arancio)
+#define C_ROSSO tema_colore(PntColore::Rosso)
 
 enum Zona {
 	Z_NIENTE, Z_TITOLO, Z_CHIUDI, Z_RIDUCI, Z_SIMPLE, Z_ADVANCED, Z_BUY, Z_SELL, Z_CAMPO, Z_CERCA,
@@ -84,7 +85,7 @@ std::vector<Riga> g_righe;
 int g_pagina = 0, g_pagine = 0, g_totale = 0, g_scheda_risultati = 0;
 bool g_attesa = false;
 std::string g_stato;
-COLORREF g_stato_colore = C_DEBOLE;
+COLORREF g_stato_colore = 0; // impostato da stato()
 DWORD g_stato_fine = 0;
 std::unordered_map<uint32_t, uint32_t> g_abituali; // nameid -> prezzo abituale (vendita), per la conferma
 
@@ -298,16 +299,15 @@ void aggiorna_suggerimenti()
 
 void bottone(HDC dc, const RECT& r, const char* testo, bool acceso, bool hover, Zona z, int indice = 0, bool attivo = true)
 {
-	COLORREF pieno = !attivo ? C_PANNELLO : acceso ? C_ACCENTO : hover ? C_SOPRA : C_TITOLO;
-	pnt_tondo(dc, r, pieno, acceso ? C_ACCENTO : C_BORDO, pnt_s(8));
-	pnt_scrivi(dc, r, testo, !attivo ? C_DEBOLE : acceso ? RGB(255, 255, 255) : C_TESTO, pnt_font(13, acceso), DT_CENTER | DT_VCENTER);
+	PntStato st = !attivo ? PntStato::Spento : acceso ? (hover ? PntStato::AccesoSopra : PntStato::Acceso) : hover ? PntStato::Sopra : PntStato::Normale;
+	tema_bottone(dc, r, testo, st, false);
 	if (attivo)
 		aggiungi(z, r, indice);
 }
 
 void disegna_campo(HDC dc, const RECT& r)
 {
-	pnt_tondo(dc, r, C_CAMPO, g_fuoco ? C_ACCENTO : C_BORDO, pnt_s(8));
+	tema_campo(dc, r, g_fuoco);
 	RECT t = { r.left + pnt_s(10), r.top, r.right - pnt_s(10), r.bottom };
 	HFONT f = pnt_font(14, false);
 	if (g_testo.empty() && !g_fuoco)
@@ -317,8 +317,7 @@ void disegna_campo(HDC dc, const RECT& r)
 	if (g_fuoco && (GetTickCount() / 500) % 2 == 0) {
 		std::string prima = g_testo.substr(0, g_cursore);
 		int cx = t.left + pnt_larghezza_testo(dc, prima.c_str(), f);
-		RECT c = { cx, r.top + pnt_s(7), cx + std::max(1, pnt_s(1.5f)), r.bottom - pnt_s(7) };
-		pnt_riempi(dc, c, C_TESTO);
+		tema_cursore_testo(dc, cx, r);
 	}
 	aggiungi(Z_CAMPO, r);
 }
@@ -329,15 +328,14 @@ void disegna_suggerimenti(HDC dc, const RECT& campo)
 		return;
 	int h = pnt_s(34);
 	RECT box = { campo.left, campo.bottom + pnt_s(2), campo.right, campo.bottom + pnt_s(2) + h * static_cast<int>(g_sugg.size()) };
-	pnt_riempi(dc, box, C_PANNELLO);
-	pnt_bordo(dc, box, C_ACCENTO);
+	tema_tendina(dc, box);
 	aggiungi(Z_FINESTRA, box);
 	for (size_t k = 0; k < g_sugg.size(); ++k) {
 		const PntOggetto* o = g_sugg[k];
 		RECT r = { box.left + 1, box.top + h * static_cast<int>(k), box.right - 1, box.top + h * static_cast<int>(k + 1) };
 		bool sel = static_cast<int>(k) == g_sugg_sel || sopra(Z_SUGG, static_cast<int>(k));
 		if (sel)
-			pnt_riempi(dc, r, C_SOPRA);
+			tema_riga(dc, r, 0, true);
 		pnt_disegna_icona(dc, r.left + pnt_s(6), r.top + (h - pnt_s(24)) / 2, pnt_s(24), oggetto_icona(o->id));
 		RECT t = { r.left + pnt_s(38), r.top, r.right - pnt_s(170), r.bottom };
 		std::string nome = o->nome + (o->slot > 0 ? " [" + std::to_string(o->slot) + "]" : "");
@@ -389,7 +387,7 @@ void disegna_risultati(HDC dc, const RECT& area)
 	}
 	int testa = pnt_s(24);
 	RECT th = { area.left, area.top, area.right, area.top + testa };
-	pnt_riempi(dc, th, C_TITOLO);
+	tema_intestazione(dc, th);
 	for (size_t k = 0; k < col.size(); ++k) {
 		RECT r = { x0[k], th.top, x1[k], th.bottom };
 		pnt_scrivi(dc, r, col[k].titolo, C_DEBOLE, pnt_font(12, true), col[k].allinea | DT_VCENTER);
@@ -404,10 +402,7 @@ void disegna_risultati(HDC dc, const RECT& area)
 	for (size_t i = 0; i < g_righe.size() && i < 10; ++i) {
 		const Riga& rg = g_righe[i];
 		RECT r = { area.left, th.bottom + alto * static_cast<int>(i), area.right, th.bottom + alto * static_cast<int>(i + 1) };
-		if (sopra(Z_RIGA, static_cast<int>(i)) || sopra(Z_APRI, static_cast<int>(i)))
-			pnt_riempi(dc, r, C_SOPRA);
-		else if (i % 2 == 1)
-			pnt_riempi(dc, r, C_RIGA_ALT);
+		tema_riga(dc, r, static_cast<int>(i), sopra(Z_RIGA, static_cast<int>(i)) || sopra(Z_APRI, static_cast<int>(i)));
 		aggiungi(Z_RIGA, r, static_cast<int>(i));
 		auto cella = [&](size_t k) { RECT c = { x0[k], r.top, x1[k], r.bottom }; return c; };
 		int lato = std::min(pnt_s(24), alto - pnt_s(4));
@@ -437,11 +432,9 @@ void disegna_risultati(HDC dc, const RECT& area)
 			pnt_scrivi(dc, cp, prezzo.c_str(), C_TESTO, fp, DT_RIGHT | DT_VCENTER);
 			if (buon_prezzo(rg, g_scheda_risultati)) {
 				int wp = pnt_larghezza_testo(dc, prezzo.c_str(), fp);
-				HFONT fb = pnt_font(11, true);
-				int wb = pnt_larghezza_testo(dc, "Good price", fb) + pnt_s(12);
+				int wb = tema_larghezza_bollino(dc, "Good price");
 				RECT b = { cp.right - wp - pnt_s(8) - wb, r.top + alto / 2 - pnt_s(10), cp.right - wp - pnt_s(8), r.top + alto / 2 + pnt_s(10) };
-				pnt_tondo(dc, b, RGB(30, 70, 52), C_VERDE, pnt_s(20));
-				pnt_scrivi(dc, b, "Good price", C_VERDE, fb, DT_CENTER | DT_VCENTER);
+				tema_bollino(dc, b, "Good price", PntColore::Verde);
 			}
 		} else {
 			pnt_scrivi(dc, cella(2), std::to_string(rg.amount).c_str(), C_TESTO, pnt_font(14, false), DT_RIGHT | DT_VCENTER);
@@ -481,24 +474,20 @@ void disegna_finestra(HDC dc)
 	// Barra del titolo
 	RECT tt = { f.left, f.top, f.right, f.top + pnt_s(30) };
 	if (!g_ridotto) {
-		pnt_riempi(dc, f, C_SFONDO);
-		pnt_bordo(dc, f, C_BORDO);
+		tema_finestra(dc, f);
 		aggiungi(Z_FINESTRA, f);
 	}
-	pnt_riempi(dc, tt, C_TITOLO);
-	pnt_bordo(dc, tt, C_BORDO);
-	aggiungi(g_ridotto ? Z_BARRA : Z_TITOLO, tt);
-	RECT tit = { tt.left + pad, tt.top, tt.right, tt.bottom };
 	std::string titolo = "Market Catalog";
 	if (g_ridotto)
 		titolo += "   (+ to open again)";
-	pnt_scrivi(dc, tit, titolo.c_str(), C_TESTO, pnt_font(14, true), DT_LEFT | DT_VCENTER);
+	tema_barra_titolo(dc, tt, titolo.c_str());
+	aggiungi(g_ridotto ? Z_BARRA : Z_TITOLO, tt);
 	int lb = pnt_s(26);
 	RECT chiudi = { tt.right - pnt_s(4) - lb, tt.top + pnt_s(2), tt.right - pnt_s(4), tt.bottom - pnt_s(2) };
-	pnt_scrivi(dc, chiudi, "x", sopra(Z_CHIUDI) ? C_ROSSO : C_TESTO, pnt_font(16, true), DT_CENTER | DT_VCENTER);
+	tema_pulsante_titolo(dc, chiudi, "x", sopra(Z_CHIUDI), true);
 	aggiungi(Z_CHIUDI, chiudi);
 	RECT riduci = { chiudi.left - lb, chiudi.top, chiudi.left, chiudi.bottom };
-	pnt_scrivi(dc, riduci, g_ridotto ? "+" : "_", sopra(Z_RIDUCI) ? C_ACCENTO : C_TESTO, pnt_font(16, true), DT_CENTER | DT_VCENTER);
+	tema_pulsante_titolo(dc, riduci, g_ridotto ? "+" : "_", sopra(Z_RIDUCI), false);
 	aggiungi(Z_RIDUCI, riduci);
 	if (g_ridotto)
 		return;
@@ -562,10 +551,7 @@ void disegna_finestra(HDC dc)
 	           pnt_font(12, false), DT_RIGHT | DT_VCENTER | DT_END_ELLIPSIS);
 	// Angolo per ridimensionare
 	RECT angolo = { f.right - pnt_s(16), f.bottom - pnt_s(16), f.right, f.bottom };
-	for (int k = 1; k <= 3; ++k) {
-		RECT l = { f.right - pnt_s(4.0f * k) - 2, f.bottom - pnt_s(4), f.right - pnt_s(4.0f * k), f.bottom - 2 };
-		pnt_riempi(dc, l, C_DEBOLE);
-	}
+	tema_angolo(dc, f);
 	aggiungi(Z_ANGOLO, angolo);
 
 	// Suggerimenti sopra a tutto

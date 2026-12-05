@@ -59,6 +59,7 @@
     <ClCompile Include="interfaccia.cpp" />
     <ClCompile Include="catalogo.cpp" />
     <ClCompile Include="conferma.cpp" />
+    <ClCompile Include="tema.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="projectnt.hpp" />

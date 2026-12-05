@@ -91,3 +91,4 @@ la vtable e' subito dopo il puntatore al CompleteObjectLocator.
 - `oggetti.cpp`: nomi e icone degli oggetti dal client. `interfaccia.cpp`: disegno delle finestre nostre, mouse e tastiera.
 - `catalogo.cpp`: finestra del catalogo del mercato (pacchetti ZC/CZ_CAT_*, lato server `catalogo_dll`).
 - `conferma.cpp`: conferma d'acquisto nei negozi (ferma 0x0801 in SendPacket, sostituisce la finestrella di Gravity).
+- `tema.cpp`: colori (ruoli, `[tema]` di projectnt.ini) e pezzi delle finestre nostre; le finestre non disegnano da sole.
