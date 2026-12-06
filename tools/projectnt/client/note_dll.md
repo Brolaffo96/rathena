@@ -431,3 +431,60 @@ rettangolo disegnato resta di ~550.000 pixel (qualcosa riempie anche il margine:
   RK2/RG2/DK2/IG2), niente EFST_ALL_RIDING.
 - Non toccati: i cloni del mercato (sono NPC), il proprio personaggio, i travestiti (@disguise). Cambi di party: il
   party conta di nuovo quando il giocatore riappare (non si rimanda subito).
+
+## Project NT Settings, scheda Loot (gruppo E, 06/12/2026)
+
+- Prende il posto dello stato di @autoloot / @alootid / @autoloottype di rAthena (che si perdeva a ogni uscita): tutto
+  salvato **per personaggio** sul server, vale anche senza la DLL (comandi). Server: `src/custom/projectnt_loot.hpp`;
+  DLL: `voci_loot.cpp` (solo le voci, avviata in dllmain.cpp dopo `impostazioni_avvio`). Chiavi tutte `pg_`.
+- Voci: Auto loot (`pg_loot`) con la sotto-voce Drop chance up to (`pg_loot_soglia`, centesimi di % come @autoloot:
+  1 = 0.01%, 10000 = 100%, predefinito 100%); Always loot these types (`pg_loot_cura`, `_usabili`, `_etc`, `_armature`,
+  `_armi`, `_carte`, `_munizioni`; Usable comprende anche delayconsume e cash, Etc le uova dei pet, Armor l'armatura dei
+  pet e le shadow); liste di oggetti Always loot (`pg_loot_sempre`, max 50) e Never loot (`pg_loot_mai`, max 40).
+- Regole in `mob_item_drop` (mob.cpp, una riga al posto di `drop_rate <= sd->state.autoloot || pc_isautolooting`):
+  1. Never loot -> a terra; 2. Always loot; 3. tipo spuntato; 4. Auto loot acceso e probabilita' <= soglia.
+  L'interruttore Auto loot vale solo per la soglia: tipi e Always loot funzionano anche da spento (come in rAthena).
+  Non cambiano: troppo peso = a terra, divisione del party (anche `fuori_bottino`), idle_no_autoloot, homunculus.
+  `sd->state.autoloot` / `autoloottype` seguono le voci (login in `pc_reg_received` e `al_cambio`) solo per lo script
+  `has_autoloot`; lo script `autoloot()` non cambia piu' niente (nessun nostro NPC lo usa).
+- Comandi (ACMD_DEF2 in atcommand.cpp -> `pnt_autoloot`, `pnt_alootid`, `pnt_autoloottype` in src/custom/atcommand.inc):
+  cambiano le voci e rimandano alla DLL i valori (ZC_IMP_VALORI) o la lista (ZC_IMP_LISTA), cosi' la finestra aperta si
+  aggiorna. `@autoloot` senza niente accende/spegne, `on`/`off`, un numero = soglia in % (0 = spento). `@alootid` senza
+  il limite di 10. `@autoloottype` solo i 7 tipi della scheda (petegg/petarmor non piu' a parte). Gruppo 0 in
+  `conf/import/groups.yml`: autoloot, alootid, autoloottype (tutti i giocatori).
+- **Liste del personaggio** (aggiunta alla base, `projectnt_impostazioni.hpp`): come per le voci, una lista con la chiave
+  `pg_` e' del personaggio. Stessa tabella `pnt_impostazioni_liste`: nella colonna `account_id` va il **char_id**
+  (`proprietario(sd, chiave)`, usata dai pacchetti CZ_IMP_LISTA_CHIEDI/CAMBIA in projectnt_dll.hpp). Non si scontrano
+  con le liste dell'account, che non hanno mai la chiave `pg_`. Limite: cancellando un personaggio le sue righe restano.
+- impostazioni.cpp (piccole aggiunte alla base): `PntVoce::tacche` (il Cursore si ferma solo su quei valori, a distanze
+  uguali: per la soglia 0.01, 0.02, ... 50, 75, 100%) e `PntVoce::decimali` (valore mostrato diviso 10^decimali);
+  titoletto e bollino di una voce Account con chiave `pg_` dicono "this character" / "Character".
+- Correzioni alla base (chieste da Simone dopo la prova): trascinando un cursore (Drop chance, Window size) la finestra
+  non diventa piu' semitrasparente (`impostazioni_cursore()`, usata da `aggiorna_alfa` in interfaccia.cpp: trasparente
+  solo se si sposta la finestra). Campo delle liste di oggetti con la **tendina dei suggerimenti** (`disegna_suggerimenti`,
+  fino a 8: icona, nome, id; "added" se c'e' gia'): clic = aggiunge; frecce su/giu' + Invio = aggiunge la riga scelta.
+
+## Scheda Loot, ricerca dei mostri (gruppo E2, 06/12/2026)
+
+- Scheda Loot, gruppo "Monster drops" (fra i tipi e Always loot: `voci_loot_mostri_avvio` chiamata da voci_loot.cpp): si scrive il nome o l'id di un mostro, tendina con al massimo 8
+  mostri (nome, livello, mappa dove spawna di piu' o "summoned"), poi la scheda: livello, HP, razza, elemento, taglia,
+  MVP/Boss, mappa e i drop con icona, probabilita' vera (rate del server, come @mobinfo), cosa succede adesso con le
+  regole del personaggio (Ground / Looted (always loot | type | drop chance) / Ground (never loot)) e i pulsanti
+  **Loot** (Always loot) e **Ignore** (Never loot): si escludono, un secondo clic toglie. Premi MVP senza pulsanti.
+  **Immagine del mostro** (statica): primo fotogramma del suo `.spr` (`data\sprite\<mostri>\<sprite>.spr`, letto dai
+  GRF con `pnt_leggi_file`), decodificato una volta alla scelta e tenuto in memoria (max 64): costa come un'icona.
+  Il server manda il nome dello sprite in coda a ZC_LOOT_DROP (`<sprite>.24B`: quello del View se e' un altro mostro,
+  vuoto se ha l'aspetto di un personaggio). Animazione idle (file .act): non fatta.
+- **Leggero:** nessun lavoro periodico. La DLL chiede 300 ms dopo l'ultimo tasto (almeno 2 lettere o un id); i drop una
+  volta alla scelta. Il server accetta una domanda ogni 100 ms per personaggio e tipo; l'elenco dei mostri cercabili
+  si rifa' al massimo una volta al minuto.
+- Mostri cercabili: quelli con uno spawn (`mob_has_spawn`) piu' quelli che evocano (NPC_SUMMONSLAVE / SUMMONMONSTER).
+  Fuori quest, eventi e prove senza spawn. Stesso nome e stessi drop = uno solo; drop diversi = tutti, con la mappa.
+- Server: `src/custom/projectnt_loot_mostri.hpp` (non dipende da projectnt_dll.hpp, che lo include e manda la risposta).
+  Pacchetti CZ_LOOT_CERCA 30 (`<testo>.24B`) -> ZC_LOOT_MOSTRI 30 (`<n>.B (<mob_id>.L <lv>.W <nome>.24B <mappa>.16B)*n`);
+  CZ_LOOT_MOSTRO 31 (`<mob_id>.L`) -> ZC_LOOT_DROP 31 (vedi il commento dell'header). Numeri 30+ per non scontrarsi con
+  le altre opzioni. `loot_mostri::categoria` e' l'unica tabella tipo di rAthena -> casella della scheda.
+- DLL: `loot_mostri.cpp`. Base: nuovo tipo di voce **Pezzo** (`pezzo_disegna`, `pezzo_clic`, `pezzo_tasto`,
+  `pezzo_fotogramma`, `pezzo_sopra` = disegnato per ultimo sopra a tutto, per le tendine che non devono allungare la
+  pagina; `pnt_pezzo_area`, `pnt_pezzo_sopra`, `pnt_campo_testo`) per le voci disegnate dal modulo dentro la
+  scheda; `pnt_lista_cambia(chiave, 1|2, valore)` per cambiare una lista da un modulo.

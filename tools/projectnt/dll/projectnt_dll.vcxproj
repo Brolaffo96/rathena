@@ -69,6 +69,8 @@
     <ClCompile Include="voci_annunci.cpp" />
     <ClCompile Include="voci_gameplay.cpp" />
     <ClCompile Include="voci_giocatori.cpp" />
+    <ClCompile Include="voci_loot.cpp" />
+    <ClCompile Include="loot_mostri.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="projectnt.hpp" />

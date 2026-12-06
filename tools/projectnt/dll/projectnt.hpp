@@ -200,6 +200,7 @@ enum class PntVoceTipo {
 	Colore,   // quadratini dei colori: valore = 0xRRGGBB
 	Pulsante, // chiama `cambiata` al clic (testo del pulsante in scelte[0])
 	Lista,    // elenco con Add / x / Clear all (massimo = elementi al massimo): pnt_lista()
+	Pezzo,    // disegnato dal modulo sotto il titolo (pezzo_disegna), es. la ricerca dei mostri della scheda Loot; non si salva
 };
 enum class PntSalva { PC, Account, Personaggio };
 enum class PntLista { Testo, Oggetti }; // Oggetti: id degli oggetti (si scrive l'id o il nome), mostrati con icona e nome
@@ -214,24 +215,42 @@ struct PntVoce {
 	int predefinito = 0;
 	int minimo = 0, massimo = 1, passo = 1; // Numero e Cursore; Lista: massimo = elementi
 	const char* unita = nullptr;            // Numero e Cursore: testo dopo il valore ("px", "%", ...)
+	int decimali = 0;                       // Numero e Cursore: valore mostrato diviso per 10^decimali (zeri finali tolti)
+	std::vector<int> tacche;                // Cursore: si ferma solo su questi valori (crescenti), a distanze uguali
 	std::vector<std::string> scelte;        // Scelta: valore = indice; Pulsante: scelte[0] = testo del pulsante
 	const char* genitore = nullptr;         // chiave della voce sopra: questa e' rientrata e attiva solo se quella e' != 0
 	bool accanto = false;                   // Spunta senza aiuto: nella seconda colonna della riga della Spunta prima
 	PntLista lista = PntLista::Testo;       // Lista: cosa contiene
 	void (*cambiata)(int valore) = nullptr; // dopo ogni cambio (anche ai valori dal server); Pulsante: clic; Lista: elementi
+	// Pezzo: disegna da y fra x0 e x1 e restituisce il fondo (aree cliccabili con pnt_pezzo_area); clic su un'area
+	// (true = i tasti vanno al pezzo finche' non si clicca altrove); tasti; ogni fotogramma a finestra aperta.
+	int (*pezzo_disegna)(HDC dc, int x0, int x1, int y, bool fuoco) = nullptr;
+	bool (*pezzo_clic)(int valore) = nullptr;
+	bool (*pezzo_tasto)(UINT msg, WPARAM wp) = nullptr; // false = lascia i tasti (es. Esc a campo vuoto)
+	void (*pezzo_fotogramma)() = nullptr;
+	// Pezzo con i tasti: disegnato per ultimo, sopra a tutto e fuori dalla pagina che scorre (tendine che non devono
+	// allungare la pagina). pagina = zona visibile delle voci, finestra = tutta la finestra.
+	void (*pezzo_sopra)(HDC dc, const RECT& pagina, const RECT& finestra) = nullptr;
 };
 void pnt_voce(const PntVoce& v);
 int pnt_impostazione(const char* chiave);         // valore attuale (0 se la chiave non esiste)
 const std::vector<std::string>& pnt_lista(const char* chiave); // elementi di una Lista (vuota se non esiste)
 void pnt_imposta(const char* chiave, int valore); // cambia e salva (come un clic nella finestra)
+bool pnt_lista_cambia(const char* chiave, int azione, const std::string& valore); // 1 aggiungi, 2 togli (come nella finestra)
+void pnt_pezzo_area(const RECT& r, int valore); // solo dentro pezzo_disegna: zona cliccabile -> pezzo_clic(valore)
+bool pnt_pezzo_sopra(int valore);               // il mouse e' sopra quella zona (al disegno prima)
+void pnt_campo_testo(HDC dc, const RECT& r, const std::string& testo, const char* vuoto, bool fuoco, bool attivo);
+bool pnt_impostazioni_server();                 // il server conosce le impostazioni (protocollo >= 5)
 float pnt_scala_scelta(); // Interface > Window size: 0 = automatica (interfaccia.cpp usa projectnt.ini o l'altezza dello schermo)
 void impostazioni_benvenuto(uint16_t protocollo, uint32_t char_id); // pacchetti.cpp: il server ha risposto a CIAO
 void impostazioni_pacchetto(uint16_t tipo, const char* dati, int n);
+void loot_mostri_pacchetto(uint16_t tipo, const char* dati, int n); // loot_mostri.cpp: ZC_LOOT_MOSTRI / ZC_LOOT_DROP
 bool impostazioni_tasto_apri(UINT msg, WPARAM wp, LPARAM lp); // tasto per aprire/chiudere la finestra (true = preso)
 void impostazioni_ogni_fotogramma();
 bool impostazioni_aperta();
 bool impostazioni_rect(RECT& r);
 bool impostazioni_trascinata();
+bool impostazioni_cursore(); // si trascina un cursore (Window size, Drop chance...): la finestra resta opaca
 void impostazioni_disegna(HDC dc);
 bool impostazioni_sopra(int x, int y);
 bool impostazioni_mouse(UINT msg, int x, int y, WPARAM wp);

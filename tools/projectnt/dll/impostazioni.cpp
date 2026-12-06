@@ -109,9 +109,16 @@ bool g_tasto_preso = false;
 const int CAMPO_NESSUNO = -1, CAMPO_CERCA = -2; // oppure l'indice della Lista
 int g_campo = CAMPO_NESSUNO;
 std::string g_cerca;
+// Tendina dei suggerimenti sotto il campo di una lista di oggetti (come i suggerimenti del catalogo)
+int g_sugg_voce = -1;          // lista il cui campo e' attivo e visibile in questo disegno
+RECT g_sugg_campo = {};        // il suo campo
+std::vector<uint32_t> g_sugg;  // oggetti mostrati (dall'ultimo disegno)
+int g_sugg_scelta = -1;        // riga scelta con le frecce
+int g_pezzo = -1;              // voce Pezzo che si sta disegnando (per pnt_pezzo_area)
+RECT g_pagina = {};            // zona visibile delle voci (per pezzo_sopra)
 
 enum Zona { Z_NIENTE, Z_FINESTRA, Z_TITOLO, Z_CHIUDI, Z_ANGOLO, Z_SCHEDA, Z_COLONNA, Z_CERCA, Z_CERCA_VIA, Z_SPUNTA, Z_SCELTA,
-            Z_MENO, Z_PIU, Z_VALORE, Z_PULSANTE, Z_SLITTA, Z_COLORE, Z_BOX, Z_TOGLI, Z_CAMPO, Z_AGGIUNGI, Z_SVUOTA, Z_RESET, Z_LISTA };
+            Z_MENO, Z_PIU, Z_VALORE, Z_PULSANTE, Z_SLITTA, Z_COLORE, Z_BOX, Z_TOGLI, Z_CAMPO, Z_AGGIUNGI, Z_SVUOTA, Z_RESET, Z_LISTA, Z_SUGG, Z_PEZZO };
 struct Area {
 	Zona z;
 	int voce;
@@ -549,6 +556,18 @@ std::string testo_valore(const Voce& v)
 	if (v.d.tipo == PntVoceTipo::Scelta)
 		return v.valore >= 0 && v.valore < static_cast<int>(v.d.scelte.size()) ? v.d.scelte[v.valore] : "?";
 	std::string t = std::to_string(v.valore);
+	if (v.d.decimali > 0) { // es. 1 con 2 decimali = "0.01", 150 = "1.5"
+		int div = 1;
+		for (int k = 0; k < v.d.decimali; ++k)
+			div *= 10;
+		char b[32];
+		snprintf(b, sizeof(b), "%.*f", v.d.decimali, static_cast<double>(v.valore) / div);
+		t = b;
+		while (t.back() == '0')
+			t.pop_back();
+		if (t.back() == '.')
+			t.pop_back();
+	}
 	if (v.d.unita != nullptr)
 		t += v.d.unita;
 	return t;
@@ -562,6 +581,8 @@ COLORREF colorref(int rgb)
 // Dove e' salvata una voce, per il titoletto del gruppo o il bollino
 const char* dove_testo(const Voce& v)
 {
+	if (v.d.dove == PntSalva::Account && strncmp(v.d.chiave, "pg_", 3) == 0) // sul server, ma del personaggio
+		return caricata(v) ? "this character" : g_server ? "this character (loading...)" : "this character (not connected)";
 	if (v.d.dove == PntSalva::Account)
 		return caricata(v) ? "your account" : g_server ? "your account (loading...)" : "your account (not connected)";
 	if (v.d.dove == PntSalva::Personaggio)
@@ -597,6 +618,7 @@ int disegna_comando(HDC dc, size_t i, const RECT& r)
 	int cy = (r.top + r.bottom) / 2;
 	switch (v.d.tipo) {
 		case PntVoceTipo::Spunta:
+		case PntVoceTipo::Pezzo:
 		case PntVoceTipo::Lista: return r.right;
 		case PntVoceTipo::Scelta: {
 			int tot = 0;
@@ -644,6 +666,8 @@ int disegna_comando(HDC dc, size_t i, const RECT& r)
 			RECT val = { r.right - lv, r.top, r.right, r.bottom };
 			RECT bin = { val.left - pnt_s(14) - lt, cy - pnt_s(10), val.left - pnt_s(14), cy + pnt_s(10) };
 			float fr = v.d.massimo > v.d.minimo ? static_cast<float>(v.valore - v.d.minimo) / (v.d.massimo - v.d.minimo) : 0.0f;
+			if (v.d.tacche.size() > 1) // tacche: la piu' alta non sopra il valore
+				fr = static_cast<float>(std::upper_bound(v.d.tacche.begin() + 1, v.d.tacche.end(), v.valore) - v.d.tacche.begin() - 1) / (v.d.tacche.size() - 1);
 			tema_slitta(dc, bin, fr, att && (sopra(Z_SLITTA, vi) || g_slitta == vi), att);
 			pnt_scrivi(dc, val, testo_valore(v).c_str(), att ? tema_colore(PntColore::Testo) : tema_spento(), pnt_font(13, false),
 			           DT_LEFT | DT_VCENTER | DT_SINGLELINE);
@@ -748,6 +772,11 @@ int disegna_lista(HDC dc, size_t i, int x0, int x1, int y)
 	disegna_campo_testo(dc, campo, v.testo, vuoto, g_campo == vi, att);
 	if (att)
 		aggiungi(Z_CAMPO, campo, vi);
+	RECT vis;
+	if (att && g_campo == vi && v.d.lista == PntLista::Oggetti && (g_clip == nullptr || IntersectRect(&vis, &campo, g_clip))) {
+		g_sugg_voce = vi;
+		g_sugg_campo = campo;
+	}
 	RECT add = { campo.right + pnt_s(6), yb, campo.right + pnt_s(6) + pnt_s(70), campo.bottom };
 	tema_bottone(dc, add, "Add", !att ? PntStato::Spento : sopra(Z_AGGIUNGI, vi) ? PntStato::Sopra : PntStato::Normale, false);
 	if (att)
@@ -760,10 +789,53 @@ int disegna_lista(HDC dc, size_t i, int x0, int x1, int y)
 	return campo.bottom;
 }
 
+// Tendina sotto il campo attivo di una lista di oggetti: icona, nome e id di quello che si sta scrivendo (fino a 8).
+// Disegnata per ultima, sopra a tutto; le sue aree sono le ultime, quindi prendono il clic.
+void disegna_suggerimenti(HDC dc, const RECT& f)
+{
+	g_sugg.clear();
+	if (g_sugg_voce < 0 || g_campo != g_sugg_voce || !oggetti_pronti())
+		return;
+	const Voce& v = g_voci[g_sugg_voce];
+	for (const PntOggetto* o : oggetti_cerca(v.testo.c_str(), 8))
+		g_sugg.push_back(o->id);
+	if (g_sugg.empty()) {
+		g_sugg_scelta = -1;
+		return;
+	}
+	if (g_sugg_scelta >= static_cast<int>(g_sugg.size()))
+		g_sugg_scelta = static_cast<int>(g_sugg.size()) - 1;
+	int hr = pnt_s(26), n = static_cast<int>(g_sugg.size());
+	int w = std::max<int>(g_sugg_campo.right - g_sugg_campo.left, pnt_s(340));
+	RECT t = { g_sugg_campo.left, g_sugg_campo.bottom + pnt_s(2), g_sugg_campo.left + w, g_sugg_campo.bottom + pnt_s(2) + n * hr + pnt_s(4) };
+	if (t.bottom > f.bottom - pnt_s(4)) // non ci sta sotto: sopra il campo
+		OffsetRect(&t, 0, g_sugg_campo.top - pnt_s(2) - t.bottom);
+	tema_tendina(dc, t);
+	aggiungi(Z_BOX, t, -1);
+	for (int k = 0; k < n; ++k) {
+		RECT rr = { t.left + 1, t.top + pnt_s(2) + k * hr, t.right - 1, t.top + pnt_s(2) + (k + 1) * hr };
+		tema_riga(dc, rr, k, k == g_sugg_scelta || sopra(Z_SUGG, g_sugg_voce, k));
+		int x = rr.left + pnt_s(6);
+		if (const PntIcona* ic = oggetto_icona(g_sugg[k]))
+			pnt_disegna_icona(dc, x, rr.top + (hr - pnt_s(20)) / 2, pnt_s(20), ic);
+		x += pnt_s(26);
+		const PntOggetto* o = oggetto(g_sugg[k]);
+		std::string id = std::to_string(g_sugg[k]);
+		bool gia = std::find(v.lista.begin(), v.lista.end(), id) != v.lista.end();
+		RECT ti = { rr.right - pnt_s(90), rr.top, rr.right - pnt_s(6), rr.bottom };
+		RECT tn = { x, rr.top, ti.left - pnt_s(6), rr.bottom };
+		pnt_scrivi(dc, tn, o != nullptr ? o->nome.c_str() : id.c_str(), gia ? tema_spento() : tema_colore(PntColore::Testo), pnt_font(13, false),
+		           DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+		pnt_scrivi(dc, ti, gia ? "added" : id.c_str(), tema_colore(PntColore::Debole), pnt_font(12, false), DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+		aggiungi(Z_SUGG, rr, g_sugg_voce, k);
+	}
+}
+
 void disegna(HDC dc)
 {
 	g_aree_prima.swap(g_aree);
 	g_aree.clear();
+	g_sugg_voce = -1;
 	RECT f = finestra();
 	tema_finestra(dc, f);
 	aggiungi(Z_FINESTRA, f);
@@ -838,6 +910,7 @@ void disegna(HDC dc)
 
 	// --- Voci della scheda (o risultati della ricerca), scorrono con la rotella ---
 	RECT lista = { xs + pad, tt.bottom + pnt_s(8), f.right - pad - pnt_s(10), piede.top - pnt_s(12) };
+	g_pagina = lista;
 	aggiungi(Z_LISTA, lista);
 	int salvato = SaveDC(dc);
 	IntersectClipRect(dc, lista.left, lista.top, lista.right, lista.bottom);
@@ -924,7 +997,7 @@ void disegna(HDC dc)
 				pnt_scrivi(dc, rt, c.c_str(), tema_colore(PntColore::Debole), pnt_font(12, false), DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
 			}
 			if (gruppo.empty() && dove_testo(v) != nullptr) { // senza gruppo: bollino
-				const char* b = v.d.dove == PntSalva::Account ? "Account" : "Character";
+				const char* b = v.d.dove == PntSalva::Account && strncmp(v.d.chiave, "pg_", 3) != 0 ? "Account" : "Character";
 				int wb = tema_larghezza_bollino(dc, b);
 				int xb = tt2.right + pnt_s(8);
 				RECT rb = { xb, (rt.top + rt.bottom) / 2 - pnt_s(9), xb + wb, (rt.top + rt.bottom) / 2 + pnt_s(9) };
@@ -933,9 +1006,14 @@ void disegna(HDC dc)
 		}
 		if (v.d.tipo == PntVoceTipo::Lista)
 			fondo = disegna_lista(dc, i, rt.left, lista.right - pnt_s(4), rt.bottom + pnt_s(2));
+		if (v.d.tipo == PntVoceTipo::Pezzo && v.d.pezzo_disegna != nullptr) {
+			g_pezzo = static_cast<int>(i);
+			fondo = v.d.pezzo_disegna(dc, rt.left, lista.right - pnt_s(4), rt.bottom + pnt_s(2), g_campo == g_pezzo);
+			g_pezzo = -1;
+		}
 		if (v.d.aiuto != nullptr) {
 			RECT ra = { tit.left, fondo - pnt_s(3), lista.right - pnt_s(4), fondo - pnt_s(3) + pnt_s(18) };
-			if (v.d.tipo == PntVoceTipo::Lista)
+			if (v.d.tipo == PntVoceTipo::Lista || v.d.tipo == PntVoceTipo::Pezzo)
 				ra = { rt.left, fondo + pnt_s(4), lista.right - pnt_s(4), fondo + pnt_s(4) + pnt_s(18) };
 			if (ra.bottom > lista.top && ra.top < lista.bottom)
 				pnt_scrivi(dc, ra, v.d.aiuto, tema_colore(PntColore::Debole), pnt_font(12, false), DT_LEFT | DT_TOP | DT_SINGLELINE | DT_END_ELLIPSIS);
@@ -992,6 +1070,12 @@ void disegna(HDC dc)
 	tema_angolo(dc, f);
 	RECT ang = { f.right - pnt_s(18), f.bottom - pnt_s(18), f.right, f.bottom };
 	aggiungi(Z_ANGOLO, ang);
+	disegna_suggerimenti(dc, f);
+	if (g_campo >= 0 && g_voci[g_campo].d.tipo == PntVoceTipo::Pezzo && g_voci[g_campo].d.pezzo_sopra != nullptr) {
+		g_pezzo = g_campo; // le sue aree sono le ultime: prendono il clic
+		g_voci[g_campo].d.pezzo_sopra(dc, g_pagina, f);
+		g_pezzo = -1;
+	}
 }
 
 // --- Finestra: azioni ----------------------------------------------------------------------------------------------
@@ -1053,6 +1137,8 @@ void valore_slitta(int x)
 	float fr = std::min(1.0f, std::max(0.0f, static_cast<float>(x - g_slitta_r.left - pnt_s(8)) / w));
 	int passo = std::max(1, v.d.passo);
 	int val = v.d.minimo + static_cast<int>((fr * (v.d.massimo - v.d.minimo)) / passo + 0.5f) * passo;
+	if (v.d.tacche.size() > 1)
+		val = v.d.tacche[static_cast<size_t>(fr * (v.d.tacche.size() - 1) + 0.5f)];
 	imposta_locale(static_cast<size_t>(g_slitta), val);
 }
 
@@ -1063,8 +1149,10 @@ void clic(const Area* a, int x)
 	for (size_t i = 0; i < g_voci.size(); ++i)
 		if (!(a->z == Z_SVUOTA && a->voce == static_cast<int>(i)))
 			g_voci[i].svuota_conferma = false;
-	if (a->z != Z_CERCA && a->z != Z_CAMPO && a->z != Z_AGGIUNGI)
+	if (a->z != Z_CERCA && a->z != Z_CAMPO && a->z != Z_AGGIUNGI && a->z != Z_SUGG && a->z != Z_PEZZO)
 		g_campo = CAMPO_NESSUNO;
+	if (a->z != Z_SUGG)
+		g_sugg_scelta = -1;
 	switch (a->z) {
 		case Z_CHIUDI: chiudi(); break;
 		case Z_CERCA: g_campo = CAMPO_CERCA; break;
@@ -1107,6 +1195,20 @@ void clic(const Area* a, int x)
 				g_voci[a->voce].d.cambiata(g_voci[a->voce].valore);
 			break;
 		case Z_CAMPO: g_campo = a->voce; break;
+		case Z_PEZZO: {
+			const PntVoce& d = g_voci[a->voce].d;
+			bool fuoco = d.pezzo_clic != nullptr && d.pezzo_clic(a->valore);
+			g_campo = fuoco ? a->voce : (g_campo == a->voce ? CAMPO_NESSUNO : g_campo);
+			break;
+		}
+		case Z_SUGG: // suggerimento cliccato: si aggiunge quell'oggetto
+			if (a->voce >= 0 && a->valore >= 0 && a->valore < static_cast<int>(g_sugg.size())) {
+				g_voci[a->voce].testo = std::to_string(g_sugg[a->valore]);
+				aggiungi_lista(a->voce);
+				g_campo = a->voce;
+				g_sugg_scelta = -1;
+			}
+			break;
 		case Z_AGGIUNGI:
 			aggiungi_lista(a->voce);
 			g_campo = a->voce;
@@ -1335,6 +1437,55 @@ void pnt_imposta(const char* chiave, int valore)
 		cambia(it->second, valore);
 }
 
+bool pnt_lista_cambia(const char* chiave, int azione, const std::string& valore)
+{
+	auto it = g_indice.find(chiave);
+	if (it == g_indice.end() || !e_lista(g_voci[it->second]) || !attiva(g_voci[it->second]))
+		return false;
+	Voce& v = g_voci[it->second];
+	auto e = std::find(v.lista.begin(), v.lista.end(), valore);
+	if (azione == 1) {
+		if (e != v.lista.end())
+			return true;
+		if (static_cast<int>(v.lista.size()) >= v.d.massimo) {
+			stato(std::string(v.d.titolo) + ": the list is full (" + std::to_string(v.d.massimo) + ").", true);
+			return false;
+		}
+		v.lista.push_back(valore);
+		v.scorri = std::max(0, static_cast<int>(v.lista.size()) - RIGHE_BOX);
+		lista_cambiata(v, 1, valore);
+	} else if (azione == 2) {
+		if (e == v.lista.end())
+			return true;
+		v.lista.erase(e);
+		lista_cambiata(v, 2, valore);
+	} else
+		return false;
+	pnt_ridisegna();
+	return true;
+}
+
+void pnt_pezzo_area(const RECT& r, int valore)
+{
+	if (g_pezzo >= 0)
+		aggiungi(Z_PEZZO, r, g_pezzo, valore);
+}
+
+bool pnt_pezzo_sopra(int valore)
+{
+	return g_pezzo >= 0 && sopra(Z_PEZZO, g_pezzo, valore);
+}
+
+void pnt_campo_testo(HDC dc, const RECT& r, const std::string& testo, const char* vuoto, bool fuoco, bool attivo)
+{
+	disegna_campo_testo(dc, r, testo, vuoto, fuoco, attivo);
+}
+
+bool pnt_impostazioni_server()
+{
+	return g_server_liste;
+}
+
 float pnt_scala_scelta()
 {
 	if (pnt_impostazione("scala_mia") == 0)
@@ -1378,6 +1529,10 @@ void impostazioni_benvenuto(uint16_t protocollo, uint32_t char_id)
 
 void impostazioni_ogni_fotogramma()
 {
+	if (g_aperta)
+		for (const Voce& v : g_voci)
+			if (v.d.tipo == PntVoceTipo::Pezzo && v.d.pezzo_fotogramma != nullptr)
+				v.d.pezzo_fotogramma();
 	if (!g_server || g_richieste >= 60) // due minuti senza risposta: si smette (si riprova al prossimo ingresso)
 		return;
 	std::vector<const Voce*> valori, liste;
@@ -1507,6 +1662,11 @@ bool impostazioni_rect(RECT& r)
 	return true;
 }
 
+bool impostazioni_cursore()
+{
+	return g_aperta && g_slitta >= 0 && !g_trascina && !g_ridimensiona;
+}
+
 bool impostazioni_trascinata()
 {
 	return g_aperta && (g_trascina || g_ridimensiona || g_slitta >= 0);
@@ -1620,15 +1780,28 @@ bool impostazioni_tasto(UINT msg, WPARAM wp, LPARAM)
 		}
 		return false; // gli altri tasti vanno al gioco
 	}
+	if (g_campo >= 0 && g_voci[g_campo].d.tipo == PntVoceTipo::Pezzo) { // i tasti al pezzo
+		if (g_voci[g_campo].d.pezzo_tasto == nullptr || !g_voci[g_campo].d.pezzo_tasto(msg, wp))
+			g_campo = CAMPO_NESSUNO;
+		pnt_ridisegna();
+		return true;
+	}
 	// Si scrive in un campo: la ricerca o il campo di una lista
 	std::string& t = g_campo == CAMPO_CERCA ? g_cerca : g_voci[g_campo].testo;
 	size_t massimo = g_campo == CAMPO_CERCA ? 40 : VALORE_MAX;
 	if (msg == WM_KEYDOWN) {
 		if (wp == VK_BACK && !t.empty()) {
 			t.pop_back();
+			g_sugg_scelta = -1;
 			if (g_campo == CAMPO_CERCA)
 				g_scorri = 0;
+		} else if ((wp == VK_DOWN || wp == VK_UP) && g_campo >= 0 && g_campo == g_sugg_voce && !g_sugg.empty()) {
+			int n = static_cast<int>(g_sugg.size());
+			g_sugg_scelta = wp == VK_DOWN ? std::min(g_sugg_scelta + 1, n - 1) : std::max(g_sugg_scelta - 1, -1);
 		} else if (wp == VK_RETURN && g_campo >= 0) {
+			if (g_campo == g_sugg_voce && g_sugg_scelta >= 0 && g_sugg_scelta < static_cast<int>(g_sugg.size()))
+				t = std::to_string(g_sugg[g_sugg_scelta]); // la riga scelta con le frecce
+			g_sugg_scelta = -1;
 			aggiungi_lista(static_cast<size_t>(g_campo));
 		} else if (wp == VK_ESCAPE) {
 			if (!t.empty())
@@ -1638,6 +1811,7 @@ bool impostazioni_tasto(UINT msg, WPARAM wp, LPARAM)
 		}
 	} else if (msg == WM_CHAR && wp >= 32 && wp < 256 && wp != '|' && t.size() < massimo) {
 		t += static_cast<char>(wp);
+		g_sugg_scelta = -1;
 		if (g_campo == CAMPO_CERCA)
 			g_scorri = 0;
 	}
