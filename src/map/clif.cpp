@@ -11,6 +11,7 @@
 #include <custom/projectnt_dll.hpp> // Project NT: pacchetti dell'estensione del client
 #include <custom/projectnt_annunci.hpp> // Project NT: annunci nascosti dai giocatori
 #include <custom/projectnt_giocatori.hpp> // Project NT: opzioni Players (aspetto degli altri giocatori per chi guarda)
+#include <custom/projectnt_social.hpp> // Project NT: lista degli ignorati (scheda Ignore list)
 
 #include <cstdarg>
 #include <cstdio>
@@ -427,6 +428,8 @@ static int32 clif_send_sub(block_list *bl, va_list ap)
 	if( projectnt::annunci::salta( sd ) ){
 		return 0;
 	}
+	if( projectnt::social::salta( sd ) ) // Project NT: chat pubblica di un ignorato
+		return 0;
 
 	buf = va_arg(ap,unsigned char*);
 	len = va_arg(ap,int32);
@@ -560,6 +563,8 @@ int32 clif_send(const void* buf, int32 len, const block_list* bl, enum send_targ
 			for(i = 0; i < cd->users; i++) {
 				if (type == CHAT_WOS && cd->usersd[i] == sd)
 					continue;
+				if( projectnt::social::salta( cd->usersd[i] ) ) // Project NT: ignorati
+					continue;
 				if( session_isActive( fd = cd->usersd[i]->fd ) ){
 					WFIFOHEAD(fd,len);
 					memcpy(WFIFOP(fd,0), buf, len);
@@ -592,6 +597,8 @@ int32 clif_send(const void* buf, int32 len, const block_list* bl, enum send_targ
 					continue;
 
 				if( sd->id == bl->id && (type == PARTY_WOS || type == PARTY_SAMEMAP_WOS || type == PARTY_AREA_WOS) )
+					continue;
+				if( projectnt::social::salta( sd ) ) // Project NT: ignorati
 					continue;
 
 				if( type != PARTY && type != PARTY_WOS && bl->m != sd->m )
@@ -673,6 +680,8 @@ int32 clif_send(const void* buf, int32 len, const block_list* bl, enum send_targ
 					continue;
 
 				if( sd->id == bl->id && (type == GUILD_WOS || type == GUILD_SAMEMAP_WOS || type == GUILD_AREA_WOS) )
+					continue;
+				if( projectnt::social::salta( sd ) ) // Project NT: ignorati
 					continue;
 
 				if( type != GUILD && type != GUILD_NOBG && type != GUILD_WOS && sd->m != bl->m )
@@ -11714,7 +11723,10 @@ void clif_parse_GlobalMessage(int32 fd, map_session_data* sd)
 	}
 
 	// send message to others (using the send buffer for temp. storage)
-	clif_GlobalMessage( *sd, output, sd->chatID ? CHAT_WOS : AREA_CHAT_WOC );
+	{
+		projectnt::social::Parla parla( *sd, projectnt::social::Tipo::Pubblica ); // Project NT: non a chi lo ignora
+		clif_GlobalMessage( *sd, output, sd->chatID ? CHAT_WOS : AREA_CHAT_WOC );
+	}
 
 	length = strlen(output) + 1;
 
@@ -12158,6 +12170,11 @@ void clif_parse_WisMessage(int32 fd, map_session_data* sd)
 			clif_wis_end( *sd, ACKWHISPER_IGNORED );
 			return;
 		}
+	}
+
+	if( projectnt::social::sussurro_bloccato( *sd, *dstsd ) ){ // Project NT: lista degli ignorati
+		clif_wis_end( *sd, ACKWHISPER_IGNORED );
+		return;
 	}
 
 	// notify sender of success
@@ -14172,6 +14189,7 @@ void clif_parse_PartyMessage(int32 fd, map_session_data* sd){
 	if( !clif_process_message( sd, false, name, message, output ) )
 		return;
 
+	projectnt::social::Parla parla( *sd, projectnt::social::Tipo::Party ); // Project NT: non a chi lo ignora
 	party_send_message(sd, output, strlen(output) + 1 );
 }
 
@@ -14792,6 +14810,7 @@ void clif_parse_GuildMessage(int32 fd, map_session_data* sd){
 	if( !clif_process_message( sd, false, name, message, output ) )
 		return;
 
+	projectnt::social::Parla parla( *sd, projectnt::social::Tipo::Gilda ); // Project NT: non a chi lo ignora
 	if( sd->bg_id )
 		bg_send_message(sd, output, strlen(output) );
 	else
@@ -15346,6 +15365,12 @@ void clif_parse_PMIgnore(int32 fd, map_session_data* sd)
 	nick[NAME_LENGTH-1] = '\0'; // to be sure that the player name has at most 23 characters
 	type = RFIFOB(fd,info->pos[1]);
 
+	// Project NT: /ex nome, /in nome e "Ignore" nel menu sul personaggio usano la lista degli ignorati (sd->ignore resta vuoto)
+	clif_wisexin( *sd, type, projectnt::social::ex_nome( *sd, nick, type ) );
+	if( sd->pnt_dll >= 5 )
+		projectnt::dll::manda_lista( *sd, projectnt::social::CHIAVE_LISTA ); // la finestra Project NT Settings si aggiorna
+	return;
+
 	if( type == 0 ) { // Add name to ignore list (block)
 		if (strcmp(wisp_server_name, nick) == 0) {
 			clif_wisexin( *sd, type, 1 ); // fail
@@ -15392,6 +15417,9 @@ void clif_parse_PMIgnore(int32 fd, map_session_data* sd)
 void clif_parse_PMIgnoreAll( int32 fd, map_session_data* sd ){
 	const PACKET_CZ_SETTING_WHISPER_STATE* p = reinterpret_cast<PACKET_CZ_SETTING_WHISPER_STATE*>( RFIFOP( fd, 0 ) );
 	bool failure;
+
+	if( projectnt::social::ex_spento( *sd ) ) // Project NT: /exall e /inall spenti
+		return;
 
 	if( p->type == 0 ) {// Deny all
 		if( sd->state.ignoreAll ) {
@@ -15671,6 +15699,11 @@ void clif_parse_FriendsListAdd(int32 fd, map_session_data *sd)
 			clif_displaymessage(fd, msg_txt(sd,671)); //"Friend already exists."
 			return;
 		}
+	}
+
+	if( projectnt::social::richiesta_bloccata( *sd, *f_sd ) ){ // Project NT: ignorato, come se avesse detto no
+		clif_friendslist_reqack( sd, f_sd, 1 );
+		return;
 	}
 
 	f_sd->friend_req = sd->status.char_id;
