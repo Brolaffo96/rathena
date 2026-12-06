@@ -3,6 +3,8 @@
 
 #include "unit.hpp"
 
+#include <custom/projectnt_mostri.hpp> // Project NT: nomi delle skill dei mostri (scheda Monsters)
+
 #include <cstdlib>
 #include <cstring>
 
@@ -2502,6 +2504,7 @@ int32 unit_skilluse_id2(block_list *src, int32 target_id, uint16 skill_id, uint1
 
 	// In official this is triggered even if no cast time.
 	clif_skillcasting(*src, target, 0,0, skill_id, skill_lv, static_cast<e_element>(skill_get_ele(skill_id, skill_lv)), casttime);
+	projectnt::mostri::annuncia(*src, skill_id); // Project NT: nome della skill sopra la testa (scheda Monsters)
 
 	if (sd != nullptr && target->type == BL_MOB
 #ifndef RENEWAL
@@ -2774,6 +2777,7 @@ int32 unit_skilluse_pos2( block_list *src, int16 skill_x, int16 skill_y, uint16 
 
 	// In official this is triggered even if no cast time.
 	clif_skillcasting(*src, nullptr, skill_x, skill_y, skill_id, skill_lv, static_cast<e_element>(skill_get_ele(skill_id, skill_lv)), casttime);
+	projectnt::mostri::annuncia(*src, skill_id); // Project NT: nome della skill sopra la testa (scheda Monsters)
 
 	if( casttime > 0 ) {
 		ud->skilltimer = add_timer( tick+casttime, skill_castend_pos, src->id, 0 );

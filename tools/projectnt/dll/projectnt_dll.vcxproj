@@ -73,6 +73,7 @@
     <ClCompile Include="loot_mostri.cpp" />
     <ClCompile Include="voci_social.cpp" />
     <ClCompile Include="voci_meteo.cpp" />
+    <ClCompile Include="voci_mostri.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="projectnt.hpp" />

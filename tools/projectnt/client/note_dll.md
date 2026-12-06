@@ -561,3 +561,27 @@ rettangolo disegnato resta di ~550.000 pixel (qualcosa riempie anche il margine:
   "Ignore music from NPCs and events" non lo blocca; al caricamento della mappa (dove c'e'
   `projectnt::meteo::mappa_caricata`) si manda la canzone scelta per quella mappa. Ordine: scelta del jukebox >
   musica degli script (se non ignorata) > musica della mappa.
+
+## Project NT Settings, scheda Monsters (gruppo J, 06/12/2026, provata da Simone)
+
+- Voci nella DLL: `voci_mostri.cpp` (`voci_mostri_avvio()` in dllmain.cpp dopo `impostazioni_avvio`), scheda Monsters
+  (sezione Display), tutte sull'account.
+- **Show monster skill names** (`skill_mostri`, Scelta: All monsters / MVPs and mini bosses (1, predefinito) / MVPs
+  only / None). Tutto sul server: `src/custom/projectnt_mostri.hpp`. `unit_skilluse_id2` / `unit_skilluse_pos2`
+  (unit.cpp) chiamano `projectnt::mostri::annuncia` subito dopo `clif_skillcasting`: inizio del lancio per le skill con
+  tempo di lancio, uso per le istantanee. Il nome (Description di skill_db, inglese) + "!" va in giallo con ZC_NPC_CHAT
+  0x02C1 a ogni giocatore nell'area che lo vuole (`map_foreachinallarea` + `clif_send` SELF). Pacchetto normale: va
+  bene anche senza DLL (predefinito acceso). Il client lo scrive sopra la testa e anche nella chat. Mini boss =
+  `BOSSTYPE_MINIBOSS` (classe Boss senza MD_MVP).
+- Skill mai annunciate: `SKILL_NASCOSTE` in cima a projectnt_mostri.hpp (faccine, NPC_TALK, movimenti, cambio
+  bersaglio, evocazioni, trasformazioni, AL_TELEPORT). Un nome che non esiste in skill_db da' un warning all'avvio.
+- **Hide homunculus skill names** (`homun_nascondi`, Spunta, solo DLL). Il client scrive da solo "Nome skill !!" sopra
+  chi usa una skill: i pacchetti delle skill mandano a CGameMode::SendMsg (0x789f10, vtable 0xd3246c + 0x18,
+  thiscall, ret 0x14) il messaggio 0x56 (skill, attore, livello, 0), due volte per uso (livello 0 e vero). Il caso
+  (0x78a203) salta la scritta per alcune skill (0x28, 0x29, 0x33, 0x87, ...); per i mostri ([attore + 0xa0]) solo se il
+  mostro lo chiede. La DLL sostituisce la voce della vtable: se l'attore e' un homunculus (6001-6016, 6048-6052) passa
+  la skill 0x28 al posto della vera, il client fa il resto senza scritta. Classe: `0x74aea0` (thiscall);
+  [attore + 0x2c4] (vtable + 0x34) vale 0 nel gioco, non usarlo. Testo " !!" a 0xd029a0, nome skill 0xa11480.
+- Finestra (impostazioni.cpp): una Scelta le cui pillole non stanno a destra del titolo (60% della riga) ora le
+  mette in fila sotto la voce (a capo se serve) invece di `< valore >` (richiesta di Simone).
+- Niente mercenari in Project NT: nessuna voce per loro.
