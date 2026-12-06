@@ -601,3 +601,21 @@ rettangolo disegnato resta di ~550.000 pixel (qualcosa riempie anche il margine:
 - Finestra (impostazioni.cpp): una Scelta le cui pillole non stanno a destra del titolo (60% della riga) ora le
   mette in fila sotto la voce (a capo se serve) invece di `< valore >` (richiesta di Simone).
 - Niente mercenari in Project NT: nessuna voce per loro.
+
+## Project NT Settings, scheda Monsters: Pets e Monster size (gruppo D, 07/12/2026, da provare)
+
+- Voci nella DLL: `voci_pet.cpp` (`voci_pet_avvio()` in dllmain.cpp dopo `voci_mostri_avvio`), stessa scheda Monsters
+  (gruppi "Pets" e "Monster size"), tutte sull'account. Tutto il lavoro lo fa il server: `src/custom/projectnt_pet.hpp`.
+- **Show pets** (`pet_vista`: All / Only mine / None), **Hide pet talk and emotions** (`pet_frasi`), **Pet size**
+  (`pet_dim`: Normal / Small / Big), **Monster size** (`mostri_dim`: Normal / Small slaves / Big MVPs / Both).
+- Come C (`projectnt_giocatori.hpp`): `projectnt::pet::filtra` lavora sulla copia del pacchetto di chi guarda in
+  `clif_send_sub` e `clif_send` SELF (clif.cpp, righe "Project NT: Monsters & pets", subito dopo il filtro di C).
+  Pet nascosto: si scartano idle/spawn/walking (il client non lo crea), ZC_EMOTION 0x00C0, ZC_PET_ACT 0x01AA (frasi e
+  faccine dei pet), ZC_CHANGESTATE_PET 0x01A4, ZC_STOPMOVE 0x0088, ZC_NOTIFY_EFFECT2/3 0x01F3/0x0284 con il suo id. Del
+  proprio pet nascosto ("None") arrivano lo stesso i 0x01A4 di init, intimita' e fame (finestra del pet).
+- **Dimensione per un solo giocatore: si puo'.** Il client non ha un campo della dimensione: piccolo e grande sono gli
+  effetti EF_BABYBODY2 / EF_GIANTBODY2 (ZC_NOTIFY_EFFECT2 0x01F3, gli stessi di @size e dei mostri `special_state.size`),
+  che rAthena manda dopo ogni comparsa o passo. `filtra` segna l'effetto quando passa idle/spawn/walking di un pet, di
+  uno schiavo (master_id = un mostro) o di un MVP, e `projectnt::pet::dopo` (dopo il WFIFOSET) lo manda solo a chi
+  guarda. Un mostro gia' piccolo o grande sul server resta com'e'. Per tornare normale il client deve dimenticare
+  l'unita': al cambio di una voce `cambiata` fa `clif_clearunit_single` + `clif_getareachar_unit` su pet o mostri vicini.
