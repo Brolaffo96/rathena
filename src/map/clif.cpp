@@ -9,6 +9,7 @@
 #include <custom/projectnt_monk.hpp> // Project NT: skill platinum del Monk
 #include <custom/projectnt_mercato.hpp> // Project NT: mercato
 #include <custom/projectnt_dll.hpp> // Project NT: pacchetti dell'estensione del client
+#include <custom/projectnt_giocatori.hpp> // Project NT: opzioni Players (aspetto degli altri giocatori per chi guarda)
 
 #include <cstdarg>
 #include <cstdio>
@@ -473,6 +474,8 @@ static int32 clif_send_sub(block_list *bl, va_list ap)
 	}
 
 	memcpy(WFIFOP(fd,0), buf, len);
+	if( !projectnt::giocatori::filtra( *sd, WFIFOP( fd, 0 ), len ) ) // Project NT: opzioni Players (la copia di chi guarda)
+		return 0;
 	WFIFOSET(fd,len);
 
 	return 0;
@@ -632,6 +635,8 @@ int32 clif_send(const void* buf, int32 len, const block_list* bl, enum send_targ
 			fd = sd->fd;
 			WFIFOHEAD(fd,len);
 			memcpy(WFIFOP(fd,0), buf, len);
+			if( !projectnt::giocatori::filtra( *sd, WFIFOP( fd, 0 ), len ) ) // Project NT: opzioni Players
+				break;
 			WFIFOSET(fd,len);
 		}
 		break;

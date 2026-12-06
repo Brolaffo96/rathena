@@ -363,3 +363,28 @@ rettangolo disegnato resta di ~550.000 pixel (qualcosa riempie anche il margine:
   in `projectnt_impostazioni.ini`.
 - Tastiera: con un campo attivo (ricerca o lista) tutti i tasti vanno al campo; Esc svuota, poi toglie il fuoco; senza
   campo Esc chiude la finestra.
+
+## Project NT Settings, scheda Players (gruppo C, 06/12/2026, provata da Simone)
+
+- Tutto sul server: `src/custom/projectnt_giocatori.hpp`. La DLL ha solo le voci (`voci_giocatori.cpp`, avviata in
+  dllmain.cpp dopo `impostazioni_avvio`), tutte sull'account; chiavi e predefiniti uguali a `VOCI` del server.
+- Voci: Hide other players' costumes (`gioc_costumi`) con sotto-voci Upper / Middle / Lower headgears (`gioc_alto`,
+  `gioc_medio`, `gioc_basso`, tutte 1), Wings and capes (`gioc_ali`, 1), Auras and effects (`gioc_aure`, 1), Weapons
+  (`gioc_armi`), Shields (`gioc_scudi`), Show them on my party members (`gioc_party`, 1); poi Show the real class
+  sprites (`gioc_classe`), Hide other players' mounts (`gioc_cavalcature`), Hide special name fonts (`gioc_nomi`).
+- Come: il server costruisce i pacchetti dell'aspetto una volta e li copia a ogni vicino (`clif_send_sub`) o a uno
+  (`clif_send` SELF). `projectnt::giocatori::filtra(chi_guarda, copia, len)` e' chiamata sulla copia prima di
+  WFIFOSET (2 righe in clif.cpp, "Project NT: opzioni Players"): per i tipi idle/spawn/walking, 0x01d7 (sprite),
+  0x0229 (opzioni), 0x0a3b (effetti dei copricapi), stati EFST_ALL_RIDING (0x0983/0x0196/0x0984), 0x02ef (font) ricalcola
+  i campi dall'equipaggiamento del giocatore guardato (come `pc_set_costume_view` saltando i costumi da nascondere);
+  `false` = quel pacchetto non va a chi guarda. Tutti gli altri pacchetti escono al primo `switch`.
+- Opzioni di chi guarda in memoria per account (`memoria()`), azzerate da `al_cambio` a ogni cambio; poi
+  `clif_clearunit_single` + `clif_getareachar_unit` per ogni giocatore intorno (si rivedono subito).
+- Classificazione (Simone, 06/12/2026): copricapi per posto (Costume_Head_Top/Mid/Low); un costume su piu' posti sparisce
+  se almeno uno dei suoi posti e' spuntato. Ali = posto Costume_Garment; aure = "Aura" nel nome Aegis + tutti gli hat effect (0x0a3b). Il Pre-Renewal ha
+  solo 6 costumi: la classificazione servira' quando metteremo i nostri.
+- Classe vera: LOOK_BASE con `MARCA_ASPETTO` (o che `e_aspetto`) -> `classe_vera_vista`, val2 = 0; il drago verde
+  aggiunto da `opzione_vista` si toglie. Cavalcature: via OPTION_RIDING/DRAGON/WUGRIDER, classe a piedi (anche
+  RK2/RG2/DK2/IG2), niente EFST_ALL_RIDING.
+- Non toccati: i cloni del mercato (sono NPC), il proprio personaggio, i travestiti (@disguise). Cambi di party: il
+  party conta di nuovo quando il giocatore riappare (non si rimanda subito).

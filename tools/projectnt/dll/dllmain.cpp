@@ -365,6 +365,8 @@ extern "C" int __stdcall PNT_Versione()
 	return 1;
 }
 
+void voci_giocatori_avvio(); // voci_giocatori.cpp
+
 BOOL APIENTRY DllMain(HMODULE modulo, DWORD motivo, LPVOID)
 {
 	if (motivo == DLL_PROCESS_ATTACH) {
@@ -372,6 +374,7 @@ BOOL APIENTRY DllMain(HMODULE modulo, DWORD motivo, LPVOID)
 		apri_log();
 		pnt_log("projectnt.dll %s caricata", VERSIONE);
 		impostazioni_avvio(); // per prima: le voci di base (gli altri moduli possono aggiungere le loro)
+		voci_giocatori_avvio(); // scheda Players (voci_giocatori.cpp)
 		dll_disegno_avvio();
 		schede_skill_avvio();
 		pacchetti_avvio();
