@@ -11,6 +11,8 @@
 //=   PNT_MB_D_ST[] / PNT_MB_W_ST[] (0 = libera, 1 = in corso, 2 = ritirata), PNT_MB_D_Q[] / PNT_MB_W_Q[] (quest prese),
 //=   PNT_MB_D_F / PNT_MB_W_F (fascia del giorno/settimana), PNT_MB_T_ST (prova). Al cambio di giorno o settimana le
 //=   quest vecchie si tolgono dal registro (anche al login).
+//= - Chi le nasconde (Project NT Settings > Announcements, #PNTI_ann_missioni) le riceve inattive, fuori dalla lista
+//=   sullo schermo: il server riconosce le missioni dagli id 95000-96999 (src/custom/projectnt_annunci.hpp).
 //============================================================
 prontera,146,171,4	script	Missions Board	2_BULLETIN_BOARD,{
 	callsub S_Aggiorna;

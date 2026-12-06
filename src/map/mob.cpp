@@ -3,6 +3,7 @@
 
 #include "mob.hpp"
 #include <custom/projectnt_angry.hpp> // Project NT: mostri Angry
+#include <custom/projectnt_annunci.hpp> // Project NT: annunci nascosti dai giocatori
 
 #include <algorithm>
 #include <cmath>
@@ -3361,6 +3362,7 @@ int32 mob_dead(mob_data *md, block_list *src, int32 type)
 				char message[128];
 				sprintf(message, msg_txt(nullptr, 541), first_sd->status.name, md->name, it->ename.c_str(), (float)drop_rate / 100);
 				//MSG: "'%s' won %s's %s (chance: %0.02f%%)"
+				projectnt::annunci::Categoria pnt_annuncio( projectnt::annunci::Tipo::Drop ); // Project NT: drop rari nascosti
 				intif_broadcast(message, strlen(message) + 1, BC_DEFAULT);
 			}
 			// Announce first, or else ditem will be freed. [Lance]
@@ -3526,6 +3528,7 @@ int32 mob_dead(mob_data *md, block_list *src, int32 type)
 					char message[128];
 					sprintf (message, msg_txt(nullptr,541), mvp_sd->status.name, md->name, i_data->ename.c_str(), temp/100.);
 					//MSG: "'%s' won %s's %s (chance: %0.02f%%)"
+					projectnt::annunci::Categoria pnt_annuncio( projectnt::annunci::Tipo::Drop ); // Project NT: drop rari nascosti
 					intif_broadcast(message,strlen(message)+1,BC_DEFAULT);
 				}
 

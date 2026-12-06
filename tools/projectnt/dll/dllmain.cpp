@@ -359,6 +359,8 @@ void dll_disegno_avvio()
 	pnt_log("DirectDrawCreateEx %s", ok ? "agganciata" : "NON trovata negli import");
 }
 
+void voci_annunci_avvio(); // voci_annunci.cpp: scheda Announcements di Project NT Settings
+
 // Funzione esportata: serve solo perche' la patch WARP CustomDLL vuole almeno una funzione da importare.
 extern "C" int __stdcall PNT_Versione()
 {
@@ -372,6 +374,7 @@ BOOL APIENTRY DllMain(HMODULE modulo, DWORD motivo, LPVOID)
 		apri_log();
 		pnt_log("projectnt.dll %s caricata", VERSIONE);
 		impostazioni_avvio(); // per prima: le voci di base (gli altri moduli possono aggiungere le loro)
+		voci_annunci_avvio();
 		dll_disegno_avvio();
 		schede_skill_avvio();
 		pacchetti_avvio();

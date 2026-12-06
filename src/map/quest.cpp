@@ -26,6 +26,8 @@
 #include "party.hpp"
 #include "pc.hpp"
 
+#include <custom/projectnt_annunci.hpp> // Project NT: annunci nascosti dai giocatori
+
 using namespace rathena;
 
 static int32 split_exact_quest_time(char* modif_p, int32* week, int32* day, int32* hour, int32* minute, int32 *second);
@@ -533,6 +535,7 @@ int32 quest_pc_login(map_session_data *sd)
 	if (!sd->avail_quests)
 		return 1;
 
+	projectnt::annunci::missioni_al_login(*sd); // Project NT: missioni attive/inattive secondo la voce dell'account
 	clif_quest_send_list(sd);
 
 #if PACKETVER < 20141022
@@ -615,6 +618,9 @@ int32 quest_add(map_session_data *sd, int32 quest_id)
 	sd->quest_log[n].quest_id = qi->id;
 	sd->quest_log[n].time = (uint32)quest_time(qi);
 	sd->quest_log[n].state = Q_ACTIVE;
+	// Project NT: missioni fuori dalla lista sullo schermo per chi l'ha chiesto (src/custom/projectnt_annunci.hpp)
+	if (projectnt::annunci::missione_nascosta(*sd, qi->id))
+		sd->quest_log[n].state = Q_INACTIVE;
 	sd->save_quest = true;
 
 	clif_quest_add(sd, &sd->quest_log[n]);

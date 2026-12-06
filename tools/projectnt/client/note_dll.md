@@ -363,3 +363,22 @@ rettangolo disegnato resta di ~550.000 pixel (qualcosa riempie anche il margine:
   in `projectnt_impostazioni.ini`.
 - Tastiera: con un campo attivo (ricerca o lista) tutti i tasti vanno al campo; Esc svuota, poi toglie il fuoco; senza
   campo Esc chiude la finestra.
+
+## Opzioni A: annunci (06/12/2026, branch `claude/opzioni-annunci-241535`)
+
+- `voci_annunci.cpp` (avvio in dllmain.cpp dopo `impostazioni_avvio`): scheda Announcements, tutte voci dell'account,
+  predefinito 0 = visibile. Hide these announcements: Rare drops (`ann_drop`), Refines (`ann_raffina`), Events
+  (`ann_eventi`), Battlegrounds (`ann_bg`); Missions (`ann_missioni`); Achievements (`ann_achievement`).
+- Il lavoro lo fa il server: `src/custom/projectnt_annunci.hpp`. Chi manda un annuncio apre una `Categoria` (RAII);
+  `clif_send` (ALL_CLIENT, ALL_SAMEMAP, SELF) e `clif_send_sub` (AREA) chiedono `salta(sd)` e lo saltano per chi l'ha
+  nascosto. Agganci: drop rari in mob.cpp/pc.cpp (rare_drop_announce) e `clif_broadcast_obtain_special_item`;
+  raffinamenti in `clif_broadcast_refine_result`; announce/mapannounce/areaannounce degli script secondo il file
+  dell'NPC (`categoria_npc`: npc/battleground/ = Battlegrounds, npc/events/, npc/custom/events/,
+  npc/custom/projectnt/eventi/ = Events; un evento nuovo va in una di quelle cartelle o si aggiunge alla tabella).
+  Chi e' dentro un battleground (`bg_id`) vede sempre gli annunci battleground.
+- Missioni (quest 95000-96999 di `missioni.py`): con la voce accesa le missioni nascono inattive (quest_add) e quelle
+  gia' prese cambiano stato al cambio della voce (`al_cambio`) e al login (`quest_pc_login`): il client mostra sullo schermo solo le quest attive,
+  il server conta anche le inattive. (Prima prova: non mandare il conto a ogni uccisione fermava anche Alt+U.)
+- Achievement: con la voce accesa, l'achievement completato si manda con la lista intera (ZC_ALL_ACH_LIST) invece
+  di ZC_ACH_UPDATE, cosi' la finestra si aggiorna senza la finestrella dell'achievement completato.
+- Limite: `intif_broadcast` manda l'annuncio agli altri map-server senza categoria (ne abbiamo uno solo).
