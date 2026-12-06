@@ -587,6 +587,42 @@ void disegna_campo_testo(HDC dc, const RECT& r, const std::string& testo, const 
 		tema_cursore_testo(dc, std::min<int>(t.right, t.left + pnt_larghezza_testo(dc, testo.c_str(), f) + 1), r);
 }
 
+// Scelta: larghezza di tutte le pillole in fila
+int larghezza_pillole(HDC dc, const Voce& v)
+{
+	int tot = 0;
+	for (const std::string& s : v.d.scelte)
+		tot += tema_larghezza_chip(dc, s.c_str()) + pnt_s(4);
+	return tot;
+}
+
+// Scelta con troppe pillole per stare a destra del titolo: una fila (o piu') sotto la voce, da x0 a x1, dall'alto y.
+// Restituisce il fondo. Disegna solo le pillole visibili nella lista (vis_alto, vis_basso), ma conta sempre l'altezza.
+int disegna_pillole_sotto(HDC dc, size_t i, int x0, int x1, int y, int vis_alto, int vis_basso)
+{
+	Voce& v = g_voci[i];
+	bool att = attiva(v);
+	int vi = static_cast<int>(i);
+	int hb = pnt_s(26);
+	int x = x0;
+	for (size_t k = 0; k < v.d.scelte.size(); ++k) {
+		int w = tema_larghezza_chip(dc, v.d.scelte[k].c_str());
+		if (x > x0 && x + w > x1) { // a capo
+			x = x0;
+			y += hb + pnt_s(4);
+		}
+		RECT c = { x, y, x + w, y + hb };
+		int ki = static_cast<int>(k);
+		if (c.bottom > vis_alto && c.top < vis_basso) {
+			tema_chip(dc, c, v.d.scelte[k].c_str(), v.valore == ki, att && sopra(Z_SCELTA, vi, ki), att);
+			if (att)
+				aggiungi(Z_SCELTA, c, vi, ki);
+		}
+		x = c.right + pnt_s(4);
+	}
+	return y + hb;
+}
+
 // Comando a destra di una voce, nel rettangolo r (riga del titolo); restituisce il bordo sinistro usato
 int disegna_comando(HDC dc, size_t i, const RECT& r)
 {
@@ -599,24 +635,21 @@ int disegna_comando(HDC dc, size_t i, const RECT& r)
 		case PntVoceTipo::Spunta:
 		case PntVoceTipo::Lista: return r.right;
 		case PntVoceTipo::Scelta: {
-			int tot = 0;
-			for (const std::string& s : v.d.scelte)
-				tot += tema_larghezza_chip(dc, s.c_str()) + pnt_s(4);
-			if (tot <= (r.right - r.left) * 6 / 10) { // pillole se ci stanno
-				int x = r.right - tot + pnt_s(4);
-				for (size_t k = 0; k < v.d.scelte.size(); ++k) {
-					int w = tema_larghezza_chip(dc, v.d.scelte[k].c_str());
-					RECT c = { x, cy - hb / 2, x + w, cy + hb / 2 };
-					int ki = static_cast<int>(k);
-					tema_chip(dc, c, v.d.scelte[k].c_str(), v.valore == ki, att && sopra(Z_SCELTA, vi, ki), att);
-					if (att)
-						aggiungi(Z_SCELTA, c, vi, ki);
-					x = c.right + pnt_s(4);
-				}
-				return r.right - tot;
+			int tot = larghezza_pillole(dc, v);
+			if (tot > (r.right - r.left) * 6 / 10)
+				return r.right; // non ci stanno: pillole sotto la voce (disegna_pillole_sotto)
+			int x = r.right - tot + pnt_s(4);
+			for (size_t k = 0; k < v.d.scelte.size(); ++k) {
+				int w = tema_larghezza_chip(dc, v.d.scelte[k].c_str());
+				RECT c = { x, cy - hb / 2, x + w, cy + hb / 2 };
+				int ki = static_cast<int>(k);
+				tema_chip(dc, c, v.d.scelte[k].c_str(), v.valore == ki, att && sopra(Z_SCELTA, vi, ki), att);
+				if (att)
+					aggiungi(Z_SCELTA, c, vi, ki);
+				x = c.right + pnt_s(4);
 			}
+			return r.right - tot;
 		}
-			[[fallthrough]]; // troppe scelte: "< valore >" come un numero
 		case PntVoceTipo::Numero: {
 			int lb = pnt_s(28), lv = pnt_s(120);
 			RECT piu = { r.right - lb, cy - hb / 2, r.right, cy + hb / 2 };
@@ -941,6 +974,8 @@ void disegna(HDC dc)
 				pnt_scrivi(dc, ra, v.d.aiuto, tema_colore(PntColore::Debole), pnt_font(12, false), DT_LEFT | DT_TOP | DT_SINGLELINE | DT_END_ELLIPSIS);
 			fondo = ra.bottom;
 		}
+		if (v.d.tipo == PntVoceTipo::Scelta && larghezza_pillole(dc, v) > (rt.right - rt.left) * 6 / 10) // pillole sotto
+			fondo = disegna_pillole_sotto(dc, i, tit.left, lista.right - pnt_s(4), fondo + pnt_s(4), lista.top, lista.bottom);
 		if (!accanto) {
 			y = fondo + pnt_s(4);
 			riga_spunta = rt;

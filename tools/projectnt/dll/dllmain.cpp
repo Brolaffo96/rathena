@@ -369,6 +369,7 @@ extern "C" int __stdcall PNT_Versione()
 
 void voci_gameplay_avvio(); // voci_gameplay.cpp: scheda Gameplay delle impostazioni (le usa il server)
 void voci_giocatori_avvio(); // voci_giocatori.cpp
+void voci_mostri_avvio(); // voci_mostri.cpp: scheda Monsters (nomi delle skill dei mostri)
 
 BOOL APIENTRY DllMain(HMODULE modulo, DWORD motivo, LPVOID)
 {
@@ -380,6 +381,7 @@ BOOL APIENTRY DllMain(HMODULE modulo, DWORD motivo, LPVOID)
 		voci_annunci_avvio();
 		voci_gameplay_avvio();
 		voci_giocatori_avvio(); // scheda Players (voci_giocatori.cpp)
+		voci_mostri_avvio(); // scheda Monsters (voci_mostri.cpp)
 		dll_disegno_avvio();
 		schede_skill_avvio();
 		pacchetti_avvio();
