@@ -15,6 +15,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace {
@@ -48,8 +49,9 @@ struct Mostro {
 	uint32_t id = 0;
 	int lv = 0, razza = 0, ele = 0, elv = 0, taglia = 0, boss = 0;
 	uint32_t hp = 0;
-	std::string nome, mappa;
+	std::string nome, mappa, sprite;
 	std::vector<Drop> drop;
+	const PntIcona* img = nullptr; // primo fotogramma dello sprite (nullptr = niente)
 };
 
 std::string g_testo, g_cercato;
@@ -62,6 +64,108 @@ int g_scelta = -1;
 Mostro g_m;
 RECT g_campo_r = {}; // campo di ricerca all'ultimo disegno (la tendina gli sta sotto)
 bool g_attesa_drop = false;
+
+// --- Immagine del mostro: primo fotogramma dello sprite (di solito fermo, girato verso di noi) ---------------------
+// Si legge e si decodifica UNA volta quando si sceglie il mostro (file .spr dai GRF, come il gioco), poi resta in
+// memoria: disegnarla costa come un'icona. Formato SPR: "SP", versione, immagini a tavolozza (RLE degli zeri dalla 2.1)
+// e immagini RGBA; tavolozza di 256 colori negli ultimi 1024 byte; il colore 0 e' trasparente.
+const char CARTELLA_SPRITE[] = "data\\sprite\\\xb8\xf3\xbd\xba\xc5\xcd\\"; // data, sprite, "mostri" in coreano (come CARTELLA_ICONE)
+
+uint16_t u16(const uint8_t* p)
+{
+	return static_cast<uint16_t>(p[0] | (p[1] << 8));
+}
+
+bool decodifica_spr(const std::vector<uint8_t>& f, PntIcona& out)
+{
+	size_t n = f.size();
+	const uint8_t* d = f.data();
+	if (n < 8 || d[0] != 'S' || d[1] != 'P')
+		return false;
+	int ver = (d[3] << 8) | d[2];
+	int npal = u16(d + 4), nrgba = 0;
+	size_t pos = 6;
+	if (ver >= 0x200) {
+		nrgba = u16(d + 6);
+		pos = 8;
+	}
+	if (npal > 0) {
+		if (ver < 0x101 || n < pos + 4 + 1024)
+			return false;
+		const uint8_t* pal = d + n - 1024;
+		int w = u16(d + pos), h = u16(d + pos + 2);
+		pos += 4;
+		if (w <= 0 || h <= 0 || w > 1024 || h > 1024)
+			return false;
+		std::vector<uint8_t> idx(static_cast<size_t>(w) * h, 0);
+		if (ver >= 0x201) {
+			if (pos + 2 > n)
+				return false;
+			size_t len = u16(d + pos), fine = pos + 2 + len, k = 0;
+			pos += 2;
+			if (fine > n - 1024)
+				return false;
+			while (pos < fine && k < idx.size()) {
+				uint8_t b = d[pos++];
+				if (b == 0) {
+					size_t c = pos < fine ? d[pos++] : 1;
+					k += c == 0 ? 1 : c; // zeri (gia' a 0)
+				} else
+					idx[k++] = b;
+			}
+		} else {
+			if (pos + idx.size() > n - 1024)
+				return false;
+			memcpy(idx.data(), d + pos, idx.size());
+		}
+		out.w = w;
+		out.h = h;
+		out.pixel.resize(idx.size());
+		for (size_t i = 0; i < idx.size(); ++i) {
+			const uint8_t* c = pal + idx[i] * 4;
+			out.pixel[i] = idx[i] == 0 ? 0u : 0xFF000000u | (c[0] << 16) | (c[1] << 8) | c[2];
+		}
+		return true;
+	}
+	if (nrgba > 0 && pos + 4 <= n) { // solo immagini RGBA (ABGR, righe dal basso)
+		int w = u16(d + pos), h = u16(d + pos + 2);
+		pos += 4;
+		if (w <= 0 || h <= 0 || w > 1024 || h > 1024 || pos + static_cast<size_t>(w) * h * 4 > n)
+			return false;
+		out.w = w;
+		out.h = h;
+		out.pixel.resize(static_cast<size_t>(w) * h);
+		for (int y = 0; y < h; ++y)
+			for (int x = 0; x < w; ++x) {
+				const uint8_t* p = d + pos + (static_cast<size_t>(h - 1 - y) * w + x) * 4;
+				uint32_t a = p[0], b = p[1] * a / 255, g = p[2] * a / 255, r = p[3] * a / 255;
+				out.pixel[static_cast<size_t>(y) * w + x] = (a << 24) | (r << 16) | (g << 8) | b;
+			}
+		return true;
+	}
+	return false;
+}
+
+const PntIcona* immagine(const std::string& sprite)
+{
+	static std::unordered_map<std::string, PntIcona> cache;
+	if (sprite.empty())
+		return nullptr;
+	auto it = cache.find(sprite);
+	if (it != cache.end())
+		return it->second.w > 0 ? &it->second : nullptr;
+	if (cache.size() >= 64) // poche decine di mostri guardati: si ricomincia
+		cache.clear();
+	PntIcona img;
+	std::vector<uint8_t> f;
+	if (!pnt_leggi_file((std::string(CARTELLA_SPRITE) + sprite + ".spr").c_str(), f) || !decodifica_spr(f, img)) {
+		pnt_log("loot_mostri: sprite %s non letto", sprite.c_str());
+		img = PntIcona();
+	}
+	auto& posto = cache[sprite];
+	posto = std::move(img);
+	return posto.w > 0 ? &posto : nullptr;
+}
 
 std::string testo_pulito()
 {
@@ -172,16 +276,28 @@ int disegna(HDC dc, int x0, int x1, int y, bool fuoco)
 		return fondo;
 
 	// Scheda del mostro
-	RECT testa = { x0, fondo + pnt_s(8), x1, fondo + pnt_s(8) + pnt_s(48) };
+	int lato = g_m.img != nullptr ? pnt_s(96) : 0; // riquadro dell'immagine a sinistra
+	RECT testa = { x0, fondo + pnt_s(8), x1, fondo + pnt_s(8) + std::max(pnt_s(48), lato + pnt_s(8)) };
 	pnt_riempi(dc, testa, tema_colore(PntColore::Pannello));
 	pnt_bordo(dc, testa, tema_colore(PntColore::Bordo));
 	RECT chiudi = { testa.right - pnt_s(28), testa.top + pnt_s(4), testa.right - pnt_s(6), testa.top + pnt_s(26) };
 	pnt_scrivi(dc, chiudi, "x", tema_colore(PntColore::Rosso), pnt_font(pnt_pezzo_sopra(A_CHIUDI) ? 15 : 13, true), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 	pnt_pezzo_area(chiudi, A_CHIUDI);
-	RECT r1 = { testa.left + pnt_s(10), testa.top + pnt_s(4), chiudi.left - pnt_s(6), testa.top + pnt_s(24) };
+	if (g_m.img != nullptr) {
+		const PntIcona* im = g_m.img;
+		float f = std::min(std::min(static_cast<float>(lato) / im->w, static_cast<float>(lato) / im->h), 2.0f * pnt_scala());
+		int w = std::max(1, static_cast<int>(im->w * f)), h = std::max(1, static_cast<int>(im->h * f));
+		int ix = testa.left + pnt_s(4), iy = testa.top + pnt_s(4);
+		pnt_disegna_pezzo(dc, ix + (lato - w) / 2, iy + (lato - h) / 2, w, h, im);
+	}
+	int tx = testa.left + pnt_s(10) + (lato > 0 ? lato + pnt_s(4) : 0);
+	int ty = (testa.top + testa.bottom) / 2 - pnt_s(22);
+	if (lato == 0)
+		ty = testa.top + pnt_s(4);
+	RECT r1 = { tx, ty, chiudi.left - pnt_s(6), ty + pnt_s(20) };
 	std::string titolo = g_m.nome + (g_m.lv > 0 ? "   Lv " + std::to_string(g_m.lv) : "");
 	pnt_scrivi(dc, r1, titolo.c_str(), tema_colore(PntColore::Testo), pnt_font(14, true), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
-	RECT r2 = { r1.left, r1.bottom, testa.right - pnt_s(10), testa.bottom - pnt_s(4) };
+	RECT r2 = { r1.left, r1.bottom, testa.right - pnt_s(10), r1.bottom + pnt_s(20) };
 	if (g_attesa_drop) {
 		pnt_scrivi(dc, r2, "Loading...", tema_colore(PntColore::Debole), pnt_font(12, false), DT_LEFT | DT_VCENTER | DT_SINGLELINE);
 		return testa.bottom;
@@ -428,6 +544,10 @@ void loot_mostri_pacchetto(uint16_t tipo, const char* d, int n)
 			x.cat = static_cast<unsigned char>(p[8]);
 			x.mvp = p[9] != 0;
 			m.drop.push_back(x);
+		}
+		if (n >= 56 + k * 10 + 24) {
+			m.sprite = leggi_testo(d + 56 + k * 10, 24);
+			m.img = immagine(m.sprite);
 		}
 		if (g_m.c && g_m.id != m.id)
 			return; // risposta per un mostro gia' cambiato

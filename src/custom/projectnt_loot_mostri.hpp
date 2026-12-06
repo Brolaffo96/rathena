@@ -15,7 +15,7 @@
 //  CZ_LOOT_CERCA  <testo>.24B                        -> ZC_LOOT_MOSTRI <n>.B (<mob_id>.L <lv>.W <nome>.24B <mappa>.16B) * n
 //  CZ_LOOT_MOSTRO <mob_id>.L                         -> ZC_LOOT_DROP   <mob_id>.L <lv>.W <hp>.L <razza>.B <elemento>.B
 //     <livello elemento>.B <taglia>.B <boss>.B <nome>.24B <mappa>.16B <n>.B (<nameid>.L <probabilita'>.W <per l'autoloot>.W
-//     <categoria>.B <mvp>.B) * n
+//     <categoria>.B <mvp>.B) * n <sprite>.24B (minuscolo, vuoto = niente immagine)
 //  probabilita' in centesimi di % con i rate del server (come @mobinfo); "per l'autoloot" = quella che confronta la soglia
 //  (mob_item_drop: la base, o quella vera con autoloot_adjust). categoria = indice dei tipi della scheda (0 Healing ...
 //  6 Ammo, 255 nessuno). mvp = 1 premio MVP (va sempre nell'inventario: niente Loot/Ignore).
@@ -230,6 +230,15 @@ inline bool drop(map_session_data& sd, uint32 mob_id, std::vector<char>& r) {
 		}
 	}
 	r[pos_n] = static_cast<char>(n);
+	// Sprite per l'immagine della DLL (data\sprite\<mostri>\<nome>.spr): quello dell'aspetto (View) se e' un altro
+	// mostro, niente se il mostro ha l'aspetto di un personaggio.
+	std::string sprite;
+	int32 vista = db->vd.look[LOOK_BASE];
+	if (vista <= 0 || static_cast<uint32>(vista) == db->id)
+		sprite = db->sprite;
+	else if (std::shared_ptr<s_mob_db> v = mob_db.find(static_cast<uint16>(vista)); v != nullptr && vista <= 0xFFFF)
+		sprite = v->sprite;
+	scrivi_testo(r, minuscolo(sprite), 24);
 	return true;
 }
 

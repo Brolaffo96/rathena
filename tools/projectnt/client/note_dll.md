@@ -471,7 +471,10 @@ rettangolo disegnato resta di ~550.000 pixel (qualcosa riempie anche il margine:
   MVP/Boss, mappa e i drop con icona, probabilita' vera (rate del server, come @mobinfo), cosa succede adesso con le
   regole del personaggio (Ground / Looted (always loot | type | drop chance) / Ground (never loot)) e i pulsanti
   **Loot** (Always loot) e **Ignore** (Never loot): si escludono, un secondo clic toglie. Premi MVP senza pulsanti.
-  Niente sprite del mostro per ora (SPR/ACT nei GRF: da fare piu' avanti, o un'immagine statica).
+  **Immagine del mostro** (statica): primo fotogramma del suo `.spr` (`data\sprite\<mostri>\<sprite>.spr`, letto dai
+  GRF con `pnt_leggi_file`), decodificato una volta alla scelta e tenuto in memoria (max 64): costa come un'icona.
+  Il server manda il nome dello sprite in coda a ZC_LOOT_DROP (`<sprite>.24B`: quello del View se e' un altro mostro,
+  vuoto se ha l'aspetto di un personaggio). Animazione idle (file .act): non fatta.
 - **Leggero:** nessun lavoro periodico. La DLL chiede 300 ms dopo l'ultimo tasto (almeno 2 lettere o un id); i drop una
   volta alla scelta. Il server accetta una domanda ogni 100 ms per personaggio e tipo; l'elenco dei mostri cercabili
   si rifa' al massimo una volta al minuto.
