@@ -1031,8 +1031,10 @@ static s_scelta* scelta_valida(map_session_data& sd) {
 // la testa (solo a lui), cosi' lo vedono sicuro.
 static void aiuto_cella(map_session_data& sd, bool acquisto) {
 	const char* cosa = acquisto ? "buying store" : "shop";
+	// due righe: clif_messagecolor taglia i messaggi oltre ~240 caratteri (avviso nella console)
 	messaggio(sd, std::string("Choose where to open your ") + cosa + ": click a green cell to walk there and select it (it turns yellow), "
-		"then click the yellow cell again to open the " + cosa + ". Red cells are not allowed; you can walk anywhere." +
+		"then click the yellow cell again to open the " + cosa + ".");
+	messaggio(sd, std::string("Red cells are not allowed; you can walk anywhere.") +
 		(acquisto ? "" : " To give up, press Cancel in the Vending window."));
 	clif_disp_overhead_(&sd, (std::string("Click a green cell twice to open your ") + cosa).c_str(), SELF);
 }
