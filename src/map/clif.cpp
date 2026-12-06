@@ -12,6 +12,7 @@
 #include <custom/projectnt_annunci.hpp> // Project NT: annunci nascosti dai giocatori
 #include <custom/projectnt_giocatori.hpp> // Project NT: opzioni Players (aspetto degli altri giocatori per chi guarda)
 #include <custom/projectnt_social.hpp> // Project NT: lista degli ignorati (scheda Ignore list)
+#include <custom/projectnt_meteo.hpp> // Project NT: opzioni Weather & music (meteo scelto dal giocatore)
 
 #include <cstdarg>
 #include <cstdio>
@@ -1617,6 +1618,9 @@ static void clif_weather_check(map_session_data *sd)
 {
 	int16 m = sd->m;
 	int32 fd = sd->fd;
+
+	if (projectnt::meteo::meteo_mio(*sd)) // Project NT: meteo scelto dal giocatore (Weather & music)
+		return;
 
 	if (map_getmapflag(m, MF_SNOW)
 		|| map_getmapflag(m, MF_CLOUDS)
@@ -10069,6 +10073,7 @@ void clif_refresh(map_session_data *sd)
 	if (sd->abyssball)
 		clif_abyssball( *sd, sd, SELF );
 	clif_refresh_clothcolor( *sd, SELF );
+	projectnt::aspetto_dopo_refresh(sd); // Project NT: aspetto (con @refresh il personaggio resta in mappa: LoadEndAck non lo rimanda)
 	if(hom_is_active(sd->hd))
 		clif_send_homdata( *sd->hd, SP_ACK );
 	if( sd->md ) {
@@ -10960,6 +10965,7 @@ void clif_parse_LoadEndAck(int32 fd,map_session_data *sd)
 	}
 
 	sd->state.warping = 0;
+	projectnt::meteo::mappa_caricata(*sd); // Project NT: Weather & music (meteo e musica ripartono dalla mappa)
 
 	projectnt::aspetto_dopo_mappa(sd); // Project NT: aspetto (sprite di terza/quarta classe solo come sprite)
 

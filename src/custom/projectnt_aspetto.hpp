@@ -190,6 +190,18 @@ namespace projectnt {
 			clif_sprite_change(sd, sd->id, LOOK_BASE, sd->vd.look[LOOK_BASE], MARCA_ASPETTO, SELF);
 	}
 
+	// clif_refresh (@refresh): il client ricarica la mappa ma il personaggio resta in mappa, quindi clif_parse_LoadEndAck
+	// non rimanda l'aspetto. Sul Peco il client ridisegna il personaggio dalla classe vera e dalle opzioni (cavalcatura):
+	// prima le opzioni (Peco, drago), poi classe vera e aspetto con il segno, come manda_aspetto (Simone, 06/12/2026).
+	inline void aspetto_dopo_refresh(map_session_data* sd) {
+		int32 val = sd->vd.look[LOOK_BASE];
+		if (!e_aspetto(sd, val))
+			return;
+		if (sd->sc.option & OPTION_RIDING)
+			clif_changeoption(sd);
+		manda_aspetto(sd, val, SELF);
+	}
+
 	// Ricalcola lo sprite e lo manda a chi vede il personaggio
 	inline void aggiorna_aspetto(map_session_data* sd) {
 		status_set_viewdata(sd, sd->status.class_);

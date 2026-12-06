@@ -64,6 +64,7 @@
 #include "storage.hpp"
 
 #include <custom/projectnt_annunci.hpp> // Project NT: annunci nascosti dai giocatori
+#include <custom/projectnt_meteo.hpp> // Project NT: musica degli script ignorata (Weather & music)
 
 using namespace rathena;
 
@@ -15233,7 +15234,7 @@ BUILDIN_FUNC(playBGM)
 	map_session_data* sd;
 
 	if( script_rid2sd(sd) ) {
-		clif_playBGM( *sd, script_getstr( st, 2 ) );
+		projectnt::meteo::bgm_script( *sd, script_getstr( st, 2 ) ); // Project NT: Weather & music
 	}
 	return SCRIPT_CMD_SUCCESS;
 }
@@ -15241,14 +15242,14 @@ BUILDIN_FUNC(playBGM)
 static int32 playBGM_sub(block_list* bl,va_list ap)
 {
 	const char* name = va_arg(ap,const char*);
-	clif_playBGM( *BL_CAST( BL_PC, bl ), name );
+	projectnt::meteo::bgm_script( *BL_CAST( BL_PC, bl ), name ); // Project NT: Weather & music
 	return 0;
 }
 
 static int32 playBGM_foreachpc_sub(map_session_data* sd, va_list args)
 {
 	const char* name = va_arg(args, const char*);
-	clif_playBGM( *sd, name );
+	projectnt::meteo::bgm_script( *sd, name ); // Project NT: Weather & music
 	return 0;
 }
 

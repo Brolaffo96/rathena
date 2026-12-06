@@ -183,6 +183,7 @@ bool __fastcall mio_recv(void* conn, void* /*edx*/, char* buf, int* len)
 			if (id == 0x0091 || id == 0x0092 || id == 0x0AC7) {
 				catalogo_chiudi();
 				conferma_chiudi();
+				impostazioni_chiudi(); // anche Project NT Settings (Simone, 06/12/2026)
 			}
 		} __except (EXCEPTION_EXECUTE_HANDLER) {
 		}
