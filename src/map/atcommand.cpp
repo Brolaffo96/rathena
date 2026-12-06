@@ -11670,20 +11670,20 @@ void atcommand_basecommands(void) {
 		ACMD_DEF(displayskill),
 		ACMD_DEF(displayskillcast),
 		ACMD_DEF(displayskillunit),
-		ACMD_DEF(snow),
-		ACMD_DEF(sakura),
-		ACMD_DEF(clouds),
-		ACMD_DEF(clouds2),
-		ACMD_DEF(fog),
-		ACMD_DEF(fireworks),
-		ACMD_DEF(leaves),
+		// ACMD_DEF(snow), // Project NT: tolto, il meteo si sceglie in Project NT Settings (Display > Weather & music)
+		// ACMD_DEF(sakura), // Project NT: tolto, il meteo si sceglie in Project NT Settings (Display > Weather & music)
+		// ACMD_DEF(clouds), // Project NT: tolto, il meteo si sceglie in Project NT Settings (Display > Weather & music)
+		// ACMD_DEF(clouds2), // Project NT: tolto, il meteo si sceglie in Project NT Settings (Display > Weather & music)
+		// ACMD_DEF(fog), // Project NT: tolto, il meteo si sceglie in Project NT Settings (Display > Weather & music)
+		// ACMD_DEF(fireworks), // Project NT: tolto, il meteo si sceglie in Project NT Settings (Display > Weather & music)
+		// ACMD_DEF(leaves), // Project NT: tolto, il meteo si sceglie in Project NT Settings (Display > Weather & music)
 		ACMD_DEF(summon),
 		ACMD_DEF(adjgroup),
 		ACMD_DEF(trade),
 		ACMD_DEF(send),
 		ACMD_DEF(setbattleflag),
 		ACMD_DEF(unmute),
-		ACMD_DEF(clearweather),
+		// ACMD_DEF(clearweather), // Project NT: tolto, il meteo si sceglie in Project NT Settings (Display > Weather & music)
 		ACMD_DEF(uptime),
 		ACMD_DEF(changesex),
 		ACMD_DEF(changecharsex),

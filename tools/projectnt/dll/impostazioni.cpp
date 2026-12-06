@@ -41,6 +41,7 @@ struct Scheda {
 };
 const Scheda SCHEDE[] = {
 	{ "General", "Project NT" }, { "Market", "Project NT" },
+	{ "Display", "Display" },
 	{ "Players", "Display" }, { "Monsters", "Display" }, { "Effects", "Display" },
 	{ "Beams", "Loot" }, { "Loot", "Loot" },
 	{ "Announcements", "Social" }, { "Ignore list", "Social" },
@@ -587,6 +588,46 @@ void disegna_campo_testo(HDC dc, const RECT& r, const std::string& testo, const 
 		tema_cursore_testo(dc, std::min<int>(t.right, t.left + pnt_larghezza_testo(dc, testo.c_str(), f) + 1), r);
 }
 
+// Larghezza delle pillole di una Scelta su una riga sola
+int larghezza_scelte(HDC dc, const Voce& v)
+{
+	int tot = 0;
+	for (const std::string& s : v.d.scelte)
+		tot += tema_larghezza_chip(dc, s.c_str()) + pnt_s(4);
+	return tot;
+}
+
+// Una Scelta va sotto il titolo? (troppe pillole per la riga del titolo, r = riga della voce)
+bool scelta_sotto(HDC dc, const Voce& v, const RECT& r)
+{
+	return v.d.tipo == PntVoceTipo::Scelta && larghezza_scelte(dc, v) > (r.right - r.left) * 6 / 10;
+}
+
+// Pillole di una Scelta sotto il titolo, da x0 a x1, andando a capo come servono (come dei radio button).
+// Restituisce il fondo.
+int disegna_scelte_sotto(HDC dc, size_t i, int x0, int x1, int y)
+{
+	Voce& v = g_voci[i];
+	bool att = attiva(v);
+	int vi = static_cast<int>(i);
+	int hb = pnt_s(26), gap = pnt_s(4);
+	int x = x0;
+	for (size_t k = 0; k < v.d.scelte.size(); ++k) {
+		int w = tema_larghezza_chip(dc, v.d.scelte[k].c_str());
+		if (x > x0 && x + w > x1) { // a capo
+			x = x0;
+			y += hb + gap;
+		}
+		RECT c = { x, y, x + w, y + hb };
+		int ki = static_cast<int>(k);
+		tema_chip(dc, c, v.d.scelte[k].c_str(), v.valore == ki, att && sopra(Z_SCELTA, vi, ki), att);
+		if (att)
+			aggiungi(Z_SCELTA, c, vi, ki);
+		x = c.right + gap;
+	}
+	return y + hb;
+}
+
 // Comando a destra di una voce, nel rettangolo r (riga del titolo); restituisce il bordo sinistro usato
 int disegna_comando(HDC dc, size_t i, const RECT& r)
 {
@@ -599,10 +640,10 @@ int disegna_comando(HDC dc, size_t i, const RECT& r)
 		case PntVoceTipo::Spunta:
 		case PntVoceTipo::Lista: return r.right;
 		case PntVoceTipo::Scelta: {
-			int tot = 0;
-			for (const std::string& s : v.d.scelte)
-				tot += tema_larghezza_chip(dc, s.c_str()) + pnt_s(4);
-			if (tot <= (r.right - r.left) * 6 / 10) { // pillole se ci stanno
+			int tot = larghezza_scelte(dc, v);
+			if (tot > (r.right - r.left) * 6 / 10) // non ci stanno: pillole sotto il titolo (disegna_scelte_sotto)
+				return r.right;
+			{
 				int x = r.right - tot + pnt_s(4);
 				for (size_t k = 0; k < v.d.scelte.size(); ++k) {
 					int w = tema_larghezza_chip(dc, v.d.scelte[k].c_str());
@@ -616,7 +657,6 @@ int disegna_comando(HDC dc, size_t i, const RECT& r)
 				return r.right - tot;
 			}
 		}
-			[[fallthrough]]; // troppe scelte: "< valore >" come un numero
 		case PntVoceTipo::Numero: {
 			int lb = pnt_s(28), lv = pnt_s(120);
 			RECT piu = { r.right - lb, cy - hb / 2, r.right, cy + hb / 2 };
@@ -931,11 +971,14 @@ void disegna(HDC dc)
 				tema_bollino(dc, rb, b, caricata(v) ? PntColore::Accento : PntColore::Arancio);
 			}
 		}
+		bool sotto = scelta_sotto(dc, v, rt);
 		if (v.d.tipo == PntVoceTipo::Lista)
 			fondo = disegna_lista(dc, i, rt.left, lista.right - pnt_s(4), rt.bottom + pnt_s(2));
+		else if (sotto)
+			fondo = disegna_scelte_sotto(dc, i, tit.left, lista.right - pnt_s(4), rt.bottom);
 		if (v.d.aiuto != nullptr) {
 			RECT ra = { tit.left, fondo - pnt_s(3), lista.right - pnt_s(4), fondo - pnt_s(3) + pnt_s(18) };
-			if (v.d.tipo == PntVoceTipo::Lista)
+			if (v.d.tipo == PntVoceTipo::Lista || sotto)
 				ra = { rt.left, fondo + pnt_s(4), lista.right - pnt_s(4), fondo + pnt_s(4) + pnt_s(18) };
 			if (ra.bottom > lista.top && ra.top < lista.bottom)
 				pnt_scrivi(dc, ra, v.d.aiuto, tema_colore(PntColore::Debole), pnt_font(12, false), DT_LEFT | DT_TOP | DT_SINGLELINE | DT_END_ELLIPSIS);

@@ -369,6 +369,8 @@ extern "C" int __stdcall PNT_Versione()
 
 void voci_gameplay_avvio(); // voci_gameplay.cpp: scheda Gameplay delle impostazioni (le usa il server)
 void voci_giocatori_avvio(); // voci_giocatori.cpp
+void voci_meteo_avvio(); // voci_meteo.cpp: Display > Weather & music (le usa il server)
+void canzoni_avvio(); // voci_meteo.cpp: musica delle canzoni di Bard e Dancer (dopo oggetti_avvio)
 
 BOOL APIENTRY DllMain(HMODULE modulo, DWORD motivo, LPVOID)
 {
@@ -380,11 +382,13 @@ BOOL APIENTRY DllMain(HMODULE modulo, DWORD motivo, LPVOID)
 		voci_annunci_avvio();
 		voci_gameplay_avvio();
 		voci_giocatori_avvio(); // scheda Players (voci_giocatori.cpp)
+		voci_meteo_avvio(); // Display > Weather & music (voci_meteo.cpp)
 		dll_disegno_avvio();
 		schede_skill_avvio();
 		pacchetti_avvio();
 		celle_avvio();
 		oggetti_avvio();
+		canzoni_avvio(); // dopo oggetti_avvio: aggancia CFile::Open (voci_meteo.cpp)
 		conferma_avvio();
 		ridisegno_avvio();
 		profilo_avvio();

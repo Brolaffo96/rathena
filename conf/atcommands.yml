@@ -278,9 +278,6 @@ Body:
   - Command: clearstorage
     Help: |
       Deletes all items in the storage.
-  - Command: clearweather
-    Help: |
-      Stops all weather effects on the current map.
   - Command: clone
     Help: |
       Params: <charname>
@@ -299,12 +296,6 @@ Body:
       Params: <char name>
       Params: <char ID>
       Copies the status values of player <char name/char ID>.
-  - Command: clouds
-    Help: |
-      Makes all maps to have the cloudy weather effect.
-  - Command: clouds2
-    Help: |
-      Makes all maps to have another cloudy weather effect.
   - Command: commands
     Help: |
       Displays a list of atcommands that you can use.
@@ -421,12 +412,6 @@ Body:
   - Command: feelreset
     Help: |
       Resets a Star Gladiator's marked maps.
-  - Command: fireworks
-    Help: |
-      Makes all maps to have the fireworks weather effect.
-  - Command: fog
-    Help: |
-      Makes all maps to have the fog weather effect.
   - Command: font
     Help: |
       Params: <type> - value between 0-9
@@ -815,9 +800,6 @@ Body:
   - Command: leave
     Help: |
       Leaves a duel.
-  - Command: leaves
-    Help: |
-      Makes all maps to have the leaves weather effect.
   - Command: limitedsale
     Help: |
       Opens the limited sale window.
@@ -1232,9 +1214,6 @@ Body:
   - Command: roulette
     Help: |
       Opens the roulette UI.
-  - Command: sakura
-    Help: |
-      Makes all maps to have the sakura weather effect.
   - Command: save
     Help: |
       Sets respawn point to current spot.
@@ -1320,9 +1299,6 @@ Body:
     Help: |
       Params: <charname>
       Spawns a supportive clone of the given player that follows the creator around.
-  - Command: snow
-    Help: |
-      Makes all maps to have the snow weather effect.
   - Command: soulball
     Help: |
       Params: <amount> - value between 0-20

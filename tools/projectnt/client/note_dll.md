@@ -431,3 +431,48 @@ rettangolo disegnato resta di ~550.000 pixel (qualcosa riempie anche il margine:
   RK2/RG2/DK2/IG2), niente EFST_ALL_RIDING.
 - Non toccati: i cloni del mercato (sono NPC), il proprio personaggio, i travestiti (@disguise). Cambi di party: il
   party conta di nuovo quando il giocatore riappare (non si rimanda subito).
+
+## Project NT Settings, Display > Weather & music (gruppo H, 06/12/2026, branch `claude/opzioni-meteo-70bd08`)
+
+- DLL: `voci_meteo.cpp` (avvio `voci_meteo_avvio()` in dllmain.cpp dopo `impostazioni_avvio`; `canzoni_avvio()` dopo
+  `oggetti_avvio`). Scheda **Display** (riga `{ "Display", "Display" }` in `SCHEDE`, prima di Players), gruppo
+  "Weather & music", tutte voci dell'account. Server: `src/custom/projectnt_meteo.hpp`.
+- **Weather** (`meteo`): Map weather / Off / Snow / Sakura / Leaves / Fog / Clouds (Fireworks tolto da Simone; il 7
+  salvato vale come Map weather). In `clif_weather_check` (clif.cpp) decide `projectnt::meteo::meteo_mio`: il meteo e'
+  un effetto ZC_NOTIFY_EFFECT2 sul proprio personaggio, mandato solo a lui. Si cambia **senza ricaricare la mappa**:
+  ZC_REMOVE_EFFECT (0x0b0d, `clif_specialeffect_remove`) toglie gli effetti del meteo, poi si manda il nuovo.
+  Prima prova con `clif_refresh` (come @refresh): il personaggio perdeva l'aspetto dello Stylist (colore rosa).
+  Comandi @snow, @sakura, @clouds, @clouds2, @fog, @fireworks, @leaves, @clearweather tolti (atcommand.cpp, Simone):
+  il meteo delle mappe lo danno solo i mapflag.
+- **Ignore music from NPCs and events** (`musica_npc`): `playBGM` / `playBGMall` (script.cpp) passano da
+  `projectnt::meteo::bgm_script`, che non manda la musica a chi ha la voce accesa. Se la si accende mentre suona una
+  musica di uno script, il server rimanda la musica della mappa (ricaricare la mappa NON bastava: il client tiene la
+  musica dell'NPC). Il server non sa la musica delle mappe: `tools/projectnt/bgm_mappe.py` legge
+  `data\mp3nametable.txt` dal primo GRF di DATA.INI e scrive `db/import/projectnt_bgm.txt` (`mappa<TAB>musica`,
+  solo locale; da rifare quando cambiano le mappe, poi riavviare il map-server).
+- **Mute Bard and Dancer songs** (`muta_canzoni`): la musica (fino a 20 s) la suona il client quando riceve "skill
+  usata" della canzone. La toglie la DLL a ogni riproduzione: CFile::Open (0x4f9010, la stessa di oggetti.cpp) tiene
+  l'impronta (primi 128 byte) dei file delle canzoni quando il client li legge (una volta sola: poi il suono resta in
+  memoria, CWaveRes vtable 0xd67f4c, Load 0xa08f60); `AIL_set_sample_file` / `AIL_set_3D_sample_file` di mss32.dll
+  (agganciate nella tabella delle importazioni) con la voce accesa danno a Miles un WAV muto al posto della canzone.
+  L'animazione resta e la voce si spegne quando si vuole. Prove scartate: Open che risponde "non trovato" (il client
+  mostra "Wave :: Cannot find File"); azzerare i campioni dopo Open (muta fino alla chiusura del gioco). I file usati
+  dal client 2022 sono in `wav\effect\` con il nome coreano della skill (EUC-KR, es. 흥얼거림 = Humming, 당신을 위한
+  서비스 = Service for You): lista `CANZONI`.
+  Il diario `projectnt_dll.log` scrive i primi 400 .wav diversi aperti ("suoni: ..."): serve per trovare i nomi.
+  Whistle e Ugly Dance: nomi non trovati nei GRF (da cercare con il diario se si sentono ancora).
+- Base (impostazioni.cpp): una Scelta con troppe pillole per la riga del titolo le mette **sotto il titolo, su piu'
+  righe** (come radio button) invece di `< valore >`. pacchetti.cpp: al cambio di mappa si chiude anche Project NT
+  Settings (restava sopra la schermata di caricamento).
+
+### Jukebox (futuro, piano di Simone, non fatto)
+
+- Uccidere N mostri di una mappa sblocca un achievement; l'achievement sblocca la canzone di quella mappa, che poi si
+  puo' ascoltare ovunque.
+- Un jukebox fa scegliere fra le canzoni sbloccate, magari ricordando quale canzone si vuole su ogni mappa.
+- Come si incastra: la canzone di una mappa = `projectnt::meteo::musica_mappa(mappa)` (stessa tabella). Le canzoni
+  sbloccate: una lista dell'account (`pnt_impostazioni_liste`, es. chiave `jukebox_sbloccate`), la scelta per mappa
+  un'altra lista (`mappa=canzone`). Il jukebox manda la musica con `clif_playBGM` diretto (NON `bgm_script`), quindi
+  "Ignore music from NPCs and events" non lo blocca; al caricamento della mappa (dove c'e'
+  `projectnt::meteo::mappa_caricata`) si manda la canzone scelta per quella mappa. Ordine: scelta del jukebox >
+  musica degli script (se non ignorata) > musica della mappa.
