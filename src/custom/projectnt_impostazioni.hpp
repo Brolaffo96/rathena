@@ -46,13 +46,31 @@ inline bool chiave_ok(const char* c, size_t n) {
 	return true;
 }
 
+// Voci del personaggio sul server (gruppo B, 06/12/2026): una chiave che comincia con "pg_" (es. pg_blocco_exp) la DLL
+// la registra come Account (stessi pacchetti), ma il server la salva nella variabile del PERSONAGGIO PNTI_<chiave>
+// (senza #): ogni personaggio ha la sua, su ogni PC. La DLL richiede i valori a ogni ingresso in gioco, quindi a ogni
+// cambio di personaggio. leggi_account() non le legge (sono del personaggio, non dell'account).
+inline bool del_personaggio(const char* chiave) {
+	return strncmp(chiave, "pg_", 3) == 0;
+}
+
 inline std::string variabile(const char* chiave) {
-	return std::string("#PNTI_") + chiave;
+	return std::string(del_personaggio(chiave) ? "PNTI_" : "#PNTI_") + chiave;
 }
 
 // Differenza salvata (0 = predefinito) di un giocatore online con le variabili caricate
 inline int32 differenza(map_session_data& sd, const char* chiave) {
+	if (del_personaggio(chiave))
+		return static_cast<int32>(pc_readglobalreg(&sd, add_str(variabile(chiave).c_str())));
 	return static_cast<int32>(pc_readaccountreg(&sd, add_str(variabile(chiave).c_str())));
+}
+
+// Salva la differenza (0 = la variabile si cancella): CZ_IMP_SALVA
+inline void salva(map_session_data& sd, const char* chiave, int32 d) {
+	if (del_personaggio(chiave))
+		pc_setglobalreg(&sd, add_str(variabile(chiave).c_str()), d);
+	else
+		pc_setaccountreg(&sd, add_str(variabile(chiave).c_str()), d);
 }
 
 // Valore di una voce per un giocatore online

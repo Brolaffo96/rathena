@@ -382,3 +382,27 @@ rettangolo disegnato resta di ~550.000 pixel (qualcosa riempie anche il margine:
 - Achievement: con la voce accesa, l'achievement completato si manda con la lista intera (ZC_ALL_ACH_LIST) invece
   di ZC_ACH_UPDATE, cosi' la finestra si aggiorna senza la finestrella dell'achievement completato.
 - Limite: `intif_broadcast` manda l'annuncio agli altri map-server senza categoria (ne abbiamo uno solo).
+
+## Project NT Settings, gruppo B: scheda Gameplay (06/12/2026, provata da Simone)
+
+- DLL: `voci_gameplay.cpp` registra solo le voci (`voci_gameplay_avvio()` in dllmain.cpp dopo `impostazioni_avvio`);
+  le usa il server, `src/custom/projectnt_gameplay.hpp`.
+- Account: Chat messages > `mostra_exp`, `mostra_zeny`, `mostra_ritardo` ("skill not ready"), `mostra_drain` (furto
+  di HP/SP come cura); Monsters > `ks` (Off / Only me / My party / My guild); Party > `fuori_bottino`.
+  I primi tre e `ks` accendono i flag che rAthena ha gia' (`sd->state.showexp`, `showzeny`, `showdelay`, `noks`, gli
+  stessi di @showexp, @showzeny, @noks): `projectnt::gameplay::applica` in `pc_reg_received` e con `al_cambio`. La
+  configurazione del server resta il minimo (se `disp_experience` e' on, la voce spenta non lo nasconde).
+  **KS:** la protezione di rAthena lavora solo con `ksprotection` > 0 (ms; 0 in conf/battle/monster.conf):
+  `ksprotection: 5000` in `conf/import/battle_conf.txt`. Non vale su MVP, schiavi, PvP, GvG e mappe `allowks`.
+  `mostra_drain`: in `battle_drain` (battle.cpp), `status_heal` con flag 3 come `show_hp_sp_drain`.
+  `fuori_bottino`: in `party_share_loot` (party.cpp) il membro non e' fra i candidati (casuale e a turno); se nessuno
+  puo' prenderlo, l'oggetto resta a chi l'ha raccolto.
+- **Voci del personaggio sul server** (aggiunta alla base, `projectnt_impostazioni.hpp`): una chiave che comincia con
+  `pg_` e' una voce Account per la DLL (stessi pacchetti CZ_IMP_CHIEDI/SALVA), ma il server la salva nella variabile
+  del personaggio `PNTI_<chiave>` (senza #) con `impostazioni::salva` (in projectnt_dll.hpp al posto di
+  `pc_setaccountreg`). La DLL richiede le voci dell'account a ogni BENVENUTO, quindi anche al cambio di personaggio.
+  Limite: il titoletto del gruppo dice "saved on your account" (lo scrive impostazioni.cpp): il gruppo si chiama
+  "Experience (this character only)". `leggi_account` non le legge (offline).
+- Personaggio: `pg_blocco_exp` (Off / Base EXP / Job EXP / Both): in `pc_gainexp`, prima di tutto, toglie l'EXP che
+  viene da un mostro (`src->type == BL_MOB`, anche quella divisa nel party); quest, script e comandi la danno sempre.
+  Promemoria in chat al massimo ogni 10 minuti per personaggio.
