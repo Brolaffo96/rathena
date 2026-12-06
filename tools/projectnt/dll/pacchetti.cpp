@@ -33,6 +33,7 @@ const uint16_t ZC_BENVENUTO = 1, ZC_PING = 2, ZC_CELLE = 3, ZC_CELLE_VIA = 4;
 const uint16_t ZC_CAT_APRI = 5, ZC_CAT_RISULTATI = 6, ZC_CAT_CONTE = 7, ZC_CAT_AVVISO = 8, ZC_CAT_STORIA = 9, ZC_CAT_ZENY = 10,
                ZC_CAT_COMPRABILI = 11, ZC_CAT_ABITUALI = 12, ZC_CAT_PREFERITI = 13, ZC_CAT_MIEI = 14,
                ZC_CAT_FEE = 15, ZC_IMP_VALORI = 16, ZC_IMP_APRI = 17, ZC_IMP_LISTA = 18;
+const uint16_t ZC_LOOT_MOSTRI = 30, ZC_LOOT_DROP = 31; // scheda Loot: ricerca dei mostri (loot_mostri.cpp)
 
 const uintptr_t CONNESSIONE = 0x90bac0;
 const uintptr_t RECV_PACKET = 0x90b560;
@@ -125,6 +126,10 @@ void ricevuto(const char* buf, int len)
 		case ZC_IMP_APRI:
 		case ZC_IMP_LISTA:
 			impostazioni_pacchetto(tipo, buf + 6, len - 6);
+			break;
+		case ZC_LOOT_MOSTRI:
+		case ZC_LOOT_DROP:
+			loot_mostri_pacchetto(tipo, buf + 6, len - 6);
 			break;
 		case ZC_CAT_FEE:
 			conferma_fee(buf + 6, len - 6);

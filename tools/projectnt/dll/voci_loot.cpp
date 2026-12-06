@@ -9,6 +9,8 @@
 // Ordine delle regole (server): Never loot, Always loot, tipi, soglia della probabilita'.
 #include "projectnt.hpp"
 
+void voci_loot_mostri_avvio(); // loot_mostri.cpp: gruppo Monster drops (fra i tipi e le liste)
+
 void voci_loot_avvio()
 {
 	PntVoce v;
@@ -51,6 +53,8 @@ void voci_loot_avvio()
 		v.accanto = (i % 2) == 1;
 		pnt_voce(v);
 	}
+
+	voci_loot_mostri_avvio(); // Monster drops sopra Always loot (scelta di Simone)
 
 	v = PntVoce();
 	v.scheda = "Loot";

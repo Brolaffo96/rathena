@@ -463,3 +463,25 @@ rettangolo disegnato resta di ~550.000 pixel (qualcosa riempie anche il margine:
   non diventa piu' semitrasparente (`impostazioni_cursore()`, usata da `aggiorna_alfa` in interfaccia.cpp: trasparente
   solo se si sposta la finestra). Campo delle liste di oggetti con la **tendina dei suggerimenti** (`disegna_suggerimenti`,
   fino a 8: icona, nome, id; "added" se c'e' gia'): clic = aggiunge; frecce su/giu' + Invio = aggiunge la riga scelta.
+
+## Scheda Loot, ricerca dei mostri (gruppo E2, 06/12/2026)
+
+- Scheda Loot, gruppo "Monster drops" (fra i tipi e Always loot: `voci_loot_mostri_avvio` chiamata da voci_loot.cpp): si scrive il nome o l'id di un mostro, tendina con al massimo 8
+  mostri (nome, livello, mappa dove spawna di piu' o "summoned"), poi la scheda: livello, HP, razza, elemento, taglia,
+  MVP/Boss, mappa e i drop con icona, probabilita' vera (rate del server, come @mobinfo), cosa succede adesso con le
+  regole del personaggio (Ground / Looted (always loot | type | drop chance) / Ground (never loot)) e i pulsanti
+  **Loot** (Always loot) e **Ignore** (Never loot): si escludono, un secondo clic toglie. Premi MVP senza pulsanti.
+  Niente sprite del mostro per ora (SPR/ACT nei GRF: da fare piu' avanti, o un'immagine statica).
+- **Leggero:** nessun lavoro periodico. La DLL chiede 300 ms dopo l'ultimo tasto (almeno 2 lettere o un id); i drop una
+  volta alla scelta. Il server accetta una domanda ogni 100 ms per personaggio e tipo; l'elenco dei mostri cercabili
+  si rifa' al massimo una volta al minuto.
+- Mostri cercabili: quelli con uno spawn (`mob_has_spawn`) piu' quelli che evocano (NPC_SUMMONSLAVE / SUMMONMONSTER).
+  Fuori quest, eventi e prove senza spawn. Stesso nome e stessi drop = uno solo; drop diversi = tutti, con la mappa.
+- Server: `src/custom/projectnt_loot_mostri.hpp` (non dipende da projectnt_dll.hpp, che lo include e manda la risposta).
+  Pacchetti CZ_LOOT_CERCA 30 (`<testo>.24B`) -> ZC_LOOT_MOSTRI 30 (`<n>.B (<mob_id>.L <lv>.W <nome>.24B <mappa>.16B)*n`);
+  CZ_LOOT_MOSTRO 31 (`<mob_id>.L`) -> ZC_LOOT_DROP 31 (vedi il commento dell'header). Numeri 30+ per non scontrarsi con
+  le altre opzioni. `loot_mostri::categoria` e' l'unica tabella tipo di rAthena -> casella della scheda.
+- DLL: `loot_mostri.cpp`. Base: nuovo tipo di voce **Pezzo** (`pezzo_disegna`, `pezzo_clic`, `pezzo_tasto`,
+  `pezzo_fotogramma`, `pezzo_sopra` = disegnato per ultimo sopra a tutto, per le tendine che non devono allungare la
+  pagina; `pnt_pezzo_area`, `pnt_pezzo_sopra`, `pnt_campo_testo`) per le voci disegnate dal modulo dentro la
+  scheda; `pnt_lista_cambia(chiave, 1|2, valore)` per cambiare una lista da un modulo.

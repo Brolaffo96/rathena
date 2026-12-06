@@ -38,6 +38,7 @@
 
 #include "projectnt_dll.hpp"
 #include "projectnt_impostazioni.hpp"
+#include "projectnt_loot_mostri.hpp"
 
 namespace projectnt::loot {
 
@@ -62,18 +63,11 @@ inline constexpr Tipo TIPI[] = {
 	{ "pg_loot_munizioni", "ammo", IT_AMMO },
 };
 
-// Voce del tipo di un oggetto (nullptr = nessuna). Tipi di rAthena senza casella messi con il piu' vicino.
+// Voce del tipo di un oggetto (nullptr = nessuna). Tipi di rAthena senza casella messi con il piu' vicino
+// (loot_mostri::categoria: Usable con delayconsume e cash, Etc con le uova dei pet, Armor con le shadow e i pet).
 inline const char* chiave_tipo(item_types t) {
-	switch (t) {
-		case IT_HEALING: return "pg_loot_cura";
-		case IT_USABLE: case IT_DELAYCONSUME: case IT_CASH: return "pg_loot_usabili";
-		case IT_ETC: case IT_PETEGG: return "pg_loot_etc";
-		case IT_ARMOR: case IT_PETARMOR: case IT_SHADOWGEAR: return "pg_loot_armature";
-		case IT_WEAPON: return "pg_loot_armi";
-		case IT_CARD: return "pg_loot_carte";
-		case IT_AMMO: return "pg_loot_munizioni";
-		default: return nullptr;
-	}
+	uint8 c = loot_mostri::categoria(t);
+	return c < sizeof(TIPI) / sizeof(TIPI[0]) ? TIPI[c].chiave : nullptr;
 }
 
 inline int32 soglia(map_session_data& sd) {
