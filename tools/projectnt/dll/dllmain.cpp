@@ -368,6 +368,7 @@ extern "C" int __stdcall PNT_Versione()
 }
 
 void voci_gameplay_avvio(); // voci_gameplay.cpp: scheda Gameplay delle impostazioni (le usa il server)
+void voci_giocatori_avvio(); // voci_giocatori.cpp
 
 BOOL APIENTRY DllMain(HMODULE modulo, DWORD motivo, LPVOID)
 {
@@ -378,6 +379,7 @@ BOOL APIENTRY DllMain(HMODULE modulo, DWORD motivo, LPVOID)
 		impostazioni_avvio(); // per prima: le voci di base (gli altri moduli possono aggiungere le loro)
 		voci_annunci_avvio();
 		voci_gameplay_avvio();
+		voci_giocatori_avvio(); // scheda Players (voci_giocatori.cpp)
 		dll_disegno_avvio();
 		schede_skill_avvio();
 		pacchetti_avvio();
