@@ -618,10 +618,42 @@ int larghezza_scelte(HDC dc, const Voce& v)
 	return tot;
 }
 
-// Una Scelta va sotto il titolo? (troppe pillole per la riga del titolo, r = riga della voce)
-bool scelta_sotto(HDC dc, const Voce& v, const RECT& r)
+// Una Scelta va sotto il titolo? Sempre (Simone, 06/12/2026: piu' pulito, come i blocchi con tante pillole); prima solo
+// se le pillole non stavano nella riga del titolo.
+bool scelta_sotto(HDC, const Voce& v, const RECT&)
 {
-	return v.d.tipo == PntVoceTipo::Scelta && larghezza_scelte(dc, v) > (r.right - r.left) * 6 / 10;
+	return v.d.tipo == PntVoceTipo::Scelta;
+}
+
+// Riga di aiuto sotto una voce: va a capo fra le parole invece di finire con "..." (Simone, 06/12/2026: testi tagliati
+// con la finestra stretta). r: left, top, right (bottom non conta). Restituisce il fondo. Disegna solo le righe
+// fra vis_alto e vis_basso, ma conta sempre l'altezza.
+int scrivi_aiuto(HDC dc, const RECT& r, const char* testo, int vis_alto, int vis_basso)
+{
+	HFONT f = pnt_font(12, false);
+	int alt = pnt_s(16), w = r.right - r.left, y = r.top;
+	std::string riga, parola;
+	auto chiudi_riga = [&](bool ultima) {
+		RECT rr = { r.left, y, r.right, y + pnt_s(18) };
+		if (rr.bottom > vis_alto && rr.top < vis_basso)
+			pnt_scrivi(dc, rr, riga.c_str(), tema_colore(PntColore::Debole), f, DT_LEFT | DT_TOP | DT_SINGLELINE | DT_END_ELLIPSIS);
+		y += ultima ? pnt_s(18) : alt;
+		riga.clear();
+	};
+	const char* p = testo;
+	while (*p != '\0') {
+		const char* q = p;
+		while (*q != '\0' && *q != ' ')
+			++q;
+		parola.assign(p, static_cast<size_t>(q - p));
+		std::string prova = riga.empty() ? parola : riga + " " + parola;
+		if (!riga.empty() && pnt_larghezza_testo(dc, prova.c_str(), f) > w)
+			chiudi_riga(false);
+		riga = riga.empty() ? parola : riga + " " + parola;
+		p = *q == ' ' ? q + 1 : q;
+	}
+	chiudi_riga(true);
+	return y;
 }
 
 // Pillole di una Scelta sotto il titolo, da x0 a x1, andando a capo come servono (come dei radio button).
@@ -663,7 +695,7 @@ int disegna_comando(HDC dc, size_t i, const RECT& r)
 		case PntVoceTipo::Lista: return r.right;
 		case PntVoceTipo::Scelta: {
 			int tot = larghezza_scelte(dc, v);
-			if (tot > (r.right - r.left) * 6 / 10) // non ci stanno: pillole sotto il titolo (disegna_scelte_sotto)
+			if (scelta_sotto(dc, v, r)) // pillole sotto il titolo (disegna_scelte_sotto)
 				return r.right;
 			{
 				int x = r.right - tot + pnt_s(4);
@@ -1058,9 +1090,7 @@ void disegna(HDC dc)
 			RECT ra = { tit.left, fondo - pnt_s(3), lista.right - pnt_s(4), fondo - pnt_s(3) + pnt_s(18) };
 			if (v.d.tipo == PntVoceTipo::Lista || v.d.tipo == PntVoceTipo::Pezzo || sotto)
 				ra = { rt.left, fondo + pnt_s(4), lista.right - pnt_s(4), fondo + pnt_s(4) + pnt_s(18) };
-			if (ra.bottom > lista.top && ra.top < lista.bottom)
-				pnt_scrivi(dc, ra, v.d.aiuto, tema_colore(PntColore::Debole), pnt_font(12, false), DT_LEFT | DT_TOP | DT_SINGLELINE | DT_END_ELLIPSIS);
-			fondo = ra.bottom;
+			fondo = scrivi_aiuto(dc, ra, v.d.aiuto, lista.top, lista.bottom);
 		}
 		if (!accanto) {
 			y = fondo + pnt_s(4);

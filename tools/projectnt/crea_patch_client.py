@@ -276,6 +276,49 @@ class GrfGrandi:
         self.file.write_text(json.dumps(self.dati, indent=1))
 
 
+MERCATO_URL = "http://p.nt/"  # uguale a PREFISSO in tools/projectnt/dll/chi_vende.cpp
+
+
+def oggetti_comprabili():
+    """Id degli oggetti con il flag BuyingStore (quelli che un buying store puo' comprare), dall'item_db del server."""
+    db = Path(__file__).resolve().parents[2] / "db"
+    file = sorted((db / "pre-re").glob("item_db*.yml")) + sorted((db / "import").glob("item_db*.yml"))
+    flag = {}
+    for f in file:
+        id_ = None
+        for riga in f.read_text(encoding="utf-8", errors="replace").splitlines():
+            m = re.match(r"\s*- Id:\s*(\d+)", riga)
+            if m:
+                id_ = int(m.group(1))
+                continue
+            m = re.match(r"\s+BuyingStore:\s*(true|false)", riga)
+            if m and id_ is not None:
+                flag[id_] = m.group(1) == "true"
+    return sorted(i for i, si in flag.items() if si)
+
+
+def riga_mercato_lua():
+    """Tabella PNT_Comprabili e funzione PNT_Market(ItemID), messe in cima a itemInfo_f.lua."""
+    ids = oggetti_comprabili()
+    righe = ["PNT_Comprabili = {"]
+    for k in range(0, len(ids), 20):
+        righe.append("\t" + " ".join("[%d]=true," % i for i in ids[k:k + 20]))
+    righe.append("}")
+    righe.append("function PNT_Market(ItemID)")
+    # Il client manda a capo le descrizioni dopo ~26 caratteri visibili: "Market: Who sells  |  Who buys" (30) non ci
+    # stava ("buys" ripetuto sotto). Testo scelto da Simone il 06/12/2026: "Market: Sellers | Buyers" (24).
+    # Niente 0xA0 come spazio: il client lo legge come primo byte di un carattere coreano.
+    righe.append('\tlocal riga = "^0000CCMarket:^000000 <URL>Sellers<INFO>%ss" .. ItemID .. "</INFO></URL>"'
+                 % MERCATO_URL)
+    righe.append("\tif PNT_Comprabili[ItemID] then")
+    righe.append('\t\triga = riga .. "^000000 | <URL>Buyers<INFO>%sb" .. ItemID .. "</INFO></URL>"'
+                 % MERCATO_URL)
+    righe.append("\tend")
+    righe.append("\tAddItemIdentifiedDesc(ItemID, riga)")
+    righe.append("end")
+    return ("\r\n".join(righe) + "\r\n").encode("latin-1")
+
+
 def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
@@ -379,6 +422,21 @@ def main():
         cfg, n = re.subn(rb"(?m)^DisplayCustomServer = \d", b"DisplayCustomServer = 0", cfg)
         assert n == 1, "DisplayCustomServer non trovato in SystemEN/itemInfo.lua"
         (uscita / "SystemEN/itemInfo.lua").write_bytes(cfg)
+        # Riga "Market: Who sells | Who buys" (06/12/2026, prototipo B scelto da Simone) sotto "Item ID", al posto del link
+        # "Divine-Pride.net": testo vero della descrizione con due link <URL>, cosi' scorre e si adatta alla finestra come
+        # le altre righe. Il clic lo ferma la DLL (chi_vende.cpp, ShellExecuteA con l'indirizzo che comincia con
+        # MERCATO_URL) e apre il catalogo. "Who buys" solo per gli oggetti con il flag BuyingStore (item_db del server).
+        cfg2 = (uscita / "SystemEN/itemInfo.lua").read_bytes()
+        cfg2, n = re.subn(rb"(?m)^DisplayDatabase = \w+", b"DisplayDatabase = false", cfg2)
+        assert n == 1, "DisplayDatabase non trovato in SystemEN/itemInfo.lua"
+        (uscita / "SystemEN/itemInfo.lua").write_bytes(cfg2)
+        fun = (traduzione / "SystemEN/LuaFiles514/itemInfo_f.lua").read_bytes()
+        segno = b"if DisplayServer == 3 and DESC.Server ~= nil and DESC.Custom == nil then"
+        assert fun.count(segno) == 1, "riga dopo Item ID non trovata in SystemEN/LuaFiles514/itemInfo_f.lua"
+        fun = fun.replace(segno, b"PNT_Market(ItemID) " + segno)  # Lua: piu' istruzioni sulla stessa riga
+        fun = riga_mercato_lua() + fun
+        (uscita / "SystemEN/LuaFiles514").mkdir(parents=True, exist_ok=True)
+        (uscita / "SystemEN/LuaFiles514/itemInfo_f.lua").write_bytes(fun)
         # Mappe hardcore (mappe_hardcore.py): mappe copiate in mappe.grf, nome e musica in projectnt.grf
         import mappe_hardcore
         mappe, tabelle = mappe_hardcore.file_client(

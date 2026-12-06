@@ -3459,6 +3459,13 @@ void catalogo_dll(map_session_data& sd, uint16 tipo, const uint8* dati, int32 n)
 			}
 			break;
 		}
+		case CZ_CAT_APRI: // <scheda>.B <nameid>.L: pulsanti Who sells / Who buys (06/12/2026). Si apre come @market senza
+		                  // testo (stessi controlli e messaggi); la scheda e l'oggetto li sceglie la DLL all'arrivo di ZC_CAT_APRI.
+			apri_catalogo(sd, nullptr);
+			break;
+		case CZ_CAT_COMPRABILI: // la DLL decide se mostrare "Who buys" (oggetti che un buying store puo' comprare)
+			comprabili_dll(sd);
+			break;
 		case CZ_CAT_MIEI: { // <azione>.B [<id del negozio>.L]
 			if (n < 1)
 				return;

@@ -122,6 +122,11 @@ bool catalogo_tasto(UINT msg, WPARAM wp, LPARAM lp);
 // info_oggetto.cpp: finestra delle informazioni di Gravity (con il confronto con l'equipaggiamento indossato) per un
 // oggetto qualsiasi, messa accanto al rettangolo `evita` (il catalogo). false se il gioco ha dato un errore.
 bool pnt_info_oggetto(uint32_t nameid, uint8_t tipo, uint32_t posizione, uint8_t refine, const uint32_t carte[4], const RECT& evita);
+// Pulsanti Who sells / Who buys: catalogo aperto sulla scheda (0 Buy, 1 Sell to stores) con l'oggetto cercato
+void catalogo_apri_oggetto(int scheda, uint32_t id, int raff = -1); // raff >= 0: filtro Refine su quel valore (Buy)
+int catalogo_comprabile(uint32_t id); // un buying store puo' comprarlo? 1 si', 0 no, -1 lista non ancora arrivata (la chiede)
+// --- Riga "Market: Who sells | Who buys" nella descrizione degli oggetti (chi_vende.cpp) ---
+void chi_vende_avvio();
 uint32_t catalogo_prezzo_abituale(uint32_t nameid, int refine); // mediana delle vendite (senza carte), 0 se non la conosce
 // chiede al server la mediana delle vendite di questi oggetti (id, raffinamento): per l'avviso della conferma d'acquisto
 void catalogo_chiedi_abituali(const std::vector<std::pair<uint32_t, uint8_t>>& oggetti);

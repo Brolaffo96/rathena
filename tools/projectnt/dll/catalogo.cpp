@@ -39,7 +39,7 @@ namespace {
 
 // Tipi dei pacchetti (uguali in projectnt_dll.hpp)
 const uint16_t CZ_CAT_CERCA = 3, CZ_CAT_PAGINA = 4, CZ_CAT_NEGOZIO = 5, CZ_CAT_CONTA = 6, CZ_CAT_STORIA = 7,
-               CZ_CAT_ABITUALI = 8, CZ_CAT_PREFERITI = 9, CZ_CAT_MIEI = 10;
+               CZ_CAT_ABITUALI = 8, CZ_CAT_PREFERITI = 9, CZ_CAT_MIEI = 10, CZ_CAT_APRI = 15, CZ_CAT_COMPRABILI = 16;
 const uint16_t ZC_CAT_APRI = 5, ZC_CAT_RISULTATI = 6, ZC_CAT_CONTE = 7, ZC_CAT_AVVISO = 8, ZC_CAT_STORIA = 9, ZC_CAT_ZENY = 10,
                ZC_CAT_COMPRABILI = 11, ZC_CAT_ABITUALI = 12, ZC_CAT_PREFERITI = 13, ZC_CAT_MIEI = 14;
 
@@ -2084,6 +2084,32 @@ void cambia_scheda(int s, bool rifai = true)
 		rifai_ricerca();
 }
 
+// Pulsanti Who sells / Who buys della finestra delle informazioni di un oggetto (chi_vende.cpp, 06/12/2026): il catalogo
+// aperto sulla scheda s (0 Buy, 1 Sell to stores) con quell'oggetto cercato, come se fosse stato scelto dai suggerimenti.
+int g_apri_scheda = -1;     // richiesta in attesa di ZC_CAT_APRI (catalogo chiuso)
+uint32_t g_apri_id = 0;
+int g_apri_raff = -1;
+DWORD g_apri_quando = 0;
+DWORD g_comprabili_chiesti = 0;
+
+// raff >= 0 (Who sells su un equipaggiamento): filtro Refine da raff a raff, cosi' si trova proprio quel +N (Simone,
+// 06/12/2026). Gli altri filtri si azzerano sempre, come scegliendo un oggetto dai suggerimenti.
+void vai_oggetto(int s, uint32_t id, int raff)
+{
+	g_ridotto = false;
+	g_storia_aperta = false;
+	cambia_scheda(s == 1 ? 1 : 0, false);
+	g_campo = 0;
+	g_fuoco = true;
+	pulisci_filtri();
+	if (raff >= 0 && s != 1) {
+		g_filtro[4] = g_filtro[5] = std::to_string(raff);
+		g_filtro_cur[4] = g_filtro_cur[5] = g_filtro[4].size();
+	}
+	cerca_id(id, false);
+	pnt_ridisegna();
+}
+
 void apri_negozio(int i)
 {
 	if (i < 0 || i >= static_cast<int>(g_righe.size()))
@@ -2356,11 +2382,17 @@ void catalogo_pacchetto(uint16_t tipo, const char* d, int n)
 			g_sugg_testo = g_testo; // niente suggerimenti finche' non si scrive
 			g_sugg_aperti = false;
 			oggetti_pronti();
+			bool oggetto = t.empty() && g_apri_scheda >= 0 && g_apri_id != 0 && GetTickCount() - g_apri_quando < 10000;
 			if (t.empty()) {
 				g_attesa = false;
 				g_cerca_dopo = 0;
-				rifai_ricerca();
+				if (oggetto)
+					vai_oggetto(g_apri_scheda, g_apri_id, g_apri_raff); // Who sells / Who buys: niente ricerca di prima
+				else
+					rifai_ricerca();
 			}
+			g_apri_scheda = -1;
+			g_apri_id = 0;
 			pnt_log("catalogo: aperto dal server");
 			break;
 		}
@@ -2833,4 +2865,38 @@ uint32_t catalogo_prezzo_abituale(uint32_t nameid, int refine)
 {
 	auto a = g_abituali.find(chiave_abituale(nameid, refine));
 	return a != g_abituali.end() ? a->second : 0;
+}
+
+// Pulsanti Who sells / Who buys (chi_vende.cpp)
+void catalogo_apri_oggetto(int scheda, uint32_t id, int raff)
+{
+	if (id == 0)
+		return;
+	if (g_aperto) {
+		vai_oggetto(scheda, id, raff);
+		return;
+	}
+	// il catalogo lo apre il server (stessi controlli di @market: niente mentre si vende, si commercia...)
+	uint8_t d[5];
+	d[0] = static_cast<uint8_t>(scheda == 1 ? 1 : 0);
+	memcpy(d + 1, &id, 4);
+	if (pnt_manda(CZ_CAT_APRI, d, sizeof(d))) {
+		g_apri_scheda = d[0];
+		g_apri_id = id;
+		g_apri_raff = raff;
+		g_apri_quando = GetTickCount();
+	}
+}
+
+int catalogo_comprabile(uint32_t id)
+{
+	if (!g_comprabili_pronti) {
+		DWORD ora = GetTickCount();
+		if (g_comprabili_chiesti == 0 || ora - g_comprabili_chiesti > 15000) { // la lista arriva a pezzi: una richiesta ogni 15 s
+			g_comprabili_chiesti = ora == 0 ? 1 : ora;
+			pnt_manda(CZ_CAT_COMPRABILI, nullptr, 0);
+		}
+		return -1;
+	}
+	return g_comprabili.count(id) != 0 ? 1 : 0;
 }

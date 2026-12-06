@@ -47,7 +47,7 @@ Ogni gruppo = un modulo `.cpp` della DLL (solo le sue voci) e/o un file in `src/
 | E | Area loot | Raccogliendo un oggetto si prendono anche quelli intorno; lista nera (max 40) | Server | M |
 | F | Beam dei drop | Per tipo (costumi, armature, armi, monete evento, drop con probabilita' all'uccisione); lista mia con colore (max 100) | Server (effetto del drop scelto per ogni giocatore) | M |
 | G | Lista degli ignorati | Per account, max 50: non sussurrano e la loro chat sparisce | Server | S-M |
-| H | Meteo e musica | Meteo: mappa / spento / neve / sakura / foglie / nebbia / nuvole / fuochi; ignorare la musica del jukebox | Server | S |
+| H | Meteo e musica | Meteo: mappa / spento / neve / sakura / foglie / nebbia / nuvole / fuochi; ignorare la musica di NPC ed eventi; muto per le canzoni di Bard e Dancer. Jukebox futuro: canzone di una mappa sbloccata da un achievement (N mostri uccisi), scelta fra le sbloccate, anche per mappa | Server | S |
 | I | Animazioni dei buff | Nascondere Increase AGI, Blessing, Angelus, Gloria, Magnificat, Kyrie, Wind Walk...; giorno/notte | Server (effetti delle skill per chi guarda) + DLL per la notte | M |
 | J | Nomi delle skill dei mostri | Tutti / boss e MVP / solo MVP / nessuno; homunculus | Server (scritta sopra la testa) | S |
 | K | Chat | Font, altezza, larghezza, righe di storico, nascondere la chat | DLL | L (gia' "fase 2" della DLL) |

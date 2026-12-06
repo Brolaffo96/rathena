@@ -395,6 +395,7 @@ BOOL APIENTRY DllMain(HMODULE modulo, DWORD motivo, LPVOID)
 		celle_avvio();
 		oggetti_avvio();
 		canzoni_avvio(); // dopo oggetti_avvio: aggancia CFile::Open (voci_meteo.cpp)
+		chi_vende_avvio(); // pulsanti Who sells / Who buys sotto la finestra delle informazioni di un oggetto
 		conferma_avvio();
 		ridisegno_avvio();
 		profilo_avvio();

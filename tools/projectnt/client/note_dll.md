@@ -95,6 +95,22 @@ la vtable e' subito dopo il puntatore al CompleteObjectLocator.
   l'oggetto indossato nella posizione [+0x08], poi MakeWindow(0xea); senza oggetto DeleteWindow(0xea).
 - Modulo `info_oggetto.cpp` (`pnt_info_oggetto`), usato dal catalogo: la riga del server porta `tipo` (come itemtype()
   di clif.cpp) e `posizione` (pc_equippoint_sub); il titolo del negozio nella riga e' sceso a 35 caratteri.
+- SendMsg della finestra 0x0c = `0x59e740` (vtable 0xd1dde8 + 0x88, ma chiamata anche direttamente da 0x59c852,
+  0x59c8fe, 0x59fffe: si aggancia la funzione, byte `55 8B EC 6A FF`). Con msg 0x18, val1 = &ITEM_INFO: l'id e' la
+  std::string a +0x2c (testo inline se capacita' [+0x40] < 16, se no puntatore; lunghezza [+0x3c]).
+- Modulo `chi_vende.cpp` (06/12/2026, patch 0083-0086): riga "Market: Sellers | Buyers" sotto "Item ID". E' testo
+  vero della descrizione (`PNT_Market(ItemID)` messa da `crea_patch_client.py` in `SystemEN/LuaFiles514/itemInfo_f.lua`)
+  con due link `<URL>Sellers<INFO>http://p.nt/s<id></INFO></URL>` (Buyers: `.../b<id>`, solo per gli id della tabella
+  `PNT_Comprabili` = flag BuyingStore dell'item_db). Al clic su un <URL> il client chiama **ShellExecuteA** (IAT): la
+  DLL ferma gli indirizzi `http://p.nt/` e chiama `catalogo_apri_oggetto(scheda, id, raff)`; il raffinamento viene
+  dall'aggancio di 0x59e740 (ITEM_INFO +0x08 posizione, +0x60 raffinamento). Catalogo aperto = cambia scheda e cerca;
+  chiuso = CZ_CAT_APRI 15 `<scheda>.B <nameid>.L`, il server apre come @market e la DLL fa la ricerca all'arrivo di
+  ZC_CAT_APRI.
+  Cose provate che NON vanno: disegnare i pulsanti/la riga con una finestra nostra sopra quella di Gravity (ridimensionando
+  arrivava in ritardo o finiva sopra le scritte, e serviva leggere i pixel per trovare il posto); riga di 30 caratteri
+  ("Market: Who sells  |  Who buys"): il client manda a capo le descrizioni dopo ~26 caratteri visibili e con un link
+  spezzato ripete l'ultima parola sotto; spazio 0xA0 dentro i link: il client lo legge come primo byte di un carattere
+  coreano. La lunghezza degli indirizzi nascosti non conta per l'a capo.
 
 ## Moduli della DLL
 
