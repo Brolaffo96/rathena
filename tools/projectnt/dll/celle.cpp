@@ -52,6 +52,7 @@ bool g_tex_ok = false; // la funzione con la texture e' quella attesa
 struct impostazioni {
 	uint32_t verde = 0xA040FF60, rosso = 0x40FF4040;
 	uint32_t verde_mouse = 0xFF70FF90, rosso_mouse = 0xB0FF5050;
+	uint32_t scelta = 0xE0FFD040, scelta_mouse = 0xFFFFE878; // cella scelta col primo clic (06/12/2026)
 	char texture[128] = "projectnt\\cella.tga";
 } g_imp;
 char g_ini[MAX_PATH] = {};
@@ -113,9 +114,12 @@ void scrivi_ini_predefinito()
 	        "; cella sotto il mouse\n"
 	        "verde_mouse=%08X\n"
 	        "rosso_mouse=%08X\n"
+	        "; cella scelta col primo clic (il secondo clic sulla stessa apre il negozio)\n"
+	        "scelta=%08X\n"
+	        "scelta_mouse=%08X\n"
 	        "; texture (da data\\texture\\); grid.tga = quella del cursore delle skill di Gravity\n"
 	        "texture=%s\n",
-	        g_imp.verde, g_imp.rosso, g_imp.verde_mouse, g_imp.rosso_mouse, g_imp.texture);
+	        g_imp.verde, g_imp.rosso, g_imp.verde_mouse, g_imp.rosso_mouse, g_imp.scelta, g_imp.scelta_mouse, g_imp.texture);
 	fclose(f);
 }
 
@@ -126,6 +130,8 @@ void leggi_ini()
 	g_imp.rosso = leggi_colore("rosso", p.rosso);
 	g_imp.verde_mouse = leggi_colore("verde_mouse", p.verde_mouse);
 	g_imp.rosso_mouse = leggi_colore("rosso_mouse", p.rosso_mouse);
+	g_imp.scelta = leggi_colore("scelta", p.scelta);
+	g_imp.scelta_mouse = leggi_colore("scelta_mouse", p.scelta_mouse);
 	char tex[128];
 	GetPrivateProfileStringA("celle", "texture", p.texture, tex, sizeof(tex), g_ini);
 	if (strcmp(tex, g_imp.texture) != 0) {
@@ -206,11 +212,12 @@ void disegna_celle(uintptr_t vista)
 	for (int r = 0; r < g_lato; ++r)
 		for (int c = 0; c < g_lato; ++c) {
 			uint8_t s = g_stati[r * g_lato + c];
-			if (s != 1 && s != 2)
+			if (s != 1 && s != 2 && s != 3)
 				continue;
 			int x = g_x + c, y = g_y + r;
 			bool mouse = (x == mx && y == my);
-			uint32_t colore = s == 1 ? (mouse ? g_imp.verde_mouse : g_imp.verde) : (mouse ? g_imp.rosso_mouse : g_imp.rosso);
+			uint32_t colore = s == 1 ? (mouse ? g_imp.verde_mouse : g_imp.verde)
+			                : s == 3 ? (mouse ? g_imp.scelta_mouse : g_imp.scelta) : (mouse ? g_imp.rosso_mouse : g_imp.rosso);
 			if ((colore >> 24) == 0)
 				continue; // invisibile: non si disegna
 			if (tex != nullptr)

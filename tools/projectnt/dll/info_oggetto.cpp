@@ -88,10 +88,11 @@ bool pnt_info_oggetto(uint32_t nameid, uint8_t tipo, uint32_t posizione, uint8_t
 			pnt_log("info_oggetto: MakeWindow(0x0c) non ha dato la finestra");
 		} else {
 			manda(f, info);
-			// accanto al catalogo (a destra se c'e' posto, se no a sinistra): sotto le nostre finestre non si vedrebbe
+			// accanto al catalogo, a sinistra se c'e' posto (06/12/2026, Simone: a destra il confronto con l'oggetto
+			// indossato finiva a sinistra, sotto il catalogo), se no a destra: sotto le nostre finestre non si vedrebbe
 			int sw = pnt_schermo_larghezza(), sh = pnt_schermo_altezza();
 			int w = larghezza(f), h = altezza(f);
-			int x = evita.right + 4 + w <= sw ? evita.right + 4 : std::max(0, static_cast<int>(evita.left) - 4 - w);
+			int x = evita.left - 4 - w >= 0 ? static_cast<int>(evita.left) - 4 - w : std::min(static_cast<int>(evita.right) + 4, std::max(0, sw - w));
 			int y = std::min(std::max(0, static_cast<int>(evita.top)), std::max(0, sh - h));
 			sposta(f, x, y);
 

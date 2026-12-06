@@ -131,7 +131,8 @@ enum Zona {
 	Z_PREF_OFFERTE, Z_PREF_STORIA, Z_PREF_TOGLI, Z_PPREC, Z_PSUCC,    // lista dei preferiti
 	Z_AVVISO, Z_AVVISO_CAMPO, Z_AVVISO_OK, Z_AVVISO_TOGLI,           // avviso di prezzo di un preferito
 	Z_MIEI, Z_MIEI_MODIFICA, Z_MIEI_CHIUDI, Z_MPREC, Z_MSUCC,         // scheda My shops
-	Z_MIEI_OGGETTO, Z_MIEI_RIGA                                       // slot di un oggetto (suggerimento), riga della lista
+	Z_MIEI_OGGETTO, Z_MIEI_RIGA,                                      // slot di un oggetto (suggerimento), riga della lista
+	Z_DOVE                                                            // filtro Where: Anywhere / On this map
 };
 struct Area {
 	Zona z;
@@ -164,6 +165,8 @@ bool g_classe = false;                 // Usable by: "My job"
 uint32_t g_armi = 0;                   // tipi d'arma (solo con Weapon scelto)
 int g_modo_carte = 0;                  // 0 Any, 1 With cards, 2 Free slots
 int64_t g_zeny = -1;                   // zeny del personaggio (ZC_CAT_ZENY), -1 = non ancora arrivati
+bool g_in_citta = true;                // il personaggio e' in una citta' (ZC_CAT_ZENY): fuori, niente vendite a buying store lontani
+bool g_qui = false;                    // Where: "On this map" (solo i negozi della mappa dove si e')
 bool g_ha_cercato = false;
 bool g_filtri_cambiati = false;        // i filtri valgono alla prossima ricerca (niente ricerche automatiche)
 DWORD g_attesa_da = 0;
@@ -194,6 +197,7 @@ std::vector<const PntOggetto*> g_sugg;
 int g_sugg_sel = -1;
 bool g_sugg_aperti = false;
 std::string g_sugg_testo;       // testo per cui sono calcolati
+bool g_sugg_vecchi = false;     // da ricalcolare (lista dei vendibili arrivata) senza aprire la tendina
 DWORD g_ultima_battuta = 0;
 std::unordered_map<uint64_t, Conta> g_conte; // (scheda << 32) | id
 std::unordered_set<uint32_t> g_comprabili; // oggetti che un buying store puo' comprare (ZC_CAT_COMPRABILI)
@@ -205,6 +209,13 @@ std::string g_cercato_nome;       // nome mostrato (oggetto unico) o testo cerca
 std::vector<Riga> g_righe;
 int g_pagina = 0, g_pagine = 0, g_totale = 0, g_scheda_risultati = 0;
 bool g_attesa = false;
+// Ricerca da rifare (cambio scheda, riapertura): il server accetta una ricerca al secondo (DLL_PAUSA), quindi si
+// manda appena possibile; intanto si vedono i risultati di prima della scheda, ma "Open" aspetta quelli nuovi
+// (il server ricorda solo l'ultima ricerca: aprire un negozio di un'altra ricerca non funzionerebbe).
+DWORD g_ultimo_invio = 0;      // ultima ricerca mandata
+DWORD g_cerca_dopo = 0;        // != 0: ricerca da mandare da questo momento
+bool g_risultati_vecchi = false; // risultati mostrati non ancora rifatti sul server
+const DWORD PAUSA_RICERCHE = 1100; // ms, un po' piu' di DLL_PAUSA del server (1000)
 std::string g_stato;
 COLORREF g_stato_colore = 0; // impostato da stato()
 DWORD g_stato_fine = 0;
@@ -458,7 +469,7 @@ uint32_t armi_effettive()
 
 bool filtri_attivi()
 {
-	if (g_tipi != 0 || g_classe || armi_effettive() != 0 || g_modo_carte != 0)
+	if (g_tipi != 0 || g_classe || armi_effettive() != 0 || g_modo_carte != 0 || g_qui)
 		return true;
 	for (int k = 1; k < N_CAMPI; ++k)
 		if (!g_filtro[k].empty() && (k != 3 || g_modo_carte == 1)) // il nome della carta vale solo con "With cards"
@@ -513,6 +524,8 @@ std::string descrivi_filtri()
 		metti(g_modo_carte == 1 ? "with cards" : "no cards");
 	if (g_classe)
 		metti("my job only");
+	if (g_qui)
+		metti("on this map");
 	return d;
 }
 
@@ -590,14 +603,24 @@ void manda_cerca(const std::vector<uint32_t>& ids)
 		uint32_t armi = armi_effettive();
 		memcpy(&d[k], &armi, 4);
 		d[k + 4] = static_cast<uint8_t>(g_scheda == 0 ? g_modo_carte : 0);
-		// mappa: vuota (il filtro Where e' stato tolto il 05/12/2026; il server lo sa ancora fare)
+		// mappa: vuota (il filtro Where per citta' e' stato tolto il 05/12/2026; il server lo sa ancora fare)
+		// Parte 3 (06/12/2026): <solo questa mappa>.B, "On this map"
+		d.push_back(g_qui ? 1 : 0);
 		pnt_log("catalogo: ricerca di %u oggetti con i filtri %s", static_cast<unsigned>(ids.size()), descrivi_filtri().c_str());
 	} else if (ids.empty()) {
 		stato(g_avanzata ? "Write the name of an item or choose a filter." : "Write the name of an item.", C_ARANCIO);
 		return;
 	}
 	g_ha_cercato = true;
+	if (g_ultimo_invio != 0 && GetTickCount() - g_ultimo_invio < PAUSA_RICERCHE && ids.data() == g_cercato.data()) {
+		// troppo vicina all'ultima: il server la rifiuterebbe ("too fast"), si manda appena possibile
+		g_cerca_dopo = g_ultimo_invio + PAUSA_RICERCHE;
+		stato("Searching...", C_DEBOLE, 0);
+		return;
+	}
 	if (pnt_manda(CZ_CAT_CERCA, d.data(), d.size())) {
+		g_ultimo_invio = GetTickCount();
+		g_cerca_dopo = 0;
 		g_attesa = true;
 		g_attesa_da = GetTickCount();
 		g_filtri_cambiati = false;
@@ -617,6 +640,7 @@ void pulisci_filtri()
 	g_classe = false;
 	g_armi = 0;
 	g_modo_carte = 0;
+	g_qui = false;
 	for (int k = 1; k < N_CAMPI; ++k) {
 		g_filtro[k].clear();
 		g_filtro_cur[k] = 0;
@@ -750,13 +774,17 @@ void chiedi_conte()
 
 void aggiorna_suggerimenti()
 {
-	if (g_testo == g_sugg_testo)
+	bool solo_lista = g_testo == g_sugg_testo;
+	if (solo_lista && !g_sugg_vecchi)
 		return;
+	g_sugg_vecchi = false;
 	g_sugg_testo = g_testo;
 	g_sugg = g_scheda == 1 && !g_storia_aperta ? solo_vendibili(oggetti_cerca(g_testo.c_str(), 3000), 8)
 	                                            : oggetti_cerca(g_testo.c_str(), 8);
 	g_sugg_sel = -1;
-	g_sugg_aperti = !g_sugg.empty() && g_fuoco;
+	// tendina aperta solo se si e' scritto qualcosa: all'apertura del catalogo (06/12/2026, Simone) la lista dei
+	// vendibili arriva dal server e i suggerimenti si rifanno, ma la tendina resta com'era (chiusa)
+	g_sugg_aperti = solo_lista ? g_sugg_aperti && !g_sugg.empty() : !g_sugg.empty() && g_fuoco;
 	chiedi_conte();
 }
 
@@ -1022,6 +1050,9 @@ int disegna_filtri(HDC dc, int x0, int x1, int y)
 			chip_tipo(k);
 		y = fila_chip(dc, x0, x1, y, c);
 		spazio();
+		titolo("Where");
+		y = fila_chip(dc, x0, x1, y, { { "Anywhere", !g_qui, Z_DOVE, 0 }, { "On this map", g_qui, Z_DOVE, 1 } });
+		spazio();
 		titolo("Pays");
 		y = coppia_campi(dc, x0, x1, y, 1, 2, "min", "max");
 		spazio();
@@ -1067,6 +1098,11 @@ int disegna_filtri(HDC dc, int x0, int x1, int y)
 
 	titolo(compra ? "Price" : "Pays");
 	y = coppia_campi(dc, x0, x1, y, 1, 2, "min", "max");
+	spazio();
+
+	// Where (06/12/2026, Simone): solo i negozi della mappa dove si e' (si compra di persona, senza fee)
+	titolo("Where");
+	y = fila_chip(dc, x0, x1, y, { { "Anywhere", !g_qui, Z_DOVE, 0 }, { "On this map", g_qui, Z_DOVE, 1 } });
 	spazio();
 
 	y += pnt_s(4);
@@ -1195,10 +1231,14 @@ void disegna_risultati(HDC dc, const RECT& area)
 			cp1.bottom = sopra_r.bottom;
 			cp2.top = sotto_r.top;
 			pnt_scrivi(dc, cp1, prezzo.c_str(), C_TESTO, pnt_font(15, true), DT_RIGHT | DT_BOTTOM | DT_SINGLELINE);
-			std::string fee = rg.qui ? std::string("On this map") : "Fee " + zeny(rg.fee);
-			pnt_scrivi(dc, cp2, fee.c_str(), rg.qui ? C_VERDE : C_ACCENTO, pnt_font(13, false), DT_RIGHT | DT_TOP | DT_SINGLELINE);
+			// Sell to stores fuori citta' (06/12/2026, Simone): ai buying store di altre mappe si vende solo da una citta'
+			bool lontano_vietato = g_scheda_risultati == 1 && !g_in_citta && !rg.qui;
+			std::string fee = rg.qui ? std::string("On this map") : lontano_vietato ? std::string("Only from a town") : "Fee " + zeny(rg.fee);
+			pnt_scrivi(dc, cp2, fee.c_str(), rg.qui ? C_VERDE : lontano_vietato ? C_ARANCIO : C_ACCENTO, pnt_font(13, false),
+			           DT_RIGHT | DT_TOP | DT_SINGLELINE);
 		}
-		bottone(dc, b, apri, false, sopra(Z_APRI, static_cast<int>(i)), Z_APRI, static_cast<int>(i));
+		bool apribile = !(g_scheda_risultati == 1 && !g_in_citta && !rg.qui);
+		bottone(dc, b, apri, false, apribile && sopra(Z_APRI, static_cast<int>(i)), Z_APRI, static_cast<int>(i), apribile);
 	}
 }
 
@@ -1920,7 +1960,7 @@ void disegna_finestra(HDC dc)
 		pnt_scrivi(dc, np, pagine.c_str(), C_TESTO, pnt_font(14, false), DT_CENTER | DT_VCENTER);
 		if (g_ha_cercato && !g_attesa && g_totale > 0) {
 			RECT sx = { pg.left, pg.top, prec.left - pnt_s(10), pg.bottom };
-			std::string t = std::to_string(g_totale) + (g_totale == 1 ? " offer" : " offers") + ", random order  \xB7  right-click: item details";
+			std::string t = std::to_string(g_totale) + (g_totale == 1 ? " offer" : " offers") + ", nearest first (fee)  \xB7  right-click: item details";
 			pnt_scrivi(dc, sx, t.c_str(), C_DEBOLE, pnt_font(13, false), DT_LEFT | DT_VCENTER | DT_END_ELLIPSIS);
 		}
 	}
@@ -1951,11 +1991,28 @@ struct StatoScheda {
 	bool classe = false;
 	uint32_t armi = 0;
 	int modo_carte = 0;
+	bool qui = false;
 	std::string filtro[N_CAMPI];
+	std::vector<Riga> righe; // ultimi risultati della scheda (si mostrano subito tornandoci)
+	int pagina = 0, pagine = 0, totale = 0;
 };
 StatoScheda g_schede[2];
 
-void cambia_scheda(int s)
+// Ricerca della scheda di adesso, appena il server la accetta (vedi g_cerca_dopo)
+void rifai_ricerca()
+{
+	if (!g_ha_cercato)
+		return;
+	g_risultati_vecchi = !g_righe.empty();
+	DWORD ora = GetTickCount();
+	if (!g_attesa && (g_ultimo_invio == 0 || ora - g_ultimo_invio >= PAUSA_RICERCHE))
+		manda_cerca(g_cercato);
+	else
+		g_cerca_dopo = (g_ultimo_invio != 0 ? g_ultimo_invio : ora) + PAUSA_RICERCHE;
+}
+
+// rifai = false: la ricerca la fa gia' il server (@market con un testo)
+void cambia_scheda(int s, bool rifai = true)
 {
 	if (g_scheda == s)
 		return;
@@ -1970,8 +2027,15 @@ void cambia_scheda(int s)
 	v.classe = g_classe;
 	v.armi = g_armi;
 	v.modo_carte = g_modo_carte;
+	v.qui = g_qui;
 	for (int k = 0; k < N_CAMPI; ++k)
 		v.filtro[k] = g_filtro[k];
+	if (g_scheda_risultati == g_scheda) { // i risultati sono di questa scheda (non di una ricerca ancora in viaggio)
+		v.righe = g_righe;
+		v.pagina = g_pagina;
+		v.pagine = g_pagine;
+		v.totale = g_totale;
+	}
 
 	g_scheda = s;
 	const StatoScheda& n = g_schede[s == 1 ? 1 : 0];
@@ -1986,6 +2050,7 @@ void cambia_scheda(int s)
 	g_classe = n.classe;
 	g_armi = n.armi;
 	g_modo_carte = n.modo_carte;
+	g_qui = n.qui;
 	for (int k = 0; k < N_CAMPI; ++k) {
 		g_filtro[k] = n.filtro[k];
 		g_filtro_cur[k] = g_filtro[k].size();
@@ -1993,19 +2058,30 @@ void cambia_scheda(int s)
 	g_campo = 0;
 	g_filtri_cambiati = false;
 	g_filtri_usati.clear();
-	g_righe.clear();
-	g_pagina = g_pagine = g_totale = 0;
+	// risultati di prima della scheda, subito; poi la stessa ricerca rifatta sul server
+	g_righe = n.righe;
+	g_pagina = n.pagina;
+	g_pagine = n.pagine;
+	g_totale = n.totale;
+	g_scheda_risultati = s;
+	g_attesa = false; // una ricerca dell'altra scheda ancora in viaggio non conta piu'
+	g_cerca_dopo = 0;
+	g_risultati_vecchi = false;
 	g_sugg_testo = g_testo; // niente suggerimenti finche' non si scrive
 	g_sugg_aperti = false;
 	g_stato.clear();
-	if (g_ha_cercato)
-		manda_cerca(g_cercato);
+	if (rifai)
+		rifai_ricerca();
 }
 
 void apri_negozio(int i)
 {
 	if (i < 0 || i >= static_cast<int>(g_righe.size()))
 		return;
+	if (g_risultati_vecchi || g_cerca_dopo != 0 || g_attesa) {
+		stato("Updating the results: click again in a moment.", C_DEBOLE, 2000);
+		return;
+	}
 	const Riga& r = g_righe[i];
 	uint32_t d[3] = { r.npc_id, r.store_id, r.nameid };
 	if (pnt_manda(CZ_CAT_NEGOZIO, d, sizeof(d))) {
@@ -2084,7 +2160,7 @@ void clic(const Area* a)
 			if (a->indice >= 0 && a->indice < static_cast<int>(g_preferiti.size())) {
 				Preferito p = g_preferiti[a->indice];
 				apri_vista(0);
-				cambia_scheda(0);
+				cambia_scheda(0, false); // la ricerca e' quella del preferito, qui sotto
 				pulisci_filtri(); // filtri puliti; per un equipaggiamento raffinabile solo quel raffinamento
 				if (p.raff != 255) {
 					g_filtro[4] = g_filtro[5] = std::to_string(p.raff);
@@ -2170,6 +2246,7 @@ void clic(const Area* a)
 			filtri_cambiati();
 			break;
 		case Z_CLASSE: g_classe = a->indice == 1; filtri_cambiati(); break;
+		case Z_DOVE: g_qui = a->indice == 1; filtri_cambiati(); break;
 		case Z_ARMA:
 			if (a->indice >= 0 && a->indice < N_ARMI)
 				g_armi = ARMI[a->indice].bit == 0 ? 0 : (g_armi ^ ARMI[a->indice].bit);
@@ -2245,9 +2322,12 @@ void catalogo_pacchetto(uint16_t tipo, const char* d, int n)
 		case ZC_CAT_APRI: {
 			g_aperto = true;
 			g_ridotto = false;
-			if (n >= 1)
-				g_scheda = d[0] == 1 ? 1 : 0;
 			std::string t = n > 1 ? std::string(d + 1, strnlen(d + 1, n - 1)) : std::string();
+			// Con un testo il server cerca subito nella sua scheda; senza, si resta sulla scheda lasciata (06/12/2026,
+			// Simone: prima si tornava su Buy con i risultati di Sell to stores) e la sua ricerca si rifa' (il server
+			// la dimentica alla chiusura e al cambio di mappa).
+			if (!t.empty() && n >= 1)
+				cambia_scheda(d[0] == 1 ? 1 : 0, false);
 			g_campo = 0;
 			g_storia_aperta = false;
 			g_pref_aperti = g_miei_aperti = false;
@@ -2266,13 +2346,21 @@ void catalogo_pacchetto(uint16_t tipo, const char* d, int n)
 			g_sugg_testo = g_testo; // niente suggerimenti finche' non si scrive
 			g_sugg_aperti = false;
 			oggetti_pronti();
+			if (t.empty()) {
+				g_attesa = false;
+				g_cerca_dopo = 0;
+				rifai_ricerca();
+			}
 			pnt_log("catalogo: aperto dal server");
 			break;
 		}
 		case ZC_CAT_RISULTATI: {
 			if (n < 8)
 				return;
+			if ((d[0] == 1 ? 1 : 0) != g_scheda)
+				break; // risposta a una ricerca dell'altra scheda, arrivata dopo il cambio
 			g_attesa = false;
+			g_risultati_vecchi = false;
 			g_scheda_risultati = d[0] == 1 ? 1 : 0;
 			uint16_t p, pp, tot;
 			memcpy(&p, d + 1, 2);
@@ -2415,7 +2503,7 @@ void catalogo_pacchetto(uint16_t tipo, const char* d, int n)
 			}
 			if (d[1] != 0) {
 				g_comprabili_pronti = true;
-				g_sugg_testo.clear(); // suggerimenti da rifare con la lista
+				g_sugg_vecchi = true; // suggerimenti da rifare con la lista (senza aprire la tendina)
 				pnt_log("catalogo: %u oggetti vendibili ai buying store", static_cast<unsigned>(g_comprabili.size()));
 			}
 			break;
@@ -2426,6 +2514,7 @@ void catalogo_pacchetto(uint16_t tipo, const char* d, int n)
 			int32_t z;
 			memcpy(&z, d, 4);
 			g_zeny = z;
+			g_in_citta = n < 5 || d[4] != 0; // server vecchio senza il byte: come prima (decide il server)
 			break;
 		}
 		case ZC_CAT_STORIA: { // vedi storia_dll in projectnt_mercato.cpp
@@ -2509,6 +2598,10 @@ void catalogo_disegna(HDC dc)
 		if ((g_miei_rifai != 0 && static_cast<int>(ora - g_miei_rifai) >= 0) || ora - g_miei_chiesti > 30000)
 			chiedi_miei();
 	}
+	if (g_cerca_dopo != 0 && !g_attesa && static_cast<int>(GetTickCount() - g_cerca_dopo) >= 0) {
+		g_cerca_dopo = 0; // una volta sola, anche se manda_cerca si ferma (filtri sbagliati...)
+		manda_cerca(g_cercato);
+	} // ricerca rimandata (cambio scheda o riapertura troppo vicini all'ultima)
 	if (g_attesa && GetTickCount() - g_attesa_da > ATTESA_MAX) { // risposta persa: si puo' cercare di nuovo
 		g_attesa = false;
 		stato("No answer from the server: press Search again.", C_ARANCIO);

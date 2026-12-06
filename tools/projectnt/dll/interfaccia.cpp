@@ -54,7 +54,9 @@ struct Strato {
 	RECT area = {};
 	bool pieno = false;
 	int alfa = 255;
+	int alfa_obiettivo = 255;
 	DWORD alfa_tick = 0;
+	std::vector<RECT> opachi; // area disegnata divisa in rettangoli tutti opachi (copia con BitBlt, senza AlphaBlend)
 };
 Strato g_strato_cat, g_strato_conf;
 Strato* g_strato_in_disegno = nullptr; // strato che rendi() sta disegnando (pnt_disegna_pezzo ci scrive direttamente)
@@ -165,6 +167,60 @@ bool prepara(Strato& s, int w, int h)
 
 using tDisegno = void (*)(HDC);
 
+// Rettangoli dei pixel opachi dello strato (righe con gli stessi tratti si uniscono). Servono a copiarlo sullo schermo
+// con BitBlt (solo scrittura) al posto di AlphaBlend, che deve anche leggere lo schermo: misura del 05/12/2026,
+// 0,9 ms per fotogramma con il catalogo aperto (~550.000 pixel). Troppi rettangoli = si torna ad AlphaBlend.
+constexpr size_t OPACHI_MAX = 300;
+
+void calcola_opachi(Strato& s)
+{
+	s.opachi.clear();
+	const RECT& b = s.area;
+	std::vector<std::pair<LONG, LONG>> prima, riga_tratti;
+	std::vector<size_t> aperti; // indici in s.opachi dei rettangoli della riga prima (stesso ordine di `prima`)
+	const __m128i zero = _mm_setzero_si128();
+	for (LONG y = b.top; y < b.bottom; ++y) {
+		const uint32_t* riga = s.bit + static_cast<size_t>(y) * s.w;
+		riga_tratti.clear();
+		LONG inizio = -1;
+		LONG x = b.left;
+		while (x < b.right) {
+			if (x + 4 <= b.right) {
+				int m = _mm_movemask_ps(_mm_castsi128_ps(_mm_cmpeq_epi32(_mm_loadu_si128(reinterpret_cast<const __m128i*>(riga + x)), zero)));
+				if ((m == 0 && inizio >= 0) || (m == 0xf && inizio < 0)) {
+					x += 4;
+					continue;
+				}
+			}
+			bool opaco = riga[x] != 0;
+			if (opaco && inizio < 0)
+				inizio = x;
+			else if (!opaco && inizio >= 0) {
+				riga_tratti.emplace_back(inizio, x);
+				inizio = -1;
+			}
+			++x;
+		}
+		if (inizio >= 0)
+			riga_tratti.emplace_back(inizio, b.right);
+		if (riga_tratti == prima && !aperti.empty()) {
+			for (size_t i : aperti)
+				s.opachi[i].bottom = y + 1;
+		} else {
+			aperti.clear();
+			for (const auto& t : riga_tratti) {
+				aperti.push_back(s.opachi.size());
+				s.opachi.push_back({ t.first, y, t.second, y + 1 });
+			}
+			prima = riga_tratti;
+			if (s.opachi.size() > OPACHI_MAX) {
+				s.opachi.clear();
+				return;
+			}
+		}
+	}
+}
+
 bool disegna_protetto(tDisegno f, HDC dc)
 {
 	__try {
@@ -249,38 +305,182 @@ void rendi(Strato& s, RECT a, tDisegno f)
 		return;
 	s.area = b;
 	s.pieno = true;
+	calcola_opachi(s);
 }
 
-// Opacita' come le finestre di Gravity: 170 trascinando, 255 altrimenti, 1 punto ogni 16 ms
+// Opacita' come le finestre di Gravity: 170 trascinando, 255 altrimenti. Stesso conto di 0xa8fb90 (vtable +0x94):
+// a ogni fotogramma l'opacita' si sposta di (ms da quando e' cambiato l'obiettivo) / 16, quindi accelera e arriva
+// in ~0,2 s (prima: 1 punto ogni 16 ms = 1,4 s, piu' lento di Gravity).
 void aggiorna_alfa(Strato& s, bool trascinato)
 {
 	int obiettivo = trascinato ? 0xaa : 0xff;
 	DWORD ora = GetTickCount();
-	if (s.alfa_tick == 0 || s.alfa == obiettivo) {
-		s.alfa_tick = ora;
-		if (s.alfa_tick == 0)
-			s.alfa_tick = 1;
+	if (obiettivo != s.alfa_obiettivo) {
+		s.alfa_obiettivo = obiettivo;
+		s.alfa_tick = 0;
 	}
-	int passi = static_cast<int>((ora - s.alfa_tick) / 16);
-	if (passi <= 0 || s.alfa == obiettivo)
+	if (s.alfa == obiettivo) {
+		s.alfa_tick = 0;
 		return;
-	s.alfa_tick += static_cast<DWORD>(passi) * 16;
-	s.alfa = s.alfa < obiettivo ? std::min(obiettivo, s.alfa + passi) : std::max(obiettivo, s.alfa - passi);
+	}
+	if (s.alfa_tick == 0)
+		s.alfa_tick = ora == 0 ? 1 : ora;
+	int passo = static_cast<int>((ora - s.alfa_tick) >> 4);
+	s.alfa = s.alfa < obiettivo ? std::min(obiettivo, s.alfa + passo) : std::max(obiettivo, s.alfa - passo);
 }
 
-void copia(HDC dc, const Strato& s, bool con_coperture)
+// --- Finestra di Gravity semitrasparente sopra il catalogo (06/12/2026, segnalato da Simone) ---
+// Le finestre di Gravity sono gia' nel fotogramma, sotto le nostre: prima il loro rettangolo si toglieva dal catalogo, e
+// trascinandone una sopra il catalogo (opacita' 170) attraverso si vedeva la mappa, come se il catalogo fosse
+// trasparente. Ora li' si disegna il catalogo e sopra si rimescola l'immagine della finestra di Gravity con la sua
+// opacita', come fa Gravity fra due finestre sue. L'immagine si legge dalla sua superficie ([finestra + 0x24]: vtable
+// +8 = GetDC(HDC*), +0xc = ReleaseDC(HDC), come 0x4d70e0 / 0x4d7470); il magenta e' trasparente.
+// Le finestre composte ([+0x78] == 1, disegnate da [+0xc]) restano tolte dal catalogo come prima.
+using tSupGetDC = bool(__thiscall*)(void*, HDC*);
+using tSupReleaseDC = void(__thiscall*)(void*, HDC);
+
+struct DibTemp {
+	HDC dc = nullptr;
+	HBITMAP bmp = nullptr;
+	uint32_t* bit = nullptr;
+	int w = 0, h = 0;
+};
+DibTemp g_tmp_fin;
+
+bool prepara_tmp(int w, int h)
+{
+	if (g_tmp_fin.dc != nullptr && g_tmp_fin.w >= w && g_tmp_fin.h >= h)
+		return true;
+	if (g_tmp_fin.dc != nullptr) {
+		DeleteDC(g_tmp_fin.dc);
+		DeleteObject(g_tmp_fin.bmp);
+		g_tmp_fin = DibTemp();
+	}
+	BITMAPINFO bi = {};
+	bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
+	bi.bmiHeader.biWidth = w;
+	bi.bmiHeader.biHeight = -h;
+	bi.bmiHeader.biPlanes = 1;
+	bi.bmiHeader.biBitCount = 32;
+	bi.bmiHeader.biCompression = BI_RGB;
+	void* bit = nullptr;
+	g_tmp_fin.bmp = CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &bit, nullptr, 0);
+	if (g_tmp_fin.bmp == nullptr || bit == nullptr)
+		return false;
+	g_tmp_fin.dc = CreateCompatibleDC(nullptr);
+	SelectObject(g_tmp_fin.dc, g_tmp_fin.bmp);
+	g_tmp_fin.bit = static_cast<uint32_t*>(bit);
+	g_tmp_fin.w = w;
+	g_tmp_fin.h = h;
+	return true;
+}
+
+// Opacita' di una finestra di Gravity (1-254) se va rimescolata sopra il catalogo, altrimenti -1
+int alfa_finestra(uintptr_t f)
+{
+	__try {
+		int a = *reinterpret_cast<int*>(f + 0x40);
+		if (a <= 0 || a >= 255 || *reinterpret_cast<uint8_t*>(f + 0x78) == 1 || *reinterpret_cast<uintptr_t*>(f + 0x24) < 0x10000)
+			return -1;
+		return a;
+	} __except (EXCEPTION_EXECUTE_HANDLER) {
+		return -1;
+	}
+}
+
+// Copia l'immagine della finestra (dal punto (ox, oy) della sua superficie, w x h) in g_tmp_fin
+bool leggi_superficie(uintptr_t f, int ox, int oy, int w, int h)
+{
+	__try {
+		void* sup = *reinterpret_cast<void**>(f + 0x24);
+		void** vt = *reinterpret_cast<void***>(sup);
+		HDC dc = nullptr;
+		if (!reinterpret_cast<tSupGetDC>(vt[2])(sup, &dc) || dc == nullptr)
+			return false;
+		BOOL ok = BitBlt(g_tmp_fin.dc, 0, 0, w, h, dc, ox, oy, SRCCOPY);
+		reinterpret_cast<tSupReleaseDC>(vt[3])(sup, dc);
+		GdiFlush();
+		return ok != FALSE;
+	} __except (EXCEPTION_EXECUTE_HANDLER) {
+		static int errori = 0;
+		if (errori++ < 3)
+			pnt_log("interfaccia: superficie della finestra di Gravity non leggibile (0x%08lX)", GetExceptionCode());
+		return false;
+	}
+}
+
+struct Salvato {
+	RECT r;
+	std::vector<uint32_t> pixel;
+};
+
+// Rimescola la finestra di Gravity sopra i pixel opachi dello strato (salva quelli originali in `salvati`)
+bool mescola_finestra(Strato& s, const FinG& fin, int a, std::vector<Salvato>& salvati)
+{
+	RECT i;
+	if (!IntersectRect(&i, &fin.r, &s.area))
+		return true;
+	int w = i.right - i.left, h = i.bottom - i.top;
+	if (!prepara_tmp(w, h) || !leggi_superficie(fin.p, i.left - fin.r.left, i.top - fin.r.top, w, h))
+		return false;
+	Salvato sv;
+	sv.r = i;
+	sv.pixel.resize(static_cast<size_t>(w) * h);
+	const uint32_t ua = static_cast<uint32_t>(a), inv = 255 - ua;
+	for (int y = 0; y < h; ++y) {
+		uint32_t* dst = s.bit + static_cast<size_t>(i.top + y) * s.w + i.left;
+		const uint32_t* src = g_tmp_fin.bit + static_cast<size_t>(y) * g_tmp_fin.w;
+		memcpy(&sv.pixel[static_cast<size_t>(y) * w], dst, static_cast<size_t>(w) * 4);
+		for (int x = 0; x < w; ++x) {
+			uint32_t d = dst[x];
+			if (d == 0)
+				continue; // li' il catalogo non c'e': nel fotogramma la finestra c'e' gia'
+			uint32_t g = src[x];
+			uint32_t r = (g >> 16) & 0xff, gg = (g >> 8) & 0xff, b = g & 0xff;
+			if (r >= 0xf0 && gg <= 0x10 && b >= 0xf0)
+				continue; // magenta: trasparente
+			uint32_t rb = (((g & 0x00ff00ff) * ua + (d & 0x00ff00ff) * inv + 0x00800080) >> 8) & 0x00ff00ff;
+			uint32_t gv = ((((g >> 8) & 0xff) * ua + ((d >> 8) & 0xff) * inv + 0x80) >> 8) & 0xff;
+			dst[x] = 0xff000000u | rb | (gv << 8);
+		}
+	}
+	salvati.push_back(std::move(sv));
+	return true;
+}
+
+void copia(HDC dc, Strato& s, bool con_coperture)
 {
 	if (!s.pieno)
 		return;
 	const RECT& a = s.area;
 	int salvato = SaveDC(dc);
+	std::vector<Salvato> salvati;
 	if (con_coperture)
-		for (int i = 0; i < g_nfin; ++i)
-			if (g_sopra.count(g_fin[i].p))
-				ExcludeClipRect(dc, g_fin[i].r.left, g_fin[i].r.top, g_fin[i].r.right, g_fin[i].r.bottom);
-	BLENDFUNCTION bf = { AC_SRC_OVER, 0, static_cast<BYTE>(s.alfa), AC_SRC_ALPHA };
-	AlphaBlend(dc, a.left, a.top, a.right - a.left, a.bottom - a.top, s.dc, a.left, a.top, a.right - a.left, a.bottom - a.top, bf);
+		for (int i = 0; i < g_nfin; ++i) {
+			if (!g_sopra.count(g_fin[i].p))
+				continue;
+			RECT x;
+			if (!IntersectRect(&x, &g_fin[i].r, &a))
+				continue;
+			int fa = alfa_finestra(g_fin[i].p);
+			if (fa > 0 && mescola_finestra(s, g_fin[i], fa, salvati))
+				continue;
+			ExcludeClipRect(dc, g_fin[i].r.left, g_fin[i].r.top, g_fin[i].r.right, g_fin[i].r.bottom);
+		}
+	if (s.alfa >= 255 && !s.opachi.empty()) {
+		for (const RECT& r : s.opachi)
+			BitBlt(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, s.dc, r.left, r.top, SRCCOPY);
+	} else {
+		BLENDFUNCTION bf = { AC_SRC_OVER, 0, static_cast<BYTE>(s.alfa), AC_SRC_ALPHA };
+		AlphaBlend(dc, a.left, a.top, a.right - a.left, a.bottom - a.top, s.dc, a.left, a.top, a.right - a.left, a.bottom - a.top, bf);
+	}
 	RestoreDC(dc, salvato);
+	// pixel originali dello strato (al prossimo fotogramma la finestra di Gravity puo' essere altrove)
+	for (auto it = salvati.rbegin(); it != salvati.rend(); ++it) {
+		int w = it->r.right - it->r.left;
+		for (LONG y = it->r.top; y < it->r.bottom; ++y)
+			memcpy(s.bit + static_cast<size_t>(y) * s.w + it->r.left, &it->pixel[static_cast<size_t>(y - it->r.top) * w], static_cast<size_t>(w) * 4);
+	}
 }
 
 // Finestre di Gravity visibili, nell'ordine in cui si disegnano (l'ultima e' sopra)

@@ -84,6 +84,8 @@ namespace projectnt::mercato {
 	bool clic(map_session_data& sd, uint32 account_id, int32 store_id, t_itemid nameid);
 	// @pricecheck <nome o id>: prezzo mediano ("usual price") dei negozi aperti e delle vendite degli ultimi 7 giorni.
 	void controlla_prezzo(map_session_data& sd, const char* testo);
+	// @marketlog [nome del personaggio | id dell'oggetto] [quante]: ultime vendite del registro (GM).
+	void registro(map_session_data& sd, const char* testo);
 	// @market [nome o id] e NPC Market Catalog (pnt_catalogo): apre il catalogo; con un testo cerca subito gli oggetti
 	// il cui nome lo contiene (senza maiuscole e spazi: "redpot" trova Red Potion) o con quell'id.
 	bool apri_catalogo(map_session_data& sd, const char* testo);

@@ -57,7 +57,7 @@ inline constexpr uint16 ZC_CAT_RISULTATI = 6; // <scheda>.B <pagina>.W <pagine>.
 inline constexpr uint16 ZC_CAT_CONTE = 7;     // <scheda>.B <n>.B (<nameid>.L <negozi>.W <pezzi>.L) * n
 inline constexpr uint16 ZC_CAT_AVVISO = 8;    // <testo>.?B: riga di stato della finestra
 inline constexpr uint16 ZC_CAT_STORIA = 9;    // Price history: vedi storia_dll in projectnt_mercato.cpp
-inline constexpr uint16 ZC_CAT_ZENY = 10;     // <zeny>.L: zeny del personaggio, accanto alla ricerca
+inline constexpr uint16 ZC_CAT_ZENY = 10;     // <zeny>.L <in citta'>.B: zeny del personaggio (accanto alla ricerca), 1 = mapflag town
 inline constexpr uint16 ZC_CAT_COMPRABILI = 11; // <parte>.B <ultima>.B <n>.W <nameid>.L * n: oggetti che un buying
                                                // store puo' comprare (flag BuyingStore), per "Sell to stores"
 inline constexpr uint16 ZC_CAT_PREFERITI = 13; // <n>.B (<nameid>.L <raff>.B <mediana>.L <venduti>.L <in vendita>.L <negozi>.W <soglia>.L) * n
@@ -69,6 +69,7 @@ inline constexpr uint16 ZC_CAT_ABITUALI = 12;  // <prossima mezzanotte, ora unix
 inline constexpr uint8 CELLA_NIENTE = 0; // non si disegna (muro, acqua...)
 inline constexpr uint8 CELLA_SI = 1;     // verde
 inline constexpr uint8 CELLA_NO = 2;     // rosso
+inline constexpr uint8 CELLA_SCELTA = 3; // giallo: cella scelta col primo clic (il secondo apre il negozio)
 
 // Il giocatore ha la DLL? (versione del protocollo, 0 = no)
 inline uint16 versione(const map_session_data& sd) {

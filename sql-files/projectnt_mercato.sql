@@ -137,3 +137,40 @@ CREATE TABLE IF NOT EXISTS `pnt_mercato_preferiti` (
   PRIMARY KEY (`account_id`, `nameid`, `refine`),
   KEY `nameid` (`nameid`)
 ) ENGINE=InnoDB;
+
+-- Registro delle vendite per i GM (06/12/2026, @marketlog): una riga per oggetto venduto o comprato nei negozi dei
+-- cloni. tipo 0 = comprato da un negozio, 1 = venduto a un buying store. remoto 1 = dal catalogo, da un'altra mappa
+-- (da_mappa). fee e tassa sono quelle di tutta la transazione e stanno solo sulla prima riga della `transazione`.
+-- Non si cancella da solo: e' lo storico per controllare truffe e duplicazioni.
+CREATE TABLE IF NOT EXISTS `pnt_mercato_registro` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `data` int(11) unsigned NOT NULL,
+  `transazione` bigint(20) unsigned NOT NULL,
+  `tipo` tinyint(3) unsigned NOT NULL,
+  `negozio_id` int(11) unsigned NOT NULL,
+  `negozio_mappa` varchar(16) NOT NULL DEFAULT '',
+  `remoto` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `da_mappa` varchar(16) NOT NULL DEFAULT '',
+  `venditore_account` int(11) unsigned NOT NULL,
+  `venditore_char` int(11) unsigned NOT NULL,
+  `venditore_nome` varchar(48) NOT NULL DEFAULT '',
+  `compratore_account` int(11) unsigned NOT NULL,
+  `compratore_char` int(11) unsigned NOT NULL,
+  `compratore_nome` varchar(48) NOT NULL DEFAULT '',
+  `nameid` int(10) unsigned NOT NULL,
+  `refine` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `card0` int(10) unsigned NOT NULL DEFAULT 0,
+  `card1` int(10) unsigned NOT NULL DEFAULT 0,
+  `card2` int(10) unsigned NOT NULL DEFAULT 0,
+  `card3` int(10) unsigned NOT NULL DEFAULT 0,
+  `unique_id` bigint(20) unsigned NOT NULL DEFAULT 0,
+  `amount` int(11) NOT NULL,
+  `prezzo` int(11) unsigned NOT NULL,
+  `fee` bigint(20) NOT NULL DEFAULT 0,
+  `tassa` bigint(20) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `data` (`data`),
+  KEY `venditore_nome` (`venditore_nome`),
+  KEY `compratore_nome` (`compratore_nome`),
+  KEY `nameid` (`nameid`)
+) ENGINE=InnoDB;

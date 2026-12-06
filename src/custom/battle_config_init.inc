@@ -28,6 +28,7 @@
 	{ "projectnt_mercato_fee_mappa", &battle_config.projectnt_mercato_fee_mappa, 400, 0, 1000000, },
 	{ "projectnt_mercato_fee_max", &battle_config.projectnt_mercato_fee_max, 20000, 0, 10000000, },
 	{ "projectnt_mercato_raggio", &battle_config.projectnt_mercato_raggio, 7, 1, 14, },
+	{ "projectnt_mercato_distanza_negozi", &battle_config.projectnt_mercato_distanza_negozi, 1, 0, 10, },
 	{ "projectnt_mercato_cella_si", &battle_config.projectnt_mercato_cella_si, 0, 0, INT_MAX, },
 	{ "projectnt_mercato_cella_no", &battle_config.projectnt_mercato_cella_no, 0, 0, INT_MAX, },
 	{ "projectnt_mercato_ricerche", &battle_config.projectnt_mercato_ricerche, 10, 1, 255, },

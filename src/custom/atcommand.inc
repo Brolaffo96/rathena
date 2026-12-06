@@ -211,6 +211,20 @@ ACMD_FUNC(pricecheck)
 	return 0;
 }
 
+// Project NT: mercato. @marketlog [nome del personaggio | id dell'oggetto] [quante righe]: registro delle vendite dei
+// negozi (chi ha comprato cosa, da chi, prezzo, fee, tassa). Per i GM (non nel gruppo dei giocatori).
+ACMD_FUNC(marketlog)
+{
+	nullpo_retr(-1, sd);
+
+	if (!projectnt::mercato::attivo()) {
+		clif_displaymessage(fd, "The market is not available.");
+		return -1;
+	}
+	projectnt::mercato::registro(*sd, message);
+	return 0;
+}
+
 // Project NT: @pntping [testo]
 // Prova dei pacchetti fra il server e l'estensione del client (src/custom/projectnt_dll.hpp): la DLL scrive il testo
 // sullo schermo e risponde; il server scrive in chat il tempo di andata e ritorno.

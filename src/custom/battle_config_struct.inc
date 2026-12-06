@@ -29,6 +29,7 @@ int32 projectnt_mercato_tassa_min; // vendite sotto questo totale senza tassa
 int32 projectnt_mercato_fee_mappa; // costo a distanza: zeny per ogni mappa attraversata a piedi
 int32 projectnt_mercato_fee_max; // costo a distanza verso una mappa che non si raggiunge (niente percorso)
 int32 projectnt_mercato_raggio; // distanza massima della cella del negozio dal giocatore
+int32 projectnt_mercato_distanza_negozi; // celle libere fra due negozi dei giocatori (gli NPC: min_npc_vendchat_distance)
 int32 projectnt_mercato_cella_si; // effetto a terra delle celle libere (0 = niente)
 int32 projectnt_mercato_cella_no; // effetto a terra delle celle occupate (0 = niente)
 int32 projectnt_mercato_ricerche; // ricerche per ogni apertura del catalogo (NPC, @market)

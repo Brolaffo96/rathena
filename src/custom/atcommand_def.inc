@@ -16,4 +16,5 @@ ACMD_DEF(market), // Project NT: catalogo del mercato
 ACMD_DEF(provanegozi), // Project NT: negozi finti per provare il catalogo
 ACMD_DEF(provavendite), // Project NT: vendite finte nello storico (Price history, @pricecheck)
 ACMD_DEF(pricecheck), // Project NT: prezzi del mercato per un oggetto
+ACMD_DEF(marketlog), // Project NT: registro delle vendite del mercato (GM)
 ACMD_DEF(pntping), // Project NT: prova dei pacchetti con l'estensione del client

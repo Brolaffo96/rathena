@@ -274,3 +274,35 @@ giri sui pixel con SSE2 (4 pixel per volta).
 Risultato 0065 (provata da Simone, 05/12/2026): ridisegno del catalogo da ~10 a ~4,3 ms, mouse sopra il catalogo
 ~50 FPS (senza finestre ~53-55), conferma 1,6 ms. Resta la copia sullo schermo, 0,9 ms per fotogramma: il
 rettangolo disegnato resta di ~550.000 pixel (qualcosa riempie anche il margine: da guardare se serve). Misura spenta.
+
+## Trasparenza, copia e catalogo (patch 0066, 06/12/2026, da provare)
+- Opacita' delle finestre di Gravity (0xa8fb90, vtable +0x94): non 1 punto ogni 16 ms, ma a ogni fotogramma
+  `alfa += (timeGetTime - [+0x3c]) >> 4`, con [+0x3c] = momento in cui e' cambiato l'obiettivo: accelera e va da 255
+  a 170 in ~0,2 s. `aggiorna_alfa` (interfaccia.cpp) ora fa lo stesso conto (prima 1,4 s: piu' lento di Gravity).
+- Finestra di Gravity trascinata sopra il catalogo: prima il suo rettangolo si toglieva dal catalogo e, a opacita'
+  170, attraverso si vedeva la mappa. Ora, se la finestra sta sopra (`g_sopra`) e ha [+0x40] < 255, si legge la sua
+  immagine dalla superficie [+0x24] (vtable +8 = GetDC(HDC*) -> bool, +0xc = ReleaseDC(HDC); stessi metodi di
+  0x4d70e0 / 0x4d7470, usati dai testi delle finestre) e si mescola a quell'opacita' sopra i pixel del catalogo
+  (magenta = trasparente). Finestre composte ([+0x78] == 1, disegnate da [+0xc] in 0x6417b0): tolte come prima.
+  Il disegno di una finestra nel giro del gestore: 0x6417e5 ([+0x24]->vtable+0x2c(x, y, w, h, alfa << 24 | 0xffffff)).
+- Copia sullo schermo: lo strato si divide in rettangoli tutti opachi (`calcola_opachi`, righe con gli stessi
+  tratti unite, al massimo 300) e si copia con BitBlt (solo scrittura) al posto di AlphaBlend (che legge anche lo
+  schermo); AlphaBlend resta solo mentre si trascina (opacita' 170). Da misurare con il profilo.
+- Catalogo: la tendina dei suggerimenti non si apre piu' all'apertura (la lista dei vendibili ZC_CAT_COMPRABILI
+  rifaceva i suggerimenti e apriva la tendina: ora `g_sugg_vecchi`); informazioni dell'oggetto (tasto destro) a
+  sinistra del catalogo; filtro Where (Anywhere / On this map) in Buy e Sell to stores (parte 3 di CZ_CAT_CERCA);
+  ZC_CAT_ZENY ha un byte in piu' (in citta'): fuori citta', in Sell to stores, "Open" e' spento sui buying store di
+  altre mappe e al posto della fee c'e' "Only from a town". Risultati: prima la fee piu' bassa, casuale a parita'.
+- Schede Buy / Sell to stores (06/12/2026, segnalato da Simone): il server riapre il catalogo sempre su Buy
+  (ZC_CAT_APRI con scheda 0) e la DLL cambiava solo `g_scheda`, senza scambiare lo stato delle schede: Buy mostrava
+  i risultati di Sell e il cambio scheda dopo salvava lo stato sbagliato. Ora senza testo si resta sulla scheda
+  lasciata e la sua ricerca si rifa' (il server la dimentica: searchstore_close all'apertura). Ogni scheda ricorda i
+  suoi risultati (si vedono subito tornandoci); la ricerca rifatta parte appena il server la accetta (DLL_PAUSA = 1 s:
+  prima "You are searching too fast" e risultati persi), con `g_cerca_dopo`; finche' non arriva, "Open" aspetta
+  (il server conosce solo l'ultima ricerca). Risposte di ricerche dell'altra scheda arrivate dopo il cambio: ignorate.
+- Scelta della cella del negozio con due clic (06/12/2026, Simone): il primo clic su una cella verde ci fa camminare
+  e la segna come scelta (stato 3 di ZC_CELLE = giallo, `[celle] scelta` / `scelta_mouse` in projectnt.ini), il
+  secondo clic sulla stessa cella apre il negozio; prima il negozio si apriva al primo clic e non si poteva camminare
+  sulle celle verdi. Spiegazione in chat e sopra la testa (clif_disp_overhead_ a SELF) all'inizio e dopo il primo clic.
+  Distanza fra negozi dei giocatori: `projectnt_mercato_distanza_negozi: 1` (una cella libera intorno); dagli NPC veri
+  resta `min_npc_vendchat_distance: 3` (`vicino_sub` in projectnt_mercato.cpp riconosce i cloni).
