@@ -306,3 +306,60 @@ rettangolo disegnato resta di ~550.000 pixel (qualcosa riempie anche il margine:
   sulle celle verdi. Spiegazione in chat e sopra la testa (clif_disp_overhead_ a SELF) all'inizio e dopo il primo clic.
   Distanza fra negozi dei giocatori: `projectnt_mercato_distanza_negozi: 1` (una cella libera intorno); dagli NPC veri
   resta `min_npc_vendchat_distance: 3` (`vicino_sub` in projectnt_mercato.cpp riconosce i cloni).
+
+## Project NT Settings (fase 1, 06/12/2026, patch 0069)
+
+- `impostazioni.cpp`: finestra "Project NT Settings" (schede a sinistra, voci a destra, Reset this tab con due clic,
+  angolo per ridimensionare, Esc chiude) e **registro delle voci**. Si apre con `@settings [scheda]` (ZC_IMP_APRI) o con
+  il tasto della scheda General (Alt+N predefinito, Ctrl+Alt+N, solo @settings). Alt+N arriva come WM_SYSKEYDOWN:
+  interfaccia.cpp lo passa a `impostazioni_tasto_apri` prima dei tasti delle finestre (e prende il suo WM_SYSCHAR).
+- **Come si aggiunge un'opzione** (fase 2, anche in sessioni parallele): un modulo nuovo `.cpp` con la sua funzione di
+  avvio (in dllmain.cpp, dopo `impostazioni_avvio`) che chiama `pnt_voce()` per ogni voce: chiave unica [a-z0-9_]
+  (max 24), scheda (ordine in `SCHEDE`), gruppo, titolo e aiuto in inglese, tipo (Spunta, Scelta, Numero, Pulsante),
+  PC o Account, predefinito, callback `cambiata`. Il modulo legge il valore con `pnt_impostazione("chiave")` (veloce,
+  anche a ogni fotogramma). La finestra non va toccata.
+- Voci del PC: `projectnt_impostazioni.ini` nel client, `[impostazioni]` (solo i valori diversi dal predefinito) e
+  `[finestra]` (posizione, misure, ultima scheda). **Non** projectnt.ini: lo distribuisce il patcher.
+- Voci dell'account: variabili `#PNTI_<chiave>` dell'account (acc_reg_num), si salva la **differenza dal
+  predefinito** (0 = predefinito, la variabile non c'e'). Server: `src/custom/projectnt_impostazioni.hpp`
+  (`leggi(sd, chiave, predefinito)` online, `leggi_account(account_id, ...)` anche offline dal database). Pacchetti
+  (protocollo 4): CZ_IMP_CHIEDI 11 (`<n>.B <chiave>.24B * n`, a blocchi di 60) -> ZC_IMP_VALORI 16 (`<n>.B (<chiave>.24B
+  <differenza>.L) * n`, solo con `sd->vars_ok`: la DLL richiede ogni 2 s, al massimo 60 volte, dopo BENVENUTO);
+  CZ_IMP_SALVA 12 (`<chiave>.24B <differenza>.L`). Finche' non arrivano le voci dell'account sono spente
+  ("Account: loading...").
+- Voci di base: General > tasto; Interface > Window size (Auto o 75-200%: `pnt_scala_scelta()`, vince su
+  `[interfaccia] scala`), riga in alto con versione e FPS; Market > Price alert mails (account: `avvisi_prezzo` nel
+  server non manda la mail se e' Off).
+- interfaccia.cpp: le finestre nostre non modali stanno in `NOSTRE` (una riga per finestra: aperta, rect, trascinata,
+  disegna, sopra, mouse, clic_fuori, tasto, chiudi), ognuna col suo strato; `g_ordine` = ordine fra loro (l'ultima
+  cliccata o aperta sopra); `bersaglio()` sceglie quella che riceve il mouse. La conferma resta a parte (modale).
+
+## Project NT Settings, fase 1b (06/12/2026): la base per tutte le opzioni
+
+- Colonna di sinistra: campo "Search settings" (cerca in titolo, aiuto, gruppo e scheda; risultati raggruppati
+  "Scheda > gruppo"), poi le schede divise in sezioni (`SCHEDE` in impostazioni.cpp: Project NT, Display, Loot, Social,
+  Character, This PC, Developer; una scheda che non c'e' va in "Other"). La colonna scorre con la rotella.
+- Tipi di voce (`PntVoceTipo`): Spunta, Scelta (pillole, o `< valore >` se non ci stanno), Numero (- valore +, rotella
+  sul valore), **Cursore** (slitta: anteprima mentre si trascina, si salva quando si lascia il mouse), **Colore** (13
+  quadratini `PALETTE`, valore RRGGBB; un colore fuori tavolozza appare come primo quadratino), Pulsante, **Lista**.
+- `genitore = "chiave"`: sotto-voce rientrata, spenta se una voce sopra e' a 0. `accanto = true`: una Spunta senza aiuto
+  va nella seconda colonna della Spunta prima (es. Wings | Auras).
+- Liste (`PntLista::Testo` o `Oggetti`, `massimo` = elementi): riquadro di 6 righe (icona, nome, id, x rossa), campo +
+  Add (Invio), Clear all con due clic, contatore n / max. Oggetti: si scrive l'id o il nome (esatto o unico,
+  `oggetti_cerca`), si salva l'id. Il modulo legge con `pnt_lista("chiave")`. Reset this tab non tocca le liste.
+- Dove si salva (`PntSalva`): PC (`[impostazioni]`), **Personaggio** (`[personaggio_<char_id>]` nello stesso ini, il
+  char_id arriva con BENVENUTO dal protocollo 5) o Account. Titoletto del gruppo: "saved on your account" /
+  "this character, this PC" (arancio finche' non e' caricato).
+- Liste dell'account (protocollo 5): tabella `pnt_impostazioni_liste` (`sql-files/projectnt_impostazioni.sql`, come
+  root), in memoria per account. CZ_IMP_LISTA_CHIEDI 13 (`<n>.B <chiave>.24B*n`) -> ZC_IMP_LISTA 18 (`<chiave>.24B
+  <parte>.B <ultima>.B <n>.B <valore>.32B*n`, 50 per parte); CZ_IMP_LISTA_CAMBIA 14 (`<azione>.B` 1 aggiungi, 2 togli,
+  3 svuota, `<chiave>.24B <valore>.32B`): il server rimanda sempre la lista intera, che vince su quella della DLL.
+  Server: `lista(account_id, chiave)`, `in_lista(...)`; `al_cambio("chiave", f)` chiama f dopo ogni cambio di quella
+  voce o lista (per rimandare subito l'aspetto ai vicini, ecc.).
+- Voci di base nuove: Interface > "Choose the window size myself" (`scala_mia`) con la sotto-voce Window size
+  (`scala_pct`, cursore 75-200%; la vecchia `scala` dell'ini non si usa piu'); Market > colori delle celle del negozio
+  (`celle_verde`, `celle_rossa`: celle.cpp cambia solo il colore, la trasparenza resta quella di projectnt.ini).
+- Scheda Test (una voce per tipo, anche Personaggio e Account con lista di oggetti): solo con `[impostazioni] prova = 1`
+  in `projectnt_impostazioni.ini`.
+- Tastiera: con un campo attivo (ricerca o lista) tutti i tasti vanno al campo; Esc svuota, poi toglie il fuoco; senza
+  campo Esc chiude la finestra.

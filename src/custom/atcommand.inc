@@ -151,6 +151,20 @@ ACMD_FUNC(market)
 	return 0;
 }
 
+// Project NT: @settings [scheda] apre la finestra Project NT Settings dell'estensione del client
+// (tools/projectnt/dll/impostazioni.cpp). Senza la DLL non c'e' nessuna finestra: lo si dice in inglese.
+ACMD_FUNC(settings)
+{
+	nullpo_retr(-1, sd);
+
+	if (!projectnt::dll::apri_impostazioni(*sd, message)) {
+		clif_displaymessage(fd, sd->pnt_dll == 0 ? "The Project NT settings need the Project NT client (start the game with Avvia_ProjectNT.exe)."
+		                                         : "Your client is out of date: start the game with Avvia_ProjectNT.exe to update it.");
+		return -1;
+	}
+	return 0;
+}
+
 // Project NT: mercato. @provanegozi <quanti>: negozi finti (solo in memoria) per provare il catalogo; 0 li toglie.
 ACMD_FUNC(provanegozi)
 {

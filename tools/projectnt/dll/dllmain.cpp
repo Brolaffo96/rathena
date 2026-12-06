@@ -177,10 +177,13 @@ void disegna_sopra(IDirectDrawSurface7* superficie)
 	SIZE dim;
 	GetTextExtentPoint32A(dc, testo, static_cast<int>(strlen(testo)), &dim);
 	int x = (larghezza - dim.cx) / 2, y = 4;
-	SetTextColor(dc, RGB(0, 0, 0));
-	TextOutA(dc, x + 1, y + 1, testo, static_cast<int>(strlen(testo)));
-	SetTextColor(dc, RGB(255, 210, 60));
-	TextOutA(dc, x, y, testo, static_cast<int>(strlen(testo)));
+	if (pnt_impostazione("riga_dll") != 0) { // Project NT Settings > Interface
+		SetTextColor(dc, RGB(0, 0, 0));
+		TextOutA(dc, x + 1, y + 1, testo, static_cast<int>(strlen(testo)));
+		SetTextColor(dc, RGB(255, 210, 60));
+		TextOutA(dc, x, y, testo, static_cast<int>(strlen(testo)));
+	} else
+		dim.cy = -4; // l'avviso va in cima
 	if (g_avviso[0] != '\0' && static_cast<int>(g_avviso_fine - GetTickCount()) > 0) {
 		int n = static_cast<int>(strlen(g_avviso));
 		GetTextExtentPoint32A(dc, g_avviso, n, &dim);
@@ -368,6 +371,7 @@ BOOL APIENTRY DllMain(HMODULE modulo, DWORD motivo, LPVOID)
 		DisableThreadLibraryCalls(modulo);
 		apri_log();
 		pnt_log("projectnt.dll %s caricata", VERSIONE);
+		impostazioni_avvio(); // per prima: le voci di base (gli altri moduli possono aggiungere le loro)
 		dll_disegno_avvio();
 		schede_skill_avvio();
 		pacchetti_avvio();

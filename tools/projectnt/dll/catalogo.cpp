@@ -153,6 +153,8 @@ const bool g_avanzata = true;
 bool g_filtri_chiusi = false; // colonna dei filtri chiusa con il pulsante sulla linea di separazione
 int g_scheda = 0; // 0 Buy, 1 Sell to stores
 float g_x = -1, g_y = -1, g_w = 960, g_h = 680; // posizione e misure (senza scala)
+bool g_posizionata = false; // g_x, g_y validi (altrimenti al centro)
+float g_scala_prima = 0;     // scala dell'ultimo disegno (se cambia, l'angolo in alto a sinistra resta fermo)
 float g_h_filtri = 0; // altezza minima perche' la colonna dei filtri ci stia (senza scala), 0 = nessuna
 std::string g_testo;
 size_t g_cursore = 0;
@@ -289,16 +291,24 @@ float S()
 RECT finestra()
 {
 	float s = S();
+	if (g_scala_prima > 0 && s != g_scala_prima && g_posizionata) { // stessa posizione sullo schermo
+		g_x = g_x * g_scala_prima / s;
+		g_y = g_y * g_scala_prima / s;
+	}
+	g_scala_prima = s;
 	int w = static_cast<int>(g_w * s), h = static_cast<int>(g_h * s);
 	int sw = pnt_schermo_larghezza(), sh = pnt_schermo_altezza();
-	if (g_x < 0 || g_y < 0) { // al centro la prima volta
+	if (!g_posizionata) { // al centro la prima volta (prima: g_x < 0, ma trascinando oltre il bordo sinistro o fuori
+		g_posizionata = true; // dal gioco le coordinate diventavano negative e la finestra tornava al centro)
 		g_x = std::max(0.0f, (sw - w) / 2.0f / s);
 		g_y = std::max(0.0f, (sh - h) / 2.0f / s);
 	}
 	int x = static_cast<int>(g_x * s), y = static_cast<int>(g_y * s);
-	if (sw > 0 && sh > 0) { // sempre almeno un pezzo dentro lo schermo
+	if (sw > 0 && sh > 0) { // sempre almeno un pezzo dentro lo schermo (e la posizione ricordata e' quella vera)
 		x = std::min(std::max(x, -w + pnt_s(120)), sw - pnt_s(120));
 		y = std::min(std::max(y, 0), sh - pnt_s(30));
+		g_x = x / s;
+		g_y = y / s;
 	}
 	RECT r = { x, y, x + w, y + (g_ridotto ? pnt_s(30) : h) };
 	return r;

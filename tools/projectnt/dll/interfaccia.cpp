@@ -17,6 +17,8 @@
 //   [+0x28] visibile. Il catalogo sta sopra finche' non si clicca (o si apre) una finestra di Gravity: da quel momento
 //   quella e' sopra (si toglie il suo rettangolo dal catalogo e i clic li' vanno al gioco); un clic sul catalogo lo
 //   rimette sopra a tutte. La conferma e' modale: sempre sopra.
+// - Piu' finestre nostre (06/12/2026, con Project NT Settings): ognuna sta in NOSTRE (sotto) con il suo strato; fra
+//   loro l'ultima cliccata o aperta sta sopra (g_ordine). Una finestra nuova si aggiunge con una riga in NOSTRE.
 // - Scala: dall'altezza dello schermo (1600 = 1.0: a 1440p fa 0,9, scelta da Simone il 05/12/2026; minimo 0,75), oppure [interfaccia] scala in projectnt.ini.
 #include "projectnt.hpp"
 
@@ -58,11 +60,13 @@ struct Strato {
 	DWORD alfa_tick = 0;
 	std::vector<RECT> opachi; // area disegnata divisa in rettangoli tutti opachi (copia con BitBlt, senza AlphaBlend)
 };
-Strato g_strato_cat, g_strato_conf;
+Strato g_strato_conf;
+bool g_ritaglio_on = false; // pnt_ritaglio
+RECT g_ritaglio = {};
 Strato* g_strato_in_disegno = nullptr; // strato che rendi() sta disegnando (pnt_disegna_pezzo ci scrive direttamente)
 bool g_sporco = true;
 DWORD g_ultimo_disegno = 0;
-bool g_cat_prima = false, g_conf_prima = false;
+bool g_conf_prima = false;
 const DWORD RIDISEGNO_MS = 250;
 const DWORD MOUSE_MS = 50; // ridisegni dovuti solo al movimento del mouse: al massimo 20 al secondo
 bool g_mouse_sporco = false;
@@ -106,7 +110,9 @@ void leggi_ini()
 void aggiorna_scala()
 {
 	leggi_ini();
-	float s = g_scala_ini;
+	float s = pnt_scala_scelta(); // Project NT Settings > Interface (0 = Auto: projectnt.ini o l'altezza dello schermo)
+	if (s <= 0.0f)
+		s = g_scala_ini;
 	if (s <= 0.0f) {
 		s = g_altezza > 0 ? g_altezza / 1600.0f : 1.0f;
 		if (s < 0.75f)
@@ -166,6 +172,68 @@ bool prepara(Strato& s, int w, int h)
 }
 
 using tDisegno = void (*)(HDC);
+
+// --- Finestre nostre non modali (la conferma d'acquisto, modale, sta a parte) ---
+struct Nostra {
+	const char* nome;
+	bool (*aperta)();
+	bool (*rect)(RECT&);
+	bool (*trascinata)();
+	tDisegno disegna;
+	bool (*sopra)(int, int);
+	bool (*mouse)(UINT, int, int, WPARAM);
+	void (*clic_fuori)(UINT);
+	bool (*tasto)(UINT, WPARAM, LPARAM);
+	void (*chiudi)();
+	Strato strato;
+	bool prima = false; // aperta al fotogramma prima
+};
+Nostra NOSTRE[] = {
+	{ "catalogo", catalogo_aperto, catalogo_rect, catalogo_trascinato, catalogo_disegna, catalogo_sopra, catalogo_mouse,
+	  catalogo_clic_fuori, catalogo_tasto, catalogo_chiudi },
+	{ "impostazioni", impostazioni_aperta, impostazioni_rect, impostazioni_trascinata, impostazioni_disegna, impostazioni_sopra,
+	  impostazioni_mouse, impostazioni_clic_fuori, impostazioni_tasto, impostazioni_chiudi },
+};
+const int N_NOSTRE = static_cast<int>(sizeof(NOSTRE) / sizeof(NOSTRE[0]));
+int g_ordine[N_NOSTRE]; // indici in NOSTRE dal basso verso l'alto (l'ultima e' sopra)
+bool g_ordine_pronto = false;
+
+void prepara_ordine()
+{
+	if (g_ordine_pronto)
+		return;
+	for (int i = 0; i < N_NOSTRE; ++i)
+		g_ordine[i] = i;
+	g_ordine_pronto = true;
+}
+
+// porta la finestra i sopra alle altre nostre
+void porta_su(int i)
+{
+	prepara_ordine();
+	int k = 0;
+	while (k < N_NOSTRE && g_ordine[k] != i)
+		++k;
+	for (; k + 1 < N_NOSTRE; ++k)
+		g_ordine[k] = g_ordine[k + 1];
+	g_ordine[N_NOSTRE - 1] = i;
+}
+
+bool qualcuna_aperta()
+{
+	for (Nostra& n : NOSTRE)
+		if (n.aperta())
+			return true;
+	return false;
+}
+
+bool qualcuna_trascinata()
+{
+	for (Nostra& n : NOSTRE)
+		if (n.aperta() && n.trascinata())
+			return true;
+	return false;
+}
 
 // Rettangoli dei pixel opachi dello strato (righe con gli stessi tratti si uniscono). Servono a copiarlo sullo schermo
 // con BitBlt (solo scrittura) al posto di AlphaBlend, che deve anche leggere lo schermo: misura del 05/12/2026,
@@ -256,6 +324,7 @@ void rendi(Strato& s, RECT a, tDisegno f)
 	DeleteObject(clip);
 	bool ok = disegna_protetto(f, s.dc);
 	g_strato_in_disegno = nullptr;
+	g_ritaglio_on = false;
 	SelectClipRgn(s.dc, nullptr);
 	GdiFlush();
 	if (!ok)
@@ -515,7 +584,7 @@ int leggi_finestre(FinG* out, int massimo, int sw, int sh)
 void aggiorna_ordine()
 {
 	g_nfin = leggi_finestre(g_fin, MAX_FIN, g_larghezza, g_altezza);
-	bool nostre = catalogo_aperto();
+	bool nostre = qualcuna_aperta();
 	std::unordered_set<uintptr_t> vis;
 	for (int i = 0; i < g_nfin; ++i)
 		vis.insert(g_fin[i].p);
@@ -555,7 +624,28 @@ void clic_su_gravity(int x, int y)
 
 bool dentro_strati(int x, int y)
 {
-	return (g_strato_cat.pieno && pnt_dentro(g_strato_cat.area, x, y)) || (g_strato_conf.pieno && pnt_dentro(g_strato_conf.area, x, y));
+	for (Nostra& n : NOSTRE)
+		if (n.strato.pieno && pnt_dentro(n.strato.area, x, y))
+			return true;
+	return g_strato_conf.pieno && pnt_dentro(g_strato_conf.area, x, y);
+}
+
+// Finestra nostra che riceve il mouse: quella che si sta trascinando, se no la piu' in alto sotto il mouse (se non e'
+// coperta da una finestra di Gravity che sta sopra). -1 = nessuna.
+int bersaglio(int x, int y)
+{
+	prepara_ordine();
+	for (int i = 0; i < N_NOSTRE; ++i)
+		if (NOSTRE[i].aperta() && NOSTRE[i].trascinata())
+			return i;
+	if (coperto(x, y))
+		return -1;
+	for (int k = N_NOSTRE - 1; k >= 0; --k) {
+		Nostra& n = NOSTRE[g_ordine[k]];
+		if (n.aperta() && n.sopra(x, y))
+			return g_ordine[k];
+	}
+	return -1;
 }
 
 bool e_mouse(UINT msg)
@@ -582,20 +672,20 @@ bool e_tasto(UINT msg)
 
 bool gestisci(UINT msg, WPARAM wp, LPARAM lp)
 {
-	bool aperte = catalogo_aperto() || conferma_aperta();
+	bool aperte = qualcuna_aperta() || conferma_aperta();
 	if (msg == WM_MOUSEMOVE) {
 		bool prima = dentro_strati(g_mx, g_my);
 		mouse_da_lparam(lp);
 		// muovendo il mouse sopra le nostre finestre (evidenziati, tooltip) si ridisegna al massimo ogni
 		// MOUSE_MS: ogni ridisegno del catalogo costa ~10 ms e a ogni fotogramma dimezzava gli FPS (05/12/2026)
-		if (aperte && (prima || dentro_strati(g_mx, g_my) || catalogo_trascinato() || conferma_trascinata()))
+		if (aperte && (prima || dentro_strati(g_mx, g_my) || qualcuna_trascinata() || conferma_trascinata()))
 			g_mouse_sporco = true;
 		conferma_mouse(msg, g_mx, g_my, wp);
-		// sotto una finestra di Gravity che sta sopra il catalogo il mouse non c'e' (niente evidenziati)
-		if (coperto(g_mx, g_my) && !catalogo_trascinato())
-			catalogo_mouse(msg, -10000, -10000, wp);
-		else
-			catalogo_mouse(msg, g_mx, g_my, wp);
+		// il mouse c'e' solo per la finestra che lo riceve: sotto un'altra finestra (nostra o di Gravity) niente evidenziati
+		int b = bersaglio(g_mx, g_my);
+		for (int i = 0; i < N_NOSTRE; ++i)
+			if (NOSTRE[i].aperta())
+				NOSTRE[i].mouse(msg, i == b ? g_mx : -10000, i == b ? g_my : -10000, wp);
 		return false; // passa sempre
 	}
 	if (e_mouse(msg)) {
@@ -608,26 +698,42 @@ bool gestisci(UINT msg, WPARAM wp, LPARAM lp)
 			return true; // finestra modale: niente al gioco
 		}
 		bool giu = msg == WM_LBUTTONDOWN || msg == WM_RBUTTONDOWN || msg == WM_LBUTTONDBLCLK || msg == WM_RBUTTONDBLCLK;
-		if (!coperto(g_mx, g_my) || catalogo_trascinato()) {
-			if (giu && catalogo_sopra(g_mx, g_my))
-				g_sopra.clear(); // clic sul catalogo: torna sopra a tutte
-			if (catalogo_mouse(msg, g_mx, g_my, wp))
+		int b = bersaglio(g_mx, g_my);
+		if (b >= 0) {
+			if (giu) {
+				g_sopra.clear(); // clic su una finestra nostra: torna sopra a tutte, e sopra alle altre nostre
+				porta_su(b);
+				for (int i = 0; i < N_NOSTRE; ++i)
+					if (i != b && NOSTRE[i].aperta())
+						NOSTRE[i].clic_fuori(msg);
+			}
+			if (NOSTRE[b].mouse(msg, g_mx, g_my, wp))
 				return true;
 		}
-		if (giu && catalogo_aperto())
+		if (giu && qualcuna_aperta())
 			clic_su_gravity(g_mx, g_my);
 		if (giu)
 			g_input_gioco = GetTickCount();
-		catalogo_clic_fuori(msg);
+		for (Nostra& n : NOSTRE)
+			if (n.aperta())
+				n.clic_fuori(msg);
 		return false;
+	}
+	// Tasto per aprire Project NT Settings (con Alt arriva come WM_SYSKEYDOWN), non con la conferma aperta
+	if ((msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN || msg == WM_SYSCHAR || msg == WM_SYSKEYUP) && !conferma_aperta() &&
+	    impostazioni_tasto_apri(msg, wp, lp)) {
+		g_sporco = true;
+		return true;
 	}
 	if (e_tasto(msg)) {
 		if (aperte)
 			g_sporco = true;
 		if (conferma_tasto(msg, wp, lp)) // aperta: prende tutti i tasti
 			return true;
-		if (catalogo_tasto(msg, wp, lp))
-			return true;
+		prepara_ordine();
+		for (int k = N_NOSTRE - 1; k >= 0; --k) // dalla piu' in alto: la prima che ha il fuoco prende il tasto
+			if (NOSTRE[g_ordine[k]].aperta() && NOSTRE[g_ordine[k]].tasto(msg, wp, lp))
+				return true;
 		if (msg == WM_KEYDOWN)
 			g_input_gioco = GetTickCount();
 		return false;
@@ -813,6 +919,13 @@ void pnt_disegna_icona(HDC dc, int x, int y, int lato, const PntIcona* icona)
 	pnt_disegna_pezzo(dc, x + (lato - w) / 2, y + (lato - h) / 2, w, h, icona);
 }
 
+void pnt_ritaglio(const RECT* r)
+{
+	g_ritaglio_on = r != nullptr;
+	if (r != nullptr)
+		g_ritaglio = *r;
+}
+
 void pnt_disegna_pezzo(HDC dc, int x, int y, int w, int h, const PntIcona* icona, int sx, int sy, int sw, int sh)
 {
 	if (icona == nullptr || icona->w <= 0 || w <= 0 || h <= 0)
@@ -832,6 +945,12 @@ void pnt_disegna_pezzo(HDC dc, int x, int y, int w, int h, const PntIcona* icona
 		const RECT& c = st->area;
 		int x0 = std::max<int>(x, c.left), x1 = std::min<int>(x + w, c.right);
 		int y0 = std::max<int>(y, c.top), y1 = std::min<int>(y + h, c.bottom);
+		if (g_ritaglio_on) {
+			x0 = std::max<int>(x0, g_ritaglio.left);
+			x1 = std::min<int>(x1, g_ritaglio.right);
+			y0 = std::max<int>(y0, g_ritaglio.top);
+			y1 = std::min<int>(y1, g_ritaglio.bottom);
+		}
 		for (int yy = y0; yy < y1; ++yy) {
 			const uint32_t* src = icona->pixel.data() + static_cast<size_t>(sy + (yy - y) * sh / h) * icona->w + sx;
 			uint32_t* dst = st->bit + static_cast<size_t>(yy) * st->w;
@@ -946,27 +1065,42 @@ void interfaccia_disegna(HDC dc, int larghezza, int altezza)
 	bool in_gioco = *reinterpret_cast<int*>(0xe8e300 + 0x58) == 1; // gestore delle modalita': 1 = in gioco
 	bool persa = pnt_connessione_persa();
 	if (persa || (in_gioco_prima && !in_gioco)) {
-		if (catalogo_aperto() || conferma_aperta())
-			pnt_log("interfaccia: %s, chiudo catalogo e conferma", persa ? "connessione persa" : "uscita dalla partita");
-		catalogo_chiudi();
+		if (qualcuna_aperta() || conferma_aperta())
+			pnt_log("interfaccia: %s, chiudo le finestre nostre", persa ? "connessione persa" : "uscita dalla partita");
+		for (Nostra& n : NOSTRE)
+			n.chiudi();
 		conferma_chiudi();
 	}
 	in_gioco_prima = in_gioco;
+	impostazioni_ogni_fotogramma();
 
-	bool cat = catalogo_aperto(), conf = conferma_aperta();
+	bool cat = qualcuna_aperta(), conf = conferma_aperta();
 	if (cat || conf || g_nostre_prima)
 		aggiorna_ordine();
 	if (!cat && !conf) {
-		g_strato_cat.pieno = g_strato_conf.pieno = false;
-		g_cat_prima = g_conf_prima = false;
+		for (Nostra& n : NOSTRE) {
+			n.strato.pieno = false;
+			n.prima = false;
+		}
+		g_strato_conf.pieno = false;
+		g_conf_prima = false;
 		return;
 	}
 	DWORD ora = GetTickCount();
-	if (g_mouse_sporco && (ora - g_ultimo_disegno >= MOUSE_MS || catalogo_trascinato() || conferma_trascinata()))
+	if (g_mouse_sporco && (ora - g_ultimo_disegno >= MOUSE_MS || qualcuna_trascinata() || conferma_trascinata()))
 		g_sporco = true;
-	if (cat != g_cat_prima || conf != g_conf_prima || ora - g_ultimo_disegno >= RIDISEGNO_MS ||
-	    g_strato_cat.w != g_larghezza || g_strato_cat.h != g_altezza)
+	if (conf != g_conf_prima || ora - g_ultimo_disegno >= RIDISEGNO_MS)
 		g_sporco = true;
+	for (int i = 0; i < N_NOSTRE; ++i) {
+		Nostra& n = NOSTRE[i];
+		bool a = n.aperta();
+		if (a != n.prima || (a && (n.strato.w != g_larghezza || n.strato.h != g_altezza)))
+			g_sporco = true;
+		if (a && !n.prima) { // appena aperta: sopra a tutte
+			porta_su(i);
+			g_sopra.clear();
+		}
+	}
 	if (g_sporco) {
 		LONGLONG t0 = orologio();
 		++g_n_rendi;
@@ -984,11 +1118,13 @@ void interfaccia_disegna(HDC dc, int larghezza, int altezza)
 		g_ultimo_disegno = ora;
 		RECT a;
 		int m = pnt_s(320); // margine per suggerimenti e tendine che escono dalla finestra
-		if (cat && catalogo_rect(a)) {
-			RECT e = { a.left - m, a.top - m, a.right + m, a.bottom + m };
-			rendi(g_strato_cat, e, [](HDC d) { catalogo_disegna(d); });
-		} else
-			g_strato_cat.pieno = false;
+		for (Nostra& n : NOSTRE) {
+			if (n.aperta() && n.rect(a)) {
+				RECT e = { a.left - m, a.top - m, a.right + m, a.bottom + m };
+				rendi(n.strato, e, n.disegna);
+			} else
+				n.strato.pieno = false;
+		}
 		if (conf) {
 			// la prima volta il riquadro non si conosce ancora: tutto lo schermo
 			RECT e = { 0, 0, g_larghezza, g_altezza };
@@ -1000,20 +1136,26 @@ void interfaccia_disegna(HDC dc, int larghezza, int altezza)
 		} else
 			g_strato_conf.pieno = false;
 	}
-	g_cat_prima = cat;
+	for (Nostra& n : NOSTRE) {
+		n.prima = n.aperta();
+		aggiorna_alfa(n.strato, n.prima && n.trascinata());
+	}
 	g_conf_prima = conf;
-	aggiorna_alfa(g_strato_cat, catalogo_trascinato());
 	aggiorna_alfa(g_strato_conf, conferma_trascinata());
 	LONGLONG t1 = orologio();
-	copia(dc, g_strato_cat, true);
+	prepara_ordine();
+	for (int k = 0; k < N_NOSTRE; ++k) // dal basso verso l'alto
+		copia(dc, NOSTRE[g_ordine[k]].strato, true);
 	copia(dc, g_strato_conf, false);
 	g_t_copia += orologio() - t1;
 	++g_n_copia;
-	for (const Strato* st : { &g_strato_cat, &g_strato_conf })
-		if (st->pieno)
-			g_pixel_copia += static_cast<LONGLONG>(st->area.right - st->area.left) * (st->area.bottom - st->area.top);
+	for (const Nostra& n : NOSTRE)
+		if (n.strato.pieno)
+			g_pixel_copia += static_cast<LONGLONG>(n.strato.area.right - n.strato.area.left) * (n.strato.area.bottom - n.strato.area.top);
+	if (g_strato_conf.pieno)
+		g_pixel_copia += static_cast<LONGLONG>(g_strato_conf.area.right - g_strato_conf.area.left) * (g_strato_conf.area.bottom - g_strato_conf.area.top);
 	// Il cursore del gioco e' sotto le nostre finestre: sopra di loro si ridisegna lo stesso sprite (cursore.cpp).
-	bool sopra = conf || (catalogo_sopra(g_mx, g_my) && (!coperto(g_mx, g_my) || catalogo_trascinato()));
+	bool sopra = conf || bersaglio(g_mx, g_my) >= 0;
 	if (sopra && g_mx >= 0 && g_my >= 0)
 		cursore_disegna(dc, g_mx, g_my);
 }

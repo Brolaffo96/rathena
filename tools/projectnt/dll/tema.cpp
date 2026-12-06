@@ -555,3 +555,58 @@ void tema_tratteggio(HDC dc, int x0, int x1, int y)
 		pnt_riempi(dc, r, tema_colore(PntColore::Bordo));
 	}
 }
+
+// --- Project NT Settings (impostazioni.cpp, fase 1b, 06/12/2026) ----------------------------------------------------
+
+// Titoletto di una sezione nella colonna delle schede (DISPLAY, LOOT, ...)
+void tema_sezione(HDC dc, const RECT& r, const char* testo)
+{
+	pnt_scrivi(dc, r, testo, tema_colore(PntColore::Debole), pnt_font(12, true), DT_LEFT | DT_BOTTOM | DT_SINGLELINE | DT_END_ELLIPSIS);
+}
+
+// Scheda nella colonna di sinistra: la scelta ha lo sfondo e una barretta dell'accento
+void tema_scheda_laterale(HDC dc, const RECT& r, const char* testo, bool scelta, bool sopra)
+{
+	if (scelta || sopra)
+		pnt_riempi(dc, r, tema_colore(PntColore::Sopra));
+	if (scelta) {
+		RECT b = { r.left, r.top, r.left + std::max(2, pnt_s(3)), r.bottom };
+		pnt_riempi(dc, b, tema_colore(PntColore::Accento));
+	}
+	RECT t = { r.left + pnt_s(12), r.top, r.right - pnt_s(4), r.bottom };
+	pnt_scrivi(dc, t, testo, tema_colore(PntColore::Testo), pnt_font(13, scelta), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+}
+
+// Cursore a slitta: binario r, frazione 0..1 del valore
+void tema_slitta(HDC dc, const RECT& r, float frazione, bool sopra, bool attivo)
+{
+	frazione = std::min(1.0f, std::max(0.0f, frazione));
+	int cy = (r.top + r.bottom) / 2, h = std::max(2, pnt_s(4));
+	RECT bin = { r.left, cy - h / 2, r.right, cy - h / 2 + h };
+	pnt_riempi(dc, bin, tema_colore(PntColore::Bordo));
+	int x = r.left + static_cast<int>((r.right - r.left) * frazione);
+	RECT pieno = { r.left, bin.top, x, bin.bottom };
+	if (attivo)
+		pnt_riempi(dc, pieno, tema_colore(PntColore::Accento));
+	int lk = pnt_s(7), hk = pnt_s(9);
+	RECT k = { x - lk, cy - hk, x + lk, cy + hk };
+	COLORREF c = !attivo ? tema_colore(PntColore::Debole) : sopra ? mescola(tema_colore(PntColore::Accento), RGB(255, 255, 255), 30)
+	                                                              : tema_colore(PntColore::Accento);
+	pnt_tondo(dc, k, c, tema_colore(PntColore::Bordo), pnt_s(4));
+}
+
+// Quadratino di un colore scelto dal giocatore (il colore e' un dato, non del tema): bordo spesso se e' quello scelto
+void tema_quadratino(HDC dc, const RECT& r, COLORREF colore, bool scelto, bool sopra)
+{
+	if (colore == RGB(255, 0, 255))
+		colore = RGB(254, 0, 254); // il magenta puro negli strati e' la chiave della trasparenza (interfaccia.cpp)
+	pnt_riempi(dc, r, colore);
+	pnt_bordo(dc, r, sopra || scelto ? tema_colore(PntColore::Testo) : tema_colore(PntColore::Bordo));
+	if (scelto) {
+		RECT d = { r.left + 1, r.top + 1, r.right - 1, r.bottom - 1 };
+		pnt_bordo(dc, d, tema_colore(PntColore::Testo));
+		RECT e = { r.left + 2, r.top + 2, r.right - 2, r.bottom - 2 };
+		pnt_bordo(dc, e, tema_colore(PntColore::Sfondo));
+	}
+}
+

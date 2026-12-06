@@ -209,6 +209,23 @@ void disegna_celle(uintptr_t vista)
 	auto con_grid = reinterpret_cast<tCellaGrid>(leggi<uintptr_t>(leggi<uintptr_t>(terreno, 0), 0x38));
 	void* matrice = reinterpret_cast<void*>(vista + 0x98);
 	const float* uv = reinterpret_cast<const float*>(UV);
+	// Colori scelti nella finestra Project NT Settings (scheda Market): solo il colore, la trasparenza resta
+	// quella di projectnt.ini [celle]; la cella sotto il mouse e' piu' chiara e piena
+	auto chiaro = [](uint32_t rgb) {
+		uint32_t r = (rgb >> 16) & 0xff, g = (rgb >> 8) & 0xff, b = rgb & 0xff;
+		return ((r + (255 - r) / 3) << 16) | ((g + (255 - g) / 3) << 8) | (b + (255 - b) / 3);
+	};
+	uint32_t verde = g_imp.verde, verde_mouse = g_imp.verde_mouse, rosso = g_imp.rosso, rosso_mouse = g_imp.rosso_mouse;
+	uint32_t cv = static_cast<uint32_t>(pnt_impostazione("celle_verde")) & 0xFFFFFF;
+	uint32_t cr = static_cast<uint32_t>(pnt_impostazione("celle_rossa")) & 0xFFFFFF;
+	if (cv != 0x40FF60) {
+		verde = (g_imp.verde & 0xFF000000) | cv;
+		verde_mouse = (g_imp.verde_mouse & 0xFF000000) | chiaro(cv);
+	}
+	if (cr != 0xFF4040) {
+		rosso = (g_imp.rosso & 0xFF000000) | cr;
+		rosso_mouse = (g_imp.rosso_mouse & 0xFF000000) | chiaro(cr);
+	}
 	for (int r = 0; r < g_lato; ++r)
 		for (int c = 0; c < g_lato; ++c) {
 			uint8_t s = g_stati[r * g_lato + c];
@@ -216,8 +233,8 @@ void disegna_celle(uintptr_t vista)
 				continue;
 			int x = g_x + c, y = g_y + r;
 			bool mouse = (x == mx && y == my);
-			uint32_t colore = s == 1 ? (mouse ? g_imp.verde_mouse : g_imp.verde)
-			                : s == 3 ? (mouse ? g_imp.scelta_mouse : g_imp.scelta) : (mouse ? g_imp.rosso_mouse : g_imp.rosso);
+			uint32_t colore = s == 1 ? (mouse ? verde_mouse : verde)
+			                : s == 3 ? (mouse ? g_imp.scelta_mouse : g_imp.scelta) : (mouse ? rosso_mouse : rosso);
 			if ((colore >> 24) == 0)
 				continue; // invisibile: non si disegna
 			if (tex != nullptr)

@@ -1,6 +1,7 @@
 // Project NT: mercato (negozi dei giocatori tenuti da un clone). Spiegazione in projectnt_mercato.hpp.
 
 #include "projectnt_mercato.hpp"
+#include "projectnt_impostazioni.hpp"
 
 #include <algorithm>
 #include <cinttypes>
@@ -3222,6 +3223,10 @@ static void avvisi_prezzo(const s_negozio& n) {
 		}
 		if (mandate >= AVVISI_GIORNO)
 			continue; // tetto di oggi raggiunto (non si segna niente: domani questo negozio puo' ancora avvisare)
+		// Project NT Settings, scheda Market: "Price alert mails" On (0) / Off (1). Spente: niente mail e niente
+		// segno, cosi' riaccendendole i negozi aperti adesso possono ancora avvisare.
+		if (projectnt::impostazioni::leggi_account(account_id, "avvisi_mail", 0) != 0)
+			continue;
 		uint32 char_id = 0;
 		map_session_data* sd = map_id2sd(account_id);
 		if (sd != nullptr)

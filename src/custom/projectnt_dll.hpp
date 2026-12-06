@@ -26,13 +26,15 @@
 #include "map/clif.hpp"
 #include "map/pc.hpp"
 
+#include "projectnt_impostazioni.hpp"
 #include "projectnt_mercato.hpp"
 
 namespace projectnt::dll {
 
 inline constexpr uint16 PACCHETTO_ZC = 0x0CFE; // server -> DLL
 inline constexpr uint16 PACCHETTO_CZ = 0x0CFF; // DLL -> server
-inline constexpr uint16 PROTOCOLLO = 3;        // da cambiare quando cambiano i pacchetti (2: catalogo del mercato, 3: costo a distanza)
+inline constexpr uint16 PROTOCOLLO = 5;        // da cambiare quando cambiano i pacchetti (2: catalogo del mercato, 3: costo a distanza,
+                                               // 4: impostazioni, 5: liste e voci del personaggio)
 
 // Tipi DLL -> server
 inline constexpr uint16 CZ_CIAO = 1; // <protocollo>.W <versione della DLL>.?B (testo)
@@ -47,8 +49,13 @@ inline constexpr uint16 CZ_CAT_ABITUALI = 8; // <n>.B (<nameid>.L <raffinamento>
 inline constexpr uint16 CZ_CAT_PREFERITI = 9; // <azione>.B [<nameid>.L <raffinamento>.B [<soglia>.L]]: 0 lista, 1 aggiungi, 2 togli,
                                               // 3 avviso di prezzo (soglia 0 = nessun avviso)
 inline constexpr uint16 CZ_CAT_MIEI = 10;     // <azione>.B [<id del negozio>.L]: 0 lista, 1 chiudi, 2 modifica (My shops)
+// Impostazioni dell'account (finestra Project NT Settings, projectnt_impostazioni.hpp). Chiave = 24 byte, zeri in fondo.
+inline constexpr uint16 CZ_IMP_CHIEDI = 11; // <n>.B <chiave>.24B * n: valori di queste voci
+inline constexpr uint16 CZ_IMP_SALVA = 12;  // <chiave>.24B <differenza dal predefinito>.L (0 = predefinito)
+inline constexpr uint16 CZ_IMP_LISTA_CHIEDI = 13; // <n>.B <chiave>.24B * n: liste dell'account
+inline constexpr uint16 CZ_IMP_LISTA_CAMBIA = 14; // <azione>.B (1 aggiungi, 2 togli, 3 svuota) <chiave>.24B <valore>.32B
 // Tipi server -> DLL
-inline constexpr uint16 ZC_BENVENUTO = 1; // <protocollo>.W
+inline constexpr uint16 ZC_BENVENUTO = 1; // <protocollo>.W <char_id>.L (per le voci del personaggio della DLL)
 inline constexpr uint16 ZC_PING = 2;      // <numero>.L <testo>.?B
 inline constexpr uint16 ZC_CELLE = 3;     // <x>.W <y>.W <lato>.B <stato>.B * lato * lato (righe dal basso: y, y+1, ...)
 inline constexpr uint16 ZC_CELLE_VIA = 4; // niente: toglie le celle
@@ -64,6 +71,9 @@ inline constexpr uint16 ZC_CAT_PREFERITI = 13; // <n>.B (<nameid>.L <raff>.B <me
 inline constexpr uint16 ZC_CAT_MIEI = 14;      // <indice>.B <totale>.B <negozio> (uno per pacchetto): vedi miei_dll
 inline constexpr uint16 ZC_CAT_FEE = 15;       // costo a distanza e percorso di un negozio aperto: vedi fee_dll in projectnt_mercato.cpp
 inline constexpr uint16 ZC_CAT_ABITUALI = 12;  // <prossima mezzanotte, ora unix>.L <n>.B (<nameid>.L <raffinamento>.B <mediana>.L) * n
+inline constexpr uint16 ZC_IMP_VALORI = 16;    // <n>.B (<chiave>.24B <differenza>.L) * n: risposta a CZ_IMP_CHIEDI
+inline constexpr uint16 ZC_IMP_APRI = 17;      // <scheda>.?B: apre la finestra delle impostazioni (@settings [scheda])
+inline constexpr uint16 ZC_IMP_LISTA = 18;     // <chiave>.24B <parte>.B <ultima>.B <n>.B <valore>.32B * n (50 per parte)
 
 // Stati delle celle di ZC_CELLE (mercato: dove si puo' aprire il negozio)
 inline constexpr uint8 CELLA_NIENTE = 0; // non si disegna (muro, acqua...)
@@ -116,6 +126,34 @@ inline bool togli_celle(map_session_data& sd) {
 	return manda(sd, ZC_CELLE_VIA, nullptr, 0);
 }
 
+// Apre la finestra Project NT Settings (scheda: nome di una scheda, vuoto = l'ultima aperta). false = DLL assente o vecchia.
+inline bool apri_impostazioni(map_session_data& sd, const char* scheda) {
+	if (sd.pnt_dll < 4)
+		return false;
+	char dati[64] = {};
+	size_t t = scheda != nullptr ? strnlen(scheda, 62) : 0;
+	if (t > 0)
+		memcpy(dati, scheda, t);
+	return manda(sd, ZC_IMP_APRI, dati, t + 1);
+}
+
+// Una lista dell'account alla DLL, a parti da 50 (anche vuota: una parte con n = 0)
+inline void manda_lista(map_session_data& sd, const char* chiave) {
+	const auto& v = impostazioni::lista(sd.status.account_id, chiave);
+	size_t parti = std::max<size_t>(1, (v.size() + 49) / 50);
+	for (size_t p = 0; p < parti; p++) {
+		char dati[24 + 3 + 50 * 32] = {};
+		strncpy(dati, chiave, 24);
+		size_t da = p * 50, n = std::min<size_t>(50, v.size() - std::min(v.size(), da));
+		dati[24] = static_cast<char>(p);
+		dati[25] = p + 1 == parti ? 1 : 0;
+		dati[26] = static_cast<char>(n);
+		for (size_t k = 0; k < n; k++)
+			strncpy(dati + 27 + k * 32, v[da + k].c_str(), 32);
+		manda(sd, ZC_IMP_LISTA, dati, 27 + n * 32);
+	}
+}
+
 // Pacchetto 0x0CFF dalla DLL (registrato in packetdb_readdb, accettato anche prima che il personaggio sia sulla mappa).
 inline void ricevi(int32 fd, map_session_data* sd) {
 	if (sd == nullptr)
@@ -136,8 +174,12 @@ inline void ricevi(int32 fd, map_session_data* sd) {
 			memcpy(versione_dll, RFIFOP(fd, 8), n);
 			sd->pnt_dll = protocollo != 0 ? protocollo : 1;
 			ShowInfo("Project NT: account %d usa la DLL %s (protocollo %d).\n", sd->status.account_id, versione_dll, protocollo);
+			char benvenuto[6];
 			uint16 nostro = PROTOCOLLO;
-			manda(*sd, ZC_BENVENUTO, &nostro, sizeof(nostro));
+			uint32 char_id = sd->status.char_id;
+			memcpy(benvenuto, &nostro, 2);
+			memcpy(benvenuto + 2, &char_id, 4);
+			manda(*sd, ZC_BENVENUTO, benvenuto, sizeof(benvenuto));
 			break;
 		}
 		case CZ_PONG: {
@@ -159,6 +201,71 @@ inline void ricevi(int32 fd, map_session_data* sd) {
 		case CZ_CAT_MIEI:
 			projectnt::mercato::catalogo_dll(*sd, tipo, static_cast<const uint8*>(RFIFOP(fd, 6)), len - 6);
 			break;
+		case CZ_IMP_CHIEDI: {
+			// Risposta solo con le variabili dell'account caricate: se non lo sono ancora la DLL richiede dopo un po'
+			if (len < 7 || !sd->vars_ok)
+				return;
+			int32 n = RFIFOB(fd, 6);
+			if (n > impostazioni::VOCI_MAX || len < 7 + n * 24)
+				return;
+			char risposta[1 + impostazioni::VOCI_MAX * 28] = {};
+			int32 k = 0;
+			for (int32 i = 0; i < n; i++) {
+				char chiave[25] = {};
+				memcpy(chiave, RFIFOP(fd, 7 + i * 24), 24);
+				if (!impostazioni::chiave_ok(chiave, strnlen(chiave, 24)))
+					continue;
+				int32 d = impostazioni::differenza(*sd, chiave);
+				memcpy(risposta + 1 + k * 28, chiave, 24);
+				memcpy(risposta + 1 + k * 28 + 24, &d, 4);
+				k++;
+			}
+			risposta[0] = static_cast<char>(k);
+			manda(*sd, ZC_IMP_VALORI, risposta, 1 + static_cast<size_t>(k) * 28);
+			break;
+		}
+		case CZ_IMP_SALVA: {
+			if (len < 6 + 28 || !sd->vars_ok)
+				return;
+			char chiave[25] = {};
+			memcpy(chiave, RFIFOP(fd, 6), 24);
+			if (!impostazioni::chiave_ok(chiave, strnlen(chiave, 24)))
+				return;
+			int32 d = static_cast<int32>(RFIFOL(fd, 30));
+			pc_setaccountreg(sd, add_str(impostazioni::variabile(chiave).c_str()), d); // 0 = la variabile si cancella
+			impostazioni::avvisa(*sd, chiave);
+			break;
+		}
+		case CZ_IMP_LISTA_CHIEDI: {
+			if (len < 7)
+				return;
+			int32 n = RFIFOB(fd, 6);
+			if (n > impostazioni::VOCI_MAX || len < 7 + n * 24)
+				return;
+			for (int32 i = 0; i < n; i++) {
+				char chiave[25] = {};
+				memcpy(chiave, RFIFOP(fd, 7 + i * 24), 24);
+				if (impostazioni::chiave_ok(chiave, strnlen(chiave, 24)))
+					manda_lista(*sd, chiave);
+			}
+			break;
+		}
+		case CZ_IMP_LISTA_CAMBIA: {
+			if (len < 6 + 1 + 24 + 32)
+				return;
+			uint8 azione = RFIFOB(fd, 6);
+			char chiave[25] = {}, valore[33] = {};
+			memcpy(chiave, RFIFOP(fd, 7), 24);
+			memcpy(valore, RFIFOP(fd, 31), 32);
+			if (!impostazioni::chiave_ok(chiave, strnlen(chiave, 24)))
+				return;
+			if (azione != 3 && !impostazioni::valore_ok(valore, strnlen(valore, 32)))
+				return;
+			if (impostazioni::cambia_lista(sd->status.account_id, azione, chiave, valore))
+				impostazioni::avvisa(*sd, chiave);
+			manda_lista(*sd, chiave); // la DLL mostra sempre quello che c'e' davvero sul server
+			break;
+		}
 		default:
 			ShowWarning("Project NT: pacchetto della DLL di tipo sconosciuto %d (account %d).\n", tipo, sd->status.account_id);
 			break;

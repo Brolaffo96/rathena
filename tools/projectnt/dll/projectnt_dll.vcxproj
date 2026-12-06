@@ -65,6 +65,7 @@
     <ClCompile Include="cursore.cpp" />
     <ClCompile Include="profilo.cpp" />
     <ClCompile Include="ridisegno.cpp" />
+    <ClCompile Include="impostazioni.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="projectnt.hpp" />

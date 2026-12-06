@@ -48,6 +48,7 @@ void pacchetti_avvio();        // pacchetti.cpp: pacchetti fra il server e la DL
 void celle_avvio();            // celle.cpp: celle verdi/rosse del mercato sul terreno
 void conferma_avvio();         // conferma.cpp: conferma d'acquisto nei negozi (al posto di quella di Gravity)
 void oggetti_avvio();          // oggetti.cpp: nomi e icone degli oggetti dal client
+void impostazioni_avvio();     // impostazioni.cpp: finestra Project NT Settings e voci di base
 
 // Dal server (pacchetti.cpp -> celle.cpp)
 void celle_ricevute(const char* dati, int n);
@@ -101,6 +102,9 @@ void pnt_linea(HDC dc, int x0, int y0, int x1, int y1, COLORREF c, int spessore)
 int pnt_larghezza_testo(HDC dc, const char* testo, HFONT f);
 void pnt_disegna_icona(HDC dc, int x, int y, int lato, const PntIcona* icona);
 // Disegna un pezzo (o la sua parte sx, sy, sw, sh) stirato nel rettangolo x, y, w, h (trasparenza compresa)
+// Ritaglio anche per i pezzi fusi a mano (pnt_disegna_pezzo non passa dal GDI e ignora IntersectClipRect):
+// pnt_ritaglio(&r) prima di disegnare una zona che scorre, pnt_ritaglio(nullptr) dopo.
+void pnt_ritaglio(const RECT* r);
 void pnt_disegna_pezzo(HDC dc, int x, int y, int w, int h, const PntIcona* t, int sx = 0, int sy = 0, int sw = -1, int sh = -1);
 bool pnt_dentro(const RECT& r, int x, int y);
 void pnt_numero(char* out, size_t n, int64_t v); // 1234567 -> "1,234,567"
@@ -174,3 +178,63 @@ void tema_grafico_barra(HDC dc, const RECT& r, bool sopra);
 void tema_grafico_linea(HDC dc, int x0, int y0, int x1, int y1);
 void tema_grafico_punto(HDC dc, int x, int y, bool sopra);
 void tema_stella(HDC dc, const RECT& r, bool piena, bool sopra); // stellina dei preferiti (piena = e' un preferito)
+// Project NT Settings
+void tema_sezione(HDC dc, const RECT& r, const char* testo);                                       // DISPLAY, LOOT, ...
+void tema_scheda_laterale(HDC dc, const RECT& r, const char* testo, bool scelta, bool sopra);      // colonna delle schede
+void tema_slitta(HDC dc, const RECT& r, float frazione, bool sopra, bool attivo);                  // cursore a slitta
+void tema_quadratino(HDC dc, const RECT& r, COLORREF colore, bool scelto, bool sopra);             // colore da scegliere
+
+// --- Impostazioni (impostazioni.cpp): finestra "Project NT Settings" e registro delle voci ---
+// Ogni modulo registra le sue voci nella sua funzione di avvio con pnt_voce(), e legge il valore con
+// pnt_impostazione() / pnt_lista() quando gli serve (veloce: si puo' chiamare a ogni fotogramma). La finestra le mostra
+// da sola, divise per scheda e gruppo, nell'ordine in cui sono registrate. Vedi tools/projectnt/client/note_dll.md.
+// - PC: projectnt_impostazioni.ini (accanto all'eseguibile, mai distribuito dal patcher), sezione [impostazioni].
+// - Personaggio: stesso file, sezione [personaggio_<char_id>] ("this character, this PC").
+// - Account: sul server (variabile #PNTI_<chiave>, liste in pnt_impostazioni_liste; src/custom/projectnt_impostazioni.hpp),
+//   anche per le cose che il server deve sapere. Arrivano dopo l'ingresso in gioco: prima vale il predefinito.
+enum class PntVoceTipo {
+	Spunta,   // casella: 0 / 1
+	Scelta,   // pillole (o "< valore >" se non ci stanno): valore = indice in `scelte`
+	Numero,   // - valore +   (minimo, massimo, passo, unita)
+	Cursore,  // cursore a slitta (minimo, massimo, passo, unita)
+	Colore,   // quadratini dei colori: valore = 0xRRGGBB
+	Pulsante, // chiama `cambiata` al clic (testo del pulsante in scelte[0])
+	Lista,    // elenco con Add / x / Clear all (massimo = elementi al massimo): pnt_lista()
+};
+enum class PntSalva { PC, Account, Personaggio };
+enum class PntLista { Testo, Oggetti }; // Oggetti: id degli oggetti (si scrive l'id o il nome), mostrati con icona e nome
+struct PntVoce {
+	const char* chiave = nullptr;  // [a-z0-9_], al massimo 24 caratteri, unica
+	const char* scheda = nullptr;  // "Interface", "Chat", ... (SCHEDE in impostazioni.cpp: ordine e sezione)
+	const char* gruppo = nullptr;  // titoletto dentro la scheda (nullptr = nessuno)
+	const char* titolo = nullptr;  // in inglese
+	const char* aiuto = nullptr;   // una riga sotto il titolo, in inglese (nullptr = niente)
+	PntVoceTipo tipo = PntVoceTipo::Spunta;
+	PntSalva dove = PntSalva::PC;
+	int predefinito = 0;
+	int minimo = 0, massimo = 1, passo = 1; // Numero e Cursore; Lista: massimo = elementi
+	const char* unita = nullptr;            // Numero e Cursore: testo dopo il valore ("px", "%", ...)
+	std::vector<std::string> scelte;        // Scelta: valore = indice; Pulsante: scelte[0] = testo del pulsante
+	const char* genitore = nullptr;         // chiave della voce sopra: questa e' rientrata e attiva solo se quella e' != 0
+	bool accanto = false;                   // Spunta senza aiuto: nella seconda colonna della riga della Spunta prima
+	PntLista lista = PntLista::Testo;       // Lista: cosa contiene
+	void (*cambiata)(int valore) = nullptr; // dopo ogni cambio (anche ai valori dal server); Pulsante: clic; Lista: elementi
+};
+void pnt_voce(const PntVoce& v);
+int pnt_impostazione(const char* chiave);         // valore attuale (0 se la chiave non esiste)
+const std::vector<std::string>& pnt_lista(const char* chiave); // elementi di una Lista (vuota se non esiste)
+void pnt_imposta(const char* chiave, int valore); // cambia e salva (come un clic nella finestra)
+float pnt_scala_scelta(); // Interface > Window size: 0 = automatica (interfaccia.cpp usa projectnt.ini o l'altezza dello schermo)
+void impostazioni_benvenuto(uint16_t protocollo, uint32_t char_id); // pacchetti.cpp: il server ha risposto a CIAO
+void impostazioni_pacchetto(uint16_t tipo, const char* dati, int n);
+bool impostazioni_tasto_apri(UINT msg, WPARAM wp, LPARAM lp); // tasto per aprire/chiudere la finestra (true = preso)
+void impostazioni_ogni_fotogramma();
+bool impostazioni_aperta();
+bool impostazioni_rect(RECT& r);
+bool impostazioni_trascinata();
+void impostazioni_disegna(HDC dc);
+bool impostazioni_sopra(int x, int y);
+bool impostazioni_mouse(UINT msg, int x, int y, WPARAM wp);
+void impostazioni_clic_fuori(UINT msg);
+bool impostazioni_tasto(UINT msg, WPARAM wp, LPARAM lp);
+void impostazioni_chiudi();
