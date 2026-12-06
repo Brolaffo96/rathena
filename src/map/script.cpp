@@ -63,6 +63,8 @@
 #include "quest.hpp"
 #include "storage.hpp"
 
+#include <custom/projectnt_annunci.hpp> // Project NT: annunci nascosti dai giocatori
+
 using namespace rathena;
 
 const int64 SCRIPT_INT_MIN = INT64_MIN;
@@ -11963,6 +11965,7 @@ BUILDIN_FUNC(announce)
 	int32         fontSize  = script_hasdata(st,6) ? script_getnum(st,6) : 12;    // default fontSize
 	int32         fontAlign = script_hasdata(st,7) ? script_getnum(st,7) : 0;     // default fontAlign
 	int32         fontY     = script_hasdata(st,8) ? script_getnum(st,8) : 0;     // default fontY
+	projectnt::annunci::Categoria pnt_annuncio( projectnt::annunci::categoria_npc( st->oid ) ); // Project NT: eventi e battleground nascosti
 
 	if (flag&(BC_TARGET_MASK|BC_SOURCE_MASK)) // Broadcast source or broadcast region defined
 	{
@@ -12040,6 +12043,7 @@ BUILDIN_FUNC(mapannounce)
 	if ((m = map_mapname2mapid(mapname)) < 0)
 		return SCRIPT_CMD_SUCCESS;
 
+	projectnt::annunci::Categoria pnt_annuncio( projectnt::annunci::categoria_npc( st->oid ) ); // Project NT: eventi e battleground nascosti
 	map_foreachinmap(buildin_announce_sub, m, BL_PC,
 			mes, strlen(mes)+1, flag&BC_COLOR_MASK, fontColor, fontType, fontSize, fontAlign, fontY);
 	return SCRIPT_CMD_SUCCESS;
@@ -12066,6 +12070,7 @@ BUILDIN_FUNC(areaannounce)
 	if ((m = map_mapname2mapid(mapname)) < 0)
 		return SCRIPT_CMD_SUCCESS;
 
+	projectnt::annunci::Categoria pnt_annuncio( projectnt::annunci::categoria_npc( st->oid ) ); // Project NT: eventi e battleground nascosti
 	map_foreachinallarea(buildin_announce_sub, m, x0, y0, x1, y1, BL_PC,
 		mes, strlen(mes)+1, flag&BC_COLOR_MASK, fontColor, fontType, fontSize, fontAlign, fontY);
 	return SCRIPT_CMD_SUCCESS;

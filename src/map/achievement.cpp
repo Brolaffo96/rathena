@@ -30,6 +30,8 @@
 #include "script.hpp"
 #include "status.hpp"
 
+#include <custom/projectnt_annunci.hpp> // Project NT: annunci nascosti dai giocatori
+
 using namespace rathena;
 
 void AchievementDatabase::clear(){
@@ -647,7 +649,11 @@ bool achievement_update_achievement(map_session_data *sd, int32 achievement_id, 
 		ARR_FIND(sd->achievement_data.incompleteCount, sd->achievement_data.count, i, sd->achievement_data.achievements[i].achievement_id == achievement_id); // Look for the index again, the position most likely changed
 	}
 
-	clif_achievement_update(sd, &sd->achievement_data.achievements[i], sd->achievement_data.count - sd->achievement_data.incompleteCount);
+	// Project NT: achievement nascosti, la lista intera aggiorna la finestra senza l'avviso (src/custom/projectnt_annunci.hpp)
+	if (complete && projectnt::annunci::achievement_nascosto(*sd))
+		clif_achievement_list_all(sd);
+	else
+		clif_achievement_update(sd, &sd->achievement_data.achievements[i], sd->achievement_data.count - sd->achievement_data.incompleteCount);
 	sd->achievement_data.save = true; // Flag to save with the autosave interval
 
 	return true;

@@ -9,6 +9,7 @@
 #include <custom/projectnt_monk.hpp> // Project NT: skill platinum del Monk
 #include <custom/projectnt_mercato.hpp> // Project NT: mercato
 #include <custom/projectnt_dll.hpp> // Project NT: pacchetti dell'estensione del client
+#include <custom/projectnt_annunci.hpp> // Project NT: annunci nascosti dai giocatori
 
 #include <cstdarg>
 #include <cstdio>
@@ -421,6 +422,11 @@ static int32 clif_send_sub(block_list *bl, va_list ap)
 		return 0;
 	}
 
+	// Project NT: annuncio nascosto da questo giocatore (src/custom/projectnt_annunci.hpp)
+	if( projectnt::annunci::salta( sd ) ){
+		return 0;
+	}
+
 	buf = va_arg(ap,unsigned char*);
 	len = va_arg(ap,int32);
 	nullpo_ret(src_bl = va_arg(ap,block_list*));
@@ -501,7 +507,7 @@ int32 clif_send(const void* buf, int32 len, const block_list* bl, enum send_targ
 	case ALL_CLIENT: //All player clients.
 		iter = mapit_getallusers();
 		while( ( tsd = static_cast<const map_session_data*>(mapit_next( iter )) ) != nullptr ){
-			if( session_isActive( fd = tsd->fd ) ){
+			if( session_isActive( fd = tsd->fd ) && !projectnt::annunci::salta( tsd ) ){ // Project NT: annunci nascosti
 				WFIFOHEAD( fd, len );
 				memcpy( WFIFOP( fd, 0 ), buf, len );
 				WFIFOSET( fd, len );
@@ -513,7 +519,7 @@ int32 clif_send(const void* buf, int32 len, const block_list* bl, enum send_targ
 	case ALL_SAMEMAP: //All players on the same map
 		iter = mapit_getallusers();
 		while( ( tsd = static_cast<const map_session_data*>(mapit_next( iter )) ) != nullptr ){
-			if( bl->m == tsd->m && session_isActive( fd = tsd->fd ) ){
+			if( bl->m == tsd->m && session_isActive( fd = tsd->fd ) && !projectnt::annunci::salta( tsd ) ){ // Project NT: annunci nascosti
 				WFIFOHEAD( fd, len );
 				memcpy( WFIFOP( fd, 0 ), buf, len );
 				WFIFOSET( fd, len );
@@ -628,7 +634,7 @@ int32 clif_send(const void* buf, int32 len, const block_list* bl, enum send_targ
 		break;
 
 	case SELF:
-		if( clif_session_isValid(sd) ){
+		if( clif_session_isValid(sd) && !projectnt::annunci::salta( sd ) ){ // Project NT: annunci nascosti
 			fd = sd->fd;
 			WFIFOHEAD(fd,len);
 			memcpy(WFIFOP(fd,0), buf, len);
@@ -21570,6 +21576,7 @@ static std::string clif_hide_name(const char* original_name)
  **/
 void clif_broadcast_obtain_special_item( const char *char_name, t_itemid nameid, t_itemid container, enum BROADCASTING_SPECIAL_ITEM_OBTAIN type ){
 	char name[NAME_LENGTH];
+	projectnt::annunci::Categoria pnt_annuncio( projectnt::annunci::Tipo::Drop ); // Project NT: drop rari nascosti
 
 	if( battle_config.broadcast_hide_name ){
 		std::string dispname = clif_hide_name(char_name);
@@ -25322,6 +25329,7 @@ void clif_parse_itempackage_select( int32 fd, map_session_data* sd ){
 
 void clif_broadcast_refine_result(const map_session_data& sd, t_itemid itemId, int8 level, bool success)
 {
+	projectnt::annunci::Categoria pnt_annuncio( projectnt::annunci::Tipo::Raffinamenti ); // Project NT: raffinamenti nascosti
 #if PACKETVER_MAIN_NUM >= 20170906 || PACKETVER_RE_NUM >= 20170830 || defined(PACKETVER_ZERO)
 	PACKET_ZC_BROADCAST_ITEMREFINING_RESULT p{};
 	p.packetType = HEADER_ZC_BROADCAST_ITEMREFINING_RESULT;

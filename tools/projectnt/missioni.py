@@ -32,6 +32,10 @@ OUT_NPC = RADICE / "npc/custom/projectnt/missioni.txt"
 OUT_DOC = RADICE / "tools/projectnt/documenti/missioni.html"
 OUT_QUEST = RADICE / "db/import/quest_db_missioni.yml"
 QUEST_PROVA, QUEST_GIORNALIERA, QUEST_SETTIMANALE = 95000, 95001, 96001   # id liberi in rAthena e nel client
+# Il server riconosce le quest delle missioni da questi id (95000-96999, MISSIONI_DA / MISSIONI_A in
+# src/custom/projectnt_annunci.hpp): chi le nasconde (Project NT Settings > Announcements, #PNTI_ann_missioni) le
+# riceve inattive, fuori dalla lista sullo schermo. Se cambi gli id, cambiali anche li'.
+QUEST_ULTIMA = 96999
 
 # ------------------------------------------------------------------------------------------------- PARAMETRI
 NPC_POS = ("prontera", 146, 171, 4)
@@ -247,6 +251,8 @@ NPC_MODELLO = r"""//===== Project NT ===========================================
 //=   PNT_MB_D_ST[] / PNT_MB_W_ST[] (0 = libera, 1 = in corso, 2 = ritirata), PNT_MB_D_Q[] / PNT_MB_W_Q[] (quest prese),
 //=   PNT_MB_D_F / PNT_MB_W_F (fascia del giorno/settimana), PNT_MB_T_ST (prova). Al cambio di giorno o settimana le
 //=   quest vecchie si tolgono dal registro (anche al login).
+//= - Chi le nasconde (Project NT Settings > Announcements, #PNTI_ann_missioni) le riceve inattive, fuori dalla lista
+//=   sullo schermo: il server riconosce le missioni dagli id 95000-96999 (src/custom/projectnt_annunci.hpp).
 //============================================================
 @@MAPPA@@,@@X@@,@@Y@@,@@DIR@@	script	Missions Board	2_BULLETIN_BOARD,{
 	callsub S_Aggiorna;
@@ -589,6 +595,8 @@ def main():
     mob = leggi_mob_db()
     spawn = leggi_spawn()
     lista = missioni(mob, spawn)
+    if lista and QUEST_SETTIMANALE + max(m["g"] for m in lista) > QUEST_ULTIMA:
+        raise SystemExit(f"troppe missioni: gli id superano {QUEST_ULTIMA} (vedi src/custom/projectnt_annunci.hpp)")
     nomi = nomi_oggetti()
     OUT_NPC.write_text(npc(lista, nomi), encoding="utf-8", newline="\r\n")
     OUT_QUEST.write_text(quest_db(lista, mob), encoding="utf-8")
