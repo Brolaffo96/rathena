@@ -3,6 +3,8 @@
 
 #include "trade.hpp"
 
+#include <custom/projectnt_social.hpp> // Project NT: lista degli ignorati
+
 #include <cstdio>
 #include <cstring>
 
@@ -81,6 +83,11 @@ void trade_traderequest(map_session_data *sd, map_session_data *target_sd)
 	    (sd->m != target_sd->m || !check_distance_bl(sd, target_sd, TRADE_DISTANCE))) {
 		clif_traderesponse(*sd, TRADE_ACK_TOOFAR);
 		return ;
+	}
+
+	if (projectnt::social::richiesta_bloccata(*sd, *target_sd)) { // Project NT: ignorato, come se avesse detto no
+		clif_traderesponse(*sd, TRADE_ACK_CANCEL);
+		return;
 	}
 
 	target_sd->trade_partner.id = sd->status.account_id;

@@ -3,6 +3,8 @@
 
 #include "guild.hpp"
 
+#include <custom/projectnt_social.hpp> // Project NT: lista degli ignorati
+
 #include <cstdlib>
 #include <memory>
 
@@ -986,6 +988,11 @@ bool guild_invite( map_session_data& sd, map_session_data* tsd ){
 	ARR_FIND( 0, g->guild.max_member, i, g->guild.member[i].account_id == 0 );
 	if( i == g->guild.max_member ){
 		clif_guild_inviteack(sd,3);
+		return false;
+	}
+
+	if( projectnt::social::richiesta_bloccata( sd, *tsd ) ){ // Project NT: ignorato, come se avesse detto no
+		clif_guild_inviteack( sd, 1 );
 		return false;
 	}
 

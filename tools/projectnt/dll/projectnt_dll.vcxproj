@@ -71,6 +71,7 @@
     <ClCompile Include="voci_giocatori.cpp" />
     <ClCompile Include="voci_loot.cpp" />
     <ClCompile Include="loot_mostri.cpp" />
+    <ClCompile Include="voci_social.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="projectnt.hpp" />

@@ -4,6 +4,7 @@
 #include "party.hpp"
 
 #include <custom/projectnt_gameplay.hpp> // Project NT: scheda Gameplay (escludermi dal bottino del party)
+#include <custom/projectnt_social.hpp> // Project NT: lista degli ignorati
 
 #include <cstdlib>
 
@@ -462,6 +463,11 @@ bool party_invite( map_session_data& sd, map_session_data *tsd ){
 	// Already associated with a party
 	if( tsd->status.party_id > 0 || tsd->party_invite > 0 ){
 		clif_party_invite_reply( sd, tsd->status.name, PARTY_REPLY_JOIN_OTHER_PARTY );
+		return false;
+	}
+
+	if( projectnt::social::richiesta_bloccata( sd, *tsd ) ){ // Project NT: ignorato, come se avesse detto no
+		clif_party_invite_reply( sd, tsd->status.name, PARTY_REPLY_REJECTED );
 		return false;
 	}
 

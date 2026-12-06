@@ -3,6 +3,8 @@
 
 #include "intif.hpp"
 
+#include <custom/projectnt_social.hpp> // Project NT: lista degli ignorati
+
 #include <cstdlib>
 
 #include <common/malloc.hpp>
@@ -1305,6 +1307,10 @@ int32 intif_parse_WisMessage(int32 fd)
 	if (i < MAX_IGNORE_LIST && sd->ignore[i].name[0] != '\0')
 	{	//Ignored
 		intif_wis_reply(id, (pc_has_permission(sd, PC_PERM_HIDE_SESSION))?1:2);
+		return 0;
+	}
+	if (projectnt::social::sussurro_bloccato(wisp_source, gmlvl, *sd)) { // Project NT: lista degli ignorati
+		intif_wis_reply(id, 2);
 		return 0;
 	}
 	//Success to send whisper.

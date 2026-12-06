@@ -370,6 +370,7 @@ extern "C" int __stdcall PNT_Versione()
 void voci_gameplay_avvio(); // voci_gameplay.cpp: scheda Gameplay delle impostazioni (le usa il server)
 void voci_giocatori_avvio(); // voci_giocatori.cpp
 void voci_loot_avvio(); // voci_loot.cpp: scheda Loot (le usa il server)
+void voci_social_avvio(); // voci_social.cpp: scheda Ignore list (le usa il server)
 
 BOOL APIENTRY DllMain(HMODULE modulo, DWORD motivo, LPVOID)
 {
@@ -382,6 +383,7 @@ BOOL APIENTRY DllMain(HMODULE modulo, DWORD motivo, LPVOID)
 		voci_gameplay_avvio();
 		voci_giocatori_avvio(); // scheda Players (voci_giocatori.cpp)
 		voci_loot_avvio(); // scheda Loot (voci_loot.cpp)
+		voci_social_avvio(); // scheda Ignore list (voci_social.cpp)
 		dll_disegno_avvio();
 		schede_skill_avvio();
 		pacchetti_avvio();

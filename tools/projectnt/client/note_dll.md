@@ -488,3 +488,31 @@ rettangolo disegnato resta di ~550.000 pixel (qualcosa riempie anche il margine:
   `pezzo_fotogramma`, `pezzo_sopra` = disegnato per ultimo sopra a tutto, per le tendine che non devono allungare la
   pagina; `pnt_pezzo_area`, `pnt_pezzo_sopra`, `pnt_campo_testo`) per le voci disegnate dal modulo dentro la
   scheda; `pnt_lista_cambia(chiave, 1|2, valore)` per cambiare una lista da un modulo.
+
+## Project NT Settings, gruppo G: scheda Ignore list (sezione Social, 06/12/2026)
+
+- Tutto sul server: `src/custom/projectnt_social.hpp`. La DLL ha solo le voci (`voci_social.cpp`, avviata in dllmain.cpp
+  dopo `impostazioni_avvio`), tutte sull'account; chiavi uguali a quelle del server.
+- Voci: Character names (`ign_lista`, Lista di testo, max 50 nomi esatti: maiuscole e minuscole contano), Also hide
+  their party and guild chat (`ign_party_gilda`), Block their requests (`ign_richieste`), Ignore all their characters
+  (`ign_tutti`).
+- Sussurri: in `clif_parse_WisMessage` dopo il controllo di `sd->ignore`, risposta ACKWHISPER_IGNORED (la frase
+  ufficiale "non vuole ricevere i tuoi messaggi"); anche in `intif_parse_WisMessage` (altri map-server). Nome offline o
+  sconosciuto: come prima. **GM:** come rAthena, un GM di livello di gruppo piu' alto passa SOLO per i sussurri; chat,
+  party, gilda e richieste sono nascosti anche ai GM.
+- Chat: `clif_parse_GlobalMessage` / `PartyMessage` / `GuildMessage` aprono un `Parla` (chi parla e tipo, RAII);
+  `clif_send` chiede `salta(destinatario)` in `clif_send_sub` (AREA), CHAT (chat room), PARTY e GUILD. La chat del
+  battleground non e' toccata. Chi parla vede sempre il proprio messaggio.
+- Richieste (con `ign_richieste`): `trade_traderequest` (TRADE_ACK_CANCEL), `party_invite` (PARTY_REPLY_REJECTED),
+  `guild_invite` (inviteack 1), `clif_parse_FriendsListAdd` (reqack 1): chi chiede vede il rifiuto normale, dopo tutti
+  i controlli di rAthena.
+- `ign_tutti`: gli account dei nomi in lista si leggono da `char` (confronto esatto in C++, MySQL ignora le maiuscole),
+  in memoria per 5 minuti e rifatti a ogni cambio della lista o della voce (`al_cambio`). Mai nomi o numeri al giocatore.
+  I propri personaggi non si ignorano mai.
+- `/ex nome` e `/in nome` (CZ_SETTING_WHISPER_PC, lo stesso pacchetto del menu col tasto destro su un personaggio)
+  aggiungono e tolgono il nome da `ign_lista` (`ex_nome`), rispondono al client con ZC_SETTING_WHISPER_PC (lista piena
+  = 2) e rimandano la lista alla DLL. Nel menu "Block Chat (Toggle)" / "Unblock Chat (Toggle)" diventano "Ignore" /
+  "Stop ignoring" (`CORREZIONI` in genera_traduzione.py, msgstringtable.txt, arriva con traduzione.grf).
+  /exall e /inall (CZ_SETTING_WHISPER_STATE): spenti, solo un messaggio che porta a @settings. `sd->ignore` resta vuoto.
+- Limiti: la tabella `pnt_impostazioni_liste` ha una chiave unica senza maiuscole, quindi "Bob" e "bob" non stanno
+  insieme nella lista. Il massimo di 50 lo fa la DLL; il server considera solo i primi 50.

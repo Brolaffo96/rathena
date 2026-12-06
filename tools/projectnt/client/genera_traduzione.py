@@ -32,5 +32,19 @@ for d in DATES:
     copia(c / TYPE if (c / TYPE).is_dir() else c)
 # Font ufficiali (System\Font): senza, il client 2022 si ferma su RixSquirrel_10.eot
 copia(ROTP / "Addons" / "Official Fonts")
+# Nostre correzioni alle righe di msgstringtable.txt (riga intera, senza il # finale)
+CORREZIONI = {
+    # Menu col tasto destro su un personaggio: manda /ex nome, che da noi aggiunge alla lista degli ignorati
+    # (src/custom/projectnt_social.hpp)
+    "Block Chat (Toggle)": "Ignore",
+    "Unblock Chat (Toggle)": "Stop ignoring", # /in nome: toglie dalla lista
+}
+msg = OUT / "data" / "msgstringtable.txt"
+righe = msg.read_bytes().decode("latin-1").split("\r\n")
+for i, r in enumerate(righe):
+    if r.endswith("#") and r[:-1] in CORREZIONI:
+        righe[i] = CORREZIONI[r[:-1]] + "#"
+        print("corretto", r, "->", righe[i])
+msg.write_bytes("\r\n".join(righe).encode("latin-1"))
 n = sum(1 for p in OUT.rglob("*") if p.is_file())
 print(f"Traduzione pronta in {OUT}: {n} file")
