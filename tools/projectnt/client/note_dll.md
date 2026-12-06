@@ -601,3 +601,33 @@ rettangolo disegnato resta di ~550.000 pixel (qualcosa riempie anche il margine:
 - Finestra (impostazioni.cpp): una Scelta le cui pillole non stanno a destra del titolo (60% della riga) ora le
   mette in fila sotto la voce (a capo se serve) invece di `< valore >` (richiesta di Simone).
 - Niente mercenari in Project NT: nessuna voce per loro.
+
+## Project NT Settings, scheda Effects (gruppo I, 07/12/2026, branch `claude/opzioni-buff-ada02d`, da provare)
+
+- Voci nella DLL: `voci_buff.cpp` (`voci_buff_avvio()` in dllmain.cpp dopo `voci_mostri_avvio`), scheda Effects
+  (sezione Display, gia' in SCHEDE di impostazioni.cpp), tutte sull'account. La DLL le registra e basta: il lavoro e'
+  tutto sul server, `src/custom/projectnt_buff.hpp` (filtro nella copia di chi guarda, come la scheda Players: due righe
+  in clif.cpp subito dopo `projectnt::giocatori::filtra`, in `clif_send_sub` e in `clif_send` SELF).
+- **Buff animations**: "On my character" (`buff_su_me`, predefinito 1) e "On others" (`buff_su_altri`, predefinito 1,
+  vale per giocatori, mostri, homunculus) + una casella per buff, a due per riga (predefinito spente). Una casella per
+  buff invece delle liste con "Add": sono una ventina, si vedono tutte insieme. Gruppo "Acolyte buffs": Increase AGI,
+  Blessing, Angelus, Kyrie Eleison, Magnificat, Gloria, Impositio Manus, Suffragium, Aspersio, Assumptio. Gruppo
+  "Other buffs": Wind Walk, True Sight, Improve Concentration, Quickens (Two-Hand, Spear, One-Hand), Lord Knight buffs
+  (Aura Blade, Concentration, Parrying), Blacksmith buffs (Adrenaline Rush e Full, Weapon Perfection, Power-Thrust e
+  Maximum, Maximize Power), Sage endows, Soul Linker spirits (spiriti + Kaizel, Kaahi, Kaupe, Kaite), Energy Coat, Fury.
+  Per aggiungerne uno: riga in `BUFF` di projectnt_buff.hpp (chiave + skill) e la stessa chiave in voci_buff.cpp
+  (al massimo 29 voci: un bit ciascuna in un uint32).
+- Come: il server non manda a chi guarda ZC_USE_SKILL (0x09CB, `clif_skill_nodamage`) di quelle skill. "Su di me" =
+  targetAID del pacchetto e' il proprio personaggio. Il buff resta (lo applica il server) e l'icona pure (arriva con
+  ZC_MSG_STATE_CHANGE, un altro pacchetto). Effetto collaterale: chi lancia il buff non fa il movimento del lancio sullo
+  schermo di chi lo nasconde. Restano gli effetti che durano (es. l'aura di Assumptio o di Energy Coat, che arrivano
+  con l'aspetto, opt3): la voce toglie solo l'animazione del lancio.
+- Costo: per ogni pacchetto un confronto del tipo (esce subito se non e' 0x09CB o uno stato); le voci in memoria per
+  account, ricalcolate solo a un cambio. Niente nella DLL: zero FPS.
+- **Day and night** > "Hide the night" (`notte_spenta`, predefinito 0). Verificato: questo rAthena non ha
+  `night_darkness_level` (era di eAthena); la notte e' lo stato EFST_SKE mandato al giocatore (`pc_daynight_timer_sub`
+  in pc.cpp, LoadEndAck in clif.cpp) e il client lo disegna come schermo scuro. Basta il server: con la voce accesa
+  EFST_SKE non arriva (SC_SKE della skill SL_SKE non ha icona, quindi non si perde altro). A notte in corso il cambio
+  vale subito (rimanda EFST_SKE 0/1 solo a lui). La DLL non serve. Nota: da noi la notte e' spenta
+  (`night_duration: 0` in conf/battle/misc.conf): si prova con `@night` / `@day`. Un livello di buio regolabile invece
+  servirebbe la DLL (il client decide quanto scurire): non fatto.
