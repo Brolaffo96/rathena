@@ -10064,6 +10064,7 @@ void clif_refresh(map_session_data *sd)
 	if (sd->abyssball)
 		clif_abyssball( *sd, sd, SELF );
 	clif_refresh_clothcolor( *sd, SELF );
+	projectnt::aspetto_dopo_refresh(sd); // Project NT: aspetto (con @refresh il personaggio resta in mappa: LoadEndAck non lo rimanda)
 	if(hom_is_active(sd->hd))
 		clif_send_homdata( *sd->hd, SP_ACK );
 	if( sd->md ) {
