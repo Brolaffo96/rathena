@@ -5,6 +5,7 @@
 
 #include <custom/projectnt_skills.hpp>
 #include <custom/projectnt_carte.hpp> // Project NT: carte
+#include <custom/projectnt_gameplay.hpp> // Project NT: scheda Gameplay (furto di vita come cura)
 
 #include <cmath>
 #include <cstdlib>
@@ -7084,7 +7085,7 @@ void battle_drain(map_session_data *sd, block_list *tbl, int64 rdamage, int64 ld
 	if (!thp && !tsp)
 		return;
 
-	status_heal(sd, thp, tsp, battle_config.show_hp_sp_drain?3:1);
+	status_heal(sd, thp, tsp, (battle_config.show_hp_sp_drain || projectnt::gameplay::mostra_drain(*sd))?3:1); // Project NT: voce Gameplay
 
 	//if (rhp || rsp)
 	//	status_zap(tbl, rhp, rsp);

@@ -3,6 +3,7 @@
 
 #include "pc.hpp"
 #include <custom/projectnt_mercato.hpp> // Project NT: mercato
+#include <custom/projectnt_gameplay.hpp> // Project NT: scheda Gameplay delle impostazioni
 
 #include <cmath>
 #include <cstdlib>
@@ -2384,6 +2385,7 @@ void pc_reg_received(map_session_data *sd)
 		sd->bank_vault = static_cast<int32>(pc_readreg2(sd, BANK_VAULT_VAR));
 
 	projectnt::mercato::accrediti_login(*sd); // Project NT: mercato (vendite mentre era offline)
+	projectnt::gameplay::login(*sd); // Project NT: voci della scheda Gameplay (EXP, zeny, skill not ready, KS)
 
 	if (battle_config.feature_roulette) {
 		sd->roulette_point.bronze = static_cast<int32>(pc_readreg2(sd, ROULETTE_BRONZE_VAR));
@@ -8461,6 +8463,8 @@ void pc_gainexp(map_session_data *sd, block_list *src, t_exp base_exp, t_exp job
 
 	if(sd->prev == nullptr || pc_isdead(sd))
 		return;
+
+	projectnt::gameplay::blocca_exp(*sd, src, base_exp, job_exp); // Project NT: blocco EXP (solo quella dei mostri)
 
 	if (!(exp_flag&2)) {
 

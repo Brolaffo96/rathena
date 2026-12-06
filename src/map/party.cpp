@@ -3,6 +3,8 @@
 
 #include "party.hpp"
 
+#include <custom/projectnt_gameplay.hpp> // Project NT: scheda Gameplay (escludermi dal bottino del party)
+
 #include <cstdlib>
 
 #include <common/cbasetypes.hpp>
@@ -1314,6 +1316,8 @@ int32 party_share_loot(struct party_data* p, map_session_data* sd, struct item* 
 
 				if( (psd = p->data[i].sd) == nullptr || sd->m != psd->m || pc_isdead(psd) || (battle_config.idle_no_share && pc_isidle_party(psd)) )
 					continue;
+				if (projectnt::gameplay::fuori_dal_bottino(*psd)) // Project NT: non vuole il bottino del party
+					continue;
 
 				if (pc_additem(psd,item,item->amount,LOG_TYPE_PICKDROP_PLAYER))
 					continue; //Chosen char can't pick up loot.
@@ -1330,6 +1334,8 @@ int32 party_share_loot(struct party_data* p, map_session_data* sd, struct item* 
 			//Collect pick candidates
 			for (i = 0; i < MAX_PARTY; i++) {
 				if( (psd[count] = p->data[i].sd) == nullptr || psd[count]->m != sd->m || pc_isdead(psd[count]) || (battle_config.idle_no_share && pc_isidle_party(psd[count])) )
+					continue;
+				if (projectnt::gameplay::fuori_dal_bottino(*psd[count])) // Project NT: non vuole il bottino del party
 					continue;
 
 				count++;

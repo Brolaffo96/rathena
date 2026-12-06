@@ -66,6 +66,7 @@
     <ClCompile Include="profilo.cpp" />
     <ClCompile Include="ridisegno.cpp" />
     <ClCompile Include="impostazioni.cpp" />
+    <ClCompile Include="voci_gameplay.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="projectnt.hpp" />

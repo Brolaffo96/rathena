@@ -41,7 +41,7 @@ Ogni gruppo = un modulo `.cpp` della DLL (solo le sue voci) e/o un file in `src/
 | # | Gruppo | Voci (dagli screenshot) | Dove | Lavoro |
 |---|--------|-------------------------|------|--------|
 | A | Annunci | Nascondere: drop rari, raffinamenti, eventi, battleground, conti delle missioni giornaliere/settimanali; spegnere gli achievement | Server + script | S |
-| B | Gameplay | Mostrare EXP, zeny guadagnati/spesi, "skill not ready", furto di vita; protezione KS (off/io/party/gilda); escludermi dal bottino del party; blocco EXP (per personaggio) | Server | S-M |
+| B | Gameplay | Mostrare EXP, zeny guadagnati/spesi, "skill not ready", furto di vita; protezione KS (off/io/party/gilda); escludermi dal bottino del party; blocco EXP (per personaggio) | Server | S-M; fatto il 06/12/2026 (`voci_gameplay.cpp`, `src/custom/projectnt_gameplay.hpp`, note_dll.md), provato da Simone |
 | C | Giocatori | Nascondere i costumi degli altri (tutti / ali / grandi / aure / armi / scudi), tranne il party; sprite veri della classe (niente skin 3a/4a, `PNT_LOOK`); nascondere le cavalcature; nascondere i colori dei nomi | Server (pacchetti di aspetto per chi guarda) | M |
 | D | Mostri e pet | Pet: tutti / solo miei / nessuno, nascondere le frasi dei pet; dimensione dei pet e degli MVP (normale, schiavi piccoli, MVP grandi) | Server (le dimensioni da verificare) | M |
 | E | Area loot | Raccogliendo un oggetto si prendono anche quelli intorno; lista nera (max 40) | Server | M |

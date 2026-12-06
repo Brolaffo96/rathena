@@ -232,7 +232,7 @@ inline void ricevi(int32 fd, map_session_data* sd) {
 			if (!impostazioni::chiave_ok(chiave, strnlen(chiave, 24)))
 				return;
 			int32 d = static_cast<int32>(RFIFOL(fd, 30));
-			pc_setaccountreg(sd, add_str(impostazioni::variabile(chiave).c_str()), d); // 0 = la variabile si cancella
+			impostazioni::salva(*sd, chiave, d); // 0 = la variabile si cancella; "pg_..." sul personaggio
 			impostazioni::avvisa(*sd, chiave);
 			break;
 		}
