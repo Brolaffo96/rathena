@@ -5,6 +5,7 @@
 #include <custom/projectnt_angry.hpp> // Project NT: mostri Angry
 #include <custom/projectnt_annunci.hpp> // Project NT: annunci nascosti dai giocatori
 #include <custom/projectnt_loot.hpp> // Project NT: scheda Loot (autoloot salvato per personaggio)
+#include <custom/projectnt_beam.hpp> // Project NT: scheda Beams (beam dei drop per chi guarda)
 
 #include <algorithm>
 #include <cmath>
@@ -2544,6 +2545,7 @@ void mob_process_drop_list(std::shared_ptr<s_item_drop_list>& list, bool loot)
 		dir = DIR_NORTH;
 
 	for (std::shared_ptr<s_item_drop>& ditem : list->items) {
+		projectnt::beam::Drop pnt_beam( loot ? 0 : ditem->pnt_rate ); // Project NT: scheda Beams (drop rari)
 		map_addflooritem(&ditem->item_data, ditem->item_data.amount,
 			list->m, list->x, list->y,
 			list->first_charid, list->second_charid, list->third_charid, 4, ditem->mob_id, !loot, dir, BL_CHAR|BL_PET);
@@ -2619,6 +2621,7 @@ static void mob_item_drop(mob_data *md, std::shared_ptr<s_item_drop_list>& dlist
 		}
 	}
 
+	ditem->pnt_rate = drop_rate; // Project NT: scheda Beams (drop rari)
 	dlist->items.push_back( ditem );
 }
 

@@ -19,6 +19,9 @@
 
 #include <cstring>
 
+void beam_benvenuto();                                         // voci_beam.cpp: scheda Beams
+void beam_pacchetto(uint16_t tipo, const char* dati, int n); // voci_beam.cpp: ZC_BEAM
+
 namespace {
 
 const uint16_t PACCHETTO_ZC = 0x0CFE;
@@ -34,6 +37,7 @@ const uint16_t ZC_CAT_APRI = 5, ZC_CAT_RISULTATI = 6, ZC_CAT_CONTE = 7, ZC_CAT_A
                ZC_CAT_COMPRABILI = 11, ZC_CAT_ABITUALI = 12, ZC_CAT_PREFERITI = 13, ZC_CAT_MIEI = 14,
                ZC_CAT_FEE = 15, ZC_IMP_VALORI = 16, ZC_IMP_APRI = 17, ZC_IMP_LISTA = 18;
 const uint16_t ZC_LOOT_MOSTRI = 30, ZC_LOOT_DROP = 31; // scheda Loot: ricerca dei mostri (loot_mostri.cpp)
+const uint16_t ZC_BEAM = 40; // scheda Beams: lista personale (voci_beam.cpp)
 
 const uintptr_t CONNESSIONE = 0x90bac0;
 const uintptr_t RECV_PACKET = 0x90b560;
@@ -88,6 +92,7 @@ void ricevuto(const char* buf, int len)
 			pnt_log("pacchetti: il server ha risposto (protocollo %u)", len >= 8 ? leggi<uint16_t>(buf, 6) : 0);
 			// si chiedono le voci dell'account; il char_id (dal protocollo 5) per le voci del personaggio
 			impostazioni_benvenuto(len >= 8 ? leggi<uint16_t>(buf, 6) : 0, len >= 12 ? leggi<uint32_t>(buf, 8) : 0);
+			beam_benvenuto(); // voci_beam.cpp: la lista dei beam si richiede (magari e' un altro account)
 			break;
 		case ZC_PING: {
 			if (len < 10)
@@ -130,6 +135,9 @@ void ricevuto(const char* buf, int len)
 		case ZC_LOOT_MOSTRI:
 		case ZC_LOOT_DROP:
 			loot_mostri_pacchetto(tipo, buf + 6, len - 6);
+			break;
+		case ZC_BEAM:
+			beam_pacchetto(tipo, buf + 6, len - 6);
 			break;
 		case ZC_CAT_FEE:
 			conferma_fee(buf + 6, len - 6);
