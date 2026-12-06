@@ -39,7 +39,7 @@ namespace {
 
 // Tipi dei pacchetti (uguali in projectnt_dll.hpp)
 const uint16_t CZ_CAT_CERCA = 3, CZ_CAT_PAGINA = 4, CZ_CAT_NEGOZIO = 5, CZ_CAT_CONTA = 6, CZ_CAT_STORIA = 7,
-               CZ_CAT_ABITUALI = 8, CZ_CAT_PREFERITI = 9, CZ_CAT_MIEI = 10, CZ_CAT_APRI = 15, CZ_CAT_COMPRABILI = 16;
+               CZ_CAT_ABITUALI = 8, CZ_CAT_PREFERITI = 9, CZ_CAT_MIEI = 10, CZ_CAT_APRI = 15;
 const uint16_t ZC_CAT_APRI = 5, ZC_CAT_RISULTATI = 6, ZC_CAT_CONTE = 7, ZC_CAT_AVVISO = 8, ZC_CAT_STORIA = 9, ZC_CAT_ZENY = 10,
                ZC_CAT_COMPRABILI = 11, ZC_CAT_ABITUALI = 12, ZC_CAT_PREFERITI = 13, ZC_CAT_MIEI = 14;
 
@@ -2090,7 +2090,6 @@ int g_apri_scheda = -1;     // richiesta in attesa di ZC_CAT_APRI (catalogo chiu
 uint32_t g_apri_id = 0;
 int g_apri_raff = -1;
 DWORD g_apri_quando = 0;
-DWORD g_comprabili_chiesti = 0;
 
 // raff >= 0 (Who sells su un equipaggiamento): filtro Refine da raff a raff, cosi' si trova proprio quel +N (Simone,
 // 06/12/2026). Gli altri filtri si azzerano sempre, come scegliendo un oggetto dai suggerimenti.
@@ -2888,15 +2887,3 @@ void catalogo_apri_oggetto(int scheda, uint32_t id, int raff)
 	}
 }
 
-int catalogo_comprabile(uint32_t id)
-{
-	if (!g_comprabili_pronti) {
-		DWORD ora = GetTickCount();
-		if (g_comprabili_chiesti == 0 || ora - g_comprabili_chiesti > 15000) { // la lista arriva a pezzi: una richiesta ogni 15 s
-			g_comprabili_chiesti = ora == 0 ? 1 : ora;
-			pnt_manda(CZ_CAT_COMPRABILI, nullptr, 0);
-		}
-		return -1;
-	}
-	return g_comprabili.count(id) != 0 ? 1 : 0;
-}

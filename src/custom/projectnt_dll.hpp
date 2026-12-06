@@ -52,7 +52,6 @@ inline constexpr uint16 CZ_CAT_PREFERITI = 9; // <azione>.B [<nameid>.L <raffina
 inline constexpr uint16 CZ_CAT_MIEI = 10;     // <azione>.B [<id del negozio>.L]: 0 lista, 1 chiudi, 2 modifica (My shops)
 inline constexpr uint16 CZ_CAT_APRI = 15;       // <scheda>.B <nameid>.L: apri il catalogo (pulsanti Who sells / Who buys della finestra
                                                 // delle informazioni di un oggetto; la ricerca la fa la DLL, il server apre come @market)
-inline constexpr uint16 CZ_CAT_COMPRABILI = 16; // niente: lista ZC_CAT_COMPRABILI (la DLL la vuole anche senza aver aperto il catalogo)
 // Impostazioni dell'account (finestra Project NT Settings, projectnt_impostazioni.hpp). Chiave = 24 byte, zeri in fondo.
 inline constexpr uint16 CZ_IMP_CHIEDI = 11; // <n>.B <chiave>.24B * n: valori di queste voci
 inline constexpr uint16 CZ_IMP_SALVA = 12;  // <chiave>.24B <differenza dal predefinito>.L (0 = predefinito)
@@ -208,7 +207,6 @@ inline void ricevi(int32 fd, map_session_data* sd) {
 		case CZ_CAT_PREFERITI:
 		case CZ_CAT_MIEI:
 		case CZ_CAT_APRI:
-		case CZ_CAT_COMPRABILI:
 			projectnt::mercato::catalogo_dll(*sd, tipo, static_cast<const uint8*>(RFIFOP(fd, 6)), len - 6);
 			break;
 		case CZ_IMP_CHIEDI: {
