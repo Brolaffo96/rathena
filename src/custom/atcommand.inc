@@ -254,3 +254,24 @@ ACMD_FUNC(pntping)
 	clif_displaymessage(fd, "Project NT DLL: ping sent.");
 	return 0;
 }
+
+// Project NT: scheda Loot di Project NT Settings (src/custom/projectnt_loot.hpp). @autoloot, @alootid e @autoloottype
+// (ACMD_DEF2 in atcommand.cpp) cambiano le voci salvate del personaggio invece dello stato di rAthena.
+#include <custom/projectnt_loot.hpp>
+ACMD_FUNC(pnt_autoloot)
+{
+	nullpo_retr(-1, sd);
+	return projectnt::loot::cmd_autoloot(fd, *sd, message);
+}
+
+ACMD_FUNC(pnt_alootid)
+{
+	nullpo_retr(-1, sd);
+	return projectnt::loot::cmd_alootid(fd, *sd, message);
+}
+
+ACMD_FUNC(pnt_autoloottype)
+{
+	nullpo_retr(-1, sd);
+	return projectnt::loot::cmd_autoloottype(fd, *sd, message);
+}

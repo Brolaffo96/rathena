@@ -431,3 +431,35 @@ rettangolo disegnato resta di ~550.000 pixel (qualcosa riempie anche il margine:
   RK2/RG2/DK2/IG2), niente EFST_ALL_RIDING.
 - Non toccati: i cloni del mercato (sono NPC), il proprio personaggio, i travestiti (@disguise). Cambi di party: il
   party conta di nuovo quando il giocatore riappare (non si rimanda subito).
+
+## Project NT Settings, scheda Loot (gruppo E, 06/12/2026)
+
+- Prende il posto dello stato di @autoloot / @alootid / @autoloottype di rAthena (che si perdeva a ogni uscita): tutto
+  salvato **per personaggio** sul server, vale anche senza la DLL (comandi). Server: `src/custom/projectnt_loot.hpp`;
+  DLL: `voci_loot.cpp` (solo le voci, avviata in dllmain.cpp dopo `impostazioni_avvio`). Chiavi tutte `pg_`.
+- Voci: Auto loot (`pg_loot`) con la sotto-voce Drop chance up to (`pg_loot_soglia`, centesimi di % come @autoloot:
+  1 = 0.01%, 10000 = 100%, predefinito 100%); Always loot these types (`pg_loot_cura`, `_usabili`, `_etc`, `_armature`,
+  `_armi`, `_carte`, `_munizioni`; Usable comprende anche delayconsume e cash, Etc le uova dei pet, Armor l'armatura dei
+  pet e le shadow); liste di oggetti Always loot (`pg_loot_sempre`, max 50) e Never loot (`pg_loot_mai`, max 40).
+- Regole in `mob_item_drop` (mob.cpp, una riga al posto di `drop_rate <= sd->state.autoloot || pc_isautolooting`):
+  1. Never loot -> a terra; 2. Always loot; 3. tipo spuntato; 4. Auto loot acceso e probabilita' <= soglia.
+  L'interruttore Auto loot vale solo per la soglia: tipi e Always loot funzionano anche da spento (come in rAthena).
+  Non cambiano: troppo peso = a terra, divisione del party (anche `fuori_bottino`), idle_no_autoloot, homunculus.
+  `sd->state.autoloot` / `autoloottype` seguono le voci (login in `pc_reg_received` e `al_cambio`) solo per lo script
+  `has_autoloot`; lo script `autoloot()` non cambia piu' niente (nessun nostro NPC lo usa).
+- Comandi (ACMD_DEF2 in atcommand.cpp -> `pnt_autoloot`, `pnt_alootid`, `pnt_autoloottype` in src/custom/atcommand.inc):
+  cambiano le voci e rimandano alla DLL i valori (ZC_IMP_VALORI) o la lista (ZC_IMP_LISTA), cosi' la finestra aperta si
+  aggiorna. `@autoloot` senza niente accende/spegne, `on`/`off`, un numero = soglia in % (0 = spento). `@alootid` senza
+  il limite di 10. `@autoloottype` solo i 7 tipi della scheda (petegg/petarmor non piu' a parte). Gruppo 0 in
+  `conf/import/groups.yml`: autoloot, alootid, autoloottype (tutti i giocatori).
+- **Liste del personaggio** (aggiunta alla base, `projectnt_impostazioni.hpp`): come per le voci, una lista con la chiave
+  `pg_` e' del personaggio. Stessa tabella `pnt_impostazioni_liste`: nella colonna `account_id` va il **char_id**
+  (`proprietario(sd, chiave)`, usata dai pacchetti CZ_IMP_LISTA_CHIEDI/CAMBIA in projectnt_dll.hpp). Non si scontrano
+  con le liste dell'account, che non hanno mai la chiave `pg_`. Limite: cancellando un personaggio le sue righe restano.
+- impostazioni.cpp (piccole aggiunte alla base): `PntVoce::tacche` (il Cursore si ferma solo su quei valori, a distanze
+  uguali: per la soglia 0.01, 0.02, ... 50, 75, 100%) e `PntVoce::decimali` (valore mostrato diviso 10^decimali);
+  titoletto e bollino di una voce Account con chiave `pg_` dicono "this character" / "Character".
+- Correzioni alla base (chieste da Simone dopo la prova): trascinando un cursore (Drop chance, Window size) la finestra
+  non diventa piu' semitrasparente (`impostazioni_cursore()`, usata da `aggiorna_alfa` in interfaccia.cpp: trasparente
+  solo se si sposta la finestra). Campo delle liste di oggetti con la **tendina dei suggerimenti** (`disegna_suggerimenti`,
+  fino a 8: icona, nome, id; "added" se c'e' gia'): clic = aggiunge; frecce su/giu' + Invio = aggiunge la riga scelta.

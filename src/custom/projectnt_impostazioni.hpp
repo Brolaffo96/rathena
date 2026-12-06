@@ -172,6 +172,14 @@ inline const std::vector<std::string>& lista(uint32 account_id, const char* chia
 	return v;
 }
 
+// Liste del personaggio (gruppo E, 06/12/2026): come per le voci, una lista con la chiave che comincia con "pg_" e'
+// del PERSONAGGIO. Stessa tabella e stesse funzioni: nella colonna account_id va il char_id (gli id dei personaggi e
+// degli account non si scontrano, perche' una lista dell'account non ha mai la chiave "pg_"). I pacchetti chiamano
+// lista()/cambia_lista() con proprietario(sd, chiave).
+inline uint32 proprietario(const map_session_data& sd, const char* chiave) {
+	return del_personaggio(chiave) ? sd.status.char_id : sd.status.account_id;
+}
+
 inline bool in_lista(uint32 account_id, const char* chiave, const std::string& valore) {
 	const auto& v = lista(account_id, chiave);
 	return std::find(v.begin(), v.end(), valore) != v.end();

@@ -5,6 +5,7 @@
 #include <custom/projectnt_mercato.hpp> // Project NT: mercato
 #include <custom/projectnt_annunci.hpp> // Project NT: annunci nascosti dai giocatori
 #include <custom/projectnt_gameplay.hpp> // Project NT: scheda Gameplay delle impostazioni
+#include <custom/projectnt_loot.hpp> // Project NT: scheda Loot delle impostazioni
 
 #include <cmath>
 #include <cstdlib>
@@ -2387,6 +2388,7 @@ void pc_reg_received(map_session_data *sd)
 
 	projectnt::mercato::accrediti_login(*sd); // Project NT: mercato (vendite mentre era offline)
 	projectnt::gameplay::login(*sd); // Project NT: voci della scheda Gameplay (EXP, zeny, skill not ready, KS)
+	projectnt::loot::login(*sd); // Project NT: scheda Loot
 
 	if (battle_config.feature_roulette) {
 		sd->roulette_point.bronze = static_cast<int32>(pc_readreg2(sd, ROULETTE_BRONZE_VAR));

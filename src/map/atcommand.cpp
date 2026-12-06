@@ -11708,9 +11708,9 @@ void atcommand_basecommands(void) {
 		ACMD_DEF(undisguiseall),
 		ACMD_DEF(disguiseall),
 		ACMD_DEF(changelook),
-		ACMD_DEF(autoloot),
-		ACMD_DEF(autolootitem),
-		ACMD_DEF(autoloottype),
+		ACMD_DEF2("autoloot", pnt_autoloot), // Project NT: i tre comandi cambiano la scheda Loot (src/custom/projectnt_loot.hpp)
+		ACMD_DEF2("autolootitem", pnt_alootid),
+		ACMD_DEF2("autoloottype", pnt_autoloottype),
 		ACMD_DEF(mobinfo),
 		ACMD_DEF(exp),
 		ACMD_DEF(version),

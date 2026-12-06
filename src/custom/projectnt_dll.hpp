@@ -139,7 +139,7 @@ inline bool apri_impostazioni(map_session_data& sd, const char* scheda) {
 
 // Una lista dell'account alla DLL, a parti da 50 (anche vuota: una parte con n = 0)
 inline void manda_lista(map_session_data& sd, const char* chiave) {
-	const auto& v = impostazioni::lista(sd.status.account_id, chiave);
+	const auto& v = impostazioni::lista(impostazioni::proprietario(sd, chiave), chiave) /* "pg_": del personaggio */;
 	size_t parti = std::max<size_t>(1, (v.size() + 49) / 50);
 	for (size_t p = 0; p < parti; p++) {
 		char dati[24 + 3 + 50 * 32] = {};
@@ -261,7 +261,7 @@ inline void ricevi(int32 fd, map_session_data* sd) {
 				return;
 			if (azione != 3 && !impostazioni::valore_ok(valore, strnlen(valore, 32)))
 				return;
-			if (impostazioni::cambia_lista(sd->status.account_id, azione, chiave, valore))
+			if (impostazioni::cambia_lista(impostazioni::proprietario(*sd, chiave), azione, chiave, valore))
 				impostazioni::avvisa(*sd, chiave);
 			manda_lista(*sd, chiave); // la DLL mostra sempre quello che c'e' davvero sul server
 			break;

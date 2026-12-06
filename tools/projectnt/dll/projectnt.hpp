@@ -214,6 +214,8 @@ struct PntVoce {
 	int predefinito = 0;
 	int minimo = 0, massimo = 1, passo = 1; // Numero e Cursore; Lista: massimo = elementi
 	const char* unita = nullptr;            // Numero e Cursore: testo dopo il valore ("px", "%", ...)
+	int decimali = 0;                       // Numero e Cursore: valore mostrato diviso per 10^decimali (zeri finali tolti)
+	std::vector<int> tacche;                // Cursore: si ferma solo su questi valori (crescenti), a distanze uguali
 	std::vector<std::string> scelte;        // Scelta: valore = indice; Pulsante: scelte[0] = testo del pulsante
 	const char* genitore = nullptr;         // chiave della voce sopra: questa e' rientrata e attiva solo se quella e' != 0
 	bool accanto = false;                   // Spunta senza aiuto: nella seconda colonna della riga della Spunta prima
@@ -232,6 +234,7 @@ void impostazioni_ogni_fotogramma();
 bool impostazioni_aperta();
 bool impostazioni_rect(RECT& r);
 bool impostazioni_trascinata();
+bool impostazioni_cursore(); // si trascina un cursore (Window size, Drop chance...): la finestra resta opaca
 void impostazioni_disegna(HDC dc);
 bool impostazioni_sopra(int x, int y);
 bool impostazioni_mouse(UINT msg, int x, int y, WPARAM wp);
