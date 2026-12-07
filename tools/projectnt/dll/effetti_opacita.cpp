@@ -14,7 +14,7 @@
 //    effetti; il CRagEffect a cui appartengono e' a +0x140) mettono l'opacita' dell'effetto in g_fattore.
 // 4. CRenderer::AddRP (0x4e60c0, thiscall(rp, flag)): ogni gruppo di triangoli passa di qui prima di essere messo in
 //    coda. Con g_fattore < 100 si scala il colore dei vertici (rp+0 vertici da 0x20 byte, colore a +0x10, rp+4 quanti;
-//    rp+0x18 / rp+0x1c = blend di origine / destinazione): l'RGB se l'origine e' ONE, l'alfa se non e' ONE + ONE.
+//    rp+0x18 / rp+0x1c = blend di origine / destinazione): l'alfa o l'RGB secondo la coda e il blend (vedi scala()).
 // 5. CRenderer::DrawScene (0x4e81c0): dopo il disegno si rimettono i colori originali (gli effetti che non li
 //    ricalcolano a ogni fotogramma non sbiadiscono sempre di piu').
 // 6. Distruttore di CRagEffect (0x6d8090): l'effetto esce dalla tabella.
@@ -55,7 +55,7 @@ const int PRIM_PADRE = 0x140;                                        // CEffectP
 const uintptr_t CSKILL_VTABLE = 0xd3df50;
 const int CSKILL_ID = 0x3f8;
 const DWORD FINESTRA_MS = 2500; // dopo il pacchetto: i colpi delle skill partono anche un po' dopo
-const int D3DBLEND_ONE = 2;
+const int D3DBLEND_ONE = 2, D3DBLEND_SRCALPHA = 5, D3DBLEND_INVSRCALPHA = 6;
 
 using tLaunch = void*(__thiscall*)(void* attore, int id, uint32_t a, uint32_t b, uint32_t c, uint32_t d);
 using tDtor = void*(__thiscall*)(void* eff, int flag);
@@ -207,40 +207,74 @@ void __fastcall mio_render_prim(void* prim, void*, void* arg)
 
 void rimetti_colori()
 {
-	for (auto& s : g_salvati)
-		*s.first = s.second;
+	for (auto it = g_salvati.rbegin(); it != g_salvati.rend(); ++it) // al contrario: il valore piu' vecchio vince
+		*it->first = it->second;
 	g_salvati.clear();
 	g_scalati.clear();
 }
 
-// Diagnosi: ogni coppia di blend vista negli effetti marcati, una volta, nel log
-void registra_blend(int origine, int destinazione)
+// Diagnosi: ogni combinazione (flag di AddRP, blend del gruppo) vista negli effetti marcati, una volta, nel log
+void registra(int flag, int origine, int destinazione, const char* cosa)
 {
-	static uint32_t viste[32];
+	static uint32_t viste[64];
 	static int n = 0;
-	uint32_t k = (static_cast<uint32_t>(origine) << 16) | (static_cast<uint32_t>(destinazione) & 0xffff);
+	uint32_t k = (static_cast<uint32_t>(flag) << 16) ^ (static_cast<uint32_t>(origine) << 8) ^ static_cast<uint32_t>(destinazione);
 	for (int i = 0; i < n; ++i)
 		if (viste[i] == k)
 			return;
-	if (n < 32) {
+	if (n < 64) {
 		viste[n++] = k;
-		pnt_log("opacita': blend %d/%d in un effetto marcato", origine, destinazione);
+		pnt_log("opacita': flag 0x%X blend %d/%d -> %s", flag, origine, destinazione, cosa);
 	}
 }
 
-void scala(void* rp)
+// Come si fa trasparente un gruppo: dipende dalla coda di CRenderer in cui AddRP lo mette (dai flag) e dal blend con
+// cui CRenderer::DrawScene (0x4e9b80) disegna quella coda (07/12/2026):
+// - flag 1|4 (con 8, o senza 0x200): code +0x184 / +0x160, blend del gruppo (rp+0x18 origine, rp+0x1c destinazione;
+//   le .str passano flag 5 con il blend dello strato). SRCALPHA -> alfa; ONE/ONE -> RGB; altro (es. ONE/ZERO, opaco
+//   con alpha test: la campana di Angelus, l'angelo di Providence diventavano neri) -> blend cambiato in
+//   SRCALPHA/INVSRCALPHA (rimesso dopo il disegno) e alfa;
+// - flag 1|2 senza 4: code +0x118 / +0x124 / +0x130, additive (ONE/ONE) -> RGB;
+// - altri con 1: code con alfa (SRCALPHA/INVSRCALPHA) -> alfa;
+// - senza 1: code opache: non si tocca (abbassare il colore le farebbe solo scure).
+// I campi del blend esistono solo nei gruppi delle code a blend proprio: altrove a +0x18 ci sono altri dati.
+void scala(void* rp, int flag)
 {
 	char* r = static_cast<char*>(rp);
 	char* vertici = *reinterpret_cast<char**>(r);
 	int n = *reinterpret_cast<int*>(r + 4);
-	if (vertici == nullptr || n <= 0 || n > 4096 || !g_scalati.insert(vertici).second)
+	if (vertici == nullptr || n <= 0 || n > 4096)
 		return;
-	int origine = *reinterpret_cast<int*>(r + 0x18), destinazione = *reinterpret_cast<int*>(r + 0x1c);
-	// SRCALPHA: basta l'alfa. ONE + ONE (additivo puro): l'alfa non conta, si scala l'RGB. ONE + altro (es.
-	// INVSRCALPHA, colore gia' moltiplicato per l'alfa): tutti e due, se no il fondo resta coperto e il pezzo diventa
-	// nero (la campana di Angelus, Providence: Simone, 07/12/2026).
-	bool rgb = origine == D3DBLEND_ONE, alfa = !(origine == D3DBLEND_ONE && destinazione == D3DBLEND_ONE);
-	registra_blend(origine, destinazione);
+	bool alfa = false, rgb = false;
+	if ((flag & 1) && (flag & 4) && ((flag & 8) || !(flag & 0x200))) {
+		int* bo = reinterpret_cast<int*>(r + 0x18);
+		int* bd = reinterpret_cast<int*>(r + 0x1c);
+		if (*bo == D3DBLEND_SRCALPHA) {
+			alfa = true;
+			registra(flag, *bo, *bd, "alfa");
+		} else if (*bo == D3DBLEND_ONE && *bd == D3DBLEND_ONE) {
+			rgb = true;
+			registra(flag, *bo, *bd, "RGB");
+		} else {
+			registra(flag, *bo, *bd, "blend cambiato + alfa");
+			g_salvati.emplace_back(reinterpret_cast<uint32_t*>(bo), static_cast<uint32_t>(*bo));
+			g_salvati.emplace_back(reinterpret_cast<uint32_t*>(bd), static_cast<uint32_t>(*bd));
+			*bo = D3DBLEND_SRCALPHA;
+			*bd = D3DBLEND_INVSRCALPHA;
+			alfa = true;
+		}
+	} else if ((flag & 1) && (flag & 2) && !(flag & 4)) {
+		rgb = true;
+		registra(flag, 0, 0, "RGB (coda additiva)");
+	} else if (flag & 1) {
+		alfa = true;
+		registra(flag, 0, 0, "alfa (coda con alfa)");
+	} else {
+		registra(flag, 0, 0, "niente (coda opaca)");
+		return;
+	}
+	if (!g_scalati.insert(vertici).second)
+		return; // gia' scalati in questo fotogramma
 	uint32_t f = g_fattore; // 0..99
 	if (g_salvati.size() > 200000)
 		rimetti_colori(); // DrawScene non e' arrivato (finestra ridotta?): non si cresce all'infinito
@@ -264,7 +298,7 @@ void __fastcall mio_add_rp(void* renderer, void*, void* rp, int flag)
 {
 	if (g_fattore < 100 && rp != nullptr) {
 		__try {
-			scala(rp);
+			scala(rp, flag);
 		} __except (EXCEPTION_EXECUTE_HANDLER) {
 		}
 	}

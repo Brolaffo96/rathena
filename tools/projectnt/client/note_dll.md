@@ -684,6 +684,20 @@ opacita'; gli effetti speciali (CEffect) e le unita' a terra restano interi. Agg
 da `voci_buff_avvio`), il pacchetto arriva da `pacchetti.cpp` (una riga dopo `conferma_visto`). Se un aggancio non
 trova i byte attesi la funzione si spegne (log: "opacita' delle skill: ...").
 
+### Blend reale delle code di CRenderer (07/12/2026, dopo la prova di Simone)
+
+Il blend NON e' sempre quello dei campi rp+0x18/+0x1c: AddRP mette il gruppo in una coda secondo i flag (secondo
+argomento) e `0x4e9b80` disegna ogni coda con il suo blend. Log della prova: campi "2/1" nella campana di Angelus e
+valori senza senso (-1/0, float) in Pneuma = gruppi di code a blend fisso.
+- Flag: senza 1 -> code opache (+0xac se 0x800, +0xb8 se 0x1000, +0xf4 se 0x20, se no +0xa0). Con 1|4: +0x184 se 8,
+  +0x1b4 se 0x200, se no +0x160. Con 1|2 senza 4: +0x118 se 0x100, +0x130 se 0x200, se no +0x124. Con 1 senza 2/4:
+  0x10 -> +0x19c, 0x100 -> +0xc4, 0x200 -> +0x190 (con 8) / +0xdc, 0x20 -> +0x100, byte rp+0x14 == 1 -> +0x10c / +0xd0.
+- Blend in DrawScene: +0x184 e +0x160 = **del gruppo** (rp+0x18/+0x1c); +0x118 e +0x124 = ONE/ONE; +0x190, +0xc4 =
+  SRCALPHA/INVSRCALPHA; +0xb8 = ONE/SRCALPHA; le prime (+0x13c, +0x16c) senza alpha blend.
+- Le .str (`0x7031c0`) passano flag 5 (coda +0x160) con il blend dello strato; la campana di Angelus e' ONE/ZERO
+  (opaca con alpha test): per lei si cambia il blend in SRCALPHA/INVSRCALPHA (rimesso dopo DrawScene) e si scala
+  l'alfa. Regole in `scala()` di effetti_opacita.cpp; nel log "opacita': flag ... blend ... -> ..." una riga per caso.
+
 ### Ground skills (aree a terra, 07/12/2026) - sperimentale
 
 Sezione a parte nella scheda Effects (scelta di Simone): "Placed by me" (`terra_mie`, 1) / "Placed by others"
