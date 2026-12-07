@@ -28,6 +28,22 @@ tempo (aree e aure che durano), FPS uguali. Se qualcosa non va: `projectnt_dll.l
 - [ ] D Storm Gust, Lord of Vermilion, Meteor Storm, Heaven's Drive, Arrow Shower
 - [ ] E Pneuma, Safety Wall, Magnus Exorcismus, Land Protector, Sanctuary, Volcano, una canzone (Bragi), Gospel
 
+## Dopo il controllo generale (07/12/2026, commit f3bed58dc): i casi nuovi
+- [ ] **Aure viste dopo**: B si mette Assumptio / Energy Coat / Kyrie Eleison / Two-Hand Quicken, poi esce dalla tua
+  visuale e rientra (o tu ti teletrasporti e torni): l'aura deve restare trasparente ("On others"). Lo stesso su di
+  te dopo un teletrasporto o un cambio di mappa ("On my character").
+- [ ] **Ice Wall** (effetto dentro un altro effetto): al 20% tutto il muro trasparente, niente pezzi pieni.
+- [ ] **Colpi con danno** (pacchetto 0x1de): Jupitel Thunder, Soul Strike, Napalm Beat, Holy Light, Bowling Bash al
+  20%, su un mostro: anche gli schizzi e le scintille trasparenti.
+- [ ] **Supporto** (pacchetto 0x9cb): Heal, Cure, Gloria, Impositio Manus, Suffragium, Aspersio al 20%.
+- [ ] **Aree particolari**: Quagmire, Fire Wall, Ganbantein, Land Protector, Deluge/Volcano/Violent Gale, una canzone
+  e una danza, Gospel.
+- [ ] **Trappole**: Ankle Snare e Claymore Trap in Skill animations al 20%: la trappola a terra resta **normale**
+  (anche il lancio si puo' vedere trasparente).
+- [ ] **Sempre normali**: i numeri dei danni, il cerchio del lancio, l'aura del livello 99, gli oggetti a terra.
+- [ ] Ripasso: Angelus/Providence senza parti nere, Storm Gust, LoV, Meteor, Pneuma, Safety Wall; FPS uguali con
+  tante skill in giro.
+
 ## Tutte le skill, per mestiere
 (A = su di se', B = su un altro, C = attacco, D = a terra senza area, E = area a terra / Ground skills,
 le trappole restano sempre normali)
