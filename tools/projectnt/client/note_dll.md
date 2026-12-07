@@ -660,3 +660,194 @@ rettangolo disegnato resta di ~550.000 pixel (qualcosa riempie anche il margine:
 - **Oggetti mangiati dai mostri** (Poring...): rAthena li rifa' cadere senza beam (`canShowEffect` falso). Simone li
   vuole col beam: `beam::Drop(rate, raccolto)` in `mob_process_drop_list` li segna, `filtra` applica lista personale e
   tipi (non Rare drops: la probabilita' non si sa) o l'effetto dell'item_db. Anche il rimando li comprende.
+
+## Project NT Settings, scheda Effects (gruppo I, 07/12/2026, branch `claude/opzioni-buff-ada02d`)
+
+Prima versione (caselle per una ventina di buff) provata da Simone: funzionava. Rifatta lo stesso giorno col
+prototipo A scelto da Simone: ricerca fra tutte le skill dei giocatori e tabella con l'opacita'.
+
+- Voci nella DLL: `voci_buff.cpp` (`voci_buff_avvio()` in dllmain.cpp dopo `voci_mostri_avvio`), scheda Effects
+  (sezione Display), tutte sull'account. Il lavoro vero lo fa il server: `src/custom/projectnt_buff.hpp` (filtro
+  nella copia di chi guarda, come la scheda Players: due righe in clif.cpp dopo `projectnt::giocatori::filtra`, in
+  `clif_send_sub` e in `clif_send` SELF).
+- **Skill animations**: "On my character" (`anim_su_me`, 1: skill che lancio io o che arrivano su di me) e "On others"
+  (`anim_su_altri`, 1: tutte le altre, anche dei mostri). Sotto, Pezzo "Find a skill": campo (nome, nome aegis o id),
+  tendina con icona, nome e id (max 8; prima i nomi che cominciano col testo), un clic aggiunge la skill a 0%. Tabella
+  in ordine di nome: icona, nome, id, slider dell'opacita' (0-100 a passi di 10; 0 = "Hidden" in rosso), x; Clear all
+  e "n / 100". La tabella e' la lista dell'account `anim_skill` con elementi `<id>:<opacita'>`; cambiare l'opacita' =
+  togli + aggiungi (al rilascio dello slider, una volta). La lista e' una voce Lista **nascosta**: scheda "" (unica
+  riga cambiata in impostazioni.cpp: `scheda_visibile("")` = false), disegnata dal Pezzo.
+- Slider dentro un Pezzo: 11 zone cliccabili affiancate (una per passo). Mentre si trascina `pezzo_fotogramma`
+  ridisegna a ogni fotogramma e controlla il rilascio con `GetAsyncKeyState(VK_LBUTTON)` (una chiamata, non un
+  aggancio); il passo sotto il mouse lo sceglie `disegna()`, perche' **`pnt_pezzo_sopra` risponde solo durante il
+  disegno del Pezzo** (prima versione: chiamata in fotogramma, sempre false, lo slider si poteva solo cliccare).
+  Durante il trascinamento le zone dello slider coprono tutta la finestra (il mouse puo' uscire dalla riga).
+- Skill cercabili: `tools/projectnt/dll/skill_elenco.inc`, generato da `tools/projectnt/skill_animazioni.py`
+  (skill_tree pre-re + import, senza le passive = senza TargetType): 383 skill. Nome = SkillName di skillinfolist.lub
+  del client (primo GRF di DATA.INI che lo contiene, il nostro projectnt.grf), cioe' quello della finestra delle skill:
+  169 su 383 erano diversi da rAthena (es. CR_PROVIDENCE "Providence" e non "Resistant Souls"). Il nome di rAthena
+  resta come sinonimo per la ricerca. BA_FROSTJOKER non c'e' nel client: nome di rAthena. Da
+  rifare quando cambiano le skill dei giocatori. Icone: `data\texture\<interfaccia utente>\item\<aegis minuscolo>.bmp`
+  (verificato nei GRF: 461 su 466 skill dell'albero; mancano BA_FROSTJOKER e gli spiriti SL_DEATHKNIGHT,
+  SL_COLLECTOR, SL_NINJA, SL_GUNNER), lette con `pnt_pezzo_ui("^item\<aegis>")` la prima volta, poi in memoria.
+- Server, skill a 0%: ZC_USE_SKILL (buff, cure) e ZC_NOTIFY_GROUNDSKILL (effetto a terra) non si mandano;
+  ZC_NOTIFY_SKILL / ZC_NOTIFY_SKILL_POSITION (danni, es. Asura Strike) si mandano con la skill MC_IDENTIFY (40) al
+  posto di quella vera: niente animazione ne' scritta "Nome !!" sopra la testa (la 0x28 e' fra quelle senza scritta,
+  vedi gruppo J), restano il colpo e i numeri. Restano il cerchio del lancio e le unita' a terra (Storm Gust,
+  trappole: servono per giocare). Fra 10% e 90% il server manda tutto: la trasparenza la fa la DLL (sotto).
+- Costo: per ogni pacchetto un confronto del tipo; opzioni in memoria per account (lista letta dal database una
+  volta), ricalcolate a ogni cambio. Nella DLL la ricerca e' locale e il lavoro a ogni fotogramma c'e' solo mentre si
+  trascina uno slider.
+- **Day and night** > "Hide the night" (`notte_spenta`, 0). Verificato: questo rAthena non ha `night_darkness_level`
+  (era di eAthena); la notte e' lo stato EFST_SKE mandato al giocatore (`pc_daynight_timer_sub` in pc.cpp, LoadEndAck
+  in clif.cpp) e il client lo disegna come schermo scuro. Basta il server: con la voce accesa EFST_SKE non arriva
+  (SC_SKE della skill SL_SKE non ha icona). A notte in corso il cambio vale subito. Provato da Simone (`@night`).
+  Da noi la notte automatica e' spenta (`night_duration: 0`). Un buio regolabile servirebbe la DLL: non fatto.
+
+### Opacita' parziale delle skill (DLL, `effetti_opacita.cpp`, 07/12/2026) - sperimentale, da provare
+
+Indirizzi dell'eseguibile 2022-04-06 (trovati con capstone, RTTI per le vtable):
+- `0x7a0570` PollNetworkStatus: pacchetto nel buffer globale `0x1121a10`, switch `id-0x73` sulla tabella `0x7aab40`.
+  Handler: 0x9cb -> `0x8068e0(SKID, level, src, target, result)` (thiscall CGameMode), 0x1de -> `0x801150(pkt)`,
+  0x115 -> `0x7a5fe2`, 0x117 -> `0x7a5c13`. `[0x113520c]` = il mio AID.
+- `0x65c580` CWorld::GetActor(gid) (thiscall, ecx = `[gamemode+0xcc]`): lista a `+0x10`, **GID dell'attore a `+0x110`**.
+  `[world+0x2c]` = il mio personaggio.
+- `0x74bf80` CGameActor::LaunchEffect(id, 4 dword) thiscall, ret 0x14, ecx = attore, restituisce il CRagEffect
+  (`new 0x11ca0` + ctor `0x6d7b70`; id 0x345 = CRollingCutterRagEffect). 704 chiamate.
+- CRagEffect vtable `0xd2a7f8`: [0] `0x6d8090` distruttore (flag, ret 4), [3] `0x703120` Render (ret 4: solo gli
+  strati .str, ognuno con `0x7031c0` -> AddRP). Lista dei pezzi a `+0x1a4`.
+- CEffectPrim vtable `0xd2a590`: [3] `0x6addc0` Render (ret 4, tipo a `+0x1d0`, 0xad casi). Creato da
+  `0x6ea870` (CRagEffect::LaunchEffectPrim); `0x68e350` mette **il CRagEffect padre a `+0x140`**. Disegna i
+  triangoli con `0x4e6440` (AddRP di una faccia) -> `0x4e60c0`.
+- `0x4e60c0` CRenderer::AddRP(rp, flag) thiscall ret 8: mette in coda il puntatore (non copia): rp+0 vertici (0x20
+  byte: xyz, oow, **colore a +0x10**, specular a +0x14, uv), rp+4 quanti, rp+8 texture, rp+0x18 / +0x1c blend
+  origine / destinazione (D3DBLEND). 54 chiamate: tutto quello che si disegna in 3D passa di qui.
+- `0x4e81c0` CRenderer::DrawScene (thiscall, bool): `0x4e9b80` disegna le code, `0x4e7600` le svuota.
+- Effetti "speciali" (classi CEffect, vtable `0xd4ea34`: CHealEffect, CStormGustEffect, CEZ2STREffect... ~100 classi)
+  sono un altro sistema: **non coperti**.
+
+Come funziona: i pacchetti delle skill (0x9cb, 0x1de, 0x115, 0x117; 0x7fb/0xb1a = inizio del lancio, sempre 100)
+finiscono in un anello di 64 eventi {src, bersaglio, ora, opacita'} (opacita' della tabella, 100 se la skill non
+c'e'). LaunchEffect: se l'attore (GID) e' src o bersaglio dell'evento piu' recente negli ultimi 2,5 s, il nuovo
+CRagEffect prende quell'opacita' (mappa effetto -> opacita', tolto dal distruttore). "My character" / "Others" li
+decide l'attore dell'effetto (io o un altro), non chi lancia: prima versione col criterio del server (chi lancia o
+riceve) e Simone vedeva Blessing / Angelus lanciati da lui trasparenti anche sugli altri. I due Render mettono
+l'opacita' del loro effetto in un globale; AddRP, se < 100, scala il colore dei vertici e salva i valori originali:
+RGB se l'origine e' ONE, alfa se non e' ONE + ONE (prima versione: con ONE solo l'RGB, ma con ONE + INVSRCALPHA il
+fondo restava coperto e il pezzo diventava **nero**: campana di Angelus, Providence). Ogni coppia di blend vista negli
+effetti marcati va una volta nel log ("opacita': blend o/d"); dopo DrawScene si
+rimettono (cosi' gli effetti che non ricalcolano i colori non sbiadiscono a ogni fotogramma). Costo: un confronto per
+AddRP fuori dagli effetti marcati; una ricerca nella mappa per Render solo se la mappa non e' vuota.
+Limiti noti: un altro effetto dello stesso personaggio entro 2,5 s (senza un'altra skill in mezzo) prende la stessa
+opacita'; gli effetti speciali (CEffect) e le unita' a terra restano interi. Agganci in `opacita_avvio()` (chiamata
+da `voci_buff_avvio`), il pacchetto arriva da `pacchetti.cpp` (una riga dopo `conferma_visto`). Se un aggancio non
+trova i byte attesi la funzione si spegne (log: "opacita' delle skill: ...").
+
+### Blend reale delle code di CRenderer (07/12/2026, dopo la prova di Simone)
+
+Il blend NON e' sempre quello dei campi rp+0x18/+0x1c: AddRP mette il gruppo in una coda secondo i flag (secondo
+argomento) e `0x4e9b80` disegna ogni coda con il suo blend. Log della prova: campi "2/1" nella campana di Angelus e
+valori senza senso (-1/0, float) in Pneuma = gruppi di code a blend fisso.
+- Flag: senza 1 -> code opache (+0xac se 0x800, +0xb8 se 0x1000, +0xf4 se 0x20, se no +0xa0). Con 1|4: +0x184 se 8,
+  +0x1b4 se 0x200, se no +0x160. Con 1|2 senza 4: +0x118 se 0x100, +0x130 se 0x200, se no +0x124. Con 1 senza 2/4:
+  0x10 -> +0x19c, 0x100 -> +0xc4, 0x200 -> +0x190 (con 8) / +0xdc, 0x20 -> +0x100, byte rp+0x14 == 1 -> +0x10c / +0xd0.
+- Blend in DrawScene: +0x184 e +0x160 = **del gruppo** (rp+0x18/+0x1c); +0x118 e +0x124 = ONE/ONE; +0x190, +0xc4 =
+  SRCALPHA/INVSRCALPHA; +0xb8 = ONE/SRCALPHA; le prime (+0x13c, +0x16c) senza alpha blend.
+- Le .str (`0x7031c0`) passano flag 5 (coda +0x160) con il blend dello strato; la campana di Angelus e' ONE/ZERO
+  (opaca con alpha test): per lei si cambia il blend in SRCALPHA/INVSRCALPHA (rimesso dopo DrawScene) e si scala
+  l'alfa. Regole in `scala()` di effetti_opacita.cpp; nel log "opacita': flag ... blend ... -> ..." una riga per caso.
+
+### Ground skills (aree a terra, 07/12/2026) - sperimentale
+
+Sezione a parte nella scheda Effects (scelta di Simone): "Placed by me" (`terra_mie`, 1) / "Placed by others"
+(`terra_altri`, 1), ricerca fra le 46 skill a terra dei giocatori (`skill_terra.inc`, stesso script: blocco `Unit:` di
+skill_db, numero UNT_* da src/map/skill.hpp; **escluse le trappole** `IsTrap`, le unita' Dummyskill e le aure di
+gilda), lista dell'account `anim_terra` (max 50), slider **da 10%** (un'area a terra non si nasconde mai: serve per
+giocare). Solo DLL. `voci_buff.cpp` ora ha una struttura `Tabella` usata da tutte e due le sezioni (le funzioni dei
+Pezzi sono template per tabella).
+- Client: ZC_SKILL_ENTRY5 0x9ca (`len.W id.L creatore.L x.W y.W unita'.L range.B visible.B lv.B`) -> handler
+  `0x7d3590`: `CWorld 0x65c6a0(id)` (lista a +0x20, id a +0x3f8) o `new 0x420` + ctor `0x89ab80` = **CSkill** (vtable
+  `0xd3df50`, creatore a +0x3f0, id a +0x3f8); poi SendMsg 0x2d che fa partire l'effetto con LaunchEffect(ecx = CSkill).
+- DLL: 0x9ca -> mappa id -> {creatore, skill} (`pnt_skill_di_unita`), 0x120 (ZC_SKILL_DISAPPEAR) la toglie, cambio di
+  mappa la svuota. In LaunchEffect, se ecx ha la vtable di CSkill: opacita' della lista `anim_terra` (min 10) secondo
+  chi l'ha creata.
+- `/mineffect` (effetti .str ridotti, file "...mineffect...") passa dallo stesso disegno: funziona anche li'.
+  `/effect` spento non crea gli effetti: niente da fare. Nessuna interferenza.
+- (Prima versione: non coprivano gli effetti "speciali" CEffect, es. CStormGustEffect; vedi sotto.)
+
+### Regole generali per tutte le skill (07/12/2026, dopo la 2a prova: Pneuma, Storm Gust, LoV, Meteor)
+
+Le skill del client si disegnano in 4 modi; ora la DLL li copre tutti (`effetti_opacita.cpp`):
+1. **CRagEffect** da LaunchEffect (buff, aure, colpi): gia' coperto (Render 0x703120 / Prim Render 0x6addc0).
+2. **Figli** creati mentre un effetto si aggiorna o si disegna (es. le meteore, i colpi di LoV): agganciati anche
+   CRagEffect::OnProcess 0x6f85c0 e CSkill::Render 0x8a0490; durante questi `Dentro` mette `g_contesto` = opacita'
+   dell'effetto padre e `marca()` la eredita per quelli nuovi.
+3. **CEffect** "speciali" (CStormGustEffect & co.): `CEffectMgr::Create` 0x96aca0 (ecx = [0x115c6c0], 9 arg, ret 0x24;
+   arg1 = GID del proprietario, 0 se figlio di un altro effetto -> contesto). Le 111 vtable CEffect si trovano in .rdata
+   con [0]=0x941a60 e [2]=0x9926c0; la DLL ne cambia gli slot 3 e 4 (disegno/aggiornamento, `ret` senza argomenti) e 24
+   (distruttore, `ret 4`), con l'originale in `g_cefx[vtable]`. Log: "opacita': N classi CEffect agganciate".
+4. **CSkill** che si disegna da sola: Pneuma (unita' 0x85) non e' nello switch di CSkill::OnProcess 0x89d980, quindi
+   non passa da LaunchEffect: per questo serve CSkill::Render (ret 4).
+- Unita' Dummyskill (Storm Gust, LoV, Meteor...) non sono in `anim_terra`: valgono gli eventi del loro creatore
+  (`op_per(0, creatore)`), cioe' la tabella Skill animations.
+- "Mio" (`e_mio`): su un giocatore (GID < 100000000) conta dove sta l'effetto (su di me = mio); su mostri/NPC/terra
+  conta chi l'ha lanciato (io = mio). I testi di "On my character"/"On others" lo dicono.
+- Le trappole (IsTrap) non cambiano mai: `op_unita` da' 255 per le unita' fuori elenco.
+- Lista di prova completa per tipo (A su di se', B su un altro, C attacco, D a terra senza area, E area a terra):
+  `tools/projectnt/client/test_opacita.md` (383 skill, generata dagli .inc).
+- **3a prova (07/12/2026): A, B, C ok; D (Storm Gust...) e Pneuma no.** Cause trovate nell'eseguibile:
+  - Pneuma: nel SendMsg 0x2d di CSkill (0x8a18f0, switch per unita' 0x8a36b0/0x8a35e4) l'unita' 0x85 fa
+    `CEffectMgr::Create(GID = [CSkill+0x110] = id dell'unita', tipo 0x8d)`: il "GID" e' l'unita', non un personaggio.
+    Ora `op_gid()`: se il GID e' un'unita' vista in 0x9ca vale la regola delle aree (o del creatore).
+  - D: il gestore di ZC_NOTIFY_GROUNDSKILL 0x117 (0x7ffb80, thiscall(pacchetto), ret 4; tabella dei gestori
+    0x7aab40 di 0x7a0570, indice = id - 0x73) crea l'animazione grande senza padrone (Create con GID 0 o per
+    posizione, 0x761af0 / 0xa13d80). Ora agganciato: mentre lavora g_contesto = opacita' della skill (SKID a +2,
+    chi la lancia a +4). Lo stesso per 0x9ca (0x7d3590) con la regola dell'unita'.
+  - CRagEffect si crea solo da LaunchEffect (il costruttore 0x6d7b70 lo chiama solo 0x512be0 <- 0x74bf80).
+- **4a prova: tutto ok tranne Pneuma.** Pneuma (unita' 0x85) fa `CEffectMgr::Create(tipo 0x8d)`; la fabbrica
+  (mappa tipo -> creatore, registrata in 0x96dXXX con 0x97f970; 0x8d -> creatore 0x9612c0 -> 0x995180) crea un
+  **CEZ2STREffect** (vtable 0xd4ec6c), che ha [0] = 0x9a87d0 invece di 0x941a60: non era fra le 111 classi. Ora le
+  vtable si riconoscono con [2] = 0x9926c0 e [0] = 0x941a60 o 0x9a87d0 (112 classi; metodi 3/4 `ret`, 24 `ret 4`).
+
+### Controllo di tutte le skill (07/12/2026, dopo che Pneuma funziona)
+
+Come il client crea e disegna gli effetti delle skill, e cosa fa la DLL per ognuno (`effetti_opacita.cpp`):
+- **CRagEffect** nasce solo da LaunchEffect (costruttore 0x6d7b70 <- 0x512be0 <- 0x74bf80): marcato dal personaggio.
+- **CEffect** (112 classi) nasce solo dalla fabbrica di CEffectMgr::Create (mappa tipo -> creatore); i pochi creati
+  direttamente sono figli tenuti e disegnati dal padre (CGlassWall -> CEZ2STREffect a +0xd4; CCylinderEffect dal suo
+  metodo 3). Regola: un oggetto senza opacita' sua disegnato dentro un altro segue quello di fuori (`eredita()`), e
+  i figli creati mentre il padre nasce (metodo 1, dentro Create) prendono la sua (`Contesto` in `mio_crea`).
+- **Effetti senza padrone** (Create con GID 0: 105 punti nell'eseguibile), raggruppati per funzione:
+  - gestore 0x117 (10) e le "skill effect" per skill a 0xa1xxxx (vtable 0xd68xxx-0xd6axxx, chiamate da 0xa13d80
+    nel gestore 0x117): contesto del pacchetto;
+  - gestore 0x1de 0x801150 (2) e 0x9cb 0x8068e0 (15): ora agganciati, contesto della skill (chi la lancia, su chi);
+  - CGameActor::SendMsg 0x751c70 e le funzioni che chiama (0x765b90: 20, 0x767340/0x884650: 4, 0x88aba0: 1):
+    contesto = skill recenti del personaggio;
+  - CSkill SendMsg 0x8a18f0 / OnProcess 0x89d980 (vtable 0xd3df50, metodi 2 e 1): contesto dell'area;
+  - CDummyEffectLauncher (vtable 0xd32490; creato da 0x779bc0 nel gestore 0x117 e in 0x765b90, che gli manda
+    subito il messaggio 0xe; poi lancia effetti dal suo SendMsg 0x8a0a70): prende il contesto quando nasce
+    (`g_lanciatori`), lo rimette ogni volta che lavora, esce dalla tabella col distruttore (metodo 0, ret 4);
+  - non toccati: 0x7eb5f0 (cerchio del lancio, 0x7fb/0xb1a: resta normale apposta), 0x7ff460 (0x1f3, effetti
+    speciali del server, non skill), CMsgEffect, UIRenderTargetWnd, CRollingCutterRagEffect (3a classe), 0x5096e0,
+    0x65d6b0.
+- **Aure dagli stati** (pacchetti 0x983 / 0x43f / 0x196): provato e poi tolto per scelta di Simone: un'aura gia'
+  attiva resta sempre intera, perche' dice che buff ha addosso un personaggio. Conta solo il momento del lancio.
+- **Ice Wall**: CGlassWall si fa un figlio CEZ2STREffect (il cristallo centrale) col costruttore 0x995180 (thiscall,
+  ret), non da Create: agganciato, il figlio nato cosi' prende g_contesto (il padre al lavoro).
+- **Trappole**: `unita_trappole.inc` (12 unita' IsTrap): sempre normali, anche quando la regola del creatore le
+  avrebbe prese dalla tabella Skill animations.
+- **Informazioni di gioco** (sempre intere): CWarningPlaneEffect, CCellRangeEffect, CSquareRangeEffect,
+  CItemDropEffect, CRandomOptEffect, aure di livello 99/150. I numeri dei danni (CNumEffect) e le scritte
+  (CMsgEffect) non sono CEffect: non vengono mai toccati.
+
+### Niente finestra di tempo (07/12/2026, scelta di Simone)
+- Bug confermato: con la finestra di 2,5 s una pozione bevuta subito dopo Increase AGI (al 10%) usciva al 10%.
+  Ora una skill vale **solo mentre il client lavora il suo pacchetto**: `g_pacchetto` (l'ultimo, scritto da
+  opacita_pacchetto prima del gestore) e `g_nel_pacchetto` (vero dentro i gestori agganciati 0x117, 0x115 = 0x803570,
+  0x1de, 0x9cb). Gli effetti che il lavoro si porta dietro restano coperti senza tempo: aree a terra (unita'),
+  lanciatori (opacita' presa alla nascita), figli (g_contesto), unita' invisibili (`g_terra_di`: l'ultima skill a
+  terra 0x117 di chi le crea).
+- Ice Wall: i cristalli che spariscono subito sono l'animazione del lancio (0x117), che segue Skill animations. Se la
+  skill non e' li' ma e' in Ground skills, ora il lancio segue Ground skills (`op_lancio`).
+- Da provare: colpi che il client fa partire in ritardo (fuori dal gestore), per es. le hit di Storm Gust o di
+  Jupitel Thunder: se restano piene, servira' seguire la coda dei messaggi dei personaggi.

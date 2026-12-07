@@ -520,6 +520,8 @@ bool sopra(Zona z, int voce = -1, int valore = 0)
 
 bool scheda_visibile(const char* nome)
 {
+	if (nome[0] == '\0')
+		return false; // voce nascosta (es. la lista della tabella di Effects, disegnata da voci_buff.cpp)
 	return g_prova || strcmp(nome, "Test") != 0;
 }
 

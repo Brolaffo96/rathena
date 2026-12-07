@@ -376,6 +376,7 @@ void canzoni_avvio(); // voci_meteo.cpp: musica delle canzoni di Bard e Dancer (
 void voci_mostri_avvio(); // voci_mostri.cpp: scheda Monsters (nomi delle skill dei mostri)
 void voci_pet_avvio(); // voci_pet.cpp: scheda Monsters (pet e dimensioni di pet e mostri)
 void voci_beam_avvio(); // voci_beam.cpp: scheda Beams (beam dei drop, li decide il server)
+void voci_buff_avvio(); // voci_buff.cpp: scheda Effects (animazioni delle skill, notte; le usa il server)
 
 BOOL APIENTRY DllMain(HMODULE modulo, DWORD motivo, LPVOID)
 {
@@ -393,6 +394,7 @@ BOOL APIENTRY DllMain(HMODULE modulo, DWORD motivo, LPVOID)
 		voci_mostri_avvio(); // scheda Monsters (voci_mostri.cpp)
 		voci_pet_avvio(); // scheda Monsters: Pets e Monster size (voci_pet.cpp)
 		voci_beam_avvio(); // scheda Beams (voci_beam.cpp)
+		voci_buff_avvio(); // scheda Effects (voci_buff.cpp)
 		dll_disegno_avvio();
 		schede_skill_avvio();
 		pacchetti_avvio();
