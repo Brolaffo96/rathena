@@ -780,3 +780,15 @@ Come il client crea e disegna gli effetti delle skill, e cosa fa la DLL per ognu
 - **Informazioni di gioco** (sempre intere): CWarningPlaneEffect, CCellRangeEffect, CSquareRangeEffect,
   CItemDropEffect, CRandomOptEffect, aure di livello 99/150. I numeri dei danni (CNumEffect) e le scritte
   (CMsgEffect) non sono CEffect: non vengono mai toccati.
+
+### Niente finestra di tempo (07/12/2026, scelta di Simone)
+- Bug confermato: con la finestra di 2,5 s una pozione bevuta subito dopo Increase AGI (al 10%) usciva al 10%.
+  Ora una skill vale **solo mentre il client lavora il suo pacchetto**: `g_pacchetto` (l'ultimo, scritto da
+  opacita_pacchetto prima del gestore) e `g_nel_pacchetto` (vero dentro i gestori agganciati 0x117, 0x115 = 0x803570,
+  0x1de, 0x9cb). Gli effetti che il lavoro si porta dietro restano coperti senza tempo: aree a terra (unita'),
+  lanciatori (opacita' presa alla nascita), figli (g_contesto), unita' invisibili (`g_terra_di`: l'ultima skill a
+  terra 0x117 di chi le crea).
+- Ice Wall: i cristalli che spariscono subito sono l'animazione del lancio (0x117), che segue Skill animations. Se la
+  skill non e' li' ma e' in Ground skills, ora il lancio segue Ground skills (`op_lancio`).
+- Da provare: colpi che il client fa partire in ritardo (fuori dal gestore), per es. le hit di Storm Gust o di
+  Jupitel Thunder: se restano piene, servira' seguire la coda dei messaggi dei personaggi.

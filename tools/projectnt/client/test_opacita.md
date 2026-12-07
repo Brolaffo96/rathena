@@ -42,6 +42,15 @@ tempo (aree e aure che durano), FPS uguali. Se qualcosa non va: `projectnt_dll.l
 - [ ] Ripasso: Angelus/Providence senza parti nere, Storm Gust, LoV, Meteor, Pneuma, Safety Wall; FPS uguali con
   tante skill in giro.
 
+## Senza finestra di tempo (07/12/2026)
+- [ ] **Il bug**: Increase AGI al 10% su di te, subito una Red Potion: la cura della pozione deve essere **normale**.
+  Lo stesso con un mostro che ti colpisce subito dopo una skill della tabella: colpi normali.
+- [ ] **Ice Wall solo in Ground skills** al 20%: anche i cristalli che spariscono subito trasparenti.
+- [ ] **Colpi in ritardo**: Storm Gust, Jupitel Thunder, Lord of Vermilion, Meteor Storm, Heaven's Drive al 20% su
+  un gruppo di mostri: guardare anche i colpi sui mostri, non solo l'animazione grande. Se restano pieni, dirlo.
+- [ ] Ripasso veloce: Blessing / Magnificat / Angelus / Providence (A, B), Bowling Bash / Holy Light (C), Pneuma /
+  Safety Wall / Sanctuary (E), trappole normali.
+
 ## Tutte le skill, per mestiere
 (A = su di se', B = su un altro, C = attacco, D = a terra senza area, E = area a terra / Ground skills,
 le trappole restano sempre normali)

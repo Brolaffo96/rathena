@@ -3,13 +3,13 @@
 // gli effetti nati da quella skill si disegnano piu' trasparenti. Solo per chi guarda, solo nel suo client.
 //
 // Come (eseguibile 2022-04-06, ricerca del 07/12/2026, appunti in tools/projectnt/client/note_dll.md):
-// 1. Pacchetti delle skill (pacchetti.cpp chiama opacita_pacchetto): per ogni skill usata si ricorda chi la lancia,
-//    su chi, quando e l'opacita' scelta (100 se la skill non e' nella tabella: cosi' una skill dopo "copre" la prima).
+// 1. Pacchetti delle skill (pacchetti.cpp chiama opacita_pacchetto): si ricorda l'ultimo (skill, chi, su chi).
+//    Vale solo mentre il client lo lavora (gestori agganciati): niente finestra di tempo.
 // 2. CGameActor::LaunchEffect (0x74bf80, thiscall, ecx = personaggio a cui e' attaccato l'effetto, 5 argomenti,
-//    restituisce il CRagEffect nuovo): se il personaggio (GID a +0x110) ha usato o ricevuto una skill da poco
-//    (FINESTRA_MS), l'effetto prende l'opacita' di quella skill (la piu' recente). "My character" / "Others" li
-//    decide il personaggio dell'effetto: io = "My character" (anche se la skill l'ho lanciata su un altro, l'effetto
-//    sull'altro e' "Others"). Diverso dallo 0% del server, che guarda chi lancia e chi riceve.
+//    restituisce il CRagEffect nuovo): dentro il gestore del pacchetto, se il personaggio (GID a +0x110) e' chi lancia
+//    o chi riceve, l'effetto prende l'opacita' della skill. "My character" / "Others" li decide il personaggio
+//    dell'effetto: io = "My character" (anche se la skill l'ho lanciata su un altro, l'effetto sull'altro e'
+//    "Others"). Diverso dallo 0% del server, che guarda chi lancia e chi riceve.
 // 3. Disegno: CRagEffect::Render (0x703120, le animazioni .str) e CEffectPrim::Render (0x6addc0, i "pezzi" degli
 //    effetti; il CRagEffect a cui appartengono e' a +0x140) mettono l'opacita' dell'effetto in g_fattore.
 // 4. CRenderer::AddRP (0x4e60c0, thiscall(rp, flag)): ogni gruppo di triangoli passa di qui prima di essere messo in
@@ -54,7 +54,6 @@ const int PRIM_PADRE = 0x140;                                        // CEffectP
 // ecx = il CSkill.
 const uintptr_t CSKILL_VTABLE = 0xd3df50;
 const int CSKILL_ID = 0x3f8;
-const DWORD FINESTRA_MS = 2500; // dopo il pacchetto: i colpi delle skill partono anche un po' dopo
 const int D3DBLEND_ONE = 2, D3DBLEND_SRCALPHA = 5, D3DBLEND_INVSRCALPHA = 6;
 
 // Effetti "speciali" (classi derivate da CEffect, ~110: Storm Gust, Heal, Meteor...): li crea CEffectMgr::Create
@@ -97,6 +96,8 @@ const uint8_t GESTORE_9CA_BYTE[] = { 0x55, 0x8b, 0xec, 0x6a, 0xff };
 // - CDummyEffectLauncher (vtable 0xd32490, creato da 0x779bc0 per es. nel gestore 0x117, che subito gli manda il
 //   messaggio 0xe; i suoi effetti partono piu' tardi da 1 = OnProcess e 2 = SendMsg 0x8a0a70; 0 = distruttore,
 //   ret 4): prende g_contesto quando nasce e lo rimette ogni volta che lavora.
+const uintptr_t GESTORE_115 = 0x803570;
+const uint8_t GESTORE_115_BYTE[] = { 0x55, 0x8b, 0xec, 0x83, 0xec, 0x3c };
 const uintptr_t GESTORE_1DE = 0x801150;
 const uint8_t GESTORE_1DE_BYTE[] = { 0x55, 0x8b, 0xec, 0x81, 0xec, 0xa8, 0x00, 0x00, 0x00 };
 const uintptr_t GESTORE_9CB = 0x8068e0;
@@ -140,7 +141,7 @@ tSenza g_process = nullptr;
 tAddRP g_add_rp = nullptr;
 tDrawScene g_draw = nullptr;
 using tGestore = void(__thiscall*)(void* modo, const char* pacchetto);
-tGestore g_gestore_117 = nullptr, g_gestore_9ca = nullptr, g_gestore_1de = nullptr;
+tGestore g_gestore_117 = nullptr, g_gestore_9ca = nullptr, g_gestore_1de = nullptr, g_gestore_115 = nullptr;
 using tGestore9cb = uint32_t(__thiscall*)(void* modo, uint32_t skid, uint32_t lv, uint32_t src, uint32_t bersaglio,
                                           uint32_t esito);
 tGestore9cb g_gestore_9cb = nullptr;
@@ -149,13 +150,16 @@ using tMsg = uint32_t(__thiscall*)(void* obj, uint32_t, uint32_t, uint32_t, uint
 tMsg g_msg_attore = nullptr;
 tSenza g_ez2_ctor = nullptr;
 
-struct Evento {
+// Niente finestra di tempo (Simone, 07/12/2026: un colpo o una pozione subito dopo una skill prendevano la sua
+// opacita'): una skill vale solo mentre il client lavora il suo pacchetto (gestori 0x117 / 0x115 / 0x1de / 0x9cb
+// agganciati), per gli effetti che nascono li' dentro e per quelli che quel lavoro si porta dietro (aree a terra,
+// lanciatori, figli: vedi g_contesto).
+struct Pacchetto {
+	uint16_t skid = 0;
 	uint32_t src = 0, bersaglio = 0;
-	DWORD quando = 0;
-	uint8_t op = 100;
 };
-Evento g_eventi[64];
-int g_prossimo = 0;
+Pacchetto g_pacchetto;        // l'ultimo pacchetto di skill arrivato (opacita_pacchetto, prima del gestore)
+bool g_nel_pacchetto = false; // dentro un gestore agganciato: g_pacchetto e' quello che il client sta lavorando
 
 std::unordered_map<void*, uint8_t> g_effetti; // CRagEffect / CEffect -> opacita' (solo < 100)
 uint8_t g_fattore = 100;                      // opacita' dell'oggetto che si sta disegnando
@@ -183,12 +187,9 @@ uint8_t opacita_di(uint16_t skid, const char* lista = "anim_skill")
 
 void ricorda(uint16_t skid, uint32_t src, uint32_t bersaglio)
 {
-	Evento& e = g_eventi[g_prossimo];
-	g_prossimo = (g_prossimo + 1) % 64;
-	e.src = src;
-	e.bersaglio = bersaglio;
-	e.quando = GetTickCount();
-	e.op = opacita_di(skid);
+	g_pacchetto.skid = skid;
+	g_pacchetto.src = src;
+	g_pacchetto.bersaglio = bersaglio;
 }
 
 // "My character" o "Others" (Simone, 07/12/2026):
@@ -202,24 +203,34 @@ bool e_mio(uint32_t dove, uint32_t src)
 	return src == me;
 }
 
-// Opacita' (< 100) per un effetto sul personaggio "gid" (o lanciato da "src" se gid = 0): la skill piu' recente
-// (FINESTRA_MS) che lo riguarda. 100 = niente.
+// Opacita' della skill "skid" lanciata da "src", per un effetto su "dove" (0 = a terra o senza personaggio):
+// - tabella Skill animations, con "My character" / "Others" (e_mio);
+// - se non c'e' ma la skill e' in Ground skills: anche il suo lancio (l'animazione del pacchetto, es. i cristalli di
+//   Ice Wall che spariscono subito) segue quella tabella (minimo 10, "Placed by me" / "Placed by others").
+uint8_t op_lancio(uint16_t skid, uint32_t src, uint32_t dove)
+{
+	if (skid == 0)
+		return 100;
+	uint8_t op = opacita_di(skid);
+	if (op < 100)
+		return pnt_impostazione(e_mio(dove, src) ? "anim_su_me" : "anim_su_altri") != 0 ? op : 100;
+	op = opacita_di(skid, "anim_terra");
+	if (op >= 100)
+		return 100;
+	return pnt_impostazione(src == io() ? "terra_mie" : "terra_altri") != 0 ? (op < 10 ? 10 : op) : 100;
+}
+
+// Opacita' (< 100) per un effetto sul personaggio "gid" (o lanciato da "src_solo"): solo dentro il gestore del
+// pacchetto della skill, se il pacchetto lo riguarda. 100 = niente.
 uint8_t op_per(uint32_t gid, uint32_t src_solo = 0)
 {
-	DWORD ora = GetTickCount();
-	for (int i = 1; i <= 64; ++i) { // dal piu' recente
-		const Evento& e = g_eventi[(g_prossimo - i + 64) % 64];
-		if (e.quando == 0 || ora - e.quando > FINESTRA_MS)
-			break;
-		bool tocca = src_solo != 0 ? e.src == src_solo : (e.src == gid || e.bersaglio == gid);
-		if (!tocca)
-			continue;
-		if (e.op >= 100)
-			return 100;
-		bool mio = src_solo != 0 ? e_mio(0, e.src) : e_mio(gid, e.src);
-		return pnt_impostazione(mio ? "anim_su_me" : "anim_su_altri") != 0 ? e.op : 100;
-	}
-	return 100;
+	if (!g_nel_pacchetto)
+		return 100;
+	const Pacchetto& e = g_pacchetto;
+	bool tocca = src_solo != 0 ? e.src == src_solo : (gid != 0 && (e.src == gid || e.bersaglio == gid));
+	if (!tocca)
+		return 100;
+	return op_lancio(e.skid, e.src, src_solo != 0 ? 0 : gid);
 }
 
 // Unita' a terra viste: id -> creatore e skill (pnt_skill_di_unita, voci_buff.cpp)
@@ -270,6 +281,20 @@ uint32_t gid_di(void* attore)
 	}
 }
 
+// Ultima skill a terra (0x117) di ogni personaggio: le unita' invisibili (Dummyskill di Storm Gust, LoV, Meteor...)
+// arrivano subito dopo il suo pacchetto, e i loro effetti sono di quella skill
+std::unordered_map<uint32_t, uint16_t> g_terra_di;
+
+uint8_t op_creatore(uint32_t creatore)
+{
+	if (creatore == 0)
+		return 100;
+	auto it = g_terra_di.find(creatore);
+	if (it != g_terra_di.end())
+		return op_lancio(it->second, creatore, 0);
+	return op_per(0, creatore);
+}
+
 // Opacita' di un'area a terra della tabella "Ground skills" (minimo 10); 100 se non c'e' o la voce e' spenta;
 // 255 se l'unita' non e' in tabella (Dummyskill di Meteor, LoV...: vale la skill del creatore)
 uint8_t op_unita(uint32_t u, uint32_t creatore)
@@ -303,7 +328,7 @@ uint8_t op_attore(void* attore)
 		uint8_t op = op_unita(u, creatore);
 		if (op != 255)
 			return op;
-		return creatore != 0 ? op_per(0, creatore) : 100; // unita' invisibile: conta la skill di chi l'ha creata
+		return op_creatore(creatore); // unita' invisibile: conta la skill a terra di chi l'ha creata
 	}
 	uint32_t gid = gid_di(attore);
 	return gid != 0 ? op_per(gid) : 100;
@@ -321,17 +346,21 @@ uint8_t op_gid(uint32_t gid)
 	uint8_t op = op_unita(gid, it->second.creatore);
 	if (op != 255)
 		return op;
-	return it->second.creatore != 0 ? op_per(0, it->second.creatore) : 100;
+	return op_creatore(it->second.creatore);
 }
 
-// Opacita' della skill "skid" lanciata da "src" su "dove" (0 = a terra; su mostri o a terra conta chi la lancia)
-uint8_t op_skill(uint16_t skid, uint32_t src, uint32_t dove = 0)
-{
-	uint8_t op = opacita_di(skid);
-	if (op >= 100)
-		return 100;
-	return pnt_impostazione(e_mio(dove, src) ? "anim_su_me" : "anim_su_altri") != 0 ? op : 100;
-}
+// Dentro il gestore del pacchetto di una skill (op_per guarda g_pacchetto solo qui)
+struct NelPacchetto {
+	bool prima;
+	NelPacchetto() : prima(g_nel_pacchetto)
+	{
+		g_nel_pacchetto = true;
+	}
+	~NelPacchetto()
+	{
+		g_nel_pacchetto = prima;
+	}
+};
 
 // Solo g_contesto (per i gestori dei pacchetti: non disegnano)
 struct Contesto {
@@ -407,8 +436,22 @@ void __fastcall mio_gestore_117(void* modo, void*, const char* p)
 	uint32_t src;
 	memcpy(&skid, p + 2, 2);
 	memcpy(&src, p + 4, 4);
-	Contesto c(op_skill(skid, src));
+	NelPacchetto np;
+	Contesto c(op_lancio(skid, src, 0));
 	g_gestore_117(modo, p);
+}
+
+// ZC_NOTIFY_SKILL_POSITION 0x115 (0x803570, thiscall(pacchetto), ret 4): skill con danno e spostamento
+void __fastcall mio_gestore_115(void* modo, void*, const char* p)
+{
+	uint16_t skid;
+	uint32_t src, bersaglio;
+	memcpy(&skid, p + 2, 2);
+	memcpy(&src, p + 4, 4);
+	memcpy(&bersaglio, p + 8, 4);
+	NelPacchetto np;
+	Contesto c(op_lancio(skid, src, bersaglio));
+	g_gestore_115(modo, p);
 }
 
 void __fastcall mio_gestore_9ca(void* modo, void*, const char* p)
@@ -426,14 +469,16 @@ void __fastcall mio_gestore_1de(void* modo, void*, const char* p)
 	memcpy(&skid, p + 2, 2);
 	memcpy(&src, p + 4, 4);
 	memcpy(&bersaglio, p + 8, 4);
-	Contesto c(op_skill(skid, src, bersaglio));
+	NelPacchetto np;
+	Contesto c(op_lancio(skid, src, bersaglio));
 	g_gestore_1de(modo, p);
 }
 
 uint32_t __fastcall mio_gestore_9cb(void* modo, void*, uint32_t skid, uint32_t lv, uint32_t src, uint32_t bersaglio,
                                     uint32_t esito)
 {
-	Contesto c(op_skill(static_cast<uint16_t>(skid), src, bersaglio));
+	NelPacchetto np;
+	Contesto c(op_lancio(static_cast<uint16_t>(skid), src, bersaglio));
 	return g_gestore_9cb(modo, skid, lv, src, bersaglio, esito);
 }
 
@@ -461,7 +506,7 @@ uint8_t op_cskill(void* cs)
 	uint8_t op = op_unita(u, creatore);
 	if (op != 255)
 		return op;
-	return creatore != 0 ? op_per(0, creatore) : 100;
+	return op_creatore(creatore);
 }
 
 uint32_t __fastcall cskill_1(void* cs, void*)
@@ -830,9 +875,14 @@ void opacita_pacchetto(const char* buf, int n)
 	}
 	if (n < 16)
 		return;
-	ricorda(skid, src, bersaglio);
 	if (id == 0x07fb || id == 0x0b1a)
-		g_eventi[(g_prossimo + 63) % 64].op = 100; // il cerchio del lancio resta normale (informazione di gioco)
+		skid = 0; // il cerchio del lancio resta normale (informazione di gioco)
+	ricorda(skid, src, bersaglio);
+	if (id == 0x0117 && src != 0) {
+		if (g_terra_di.size() > 5000)
+			g_terra_di.clear();
+		g_terra_di[src] = skid;
+	}
 }
 
 void opacita_avvio()
@@ -868,6 +918,8 @@ void opacita_avvio()
 	                                                        reinterpret_cast<void*>(&mio_gestore_117), "opacita' (pacchetto 0x117)"));
 	g_gestore_9ca = reinterpret_cast<tGestore>(pnt_aggancia(GESTORE_9CA, GESTORE_9CA_BYTE, sizeof(GESTORE_9CA_BYTE),
 	                                                        reinterpret_cast<void*>(&mio_gestore_9ca), "opacita' (pacchetto 0x9ca)"));
+	g_gestore_115 = reinterpret_cast<tGestore>(pnt_aggancia(GESTORE_115, GESTORE_115_BYTE, sizeof(GESTORE_115_BYTE),
+	                                                        reinterpret_cast<void*>(&mio_gestore_115), "opacita' (pacchetto 0x115)"));
 	g_gestore_1de = reinterpret_cast<tGestore>(pnt_aggancia(GESTORE_1DE, GESTORE_1DE_BYTE, sizeof(GESTORE_1DE_BYTE),
 	                                                        reinterpret_cast<void*>(&mio_gestore_1de), "opacita' (pacchetto 0x1de)"));
 	g_gestore_9cb = reinterpret_cast<tGestore9cb>(pnt_aggancia(GESTORE_9CB, GESTORE_9CB_BYTE, sizeof(GESTORE_9CB_BYTE),
