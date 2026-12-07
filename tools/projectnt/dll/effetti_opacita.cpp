@@ -49,6 +49,11 @@ const uint8_t DRAW_SCENE_BYTE[] = { 0xa1, 0x0c, 0x96, 0xe8, 0x00 }; // mov eax,[
 const uintptr_t MIO_AID = 0x113520c;                                 // AID del mio personaggio (CSession)
 const int ATTORE_GID = 0x110;                                        // CGameActor: GID (CWorld::GetActor 0x65c580)
 const int PRIM_PADRE = 0x140;                                        // CEffectPrim: il CRagEffect (0x68e350)
+// Aree a terra ("Ground skills"): ZC_SKILL_ENTRY (0x9ca) -> handler 0x7d3590 crea un CSkill (new 0x420, ctor 0x89ab80,
+// vtable 0xd3df50) con l'id dell'unita' a +0x3f8 e il creatore a +0x3f0; i suoi effetti passano da LaunchEffect con
+// ecx = il CSkill.
+const uintptr_t CSKILL_VTABLE = 0xd3df50;
+const int CSKILL_ID = 0x3f8;
 const DWORD FINESTRA_MS = 2500; // dopo il pacchetto: i colpi delle skill partono anche un po' dopo
 const int D3DBLEND_ONE = 2;
 
@@ -77,9 +82,9 @@ std::vector<std::pair<uint32_t*, uint32_t>> g_salvati; // colori originali da ri
 std::unordered_set<void*> g_scalati;                   // vertici gia' scalati in questo fotogramma
 
 // Opacita' scelta per la skill nella tabella (100 = normale). "My character" / "Others" li guarda mio_launch.
-uint8_t opacita_di(uint16_t skid)
+uint8_t opacita_di(uint16_t skid, const char* lista = "anim_skill")
 {
-	for (const std::string& e : pnt_lista("anim_skill")) {
+	for (const std::string& e : pnt_lista(lista)) {
 		if (atoi(e.c_str()) != skid)
 			continue;
 		size_t p = e.find(':');
@@ -99,6 +104,25 @@ void ricorda(uint16_t skid, uint32_t src, uint32_t bersaglio)
 	e.op = opacita_di(skid);
 }
 
+// Unita' a terra viste: id -> creatore e skill (pnt_skill_di_unita, voci_buff.cpp)
+struct Unita {
+	uint32_t creatore = 0;
+	uint16_t skill = 0;
+};
+std::unordered_map<uint32_t, Unita> g_unita;
+
+// Id dell'unita' se l'oggetto e' un CSkill (area a terra), 0 se no
+uint32_t unita_di(void* attore)
+{
+	__try {
+		if (*reinterpret_cast<const uintptr_t*>(attore) != CSKILL_VTABLE)
+			return 0;
+		return *reinterpret_cast<const uint32_t*>(static_cast<const char*>(attore) + CSKILL_ID);
+	} __except (EXCEPTION_EXECUTE_HANDLER) {
+		return 0;
+	}
+}
+
 uint32_t gid_di(void* attore)
 {
 	__try {
@@ -114,7 +138,23 @@ void* __fastcall mio_launch(void* attore, void*, int id, uint32_t a, uint32_t b,
 	if (eff == nullptr)
 		return eff;
 	g_effetti.erase(eff); // indirizzo riusato: si riparte puliti
-	uint32_t gid = attore != nullptr ? gid_di(attore) : 0;
+	if (attore == nullptr)
+		return eff;
+	if (!g_unita.empty()) {
+		if (uint32_t u = unita_di(attore)) { // area a terra: opacita' della tabella "Ground skills" (minimo 10)
+			auto it = g_unita.find(u);
+			if (it != g_unita.end() && it->second.skill != 0) {
+				bool mia = it->second.creatore == *reinterpret_cast<const uint32_t*>(MIO_AID);
+				uint8_t op = opacita_di(it->second.skill, "anim_terra");
+				if (op < 10)
+					op = 10;
+				if (op < 100 && pnt_impostazione(mia ? "terra_mie" : "terra_altri") != 0)
+					g_effetti[eff] = op;
+			}
+			return eff;
+		}
+	}
+	uint32_t gid = gid_di(attore);
 	if (gid == 0)
 		return eff;
 	DWORD ora = GetTickCount();
@@ -246,7 +286,7 @@ bool g_attivo = false;
 // pacchetti.cpp: ogni pacchetto del server prima che lo veda il gioco
 void opacita_pacchetto(const char* buf, int n)
 {
-	if (!g_attivo || n < 16)
+	if (!g_attivo || n < 6)
 		return;
 	uint16_t id;
 	memcpy(&id, buf, 2);
@@ -274,9 +314,34 @@ void opacita_pacchetto(const char* buf, int n)
 			memcpy(&bersaglio, buf + 6, 4);
 			memcpy(&skid, buf + 14, 2);
 			break;
+		case 0x09ca: { // ZC_SKILL_ENTRY5: len.W id.L creatore.L x.W y.W unita'.L ...
+			if (n < 20)
+				return;
+			uint32_t uid, creatore, tipo;
+			memcpy(&uid, buf + 4, 4);
+			memcpy(&creatore, buf + 8, 4);
+			memcpy(&tipo, buf + 16, 4);
+			if (g_unita.size() > 20000)
+				g_unita.clear();
+			g_unita[uid] = { creatore, static_cast<uint16_t>(pnt_skill_di_unita(static_cast<int>(tipo))) };
+			return;
+		}
+		case 0x0120: { // ZC_SKILL_DISAPPEAR: id.L
+			uint32_t uid;
+			memcpy(&uid, buf + 2, 4);
+			g_unita.erase(uid);
+			return;
+		}
+		case 0x0091: // cambio di mappa: le unita' della mappa vecchia spariscono
+		case 0x0092:
+		case 0x0ac7:
+			g_unita.clear();
+			return;
 		default:
 			return;
 	}
+	if (n < 16)
+		return;
 	ricorda(skid, src, bersaglio);
 	if (id == 0x07fb || id == 0x0b1a)
 		g_eventi[(g_prossimo + 63) % 64].op = 100; // il cerchio del lancio resta normale (informazione di gioco)

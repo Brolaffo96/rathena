@@ -10,6 +10,11 @@ non hanno animazioni: senza TargetType in skill_db).
 Senza il client si usano i nomi di rAthena (con un avviso).
 L'icona la DLL la legge dal client: data\texture\<interfaccia utente>\item\<nome aegis minuscolo>.bmp.
 
+Scrive anche tools/projectnt/dll/skill_terra.inc per la sezione "Ground skills": le skill dei giocatori che mettono
+aree a terra (blocco Unit: di skill_db), con i numeri delle loro unita' (UNT_* di src/map/skill.hpp, quelli che il
+client riceve in ZC_SKILL_ENTRY): { id, "AEGIS", "nome", "altro", unita', unita' alternativa }. Escluse le trappole
+(IsTrap: invisibili o trasparenti darebbero un vantaggio), le unita' invisibili (Dummyskill) e le aure di gilda.
+
 Va rifatto quando cambiano le skill dei giocatori o i loro nomi nel client, poi si ricompila la DLL.
 Uso: python tools/projectnt/skill_animazioni.py [cartella del client]   (predefinita C:\ProjectNT\Client2022)
 """
@@ -20,6 +25,7 @@ from pathlib import Path
 
 RADICE = Path(__file__).resolve().parents[2]
 USCITA = Path(__file__).resolve().parent / "dll" / "skill_elenco.inc"
+USCITA_TERRA = Path(__file__).resolve().parent / "dll" / "skill_terra.inc"
 SKILLINFO = r"data\luafiles514\lua files\skillinfoz\skillinfolist.lub"
 
 
@@ -52,7 +58,28 @@ def blocchi_skill(testo):
             c = re.search(r"^    " + k + r": (.+)$", b, re.M)
             if c:
                 campi[k] = c.group(1).strip().strip('"')
+        u = re.search(r"^    Unit:\n((?:      .*\n?)+)", b, re.M)
+        if u:
+            for k in ("Id", "AlternateId"):
+                c = re.search(r"^      " + k + r": (\w+)", u.group(1), re.M)
+                if c:
+                    campi["Unit" + k] = c.group(1)
+        campi["IsTrap"] = re.search(r"^      IsTrap: true", b, re.M) is not None
         out[campi["Id"]] = campi
+    return out
+
+
+def unita_numeri():
+    """UNT_NOME -> numero, dall'enum e_skill_unit_id di src/map/skill.hpp"""
+    testo = (RADICE / "src/map/skill.hpp").read_text(encoding="utf-8")
+    blocco = testo[testo.index("enum e_skill_unit_id :"):]
+    blocco = blocco[blocco.index("{") + 1:blocco.index("};")]
+    out, v = {}, -1
+    for riga in blocco.splitlines():
+        m = re.match(r"\s*(UNT_\w+)\s*(?:=\s*(\w+))?\s*,", riga)
+        if m:
+            v = int(m.group(2), 0) if m.group(2) else v + 1
+            out[m.group(1)] = v
     return out
 
 
@@ -76,7 +103,8 @@ def main():
         p = RADICE / f
         if p.exists():
             nomi_albero |= set(re.findall(r"- Name: (\w+)", p.read_text(encoding="utf-8")))
-    righe, senza = [], []
+    righe, senza, terra = [], [], []
+    numeri = unita_numeri()
     for i in sorted(skill):
         c = skill[i]
         if c.get("Name") not in nomi_albero or "TargetType" not in c:
@@ -87,9 +115,20 @@ def main():
         nome = pulito(gioco.get(c["Name"], server))
         altro = server if server != nome else ""
         righe.append(f'\t{{ {i}, "{c["Name"]}", "{nome}", "{altro}" }},')
+        uid = c.get("UnitId")
+        if uid and not c["IsTrap"] and uid.upper() != "DUMMYSKILL" and not c["Name"].startswith("GD_"):
+            u1 = numeri.get("UNT_" + uid.upper())
+            u2 = numeri.get("UNT_" + c["UnitAlternateId"].upper(), 0) if "UnitAlternateId" in c else 0
+            if u1 is None:
+                print("unita' sconosciuta:", c["Name"], uid)
+            else:
+                terra.append(f'\t{{ {i}, "{c["Name"]}", "{nome}", "{altro}", {u1}, {u2} }},')
     USCITA.write_text("// Generato da tools/projectnt/skill_animazioni.py: non modificare a mano.\n"
                       + "\n".join(righe) + "\n", encoding="utf-8", newline="\n")
     print(f"{len(righe)} skill in {USCITA}")
+    USCITA_TERRA.write_text("// Generato da tools/projectnt/skill_animazioni.py: non modificare a mano.\n"
+                            + "\n".join(terra) + "\n", encoding="utf-8", newline="\n")
+    print(f"{len(terra)} skill a terra in {USCITA_TERRA}")
     if senza:
         print("Non nel client (nome di rAthena):", ", ".join(senza))
 

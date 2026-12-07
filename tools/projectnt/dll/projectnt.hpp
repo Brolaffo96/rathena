@@ -134,6 +134,7 @@ void catalogo_chiedi_abituali(const std::vector<std::pair<uint32_t, uint8_t>>& o
 void conferma_visto(const char* buf, int n);       // ogni pacchetto del server che il gioco riceve
 void opacita_pacchetto(const char* buf, int n);    // effetti_opacita.cpp: pacchetti delle skill (opacita' delle animazioni)
 void opacita_avvio();                              // effetti_opacita.cpp: ganci del disegno degli effetti
+int pnt_skill_di_unita(int unita);                 // voci_buff.cpp: skill di un'area a terra (UNT_*), 0 se non e' in elenco
 bool conferma_intercetta(const char* buf, int len); // ogni pacchetto che il gioco manda: true = fermato
 bool conferma_aperta();
 void conferma_fee(const char* d, int n); // ZC_CAT_FEE: costo a distanza del negozio che si sta aprendo

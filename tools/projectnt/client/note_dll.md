@@ -683,3 +683,22 @@ Limiti noti: un altro effetto dello stesso personaggio entro 2,5 s (senza un'alt
 opacita'; gli effetti speciali (CEffect) e le unita' a terra restano interi. Agganci in `opacita_avvio()` (chiamata
 da `voci_buff_avvio`), il pacchetto arriva da `pacchetti.cpp` (una riga dopo `conferma_visto`). Se un aggancio non
 trova i byte attesi la funzione si spegne (log: "opacita' delle skill: ...").
+
+### Ground skills (aree a terra, 07/12/2026) - sperimentale
+
+Sezione a parte nella scheda Effects (scelta di Simone): "Placed by me" (`terra_mie`, 1) / "Placed by others"
+(`terra_altri`, 1), ricerca fra le 46 skill a terra dei giocatori (`skill_terra.inc`, stesso script: blocco `Unit:` di
+skill_db, numero UNT_* da src/map/skill.hpp; **escluse le trappole** `IsTrap`, le unita' Dummyskill e le aure di
+gilda), lista dell'account `anim_terra` (max 50), slider **da 10%** (un'area a terra non si nasconde mai: serve per
+giocare). Solo DLL. `voci_buff.cpp` ora ha una struttura `Tabella` usata da tutte e due le sezioni (le funzioni dei
+Pezzi sono template per tabella).
+- Client: ZC_SKILL_ENTRY5 0x9ca (`len.W id.L creatore.L x.W y.W unita'.L range.B visible.B lv.B`) -> handler
+  `0x7d3590`: `CWorld 0x65c6a0(id)` (lista a +0x20, id a +0x3f8) o `new 0x420` + ctor `0x89ab80` = **CSkill** (vtable
+  `0xd3df50`, creatore a +0x3f0, id a +0x3f8); poi SendMsg 0x2d che fa partire l'effetto con LaunchEffect(ecx = CSkill).
+- DLL: 0x9ca -> mappa id -> {creatore, skill} (`pnt_skill_di_unita`), 0x120 (ZC_SKILL_DISAPPEAR) la toglie, cambio di
+  mappa la svuota. In LaunchEffect, se ecx ha la vtable di CSkill: opacita' della lista `anim_terra` (min 10) secondo
+  chi l'ha creata.
+- `/mineffect` (effetti .str ridotti, file "...mineffect...") passa dallo stesso disegno: funziona anche li'.
+  `/effect` spento non crea gli effetti: niente da fare. Nessuna interferenza.
+- Non coperte: le aree disegnate dagli effetti "speciali" (classi CEffect, es. CStormGustEffect: Storm Gust ha comunque
+  unita' Dummyskill, quindi non e' in elenco).
