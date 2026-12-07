@@ -13,6 +13,7 @@
 #include <custom/projectnt_giocatori.hpp> // Project NT: opzioni Players (aspetto degli altri giocatori per chi guarda)
 #include <custom/projectnt_social.hpp> // Project NT: lista degli ignorati (scheda Ignore list)
 #include <custom/projectnt_meteo.hpp> // Project NT: opzioni Weather & music (meteo scelto dal giocatore)
+#include <custom/projectnt_pet.hpp> // Project NT: opzioni Monsters & pets (pet e dimensioni per chi guarda)
 
 #include <cstdarg>
 #include <cstdio>
@@ -486,7 +487,10 @@ static int32 clif_send_sub(block_list *bl, va_list ap)
 	memcpy(WFIFOP(fd,0), buf, len);
 	if( !projectnt::giocatori::filtra( *sd, WFIFOP( fd, 0 ), len ) ) // Project NT: opzioni Players (la copia di chi guarda)
 		return 0;
+	if( !projectnt::pet::filtra( *sd, WFIFOP( fd, 0 ), len ) ) // Project NT: Monsters & pets
+		return 0;
 	WFIFOSET(fd,len);
+	projectnt::pet::dopo( *sd ); // Project NT: Monsters & pets (dimensione vista da chi guarda)
 
 	return 0;
 }
@@ -651,7 +655,10 @@ int32 clif_send(const void* buf, int32 len, const block_list* bl, enum send_targ
 			memcpy(WFIFOP(fd,0), buf, len);
 			if( !projectnt::giocatori::filtra( *sd, WFIFOP( fd, 0 ), len ) ) // Project NT: opzioni Players
 				break;
+			if( !projectnt::pet::filtra( *sd, WFIFOP( fd, 0 ), len ) ) // Project NT: Monsters & pets
+				break;
 			WFIFOSET(fd,len);
+			projectnt::pet::dopo( *sd ); // Project NT: Monsters & pets
 		}
 		break;
 
