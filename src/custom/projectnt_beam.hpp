@@ -21,7 +21,7 @@
 // (es. i frammenti delle carte, gialli da frammenti_carte.py).
 //
 // Cambiando una voce o la lista, gli oggetti a terra intorno (caduti da un mostro) si rimandano a quel giocatore col
-// colore nuovo: tolti 50 ms dopo il cambio, rimandati 250 ms dopo (rifanno l'animazione della caduta).
+// colore nuovo: tolti 20 ms dopo il cambio, rimandati 150 ms dopo (rifanno l'animazione della caduta).
 #pragma once
 
 #include <algorithm>
@@ -83,6 +83,7 @@ struct Caduto {
 	t_itemid nameid = 0;
 	int32 rate = 0;
 	bool mostra = false;
+	bool raccolto = false; // lo aveva mangiato un mostro (rAthena non gli da' il beam: qui si')
 };
 
 inline std::unordered_map<int32, Caduto>& caduti() {
@@ -95,11 +96,25 @@ inline int32& rate_in_corso() { // probabilita' del drop che sta cadendo (mob_pr
 	return r;
 }
 
-// mob_process_drop_list: intorno a map_addflooritem, la probabilita' del drop
+inline bool& raccolto_in_corso() { // l'oggetto che cade lo aveva mangiato il mostro (mob_process_drop_list, loot)
+	static bool r = false;
+	return r;
+}
+
+// mob_process_drop_list: intorno a map_addflooritem, la probabilita' del drop e se il mostro l'aveva mangiato.
+// Gli oggetti mangiati (Poring e altri mostri che raccolgono) rAthena li fa cadere senza beam; Simone (07/12/2026) li
+// vuole col beam come prima: valgono la lista personale e i tipi (non Rare drops: la probabilita' non si sa).
 struct Drop {
 	int32 prima;
-	explicit Drop(int32 rate) : prima(rate_in_corso()) { rate_in_corso() = rate; }
-	~Drop() { rate_in_corso() = prima; }
+	bool prima_r;
+	Drop(int32 rate, bool raccolto) : prima(rate_in_corso()), prima_r(raccolto_in_corso()) {
+		rate_in_corso() = rate;
+		raccolto_in_corso() = raccolto;
+	}
+	~Drop() {
+		rate_in_corso() = prima;
+		raccolto_in_corso() = prima_r;
+	}
 	Drop(const Drop&) = delete;
 	Drop& operator=(const Drop&) = delete;
 };
@@ -131,7 +146,8 @@ struct Invio {
 					block_list* bl = map_id2bl(it->first);
 					it = bl == nullptr || bl->type != BL_ITEM ? c.erase(it) : std::next(it);
 				}
-			dati = { f.item.nameid, mostra ? rate_in_corso() : 0, mostra };
+			bool r = !mostra && raccolto_in_corso();
+			dati = { f.item.nameid, mostra ? rate_in_corso() : 0, mostra || r, r };
 			c[f.id] = dati;
 		}
 		invio_in_corso() = this;
@@ -217,9 +233,15 @@ inline bool filtra(map_session_data& sd, uint8* buf, int32 len) {
 	if (!in->dati.mostra || !sd.vars_ok)
 		return true;
 	int32 c = scelta(sd, in->dati);
-	if (c < 0)
-		return true;
 	packet_dropflooritem* p = reinterpret_cast<packet_dropflooritem*>(buf);
+	if (c < 0) {
+		if (!in->dati.raccolto)
+			return true;
+		uint8 e = itemdb_dropeffect(in->dati.nameid); // rAthena non l'ha messo: l'effetto dell'item_db (frammenti...)
+		p->showdropeffect = e > 0 ? 1 : 0;
+		p->dropeffectmode = e > 0 ? static_cast<int16>(e - 1) : static_cast<int16>(DROPEFFECT_NONE);
+		return true;
+	}
 	p->showdropeffect = c > 0 ? 1 : 0;
 	p->dropeffectmode = c > 0 ? static_cast<int16>(COLORI[c] - 1) : static_cast<int16>(DROPEFFECT_NONE);
 	return true;
@@ -230,8 +252,8 @@ inline bool filtra(map_session_data& sd, uint8* buf, int32 len) {
 // Due tempi (prova di Simone del 07/12/2026: togliere e rimandare subito lasciava a terra il beam vecchio, il client
 // creava quello nuovo prima di aver cancellato il vecchio): 1) 0x00A1 a lui per gli oggetti da rifare; 2) poco
 // dopo, 0x0ADD solo a lui per quelli ancora a terra e ancora vicini.
-inline constexpr t_tick ATTESA_CAMBIO = 50;   // ms fra il cambio e la cancellazione (piu' cambi di fila = un rimando)
-inline constexpr t_tick ATTESA_RIMANDO = 250; // ms fra la cancellazione e il rimando (1000 funzionava ma sembrava un despawn;
+inline constexpr t_tick ATTESA_CAMBIO = 20;   // ms fra il cambio e la cancellazione (piu' cambi di fila = un rimando)
+inline constexpr t_tick ATTESA_RIMANDO = 150; // ms fra la cancellazione e il rimando (1000 e 250 funzionano ma sembrava un despawn;
                                               // se il beam vecchio ricompare, alzare)
 
 inline std::unordered_map<int32, std::vector<int32>>& da_rimandare() { // account -> oggetti tolti, da rimandare
