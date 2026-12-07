@@ -19,8 +19,8 @@
 //    ricalcolano a ogni fotogramma non sbiadiscono sempre di piu').
 // 6. Distruttore di CRagEffect (0x6d8090): l'effetto esce dalla tabella.
 // Costo: fuori dagli effetti marcati solo un confronto per AddRP; tabella vuota = nessuna ricerca.
-// Non coperti (per ora): gli effetti "speciali" (classi CEffect: CHealEffect, CStormGustEffect...), quelli EZ2/STR
-// nuovi e gli effetti a terra delle unita' (Storm Gust, trappole: restano visibili come informazione di gioco).
+// Poi (07/12/2026, regole generali per tutte le skill): effetti speciali CEffect, figli che ereditano dal padre,
+// aree a terra (CSkill), gestori dei pacchetti 0x117 / 0x9ca. Le trappole non cambiano mai.
 #include "projectnt.hpp"
 
 #include <windows.h>
@@ -75,6 +75,15 @@ const uintptr_t CSKILL_RENDER = 0x8a0490;
 const uint8_t CSKILL_RENDER_BYTE[] = { 0x55, 0x8b, 0xec, 0x83, 0xec, 0x28 };
 const int CSKILL_CREATORE = 0x3f0;
 const uint32_t PRIMO_ID_NON_GIOCATORE = 100000000; // rAthena: account < 100.000.000, mostri/NPC da 110.000.000
+// Gestori dei pacchetti (thiscall, 1 argomento = il pacchetto, ret 4; switch di 0x7a0570, tabella 0x7aab40):
+// - ZC_NOTIFY_GROUNDSKILL 0x117 -> 0x7ffb80: crea l'animazione grande delle skill a terra (Storm Gust, LoV, Meteor,
+//   Heaven's Drive...) senza padrone (CEffectMgr::Create con GID 0, o per posizione);
+// - ZC_SKILL_ENTRY5 0x9ca -> 0x7d3590: crea il CSkill e con SendMsg 0x2d i suoi effetti.
+// Mentre lavorano, g_contesto = opacita' della skill del pacchetto: gli effetti che nascono la prendono.
+const uintptr_t GESTORE_117 = 0x7ffb80;
+const uint8_t GESTORE_117_BYTE[] = { 0x55, 0x8b, 0xec, 0x81, 0xec, 0x8c, 0x00, 0x00, 0x00 };
+const uintptr_t GESTORE_9CA = 0x7d3590;
+const uint8_t GESTORE_9CA_BYTE[] = { 0x55, 0x8b, 0xec, 0x6a, 0xff };
 
 using tLaunch = void*(__thiscall*)(void* attore, int id, uint32_t a, uint32_t b, uint32_t c, uint32_t d);
 using tCrea = void*(__thiscall*)(void* mgr, uint32_t gid, int tipo, uint32_t a, uint32_t b, uint32_t c, uint32_t d,
@@ -91,6 +100,8 @@ tRender g_render_eff = nullptr, g_render_prim = nullptr, g_render_cskill = nullp
 tSenza g_process = nullptr;
 tAddRP g_add_rp = nullptr;
 tDrawScene g_draw = nullptr;
+using tGestore = void(__thiscall*)(void* modo, const char* pacchetto);
+tGestore g_gestore_117 = nullptr, g_gestore_9ca = nullptr;
 
 struct Evento {
 	uint32_t src = 0, bersaglio = 0;
@@ -227,6 +238,44 @@ uint8_t op_attore(void* attore)
 	return gid != 0 ? op_per(gid) : 100;
 }
 
+// Opacita' di un effetto speciale creato per il "gid": un personaggio, o un'area a terra (CSkill: il suo GID e' l'id
+// dell'unita'; Pneuma crea cosi' il suo effetto, CEffectMgr::Create con [CSkill+0x110])
+uint8_t op_gid(uint32_t gid)
+{
+	if (gid == 0)
+		return 100;
+	auto it = g_unita.find(gid);
+	if (it == g_unita.end())
+		return op_per(gid);
+	uint8_t op = op_unita(gid, it->second.creatore);
+	if (op != 255)
+		return op;
+	return it->second.creatore != 0 ? op_per(0, it->second.creatore) : 100;
+}
+
+// Opacita' della skill "skid" lanciata da "src" (su mostri o a terra: conta chi la lancia)
+uint8_t op_skill(uint16_t skid, uint32_t src)
+{
+	uint8_t op = opacita_di(skid);
+	if (op >= 100)
+		return 100;
+	return pnt_impostazione(e_mio(0, src) ? "anim_su_me" : "anim_su_altri") != 0 ? op : 100;
+}
+
+// Solo g_contesto (per i gestori dei pacchetti: non disegnano)
+struct Contesto {
+	uint8_t c;
+	explicit Contesto(uint8_t op) : c(g_contesto)
+	{
+		if (op < 100)
+			g_contesto = op;
+	}
+	~Contesto()
+	{
+		g_contesto = c;
+	}
+};
+
 void marca(void* eff, uint8_t op)
 {
 	g_effetti.erase(eff); // indirizzo riusato: si riparte puliti
@@ -249,7 +298,7 @@ void* __fastcall mio_crea(void* mgr, void*, uint32_t gid, int tipo, uint32_t a, 
 {
 	void* eff = g_crea(mgr, gid, tipo, a, b, c, d, e, f, g);
 	if (eff != nullptr)
-		marca(eff, gid != 0 ? op_per(gid) : 100);
+		marca(eff, op_gid(gid));
 	return eff;
 }
 
@@ -266,6 +315,24 @@ uint8_t fattore_di(void* eff)
 		return 100;
 	auto it = g_effetti.find(eff);
 	return it == g_effetti.end() ? 100 : it->second;
+}
+
+void __fastcall mio_gestore_117(void* modo, void*, const char* p)
+{
+	uint16_t skid;
+	uint32_t src;
+	memcpy(&skid, p + 2, 2);
+	memcpy(&src, p + 4, 4);
+	Contesto c(op_skill(skid, src));
+	g_gestore_117(modo, p);
+}
+
+void __fastcall mio_gestore_9ca(void* modo, void*, const char* p)
+{
+	uint32_t uid;
+	memcpy(&uid, p + 4, 4);
+	Contesto c(op_gid(uid));
+	g_gestore_9ca(modo, p);
 }
 
 // Mentre un oggetto lavora o si disegna: g_fattore (disegno) e g_contesto (figli) = la sua opacita'
@@ -593,6 +660,10 @@ void opacita_avvio()
 	                                                  reinterpret_cast<void*>(&mio_process), "opacita' (CRagEffect::OnProcess)"));
 	g_render_cskill = reinterpret_cast<tRender>(pnt_aggancia(CSKILL_RENDER, CSKILL_RENDER_BYTE, sizeof(CSKILL_RENDER_BYTE),
 	                                                         reinterpret_cast<void*>(&mio_render_cskill), "opacita' (CSkill::Render)"));
+	g_gestore_117 = reinterpret_cast<tGestore>(pnt_aggancia(GESTORE_117, GESTORE_117_BYTE, sizeof(GESTORE_117_BYTE),
+	                                                        reinterpret_cast<void*>(&mio_gestore_117), "opacita' (pacchetto 0x117)"));
+	g_gestore_9ca = reinterpret_cast<tGestore>(pnt_aggancia(GESTORE_9CA, GESTORE_9CA_BYTE, sizeof(GESTORE_9CA_BYTE),
+	                                                        reinterpret_cast<void*>(&mio_gestore_9ca), "opacita' (pacchetto 0x9ca)"));
 	int n = aggancia_cefx();
 	pnt_log("opacita': %d classi CEffect agganciate", n);
 	if (n > 0)

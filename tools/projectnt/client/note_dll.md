@@ -736,3 +736,12 @@ Le skill del client si disegnano in 4 modi; ora la DLL li copre tutti (`effetti_
 - Le trappole (IsTrap) non cambiano mai: `op_unita` da' 255 per le unita' fuori elenco.
 - Lista di prova completa per tipo (A su di se', B su un altro, C attacco, D a terra senza area, E area a terra):
   `tools/projectnt/client/test_opacita.md` (383 skill, generata dagli .inc).
+- **3a prova (07/12/2026): A, B, C ok; D (Storm Gust...) e Pneuma no.** Cause trovate nell'eseguibile:
+  - Pneuma: nel SendMsg 0x2d di CSkill (0x8a18f0, switch per unita' 0x8a36b0/0x8a35e4) l'unita' 0x85 fa
+    `CEffectMgr::Create(GID = [CSkill+0x110] = id dell'unita', tipo 0x8d)`: il "GID" e' l'unita', non un personaggio.
+    Ora `op_gid()`: se il GID e' un'unita' vista in 0x9ca vale la regola delle aree (o del creatore).
+  - D: il gestore di ZC_NOTIFY_GROUNDSKILL 0x117 (0x7ffb80, thiscall(pacchetto), ret 4; tabella dei gestori
+    0x7aab40 di 0x7a0570, indice = id - 0x73) crea l'animazione grande senza padrone (Create con GID 0 o per
+    posizione, 0x761af0 / 0xa13d80). Ora agganciato: mentre lavora g_contesto = opacita' della skill (SKID a +2,
+    chi la lancia a +4). Lo stesso per 0x9ca (0x7d3590) con la regola dell'unita'.
+  - CRagEffect si crea solo da LaunchEffect (il costruttore 0x6d7b70 lo chiama solo 0x512be0 <- 0x74bf80).
