@@ -628,15 +628,14 @@ prototipo A scelto da Simone: ricerca fra tutte le skill dei giocatori e tabella
   del client (primo GRF di DATA.INI che lo contiene, il nostro projectnt.grf), cioe' quello della finestra delle skill:
   169 su 383 erano diversi da rAthena (es. CR_PROVIDENCE "Providence" e non "Resistant Souls"). Il nome di rAthena
   resta come sinonimo per la ricerca. BA_FROSTJOKER non c'e' nel client: nome di rAthena. Da
-  rifare quando cambiano le skill dei giocatori. Icone: `data	exture\<interfaccia utente>\item\<aegis minuscolo>.bmp`
+  rifare quando cambiano le skill dei giocatori. Icone: `data\texture\<interfaccia utente>\item\<aegis minuscolo>.bmp`
   (verificato nei GRF: 461 su 466 skill dell'albero; mancano BA_FROSTJOKER e gli spiriti SL_DEATHKNIGHT,
   SL_COLLECTOR, SL_NINJA, SL_GUNNER), lette con `pnt_pezzo_ui("^item\<aegis>")` la prima volta, poi in memoria.
 - Server, skill a 0%: ZC_USE_SKILL (buff, cure) e ZC_NOTIFY_GROUNDSKILL (effetto a terra) non si mandano;
   ZC_NOTIFY_SKILL / ZC_NOTIFY_SKILL_POSITION (danni, es. Asura Strike) si mandano con la skill MC_IDENTIFY (40) al
   posto di quella vera: niente animazione ne' scritta "Nome !!" sopra la testa (la 0x28 e' fra quelle senza scritta,
   vedi gruppo J), restano il colpo e i numeri. Restano il cerchio del lancio e le unita' a terra (Storm Gust,
-  trappole: servono per giocare). Fra 10% e 90% il server manda tutto: la trasparenza va fatta nella DLL (trovare
-  dove il client disegna gli effetti delle skill e cambiarne l'alpha). **Da fare, ricerca grande.**
+  trappole: servono per giocare). Fra 10% e 90% il server manda tutto: la trasparenza la fa la DLL (sotto).
 - Costo: per ogni pacchetto un confronto del tipo; opzioni in memoria per account (lista letta dal database una
   volta), ricalcolate a ogni cambio. Nella DLL la ricerca e' locale e il lavoro a ogni fotogramma c'e' solo mentre si
   trascina uno slider.
@@ -645,3 +644,38 @@ prototipo A scelto da Simone: ricerca fra tutte le skill dei giocatori e tabella
   in clif.cpp) e il client lo disegna come schermo scuro. Basta il server: con la voce accesa EFST_SKE non arriva
   (SC_SKE della skill SL_SKE non ha icona). A notte in corso il cambio vale subito. Provato da Simone (`@night`).
   Da noi la notte automatica e' spenta (`night_duration: 0`). Un buio regolabile servirebbe la DLL: non fatto.
+
+### Opacita' parziale delle skill (DLL, `effetti_opacita.cpp`, 07/12/2026) - sperimentale, da provare
+
+Indirizzi dell'eseguibile 2022-04-06 (trovati con capstone, RTTI per le vtable):
+- `0x7a0570` PollNetworkStatus: pacchetto nel buffer globale `0x1121a10`, switch `id-0x73` sulla tabella `0x7aab40`.
+  Handler: 0x9cb -> `0x8068e0(SKID, level, src, target, result)` (thiscall CGameMode), 0x1de -> `0x801150(pkt)`,
+  0x115 -> `0x7a5fe2`, 0x117 -> `0x7a5c13`. `[0x113520c]` = il mio AID.
+- `0x65c580` CWorld::GetActor(gid) (thiscall, ecx = `[gamemode+0xcc]`): lista a `+0x10`, **GID dell'attore a `+0x110`**.
+  `[world+0x2c]` = il mio personaggio.
+- `0x74bf80` CGameActor::LaunchEffect(id, 4 dword) thiscall, ret 0x14, ecx = attore, restituisce il CRagEffect
+  (`new 0x11ca0` + ctor `0x6d7b70`; id 0x345 = CRollingCutterRagEffect). 704 chiamate.
+- CRagEffect vtable `0xd2a7f8`: [0] `0x6d8090` distruttore (flag, ret 4), [3] `0x703120` Render (ret 4: solo gli
+  strati .str, ognuno con `0x7031c0` -> AddRP). Lista dei pezzi a `+0x1a4`.
+- CEffectPrim vtable `0xd2a590`: [3] `0x6addc0` Render (ret 4, tipo a `+0x1d0`, 0xad casi). Creato da
+  `0x6ea870` (CRagEffect::LaunchEffectPrim); `0x68e350` mette **il CRagEffect padre a `+0x140`**. Disegna i
+  triangoli con `0x4e6440` (AddRP di una faccia) -> `0x4e60c0`.
+- `0x4e60c0` CRenderer::AddRP(rp, flag) thiscall ret 8: mette in coda il puntatore (non copia): rp+0 vertici (0x20
+  byte: xyz, oow, **colore a +0x10**, specular a +0x14, uv), rp+4 quanti, rp+8 texture, rp+0x18 / +0x1c blend
+  origine / destinazione (D3DBLEND). 54 chiamate: tutto quello che si disegna in 3D passa di qui.
+- `0x4e81c0` CRenderer::DrawScene (thiscall, bool): `0x4e9b80` disegna le code, `0x4e7600` le svuota.
+- Effetti "speciali" (classi CEffect, vtable `0xd4ea34`: CHealEffect, CStormGustEffect, CEZ2STREffect... ~100 classi)
+  sono un altro sistema: **non coperti**.
+
+Come funziona: i pacchetti delle skill (0x9cb, 0x1de, 0x115, 0x117; 0x7fb/0xb1a = inizio del lancio, sempre 100)
+finiscono in un anello di 64 eventi {src, bersaglio, ora, opacita'} (opacita' = quella della tabella secondo "My
+character" / "Others", 100 se la skill non c'e'). LaunchEffect: se l'attore (GID) e' src o bersaglio dell'evento piu'
+recente negli ultimi 2,5 s, il nuovo CRagEffect prende quell'opacita' (mappa effetto -> opacita', tolto dal
+distruttore). I due Render mettono l'opacita' del loro effetto in un globale; AddRP, se < 100, scala il colore dei
+vertici (alfa se l'origine e' SRCALPHA, RGB se e' ONE, altrimenti alfa) e salva i valori originali; dopo DrawScene si
+rimettono (cosi' gli effetti che non ricalcolano i colori non sbiadiscono a ogni fotogramma). Costo: un confronto per
+AddRP fuori dagli effetti marcati; una ricerca nella mappa per Render solo se la mappa non e' vuota.
+Limiti noti: un altro effetto dello stesso personaggio entro 2,5 s (senza un'altra skill in mezzo) prende la stessa
+opacita'; gli effetti speciali (CEffect) e le unita' a terra restano interi. Agganci in `opacita_avvio()` (chiamata
+da `voci_buff_avvio`), il pacchetto arriva da `pacchetti.cpp` (una riga dopo `conferma_visto`). Se un aggancio non
+trova i byte attesi la funzione si spegne (log: "opacita' delle skill: ...").

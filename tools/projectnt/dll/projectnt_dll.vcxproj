@@ -68,6 +68,7 @@
     <ClCompile Include="ridisegno.cpp" />
     <ClCompile Include="impostazioni.cpp" />
     <ClCompile Include="voci_buff.cpp" />
+    <ClCompile Include="effetti_opacita.cpp" />
     <ClCompile Include="voci_annunci.cpp" />
     <ClCompile Include="voci_gameplay.cpp" />
     <ClCompile Include="voci_giocatori.cpp" />

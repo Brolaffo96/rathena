@@ -5,7 +5,7 @@
 // l'id di una skill dei giocatori, la tendina mostra icona, nome e id, un clic la mette nella tabella. Nella tabella
 // ogni skill ha lo slider dell'opacita' (0-100%, a passi di 10) e la x per toglierla; sotto Clear all e "n / 100".
 // La tabella e' la lista dell'account "anim_skill" ("<id>:<opacita'>"): la usa il server (src/custom/projectnt_buff.hpp),
-// che a 0% non manda l'animazione. Fra 10% e 90% per ora l'animazione resta intera: la trasparenza sara' della DLL.
+// che a 0% non manda l'animazione. Fra 10% e 90% la trasparenza la fa la DLL (effetti_opacita.cpp).
 // La lista e' una voce Lista nascosta (scheda ""): la disegna il Pezzo qui sotto, non la finestra.
 //
 // Skill cercabili: tools/projectnt/dll/skill_elenco.inc (generato da tools/projectnt/skill_animazioni.py).
@@ -383,6 +383,7 @@ void fotogramma()
 
 void voci_buff_avvio()
 {
+	opacita_avvio(); // ganci del disegno: trasparenza fra 10% e 90% (effetti_opacita.cpp)
 	PntVoce v;
 	v.scheda = "Effects";
 	v.gruppo = "Skill animations";
@@ -412,7 +413,7 @@ void voci_buff_avvio()
 	v.gruppo = "Skill animations";
 	v.chiave = "anim_skill_pezzo";
 	v.titolo = "Find a skill";
-	v.aiuto = "0% hides the animation: the skill still works and buff icons stay. Partial opacity: coming soon.";
+	v.aiuto = "0% hides the animation: the skill still works and buff icons stay. 10-90% makes it see-through.";
 	v.tipo = PntVoceTipo::Pezzo;
 	v.dove = PntSalva::PC; // non salva niente (la tabella e' la lista qui sopra)
 	v.pezzo_disegna = disegna;

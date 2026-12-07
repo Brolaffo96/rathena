@@ -1,0 +1,290 @@
+// Project NT: opacita' parziale delle animazioni delle skill (scheda Effects, "Skill animations": voci_buff.cpp).
+// 0% lo fa il server (src/custom/projectnt_buff.hpp: l'animazione non arriva). Fra 1% e 99% lo fa questo file:
+// gli effetti nati da quella skill si disegnano piu' trasparenti. Solo per chi guarda, solo nel suo client.
+//
+// Come (eseguibile 2022-04-06, ricerca del 07/12/2026, appunti in tools/projectnt/client/note_dll.md):
+// 1. Pacchetti delle skill (pacchetti.cpp chiama opacita_pacchetto): per ogni skill usata si ricorda chi la lancia,
+//    su chi, quando e l'opacita' scelta (100 se la skill non e' nella tabella: cosi' una skill dopo "copre" la prima).
+// 2. CGameActor::LaunchEffect (0x74bf80, thiscall, ecx = personaggio a cui e' attaccato l'effetto, 5 argomenti,
+//    restituisce il CRagEffect nuovo): se il personaggio (GID a +0x110) ha usato o ricevuto una skill da poco
+//    (FINESTRA_MS), l'effetto prende l'opacita' di quella skill (la piu' recente).
+// 3. Disegno: CRagEffect::Render (0x703120, le animazioni .str) e CEffectPrim::Render (0x6addc0, i "pezzi" degli
+//    effetti; il CRagEffect a cui appartengono e' a +0x140) mettono l'opacita' dell'effetto in g_fattore.
+// 4. CRenderer::AddRP (0x4e60c0, thiscall(rp, flag)): ogni gruppo di triangoli passa di qui prima di essere messo in
+//    coda. Con g_fattore < 100 si scala il colore dei vertici (rp+0 vertici da 0x20 byte, colore a +0x10, rp+4 quanti;
+//    rp+0x18 / rp+0x1c = blend di origine / destinazione): l'alfa se l'origine usa l'alfa, l'RGB se e' additivo puro.
+// 5. CRenderer::DrawScene (0x4e81c0): dopo il disegno si rimettono i colori originali (gli effetti che non li
+//    ricalcolano a ogni fotogramma non sbiadiscono sempre di piu').
+// 6. Distruttore di CRagEffect (0x6d8090): l'effetto esce dalla tabella.
+// Costo: fuori dagli effetti marcati solo un confronto per AddRP; tabella vuota = nessuna ricerca.
+// Non coperti (per ora): gli effetti "speciali" (classi CEffect: CHealEffect, CStormGustEffect...), quelli EZ2/STR
+// nuovi e gli effetti a terra delle unita' (Storm Gust, trappole: restano visibili come informazione di gioco).
+#include "projectnt.hpp"
+
+#include <windows.h>
+
+#include <cstdlib>
+#include <cstring>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
+#include <vector>
+
+namespace {
+
+const uintptr_t LAUNCH_EFFECT = 0x74bf80;
+const uint8_t LAUNCH_EFFECT_BYTE[] = { 0x55, 0x8b, 0xec, 0x6a, 0xff };
+const uintptr_t EFFETTO_DTOR = 0x6d8090;
+const uint8_t EFFETTO_DTOR_BYTE[] = { 0x55, 0x8b, 0xec, 0x6a, 0xff };
+const uintptr_t EFFETTO_RENDER = 0x703120;
+const uint8_t EFFETTO_RENDER_BYTE[] = { 0x55, 0x8b, 0xec, 0x83, 0xec, 0x08 };
+const uintptr_t PRIM_RENDER = 0x6addc0;
+const uint8_t PRIM_RENDER_BYTE[] = { 0x55, 0x8b, 0xec, 0x81, 0xec, 0xa4, 0x00, 0x00, 0x00 };
+const uintptr_t ADD_RP = 0x4e60c0;
+const uint8_t ADD_RP_BYTE[] = { 0x55, 0x8b, 0xec, 0x83, 0xec, 0x0c };
+const uintptr_t DRAW_SCENE = 0x4e81c0;
+const uint8_t DRAW_SCENE_BYTE[] = { 0xa1, 0x0c, 0x96, 0xe8, 0x00 }; // mov eax,[0xe8960c] (indirizzo assoluto: copiabile)
+const uintptr_t MIO_AID = 0x113520c;                                 // AID del mio personaggio (CSession)
+const int ATTORE_GID = 0x110;                                        // CGameActor: GID (CWorld::GetActor 0x65c580)
+const int PRIM_PADRE = 0x140;                                        // CEffectPrim: il CRagEffect (0x68e350)
+const DWORD FINESTRA_MS = 2500; // dopo il pacchetto: i colpi delle skill partono anche un po' dopo
+const int D3DBLEND_ONE = 2, D3DBLEND_SRCALPHA = 5;
+
+using tLaunch = void*(__thiscall*)(void* attore, int id, uint32_t a, uint32_t b, uint32_t c, uint32_t d);
+using tDtor = void*(__thiscall*)(void* eff, int flag);
+using tRender = void(__thiscall*)(void* obj, void* arg);
+using tAddRP = void(__thiscall*)(void* renderer, void* rp, int flag);
+using tDrawScene = bool(__thiscall*)(void* renderer);
+tLaunch g_launch = nullptr;
+tDtor g_dtor = nullptr;
+tRender g_render_eff = nullptr, g_render_prim = nullptr;
+tAddRP g_add_rp = nullptr;
+tDrawScene g_draw = nullptr;
+
+struct Evento {
+	uint32_t src = 0, bersaglio = 0;
+	DWORD quando = 0;
+	uint8_t op = 100;
+};
+Evento g_eventi[64];
+int g_prossimo = 0;
+
+std::unordered_map<void*, uint8_t> g_effetti; // CRagEffect -> opacita' (solo < 100)
+uint8_t g_fattore = 100;                      // opacita' dell'oggetto che si sta disegnando
+std::vector<std::pair<uint32_t*, uint32_t>> g_salvati; // colori originali da rimettere dopo DrawScene
+std::unordered_set<void*> g_scalati;                   // vertici gia' scalati in questo fotogramma
+
+// Opacita' scelta per la skill (100 = normale), secondo "My character" / "Others"
+uint8_t opacita_di(uint16_t skid, uint32_t src, uint32_t bersaglio)
+{
+	uint32_t io = *reinterpret_cast<const uint32_t*>(MIO_AID);
+	const char* voce = (src == io || bersaglio == io) ? "anim_su_me" : "anim_su_altri";
+	if (pnt_impostazione(voce) == 0)
+		return 100;
+	for (const std::string& e : pnt_lista("anim_skill")) {
+		if (atoi(e.c_str()) != skid)
+			continue;
+		size_t p = e.find(':');
+		int op = p == std::string::npos ? 0 : atoi(e.c_str() + p + 1);
+		return static_cast<uint8_t>(op < 0 ? 0 : (op > 100 ? 100 : op));
+	}
+	return 100;
+}
+
+void ricorda(uint16_t skid, uint32_t src, uint32_t bersaglio)
+{
+	Evento& e = g_eventi[g_prossimo];
+	g_prossimo = (g_prossimo + 1) % 64;
+	e.src = src;
+	e.bersaglio = bersaglio;
+	e.quando = GetTickCount();
+	e.op = opacita_di(skid, src, bersaglio);
+}
+
+uint32_t gid_di(void* attore)
+{
+	__try {
+		return *reinterpret_cast<const uint32_t*>(static_cast<const char*>(attore) + ATTORE_GID);
+	} __except (EXCEPTION_EXECUTE_HANDLER) {
+		return 0;
+	}
+}
+
+void* __fastcall mio_launch(void* attore, void*, int id, uint32_t a, uint32_t b, uint32_t c, uint32_t d)
+{
+	void* eff = g_launch(attore, id, a, b, c, d);
+	if (eff == nullptr)
+		return eff;
+	g_effetti.erase(eff); // indirizzo riusato: si riparte puliti
+	uint32_t gid = attore != nullptr ? gid_di(attore) : 0;
+	if (gid == 0)
+		return eff;
+	DWORD ora = GetTickCount();
+	for (int i = 1; i <= 64; ++i) { // dal piu' recente
+		const Evento& e = g_eventi[(g_prossimo - i + 64) % 64];
+		if (e.quando == 0 || ora - e.quando > FINESTRA_MS)
+			break;
+		if (e.src == gid || e.bersaglio == gid) {
+			if (e.op < 100)
+				g_effetti[eff] = e.op;
+			break;
+		}
+	}
+	return eff;
+}
+
+void* __fastcall mio_dtor(void* eff, void*, int flag)
+{
+	if (!g_effetti.empty())
+		g_effetti.erase(eff);
+	return g_dtor(eff, flag);
+}
+
+uint8_t fattore_di(void* eff)
+{
+	if (g_effetti.empty() || eff == nullptr)
+		return 100;
+	auto it = g_effetti.find(eff);
+	return it == g_effetti.end() ? 100 : it->second;
+}
+
+void __fastcall mio_render_eff(void* eff, void*, void* arg)
+{
+	uint8_t prima = g_fattore;
+	g_fattore = fattore_di(eff);
+	g_render_eff(eff, arg);
+	g_fattore = prima;
+}
+
+void __fastcall mio_render_prim(void* prim, void*, void* arg)
+{
+	uint8_t prima = g_fattore;
+	g_fattore = g_effetti.empty() ? 100 : fattore_di(*reinterpret_cast<void**>(static_cast<char*>(prim) + PRIM_PADRE));
+	g_render_prim(prim, arg);
+	g_fattore = prima;
+}
+
+void rimetti_colori()
+{
+	for (auto& s : g_salvati)
+		*s.first = s.second;
+	g_salvati.clear();
+	g_scalati.clear();
+}
+
+void scala(void* rp)
+{
+	char* r = static_cast<char*>(rp);
+	char* vertici = *reinterpret_cast<char**>(r);
+	int n = *reinterpret_cast<int*>(r + 4);
+	if (vertici == nullptr || n <= 0 || n > 4096 || !g_scalati.insert(vertici).second)
+		return;
+	int origine = *reinterpret_cast<int*>(r + 0x18);
+	bool alfa = origine == D3DBLEND_SRCALPHA, rgb = origine == D3DBLEND_ONE;
+	if (!alfa && !rgb)
+		alfa = true;
+	uint32_t f = g_fattore; // 0..99
+	if (g_salvati.size() > 200000)
+		rimetti_colori(); // DrawScene non e' arrivato (finestra ridotta?): non si cresce all'infinito
+	for (int i = 0; i < n; ++i) {
+		uint32_t* c = reinterpret_cast<uint32_t*>(vertici + i * 0x20 + 0x10);
+		uint32_t v = *c;
+		g_salvati.emplace_back(c, v);
+		uint32_t a = v >> 24, rr = (v >> 16) & 0xff, gg = (v >> 8) & 0xff, bb = v & 0xff;
+		if (alfa)
+			a = a * f / 100;
+		if (rgb) {
+			rr = rr * f / 100;
+			gg = gg * f / 100;
+			bb = bb * f / 100;
+		}
+		*c = (a << 24) | (rr << 16) | (gg << 8) | bb;
+	}
+}
+
+void __fastcall mio_add_rp(void* renderer, void*, void* rp, int flag)
+{
+	if (g_fattore < 100 && rp != nullptr) {
+		__try {
+			scala(rp);
+		} __except (EXCEPTION_EXECUTE_HANDLER) {
+		}
+	}
+	g_add_rp(renderer, rp, flag);
+}
+
+bool __fastcall mio_draw_scene(void* renderer, void*)
+{
+	bool r = g_draw(renderer);
+	if (!g_salvati.empty())
+		rimetti_colori();
+	return r;
+}
+
+bool g_attivo = false;
+
+} // namespace
+
+// pacchetti.cpp: ogni pacchetto del server prima che lo veda il gioco
+void opacita_pacchetto(const char* buf, int n)
+{
+	if (!g_attivo || n < 16)
+		return;
+	uint16_t id;
+	memcpy(&id, buf, 2);
+	uint16_t skid;
+	uint32_t src, bersaglio = 0;
+	switch (id) {
+		case 0x09cb: // ZC_USE_SKILL2: SKID.W level.L target.L src.L
+			memcpy(&skid, buf + 2, 2);
+			memcpy(&bersaglio, buf + 8, 4);
+			memcpy(&src, buf + 12, 4);
+			break;
+		case 0x01de: // ZC_NOTIFY_SKILL2: SKID.W AID.L target.L ...
+		case 0x0115: // ZC_NOTIFY_SKILL_POSITION
+			memcpy(&skid, buf + 2, 2);
+			memcpy(&src, buf + 4, 4);
+			memcpy(&bersaglio, buf + 8, 4);
+			break;
+		case 0x0117: // ZC_NOTIFY_GROUNDSKILL: SKID.W AID.L ...
+			memcpy(&skid, buf + 2, 2);
+			memcpy(&src, buf + 4, 4);
+			break;
+		case 0x07fb: // ZC_USESKILL_ACK2 (inizio del lancio): src.L target.L x.W y.W SKID.W
+		case 0x0b1a: // ZC_USESKILL_ACK3
+			memcpy(&src, buf + 2, 4);
+			memcpy(&bersaglio, buf + 6, 4);
+			memcpy(&skid, buf + 14, 2);
+			break;
+		default:
+			return;
+	}
+	ricorda(skid, src, bersaglio);
+	if (id == 0x07fb || id == 0x0b1a)
+		g_eventi[(g_prossimo + 63) % 64].op = 100; // il cerchio del lancio resta normale (informazione di gioco)
+}
+
+void opacita_avvio()
+{
+	// Prima il ripristino dei colori: senza di lui niente scala
+	g_draw = reinterpret_cast<tDrawScene>(pnt_aggancia(DRAW_SCENE, DRAW_SCENE_BYTE, sizeof(DRAW_SCENE_BYTE),
+	                                                   reinterpret_cast<void*>(&mio_draw_scene), "opacita' (DrawScene)"));
+	if (g_draw == nullptr)
+		return;
+	g_add_rp = reinterpret_cast<tAddRP>(pnt_aggancia(ADD_RP, ADD_RP_BYTE, sizeof(ADD_RP_BYTE),
+	                                                 reinterpret_cast<void*>(&mio_add_rp), "opacita' (AddRP)"));
+	if (g_add_rp == nullptr)
+		return;
+	g_render_eff = reinterpret_cast<tRender>(pnt_aggancia(EFFETTO_RENDER, EFFETTO_RENDER_BYTE, sizeof(EFFETTO_RENDER_BYTE),
+	                                                      reinterpret_cast<void*>(&mio_render_eff), "opacita' (CRagEffect::Render)"));
+	g_render_prim = reinterpret_cast<tRender>(pnt_aggancia(PRIM_RENDER, PRIM_RENDER_BYTE, sizeof(PRIM_RENDER_BYTE),
+	                                                       reinterpret_cast<void*>(&mio_render_prim), "opacita' (CEffectPrim::Render)"));
+	g_dtor = reinterpret_cast<tDtor>(pnt_aggancia(EFFETTO_DTOR, EFFETTO_DTOR_BYTE, sizeof(EFFETTO_DTOR_BYTE),
+	                                              reinterpret_cast<void*>(&mio_dtor), "opacita' (~CRagEffect)"));
+	if (g_dtor == nullptr)
+		return; // senza distruttore la tabella degli effetti non si pulisce: niente marcatura
+	g_launch = reinterpret_cast<tLaunch>(pnt_aggancia(LAUNCH_EFFECT, LAUNCH_EFFECT_BYTE, sizeof(LAUNCH_EFFECT_BYTE),
+	                                                  reinterpret_cast<void*>(&mio_launch), "opacita' (LaunchEffect)"));
+	g_attivo = g_launch != nullptr;
+	pnt_log("opacita' delle skill: %s", g_attivo ? "attiva" : "spenta");
+}

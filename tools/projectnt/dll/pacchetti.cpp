@@ -177,6 +177,7 @@ bool __fastcall mio_recv(void* conn, void* /*edx*/, char* buf, int* len)
 				manda_ciao();
 		__try {
 			conferma_visto(buf, n); // lista del negozio e zeny (per la conferma d'acquisto)
+			opacita_pacchetto(buf, n); // skill usate: opacita' delle loro animazioni (effetti_opacita.cpp)
 			// Cambio di mappa (ZC_NPCACK_MAPMOVE 0x0091, ZC_NPCACK_SERVERMOVE 0x0092 / 0x0AC7): le finestre nostre si
 			// chiudono, altrimenti restavano sopra la schermata di caricamento (Simone, 05/12/2026); riaprendole si
 			// aggiornano.
