@@ -618,11 +618,16 @@ prototipo A scelto da Simone: ricerca fra tutte le skill dei giocatori e tabella
   e "n / 100". La tabella e' la lista dell'account `anim_skill` con elementi `<id>:<opacita'>`; cambiare l'opacita' =
   togli + aggiungi (al rilascio dello slider, una volta). La lista e' una voce Lista **nascosta**: scheda "" (unica
   riga cambiata in impostazioni.cpp: `scheda_visibile("")` = false), disegnata dal Pezzo.
-- Slider dentro un Pezzo: 11 zone cliccabili affiancate (una per passo); mentre si trascina `pezzo_fotogramma` guarda
-  la zona sotto il mouse (`pnt_pezzo_sopra`) e il rilascio con `GetAsyncKeyState(VK_LBUTTON)` (una chiamata, non un
-  aggancio).
+- Slider dentro un Pezzo: 11 zone cliccabili affiancate (una per passo). Mentre si trascina `pezzo_fotogramma`
+  ridisegna a ogni fotogramma e controlla il rilascio con `GetAsyncKeyState(VK_LBUTTON)` (una chiamata, non un
+  aggancio); il passo sotto il mouse lo sceglie `disegna()`, perche' **`pnt_pezzo_sopra` risponde solo durante il
+  disegno del Pezzo** (prima versione: chiamata in fotogramma, sempre false, lo slider si poteva solo cliccare).
+  Durante il trascinamento le zone dello slider coprono tutta la finestra (il mouse puo' uscire dalla riga).
 - Skill cercabili: `tools/projectnt/dll/skill_elenco.inc`, generato da `tools/projectnt/skill_animazioni.py`
-  (skill_tree pre-re + import, senza le passive = senza TargetType; nome = Description di skill_db): 383 skill. Da
+  (skill_tree pre-re + import, senza le passive = senza TargetType): 383 skill. Nome = SkillName di skillinfolist.lub
+  del client (primo GRF di DATA.INI che lo contiene, il nostro projectnt.grf), cioe' quello della finestra delle skill:
+  169 su 383 erano diversi da rAthena (es. CR_PROVIDENCE "Providence" e non "Resistant Souls"). Il nome di rAthena
+  resta come sinonimo per la ricerca. BA_FROSTJOKER non c'e' nel client: nome di rAthena. Da
   rifare quando cambiano le skill dei giocatori. Icone: `data	exture\<interfaccia utente>\item\<aegis minuscolo>.bmp`
   (verificato nei GRF: 461 su 466 skill dell'albero; mancano BA_FROSTJOKER e gli spiriti SL_DEATHKNIGHT,
   SL_COLLECTOR, SL_NINJA, SL_GUNNER), lette con `pnt_pezzo_ui("^item\<aegis>")` la prima volta, poi in memoria.

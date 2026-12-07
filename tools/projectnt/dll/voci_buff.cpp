@@ -26,7 +26,8 @@ namespace {
 struct SkillInfo {
 	int id;
 	const char* aegis;
-	const char* nome;
+	const char* nome;  // come nel gioco (skillinfolist.lub del client)
+	const char* altro; // nome di rAthena se diverso ("" = uguale): la ricerca trova anche questo
 };
 const SkillInfo SKILL[] = {
 #include "skill_elenco.inc"
@@ -104,7 +105,8 @@ void cerca()
 		for (int i = 0; i < N_SKILL && static_cast<int>(g_trovati.size()) < MAX_TROVATI; ++i) {
 			std::string n = minuscolo(SKILL[i].nome);
 			bool inizio = n.rfind(t, 0) == 0;
-			bool dentro = n.find(t) != std::string::npos || minuscolo(SKILL[i].aegis).find(t) != std::string::npos;
+			bool dentro = n.find(t) != std::string::npos || minuscolo(SKILL[i].aegis).find(t) != std::string::npos
+			              || minuscolo(SKILL[i].altro).find(t) != std::string::npos;
 			if (giro == 0 ? inizio : (dentro && !inizio))
 				g_trovati.push_back(i);
 		}
@@ -207,6 +209,7 @@ int disegna(HDC dc, int x0, int x1, int y, bool fuoco)
 		RECT bin = { ht_op.left + pnt_s(8), rr.top, ht_op.right - pnt_s(56), rr.bottom };
 		int base = A_SLIDER + static_cast<int>(k) * PASSI;
 		bool sopra = false;
+		bool trascinata = g_trascina == static_cast<int>(k);
 		int w = bin.right - bin.left;
 		for (int p = 0; p < PASSI; ++p) {
 			RECT z = { bin.left + w * (2 * p - 1) / (2 * (PASSI - 1)), rr.top, bin.left + w * (2 * p + 1) / (2 * (PASSI - 1)), rr.bottom };
@@ -214,10 +217,22 @@ int disegna(HDC dc, int x0, int x1, int y, bool fuoco)
 				z.left = bin.left - pnt_s(8);
 			if (p == PASSI - 1)
 				z.right = bin.right + pnt_s(8);
+			if (trascinata) { // mentre si trascina le zone vanno oltre la riga e lo slider: il mouse puo' uscirne
+				z.top = -100000;
+				z.bottom = 100000;
+				if (p == 0)
+					z.left = -100000;
+				if (p == PASSI - 1)
+					z.right = 100000;
+			}
 			pnt_pezzo_area(z, base + p);
-			sopra |= pnt_pezzo_sopra(base + p);
+			bool qui = pnt_pezzo_sopra(base + p); // risponde solo durante il disegno del Pezzo: qui, non in fotogramma()
+			sopra |= qui;
+			if (trascinata && qui)
+				g_op_trascina = p * 10;
 		}
-		tema_slitta(dc, bin, op / 100.0f, sopra || g_trascina == static_cast<int>(k), true);
+		op = trascinata ? g_op_trascina : r.op;
+		tema_slitta(dc, bin, op / 100.0f, sopra || trascinata, true);
 		RECT rp = { bin.right + pnt_s(10), rr.top, ht_op.right, rr.bottom };
 		std::string pc = op == 0 ? "Hidden" : std::to_string(op) + "%";
 		pnt_scrivi(dc, rp, pc.c_str(), op == 0 ? tema_colore(PntColore::Rosso) : tema_colore(PntColore::Testo), pnt_font(12, op == 0),
@@ -344,7 +359,8 @@ bool tasto(UINT msg, WPARAM wp)
 	return true;
 }
 
-// Solo mentre si trascina uno slider: il passo sotto il mouse; al rilascio si salva (una volta)
+// Solo mentre si trascina uno slider: si ridisegna a ogni fotogramma (il passo sotto il mouse lo sceglie disegna(),
+// l'unico momento in cui pnt_pezzo_sopra risponde); al rilascio si salva (una volta)
 void fotogramma()
 {
 	if (g_trascina < 0)
@@ -354,12 +370,7 @@ void fotogramma()
 		g_trascina = -1;
 		return;
 	}
-	int base = A_SLIDER + k * PASSI;
-	for (int p = 0; p < PASSI; ++p)
-		if (pnt_pezzo_sopra(base + p) && g_op_trascina != p * 10) {
-			g_op_trascina = p * 10;
-			pnt_ridisegna();
-		}
+	pnt_ridisegna();
 	if ((GetAsyncKeyState(VK_LBUTTON) & 0x8000) == 0) {
 		Riga r = g_righe[k];
 		g_trascina = -1;
