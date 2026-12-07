@@ -458,11 +458,11 @@ void voci_buff_avvio()
 	v.predefinito = 1;
 	v.chiave = "anim_su_me";
 	v.titolo = "On my character";
-	v.aiuto = "Skills I use and skills used on me.";
+	v.aiuto = "Skills on me, and my skills on monsters or on the ground.";
 	pnt_voce(v);
 	v.chiave = "anim_su_altri";
 	v.titolo = "On others";
-	v.aiuto = "Skills of other players and monsters.";
+	v.aiuto = "Skills on other players, and their skills on monsters or on the ground.";
 	pnt_voce(v);
 	registra_tabella<0>("Skill animations", "anim_skill_pezzo",
 	                    "0% hides the animation: the skill still works and buff icons stay. 10-90% makes it see-through.");

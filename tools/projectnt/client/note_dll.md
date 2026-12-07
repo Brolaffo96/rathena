@@ -714,5 +714,25 @@ Pezzi sono template per tabella).
   chi l'ha creata.
 - `/mineffect` (effetti .str ridotti, file "...mineffect...") passa dallo stesso disegno: funziona anche li'.
   `/effect` spento non crea gli effetti: niente da fare. Nessuna interferenza.
-- Non coperte: le aree disegnate dagli effetti "speciali" (classi CEffect, es. CStormGustEffect: Storm Gust ha comunque
-  unita' Dummyskill, quindi non e' in elenco).
+- (Prima versione: non coprivano gli effetti "speciali" CEffect, es. CStormGustEffect; vedi sotto.)
+
+### Regole generali per tutte le skill (07/12/2026, dopo la 2a prova: Pneuma, Storm Gust, LoV, Meteor)
+
+Le skill del client si disegnano in 4 modi; ora la DLL li copre tutti (`effetti_opacita.cpp`):
+1. **CRagEffect** da LaunchEffect (buff, aure, colpi): gia' coperto (Render 0x703120 / Prim Render 0x6addc0).
+2. **Figli** creati mentre un effetto si aggiorna o si disegna (es. le meteore, i colpi di LoV): agganciati anche
+   CRagEffect::OnProcess 0x6f85c0 e CSkill::Render 0x8a0490; durante questi `Dentro` mette `g_contesto` = opacita'
+   dell'effetto padre e `marca()` la eredita per quelli nuovi.
+3. **CEffect** "speciali" (CStormGustEffect & co.): `CEffectMgr::Create` 0x96aca0 (ecx = [0x115c6c0], 9 arg, ret 0x24;
+   arg1 = GID del proprietario, 0 se figlio di un altro effetto -> contesto). Le 111 vtable CEffect si trovano in .rdata
+   con [0]=0x941a60 e [2]=0x9926c0; la DLL ne cambia gli slot 3 e 4 (disegno/aggiornamento, `ret` senza argomenti) e 24
+   (distruttore, `ret 4`), con l'originale in `g_cefx[vtable]`. Log: "opacita': N classi CEffect agganciate".
+4. **CSkill** che si disegna da sola: Pneuma (unita' 0x85) non e' nello switch di CSkill::OnProcess 0x89d980, quindi
+   non passa da LaunchEffect: per questo serve CSkill::Render (ret 4).
+- Unita' Dummyskill (Storm Gust, LoV, Meteor...) non sono in `anim_terra`: valgono gli eventi del loro creatore
+  (`op_per(0, creatore)`), cioe' la tabella Skill animations.
+- "Mio" (`e_mio`): su un giocatore (GID < 100000000) conta dove sta l'effetto (su di me = mio); su mostri/NPC/terra
+  conta chi l'ha lanciato (io = mio). I testi di "On my character"/"On others" lo dicono.
+- Le trappole (IsTrap) non cambiano mai: `op_unita` da' 255 per le unita' fuori elenco.
+- Lista di prova completa per tipo (A su di se', B su un altro, C attacco, D a terra senza area, E area a terra):
+  `tools/projectnt/client/test_opacita.md` (383 skill, generata dagli .inc).

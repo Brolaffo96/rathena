@@ -57,14 +57,38 @@ const int CSKILL_ID = 0x3f8;
 const DWORD FINESTRA_MS = 2500; // dopo il pacchetto: i colpi delle skill partono anche un po' dopo
 const int D3DBLEND_ONE = 2, D3DBLEND_SRCALPHA = 5, D3DBLEND_INVSRCALPHA = 6;
 
+// Effetti "speciali" (classi derivate da CEffect, ~110: Storm Gust, Heal, Meteor...): li crea CEffectMgr::Create
+// (0x96aca0, thiscall ecx = [0x115c6c0], 9 argomenti, ret 0x24; 1o argomento = GID del personaggio, 0 se l'effetto
+// nasce da un altro effetto; restituisce il CEffect). CGameActor prova prima questo e, se non c'e', LaunchEffect.
+// Si disegnano dai metodi 3 e 4 della loro vtable (senza argomenti: per es. CStormGustEffect 4 = 0x9bb2a0 ->
+// 0x984470 -> AddRP), si distruggono con il 24 (flag, ret 4). Le vtable si trovano all'avvio: [0] = 0x941a60 e
+// [2] = 0x9926c0 (uguali per tutte), in .rdata.
+const uintptr_t CREA_EFFETTO = 0x96aca0;
+const uint8_t CREA_EFFETTO_BYTE[] = { 0x55, 0x8b, 0xec, 0x6a, 0xff };
+const uintptr_t CEFFECT_SLOT0 = 0x941a60, CEFFECT_SLOT2 = 0x9926c0;
+const uintptr_t RDATA_DA = 0xcdb000, RDATA_A = 0xdb0000; // dentro .rdata (0xcdb000-0xe7dde2)
+// CRagEffect::OnProcess (vtable [1], 0x6f85c0, thiscall, ret): crea i figli (altri effetti) mentre lavora
+const uintptr_t EFFETTO_PROCESS = 0x6f85c0;
+const uint8_t EFFETTO_PROCESS_BYTE[] = { 0x55, 0x8b, 0xec, 0x81, 0xec, 0xec, 0x00, 0x00, 0x00 };
+// CSkill::Render (vtable [3], 0x8a0490, ret 4): aree che si disegnano da sole, senza effetto (Pneuma)
+const uintptr_t CSKILL_RENDER = 0x8a0490;
+const uint8_t CSKILL_RENDER_BYTE[] = { 0x55, 0x8b, 0xec, 0x83, 0xec, 0x28 };
+const int CSKILL_CREATORE = 0x3f0;
+const uint32_t PRIMO_ID_NON_GIOCATORE = 100000000; // rAthena: account < 100.000.000, mostri/NPC da 110.000.000
+
 using tLaunch = void*(__thiscall*)(void* attore, int id, uint32_t a, uint32_t b, uint32_t c, uint32_t d);
+using tCrea = void*(__thiscall*)(void* mgr, uint32_t gid, int tipo, uint32_t a, uint32_t b, uint32_t c, uint32_t d,
+                                 uint32_t e, uint32_t f, uint32_t g);
 using tDtor = void*(__thiscall*)(void* eff, int flag);
 using tRender = void(__thiscall*)(void* obj, void* arg);
+using tSenza = uint32_t(__thiscall*)(void* obj);
 using tAddRP = void(__thiscall*)(void* renderer, void* rp, int flag);
 using tDrawScene = bool(__thiscall*)(void* renderer);
 tLaunch g_launch = nullptr;
+tCrea g_crea = nullptr;
 tDtor g_dtor = nullptr;
-tRender g_render_eff = nullptr, g_render_prim = nullptr;
+tRender g_render_eff = nullptr, g_render_prim = nullptr, g_render_cskill = nullptr;
+tSenza g_process = nullptr;
 tAddRP g_add_rp = nullptr;
 tDrawScene g_draw = nullptr;
 
@@ -76,12 +100,18 @@ struct Evento {
 Evento g_eventi[64];
 int g_prossimo = 0;
 
-std::unordered_map<void*, uint8_t> g_effetti; // CRagEffect -> opacita' (solo < 100)
+std::unordered_map<void*, uint8_t> g_effetti; // CRagEffect / CEffect -> opacita' (solo < 100)
 uint8_t g_fattore = 100;                      // opacita' dell'oggetto che si sta disegnando
+uint8_t g_contesto = 100; // opacita' dell'effetto che sta lavorando o disegnando: i figli che crea la ereditano
 std::vector<std::pair<uint32_t*, uint32_t>> g_salvati; // colori originali da rimettere dopo DrawScene
 std::unordered_set<void*> g_scalati;                   // vertici gia' scalati in questo fotogramma
 
-// Opacita' scelta per la skill nella tabella (100 = normale). "My character" / "Others" li guarda mio_launch.
+uint32_t io()
+{
+	return *reinterpret_cast<const uint32_t*>(MIO_AID);
+}
+
+// Opacita' scelta per la skill nella tabella (100 = normale)
 uint8_t opacita_di(uint16_t skid, const char* lista = "anim_skill")
 {
 	for (const std::string& e : pnt_lista(lista)) {
@@ -104,6 +134,37 @@ void ricorda(uint16_t skid, uint32_t src, uint32_t bersaglio)
 	e.op = opacita_di(skid);
 }
 
+// "My character" o "Others" (Simone, 07/12/2026):
+// - effetto su un giocatore: io = mio, un altro giocatore = degli altri (Blessing lanciato da me su un altro: altri);
+// - effetto su un mostro, un NPC o a terra: di chi ha lanciato la skill (il mio Meteor Storm sui mostri: mio).
+bool e_mio(uint32_t dove, uint32_t src)
+{
+	uint32_t me = io();
+	if (dove != 0 && dove < PRIMO_ID_NON_GIOCATORE)
+		return dove == me;
+	return src == me;
+}
+
+// Opacita' (< 100) per un effetto sul personaggio "gid" (o lanciato da "src" se gid = 0): la skill piu' recente
+// (FINESTRA_MS) che lo riguarda. 100 = niente.
+uint8_t op_per(uint32_t gid, uint32_t src_solo = 0)
+{
+	DWORD ora = GetTickCount();
+	for (int i = 1; i <= 64; ++i) { // dal piu' recente
+		const Evento& e = g_eventi[(g_prossimo - i + 64) % 64];
+		if (e.quando == 0 || ora - e.quando > FINESTRA_MS)
+			break;
+		bool tocca = src_solo != 0 ? e.src == src_solo : (e.src == gid || e.bersaglio == gid);
+		if (!tocca)
+			continue;
+		if (e.op >= 100)
+			return 100;
+		bool mio = src_solo != 0 ? e_mio(0, e.src) : e_mio(gid, e.src);
+		return pnt_impostazione(mio ? "anim_su_me" : "anim_su_altri") != 0 ? e.op : 100;
+	}
+	return 100;
+}
+
 // Unita' a terra viste: id -> creatore e skill (pnt_skill_di_unita, voci_buff.cpp)
 struct Unita {
 	uint32_t creatore = 0;
@@ -112,11 +173,13 @@ struct Unita {
 std::unordered_map<uint32_t, Unita> g_unita;
 
 // Id dell'unita' se l'oggetto e' un CSkill (area a terra), 0 se no
-uint32_t unita_di(void* attore)
+uint32_t unita_di(void* attore, uint32_t* creatore = nullptr)
 {
 	__try {
 		if (*reinterpret_cast<const uintptr_t*>(attore) != CSKILL_VTABLE)
 			return 0;
+		if (creatore != nullptr)
+			*creatore = *reinterpret_cast<const uint32_t*>(static_cast<const char*>(attore) + CSKILL_CREATORE);
 		return *reinterpret_cast<const uint32_t*>(static_cast<const char*>(attore) + CSKILL_ID);
 	} __except (EXCEPTION_EXECUTE_HANDLER) {
 		return 0;
@@ -132,45 +195,61 @@ uint32_t gid_di(void* attore)
 	}
 }
 
+// Opacita' di un'area a terra della tabella "Ground skills" (minimo 10); 100 se non c'e' o la voce e' spenta;
+// 255 se l'unita' non e' in tabella (Dummyskill di Meteor, LoV...: vale la skill del creatore)
+uint8_t op_unita(uint32_t u, uint32_t creatore)
+{
+	auto it = g_unita.find(u);
+	if (it == g_unita.end() || it->second.skill == 0)
+		return 255;
+	uint8_t op = opacita_di(it->second.skill, "anim_terra");
+	if (op >= 100)
+		return 100;
+	if (op < 10)
+		op = 10;
+	bool mia = it->second.creatore == io() || (it->second.creatore == 0 && creatore == io());
+	return pnt_impostazione(mia ? "terra_mie" : "terra_altri") != 0 ? op : 100;
+}
+
+// Opacita' di un effetto nuovo attaccato all'oggetto "attore" (personaggio o CSkill)
+uint8_t op_attore(void* attore)
+{
+	if (attore == nullptr)
+		return 100;
+	uint32_t creatore = 0;
+	if (uint32_t u = unita_di(attore, &creatore)) {
+		uint8_t op = op_unita(u, creatore);
+		if (op != 255)
+			return op;
+		return creatore != 0 ? op_per(0, creatore) : 100; // unita' invisibile: conta la skill di chi l'ha creata
+	}
+	uint32_t gid = gid_di(attore);
+	return gid != 0 ? op_per(gid) : 100;
+}
+
+void marca(void* eff, uint8_t op)
+{
+	g_effetti.erase(eff); // indirizzo riusato: si riparte puliti
+	if (op >= 100 && g_contesto < 100)
+		op = g_contesto; // nato da un effetto trasparente: lo e' anche lui
+	if (op < 100)
+		g_effetti[eff] = op;
+}
+
 void* __fastcall mio_launch(void* attore, void*, int id, uint32_t a, uint32_t b, uint32_t c, uint32_t d)
 {
 	void* eff = g_launch(attore, id, a, b, c, d);
-	if (eff == nullptr)
-		return eff;
-	g_effetti.erase(eff); // indirizzo riusato: si riparte puliti
-	if (attore == nullptr)
-		return eff;
-	if (!g_unita.empty()) {
-		if (uint32_t u = unita_di(attore)) { // area a terra: opacita' della tabella "Ground skills" (minimo 10)
-			auto it = g_unita.find(u);
-			if (it != g_unita.end() && it->second.skill != 0) {
-				bool mia = it->second.creatore == *reinterpret_cast<const uint32_t*>(MIO_AID);
-				uint8_t op = opacita_di(it->second.skill, "anim_terra");
-				if (op < 10)
-					op = 10;
-				if (op < 100 && pnt_impostazione(mia ? "terra_mie" : "terra_altri") != 0)
-					g_effetti[eff] = op;
-			}
-			return eff;
-		}
-	}
-	uint32_t gid = gid_di(attore);
-	if (gid == 0)
-		return eff;
-	DWORD ora = GetTickCount();
-	for (int i = 1; i <= 64; ++i) { // dal piu' recente
-		const Evento& e = g_eventi[(g_prossimo - i + 64) % 64];
-		if (e.quando == 0 || ora - e.quando > FINESTRA_MS)
-			break;
-		if (e.src == gid || e.bersaglio == gid) {
-			// "My character" / "Others" secondo DOVE sta l'effetto (Simone, 07/12/2026: Blessing o Angelus lanciati da
-			// me sugli altri devono restare pieni sugli altri se "Others" e' spento)
-			bool mio = gid == *reinterpret_cast<const uint32_t*>(MIO_AID);
-			if (e.op < 100 && pnt_impostazione(mio ? "anim_su_me" : "anim_su_altri") != 0)
-				g_effetti[eff] = e.op;
-			break;
-		}
-	}
+	if (eff != nullptr)
+		marca(eff, op_attore(attore));
+	return eff;
+}
+
+void* __fastcall mio_crea(void* mgr, void*, uint32_t gid, int tipo, uint32_t a, uint32_t b, uint32_t c, uint32_t d,
+                          uint32_t e, uint32_t f, uint32_t g)
+{
+	void* eff = g_crea(mgr, gid, tipo, a, b, c, d, e, f, g);
+	if (eff != nullptr)
+		marca(eff, gid != 0 ? op_per(gid) : 100);
 	return eff;
 }
 
@@ -189,20 +268,124 @@ uint8_t fattore_di(void* eff)
 	return it == g_effetti.end() ? 100 : it->second;
 }
 
+// Mentre un oggetto lavora o si disegna: g_fattore (disegno) e g_contesto (figli) = la sua opacita'
+struct Dentro {
+	uint8_t f, c;
+	explicit Dentro(uint8_t op) : f(g_fattore), c(g_contesto)
+	{
+		g_fattore = op;
+		g_contesto = op;
+	}
+	~Dentro()
+	{
+		g_fattore = f;
+		g_contesto = c;
+	}
+};
+
 void __fastcall mio_render_eff(void* eff, void*, void* arg)
 {
-	uint8_t prima = g_fattore;
-	g_fattore = fattore_di(eff);
+	Dentro d(fattore_di(eff));
 	g_render_eff(eff, arg);
-	g_fattore = prima;
+}
+
+uint32_t __fastcall mio_process(void* eff, void*)
+{
+	Dentro d(fattore_di(eff));
+	return g_process(eff);
 }
 
 void __fastcall mio_render_prim(void* prim, void*, void* arg)
 {
-	uint8_t prima = g_fattore;
-	g_fattore = g_effetti.empty() ? 100 : fattore_di(*reinterpret_cast<void**>(static_cast<char*>(prim) + PRIM_PADRE));
+	Dentro d(g_effetti.empty() ? 100 : fattore_di(*reinterpret_cast<void**>(static_cast<char*>(prim) + PRIM_PADRE)));
 	g_render_prim(prim, arg);
-	g_fattore = prima;
+}
+
+void __fastcall mio_render_cskill(void* cs, void*, void* arg)
+{
+	uint8_t op = 100;
+	if (!g_unita.empty()) {
+		uint32_t creatore = 0;
+		if (uint32_t u = unita_di(cs, &creatore)) {
+			op = op_unita(u, creatore);
+			if (op == 255)
+				op = 100;
+		}
+	}
+	Dentro d(op);
+	g_render_cskill(cs, arg);
+}
+
+// Metodi 3, 4 (disegno) e 24 (distruzione) di tutte le classi CEffect: una sola funzione per tutte, l'originale si
+// cerca con la vtable dell'oggetto
+struct Originali {
+	void* m3 = nullptr;
+	void* m4 = nullptr;
+	void* m24 = nullptr;
+};
+std::unordered_map<void**, Originali> g_cefx;
+
+const Originali* originali(void* obj)
+{
+	auto it = g_cefx.find(*reinterpret_cast<void***>(obj));
+	return it == g_cefx.end() ? nullptr : &it->second;
+}
+
+void __fastcall cefx_3(void* obj, void*)
+{
+	const Originali* o = originali(obj);
+	if (o == nullptr)
+		return;
+	Dentro d(fattore_di(obj));
+	reinterpret_cast<void(__thiscall*)(void*)>(o->m3)(obj);
+}
+
+void __fastcall cefx_4(void* obj, void*)
+{
+	const Originali* o = originali(obj);
+	if (o == nullptr)
+		return;
+	Dentro d(fattore_di(obj));
+	reinterpret_cast<void(__thiscall*)(void*)>(o->m4)(obj);
+}
+
+void* __fastcall cefx_24(void* obj, void*, int flag)
+{
+	const Originali* o = originali(obj);
+	void* m24 = o != nullptr ? o->m24 : nullptr;
+	if (!g_effetti.empty())
+		g_effetti.erase(obj);
+	return m24 != nullptr ? reinterpret_cast<void*(__thiscall*)(void*, int)>(m24)(obj, flag) : obj;
+}
+
+bool scrivi_vtable(void** voce, void* nuova)
+{
+	DWORD vecchia;
+	if (!VirtualProtect(voce, sizeof(void*), PAGE_EXECUTE_READWRITE, &vecchia))
+		return false;
+	*voce = nuova;
+	VirtualProtect(voce, sizeof(void*), vecchia, &vecchia);
+	return true;
+}
+
+// Trova le vtable delle classi CEffect e cambia i metodi 3, 4 e 24. Restituisce quante.
+int aggancia_cefx()
+{
+	int n = 0;
+	for (uintptr_t a = RDATA_DA; a + 25 * 4 < RDATA_A; a += 4) {
+		void** vt = reinterpret_cast<void**>(a);
+		if (reinterpret_cast<uintptr_t>(vt[0]) != CEFFECT_SLOT0 || reinterpret_cast<uintptr_t>(vt[2]) != CEFFECT_SLOT2)
+			continue;
+		Originali o{ vt[3], vt[4], vt[24] };
+		if (o.m3 == reinterpret_cast<void*>(&cefx_3))
+			continue;
+		g_cefx[vt] = o;
+		scrivi_vtable(&vt[3], reinterpret_cast<void*>(&cefx_3));
+		scrivi_vtable(&vt[4], reinterpret_cast<void*>(&cefx_4));
+		scrivi_vtable(&vt[24], reinterpret_cast<void*>(&cefx_24));
+		++n;
+	}
+	return n;
 }
 
 void rimetti_colori()
@@ -403,5 +586,17 @@ void opacita_avvio()
 	g_launch = reinterpret_cast<tLaunch>(pnt_aggancia(LAUNCH_EFFECT, LAUNCH_EFFECT_BYTE, sizeof(LAUNCH_EFFECT_BYTE),
 	                                                  reinterpret_cast<void*>(&mio_launch), "opacita' (LaunchEffect)"));
 	g_attivo = g_launch != nullptr;
+	if (!g_attivo)
+		return;
+	// Facoltativi: senza, quegli effetti restano solo interi
+	g_process = reinterpret_cast<tSenza>(pnt_aggancia(EFFETTO_PROCESS, EFFETTO_PROCESS_BYTE, sizeof(EFFETTO_PROCESS_BYTE),
+	                                                  reinterpret_cast<void*>(&mio_process), "opacita' (CRagEffect::OnProcess)"));
+	g_render_cskill = reinterpret_cast<tRender>(pnt_aggancia(CSKILL_RENDER, CSKILL_RENDER_BYTE, sizeof(CSKILL_RENDER_BYTE),
+	                                                         reinterpret_cast<void*>(&mio_render_cskill), "opacita' (CSkill::Render)"));
+	int n = aggancia_cefx();
+	pnt_log("opacita': %d classi CEffect agganciate", n);
+	if (n > 0)
+		g_crea = reinterpret_cast<tCrea>(pnt_aggancia(CREA_EFFETTO, CREA_EFFETTO_BYTE, sizeof(CREA_EFFETTO_BYTE),
+		                                              reinterpret_cast<void*>(&mio_crea), "opacita' (CEffectMgr::Create)"));
 	pnt_log("opacita' delle skill: %s", g_attivo ? "attiva" : "spenta");
 }
