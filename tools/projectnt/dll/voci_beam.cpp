@@ -339,10 +339,8 @@ bool clic(int valore)
 		if (c == 9) {
 			if (manda(2, id, 0))
 				g_lista.erase(g_lista.begin() + i);
-		} else if (c < N_COLORI) {
-			metti(id, c);
-			g_nuovo = c; // il prossimo oggetto prende l'ultimo colore scelto
-		}
+		} else if (c < N_COLORI)
+			metti(id, c); // "New items get:" non cambia (Simone, 07/12/2026)
 	}
 	return false;
 }

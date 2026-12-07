@@ -21,7 +21,7 @@
 // (es. i frammenti delle carte, gialli da frammenti_carte.py).
 //
 // Cambiando una voce o la lista, gli oggetti a terra intorno (caduti da un mostro) si rimandano a quel giocatore col
-// colore nuovo: tolti 300 ms dopo il cambio, rimandati un secondo dopo (rifanno l'animazione della caduta).
+// colore nuovo: tolti 50 ms dopo il cambio, rimandati 250 ms dopo (rifanno l'animazione della caduta).
 #pragma once
 
 #include <algorithm>
@@ -228,10 +228,11 @@ inline bool filtra(map_session_data& sd, uint8* buf, int32 len) {
 // --- Rimando degli oggetti intorno dopo un cambio -------------------------------------------------------------------
 
 // Due tempi (prova di Simone del 07/12/2026: togliere e rimandare subito lasciava a terra il beam vecchio, il client
-// creava quello nuovo prima di aver cancellato il vecchio): 1) 0x00A1 a lui per gli oggetti da rifare; 2) un secondo
+// creava quello nuovo prima di aver cancellato il vecchio): 1) 0x00A1 a lui per gli oggetti da rifare; 2) poco
 // dopo, 0x0ADD solo a lui per quelli ancora a terra e ancora vicini.
-inline constexpr t_tick ATTESA_CAMBIO = 300;   // ms fra il cambio e la cancellazione (piu' cambi di fila = un rimando)
-inline constexpr t_tick ATTESA_RIMANDO = 1000; // ms fra la cancellazione e il rimando
+inline constexpr t_tick ATTESA_CAMBIO = 50;   // ms fra il cambio e la cancellazione (piu' cambi di fila = un rimando)
+inline constexpr t_tick ATTESA_RIMANDO = 250; // ms fra la cancellazione e il rimando (1000 funzionava ma sembrava un despawn;
+                                              // se il beam vecchio ricompare, alzare)
 
 inline std::unordered_map<int32, std::vector<int32>>& da_rimandare() { // account -> oggetti tolti, da rimandare
 	static std::unordered_map<int32, std::vector<int32>> m;
