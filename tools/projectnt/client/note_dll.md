@@ -602,32 +602,41 @@ rettangolo disegnato resta di ~550.000 pixel (qualcosa riempie anche il margine:
   mette in fila sotto la voce (a capo se serve) invece di `< valore >` (richiesta di Simone).
 - Niente mercenari in Project NT: nessuna voce per loro.
 
-## Project NT Settings, scheda Effects (gruppo I, 07/12/2026, branch `claude/opzioni-buff-ada02d`, da provare)
+## Project NT Settings, scheda Effects (gruppo I, 07/12/2026, branch `claude/opzioni-buff-ada02d`)
+
+Prima versione (caselle per una ventina di buff) provata da Simone: funzionava. Rifatta lo stesso giorno col
+prototipo A scelto da Simone: ricerca fra tutte le skill dei giocatori e tabella con l'opacita'.
 
 - Voci nella DLL: `voci_buff.cpp` (`voci_buff_avvio()` in dllmain.cpp dopo `voci_mostri_avvio`), scheda Effects
-  (sezione Display, gia' in SCHEDE di impostazioni.cpp), tutte sull'account. La DLL le registra e basta: il lavoro e'
-  tutto sul server, `src/custom/projectnt_buff.hpp` (filtro nella copia di chi guarda, come la scheda Players: due righe
-  in clif.cpp subito dopo `projectnt::giocatori::filtra`, in `clif_send_sub` e in `clif_send` SELF).
-- **Buff animations**: "On my character" (`buff_su_me`, predefinito 1) e "On others" (`buff_su_altri`, predefinito 1,
-  vale per giocatori, mostri, homunculus) + una casella per buff, a due per riga (predefinito spente). Una casella per
-  buff invece delle liste con "Add": sono una ventina, si vedono tutte insieme. Gruppo "Acolyte buffs": Increase AGI,
-  Blessing, Angelus, Kyrie Eleison, Magnificat, Gloria, Impositio Manus, Suffragium, Aspersio, Assumptio. Gruppo
-  "Other buffs": Wind Walk, True Sight, Improve Concentration, Quickens (Two-Hand, Spear, One-Hand), Lord Knight buffs
-  (Aura Blade, Concentration, Parrying), Blacksmith buffs (Adrenaline Rush e Full, Weapon Perfection, Power-Thrust e
-  Maximum, Maximize Power), Sage endows, Soul Linker spirits (spiriti + Kaizel, Kaahi, Kaupe, Kaite), Energy Coat, Fury.
-  Per aggiungerne uno: riga in `BUFF` di projectnt_buff.hpp (chiave + skill) e la stessa chiave in voci_buff.cpp
-  (al massimo 29 voci: un bit ciascuna in un uint32).
-- Come: il server non manda a chi guarda ZC_USE_SKILL (0x09CB, `clif_skill_nodamage`) di quelle skill. "Su di me" =
-  targetAID del pacchetto e' il proprio personaggio. Il buff resta (lo applica il server) e l'icona pure (arriva con
-  ZC_MSG_STATE_CHANGE, un altro pacchetto). Effetto collaterale: chi lancia il buff non fa il movimento del lancio sullo
-  schermo di chi lo nasconde. Restano gli effetti che durano (es. l'aura di Assumptio o di Energy Coat, che arrivano
-  con l'aspetto, opt3): la voce toglie solo l'animazione del lancio.
-- Costo: per ogni pacchetto un confronto del tipo (esce subito se non e' 0x09CB o uno stato); le voci in memoria per
-  account, ricalcolate solo a un cambio. Niente nella DLL: zero FPS.
-- **Day and night** > "Hide the night" (`notte_spenta`, predefinito 0). Verificato: questo rAthena non ha
-  `night_darkness_level` (era di eAthena); la notte e' lo stato EFST_SKE mandato al giocatore (`pc_daynight_timer_sub`
-  in pc.cpp, LoadEndAck in clif.cpp) e il client lo disegna come schermo scuro. Basta il server: con la voce accesa
-  EFST_SKE non arriva (SC_SKE della skill SL_SKE non ha icona, quindi non si perde altro). A notte in corso il cambio
-  vale subito (rimanda EFST_SKE 0/1 solo a lui). La DLL non serve. Nota: da noi la notte e' spenta
-  (`night_duration: 0` in conf/battle/misc.conf): si prova con `@night` / `@day`. Un livello di buio regolabile invece
-  servirebbe la DLL (il client decide quanto scurire): non fatto.
+  (sezione Display), tutte sull'account. Il lavoro vero lo fa il server: `src/custom/projectnt_buff.hpp` (filtro
+  nella copia di chi guarda, come la scheda Players: due righe in clif.cpp dopo `projectnt::giocatori::filtra`, in
+  `clif_send_sub` e in `clif_send` SELF).
+- **Skill animations**: "On my character" (`anim_su_me`, 1: skill che lancio io o che arrivano su di me) e "On others"
+  (`anim_su_altri`, 1: tutte le altre, anche dei mostri). Sotto, Pezzo "Find a skill": campo (nome, nome aegis o id),
+  tendina con icona, nome e id (max 8; prima i nomi che cominciano col testo), un clic aggiunge la skill a 0%. Tabella
+  in ordine di nome: icona, nome, id, slider dell'opacita' (0-100 a passi di 10; 0 = "Hidden" in rosso), x; Clear all
+  e "n / 100". La tabella e' la lista dell'account `anim_skill` con elementi `<id>:<opacita'>`; cambiare l'opacita' =
+  togli + aggiungi (al rilascio dello slider, una volta). La lista e' una voce Lista **nascosta**: scheda "" (unica
+  riga cambiata in impostazioni.cpp: `scheda_visibile("")` = false), disegnata dal Pezzo.
+- Slider dentro un Pezzo: 11 zone cliccabili affiancate (una per passo); mentre si trascina `pezzo_fotogramma` guarda
+  la zona sotto il mouse (`pnt_pezzo_sopra`) e il rilascio con `GetAsyncKeyState(VK_LBUTTON)` (una chiamata, non un
+  aggancio).
+- Skill cercabili: `tools/projectnt/dll/skill_elenco.inc`, generato da `tools/projectnt/skill_animazioni.py`
+  (skill_tree pre-re + import, senza le passive = senza TargetType; nome = Description di skill_db): 383 skill. Da
+  rifare quando cambiano le skill dei giocatori. Icone: `data	exture\<interfaccia utente>\item\<aegis minuscolo>.bmp`
+  (verificato nei GRF: 461 su 466 skill dell'albero; mancano BA_FROSTJOKER e gli spiriti SL_DEATHKNIGHT,
+  SL_COLLECTOR, SL_NINJA, SL_GUNNER), lette con `pnt_pezzo_ui("^item\<aegis>")` la prima volta, poi in memoria.
+- Server, skill a 0%: ZC_USE_SKILL (buff, cure) e ZC_NOTIFY_GROUNDSKILL (effetto a terra) non si mandano;
+  ZC_NOTIFY_SKILL / ZC_NOTIFY_SKILL_POSITION (danni, es. Asura Strike) si mandano con la skill MC_IDENTIFY (40) al
+  posto di quella vera: niente animazione ne' scritta "Nome !!" sopra la testa (la 0x28 e' fra quelle senza scritta,
+  vedi gruppo J), restano il colpo e i numeri. Restano il cerchio del lancio e le unita' a terra (Storm Gust,
+  trappole: servono per giocare). Fra 10% e 90% il server manda tutto: la trasparenza va fatta nella DLL (trovare
+  dove il client disegna gli effetti delle skill e cambiarne l'alpha). **Da fare, ricerca grande.**
+- Costo: per ogni pacchetto un confronto del tipo; opzioni in memoria per account (lista letta dal database una
+  volta), ricalcolate a ogni cambio. Nella DLL la ricerca e' locale e il lavoro a ogni fotogramma c'e' solo mentre si
+  trascina uno slider.
+- **Day and night** > "Hide the night" (`notte_spenta`, 0). Verificato: questo rAthena non ha `night_darkness_level`
+  (era di eAthena); la notte e' lo stato EFST_SKE mandato al giocatore (`pc_daynight_timer_sub` in pc.cpp, LoadEndAck
+  in clif.cpp) e il client lo disegna come schermo scuro. Basta il server: con la voce accesa EFST_SKE non arriva
+  (SC_SKE della skill SL_SKE non ha icona). A notte in corso il cambio vale subito. Provato da Simone (`@night`).
+  Da noi la notte automatica e' spenta (`night_duration: 0`). Un buio regolabile servirebbe la DLL: non fatto.

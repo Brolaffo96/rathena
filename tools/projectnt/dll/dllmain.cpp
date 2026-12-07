@@ -374,7 +374,7 @@ void voci_social_avvio(); // voci_social.cpp: scheda Ignore list (le usa il serv
 void voci_meteo_avvio(); // voci_meteo.cpp: Display > Weather & music (le usa il server)
 void canzoni_avvio(); // voci_meteo.cpp: musica delle canzoni di Bard e Dancer (dopo oggetti_avvio)
 void voci_mostri_avvio(); // voci_mostri.cpp: scheda Monsters (nomi delle skill dei mostri)
-void voci_buff_avvio(); // voci_buff.cpp: scheda Effects (animazioni dei buff, notte; le usa il server)
+void voci_buff_avvio(); // voci_buff.cpp: scheda Effects (animazioni delle skill, notte; le usa il server)
 
 BOOL APIENTRY DllMain(HMODULE modulo, DWORD motivo, LPVOID)
 {
