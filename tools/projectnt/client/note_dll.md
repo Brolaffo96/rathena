@@ -771,10 +771,10 @@ Come il client crea e disegna gli effetti delle skill, e cosa fa la DLL per ognu
   - non toccati: 0x7eb5f0 (cerchio del lancio, 0x7fb/0xb1a: resta normale apposta), 0x7ff460 (0x1f3, effetti
     speciali del server, non skill), CMsgEffect, UIRenderTargetWnd, CRollingCutterRagEffect (3a classe), 0x5096e0,
     0x65d6b0.
-- **Aure dagli stati**: il client crea molte aure dei buff dai pacchetti di stato (0x983 / 0x43f / 0x196, EFST.W AID.L
-  stato.B), anche quando un personaggio buffato entra nella visuale, lontano dal lancio. Lo script ora scrive
-  `skill_stati.inc` (EFST -> skill: Status: di skill_db o DurationLookup: di status.yml, 142 stati): uno stato che
-  inizia conta come la skill (solo se e' in tabella, cosi' non "copre" la skill appena usata).
+- **Aure dagli stati** (pacchetti 0x983 / 0x43f / 0x196): provato e poi tolto per scelta di Simone: un'aura gia'
+  attiva resta sempre intera, perche' dice che buff ha addosso un personaggio. Conta solo il momento del lancio.
+- **Ice Wall**: CGlassWall si fa un figlio CEZ2STREffect (il cristallo centrale) col costruttore 0x995180 (thiscall,
+  ret), non da Create: agganciato, il figlio nato cosi' prende g_contesto (il padre al lavoro).
 - **Trappole**: `unita_trappole.inc` (12 unita' IsTrap): sempre normali, anche quando la regola del creatore le
   avrebbe prese dalla tabella Skill animations.
 - **Informazioni di gioco** (sempre intere): CWarningPlaneEffect, CCellRangeEffect, CSquareRangeEffect,

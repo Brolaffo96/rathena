@@ -15,10 +15,7 @@ aree a terra (blocco Unit: di skill_db), con i numeri delle loro unita' (UNT_* d
 client riceve in ZC_SKILL_ENTRY): { id, "AEGIS", "nome", "altro", unita', unita' alternativa }. Escluse le trappole
 (IsTrap: invisibili o trasparenti darebbero un vantaggio), le unita' invisibili (Dummyskill) e le aure di gilda.
 
-Scrive anche tools/projectnt/dll/skill_stati.inc: { EFST, id della skill } per gli stati che danno le skill dei giocatori
-(campo Status: di skill_db, o DurationLookup: di status.yml; numero EFST dall'enum efst_type di src/map/status.hpp): la DLL
-lo usa per le aure che il client crea dai pacchetti di stato (per es. un giocatore buffato che entra nella visuale).
-E tools/projectnt/dll/unita_trappole.inc: i numeri delle unita' delle trappole (restano sempre normali).
+Scrive anche tools/projectnt/dll/unita_trappole.inc: i numeri delle unita' delle trappole (restano sempre normali).
 
 Va rifatto quando cambiano le skill dei giocatori o i loro nomi nel client, poi si ricompila la DLL.
 Uso: python tools/projectnt/skill_animazioni.py [cartella del client]   (predefinita C:\ProjectNT\Client2022)
@@ -31,7 +28,6 @@ from pathlib import Path
 RADICE = Path(__file__).resolve().parents[2]
 USCITA = Path(__file__).resolve().parent / "dll" / "skill_elenco.inc"
 USCITA_TERRA = Path(__file__).resolve().parent / "dll" / "skill_terra.inc"
-USCITA_STATI = Path(__file__).resolve().parent / "dll" / "skill_stati.inc"
 USCITA_TRAPPOLE = Path(__file__).resolve().parent / "dll" / "unita_trappole.inc"
 SKILLINFO = r"data\luafiles514\lua files\skillinfoz\skillinfolist.lub"
 
@@ -61,7 +57,7 @@ def blocchi_skill(testo):
         if not m:
             continue
         campi = {"Id": int(m.group(1))}
-        for k in ("Name", "Description", "TargetType", "Status"):
+        for k in ("Name", "Description", "TargetType"):
             c = re.search(r"^    " + k + r": (.+)$", b, re.M)
             if c:
                 campi[k] = c.group(1).strip().strip('"')
@@ -90,36 +86,6 @@ def unita_numeri():
     return out
 
 
-def efst_numeri():
-    """EFST_NOME -> numero, dall'enum efst_type di src/map/status.hpp"""
-    testo = (RADICE / "src/map/status.hpp").read_text(encoding="utf-8")
-    blocco = testo[testo.index("enum efst_type"):]
-    blocco = blocco[blocco.index("{") + 1:blocco.index("};")]
-    out, v = {}, -1
-    for riga in blocco.splitlines():
-        m = re.match(r"\s*(EFST_\w+)\s*(?:=\s*(-?\w+))?\s*,", riga)
-        if m:
-            v = int(m.group(2), 0) if m.group(2) else v + 1
-            out[m.group(1)] = v
-    return out
-
-
-def stati_db():
-    """nome dello stato -> {Icon, DurationLookup} da db/pre-re/status.yml + db/import/status.yml"""
-    out = {}
-    for f in ("db/pre-re/status.yml", "db/import/status.yml"):
-        p = RADICE / f
-        if not p.exists():
-            continue
-        for b in re.split(r"\n  - Status: ", "\n" + p.read_text(encoding="utf-8"))[1:]:
-            campi = out.setdefault(b.split("\n", 1)[0].strip(), {})
-            for k in ("Icon", "DurationLookup"):
-                c = re.search(r"^    " + k + r": (\w+)", b, re.M)
-                if c:
-                    campi[k] = c.group(1)
-    return out
-
-
 def pulito(t):
     return t.replace("\\", "").replace('"', "'")
 
@@ -140,7 +106,7 @@ def main():
         p = RADICE / f
         if p.exists():
             nomi_albero |= set(re.findall(r"- Name: (\w+)", p.read_text(encoding="utf-8")))
-    righe, senza, terra, elenco, trappole = [], [], [], [], set()
+    righe, senza, terra, trappole = [], [], [], set()
     numeri = unita_numeri()
     for i in sorted(skill):
         c = skill[i]
@@ -151,7 +117,6 @@ def main():
             senza.append(c["Name"])
         nome = pulito(gioco.get(c["Name"], server))
         altro = server if server != nome else ""
-        elenco.append(i)
         righe.append(f'\t{{ {i}, "{c["Name"]}", "{nome}", "{altro}" }},')
         uid = c.get("UnitId")
         if uid and c["IsTrap"]:
@@ -171,22 +136,6 @@ def main():
     USCITA_TERRA.write_text("// Generato da tools/projectnt/skill_animazioni.py: non modificare a mano.\n"
                             + "\n".join(terra) + "\n", encoding="utf-8", newline="\n")
     print(f"{len(terra)} skill a terra in {USCITA_TERRA}")
-    # Stati -> skill (aure create dai pacchetti di stato): prima il campo Status: della skill, poi DurationLookup:
-    efst, stati = efst_numeri(), stati_db()
-    usate = {skill[i]["Name"]: (i, skill[i].get("Status")) for i in elenco}
-    per_efst = {}
-    for i, st in usate.values():
-        icona = stati.get(st, {}).get("Icon") if st else None
-        if icona and efst.get(icona, -1) >= 0:
-            per_efst.setdefault(efst[icona], i)
-    for campi in stati.values():
-        sk, icona = usate.get(campi.get("DurationLookup", "")), campi.get("Icon")
-        if sk and icona and efst.get(icona, -1) >= 0:
-            per_efst.setdefault(efst[icona], sk[0])
-    USCITA_STATI.write_text("// Generato da tools/projectnt/skill_animazioni.py: non modificare a mano. { EFST, skill }\n"
-                            + "\n".join(f"\t{{ {e}, {i} }}," for e, i in sorted(per_efst.items())) + "\n",
-                            encoding="utf-8", newline="\n")
-    print(f"{len(per_efst)} stati in {USCITA_STATI}")
     USCITA_TRAPPOLE.write_text("// Generato da tools/projectnt/skill_animazioni.py: non modificare a mano. Unita' delle "
                                "trappole (UNT_*): restano sempre normali.\n"
                                + "\n".join(f"\t{u}," for u in sorted(trappole)) + "\n", encoding="utf-8", newline="\n")

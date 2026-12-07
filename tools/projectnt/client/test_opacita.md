@@ -29,9 +29,7 @@ tempo (aree e aure che durano), FPS uguali. Se qualcosa non va: `projectnt_dll.l
 - [ ] E Pneuma, Safety Wall, Magnus Exorcismus, Land Protector, Sanctuary, Volcano, una canzone (Bragi), Gospel
 
 ## Dopo il controllo generale (07/12/2026, commit f3bed58dc): i casi nuovi
-- [ ] **Aure viste dopo**: B si mette Assumptio / Energy Coat / Kyrie Eleison / Two-Hand Quicken, poi esce dalla tua
-  visuale e rientra (o tu ti teletrasporti e torni): l'aura deve restare trasparente ("On others"). Lo stesso su di
-  te dopo un teletrasporto o un cambio di mappa ("On my character").
+- [x] **Aure gia' attive**: restano intere quando un personaggio entra nella visuale (voluto: dicono che buff ha).
 - [ ] **Ice Wall** (effetto dentro un altro effetto): al 20% tutto il muro trasparente, niente pezzi pieni.
 - [ ] **Colpi con danno** (pacchetto 0x1de): Jupitel Thunder, Soul Strike, Napalm Beat, Holy Light, Bowling Bash al
   20%, su un mostro: anche gli schizzi e le scintille trasparenti.

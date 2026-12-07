@@ -104,6 +104,11 @@ const uint8_t GESTORE_9CB_BYTE[] = { 0x55, 0x8b, 0xec, 0x6a, 0xff };
 const uintptr_t MSG_ATTORE = 0x751c70;
 const uint8_t MSG_ATTORE_BYTE[] = { 0x55, 0x8b, 0xec, 0x6a, 0xff };
 const uintptr_t LANCIATORE_VTABLE = 0xd32490;
+// Costruttore di CEZ2STREffect (0x995180, thiscall senza argomenti, ret): oltre che dalla fabbrica lo chiamano
+// direttamente gli effetti che si fanno un figlio (CGlassWall = Ice Wall, metodi 0x988d90 e 0x988af0: il cristallo
+// centrale). Il figlio nato cosi' prende g_contesto (l'effetto padre al lavoro).
+const uintptr_t EZ2STR_CTOR = 0x995180;
+const uint8_t EZ2STR_CTOR_BYTE[] = { 0x55, 0x8b, 0xec, 0x6a, 0xff };
 // Classi CEffect che sono informazioni di gioco, non animazioni di skill: sempre intere (aree di avviso e di
 // portata, oggetti a terra, aure di livello)
 const uintptr_t CEFFECT_INFO[] = {
@@ -142,11 +147,11 @@ tGestore9cb g_gestore_9cb = nullptr;
 using tMsg = uint32_t(__thiscall*)(void* obj, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t,
                                    uint32_t, uint32_t, uint32_t, uint32_t);
 tMsg g_msg_attore = nullptr;
+tSenza g_ez2_ctor = nullptr;
 
 struct Evento {
 	uint32_t src = 0, bersaglio = 0;
 	DWORD quando = 0;
-	uint16_t skid = 0;
 	uint8_t op = 100;
 };
 Evento g_eventi[64];
@@ -183,7 +188,6 @@ void ricorda(uint16_t skid, uint32_t src, uint32_t bersaglio)
 	e.src = src;
 	e.bersaglio = bersaglio;
 	e.quando = GetTickCount();
-	e.skid = skid;
 	e.op = opacita_di(skid);
 }
 
@@ -238,22 +242,6 @@ bool e_trappola(uint32_t tipo)
 		if (t == tipo)
 			return true;
 	return false;
-}
-
-// Stati (EFST) -> skill che li da' (skill_animazioni.py): le aure che il client crea dai pacchetti di stato
-struct StatoSkill {
-	uint16_t efst, skid;
-};
-const StatoSkill STATI_SKILL[] = {
-#include "skill_stati.inc"
-};
-
-uint16_t skill_di_stato(uint16_t efst)
-{
-	for (const StatoSkill& s : STATI_SKILL)
-		if (s.efst == efst)
-			return s.skid;
-	return 0;
 }
 
 // Lanciatori di effetti (CDummyEffectLauncher) -> opacita' presa quando sono nati
@@ -388,6 +376,14 @@ void* __fastcall mio_crea(void* mgr, void*, uint32_t gid, int tipo, uint32_t a, 
 	if (eff != nullptr)
 		marca(eff, op);
 	return eff;
+}
+
+uint32_t __fastcall mio_ez2_ctor(void* eff, void*)
+{
+	uint32_t r = g_ez2_ctor(eff);
+	if (g_contesto < 100)
+		marca(eff, 100); // = g_contesto
+	return r;
 }
 
 void* __fastcall mio_dtor(void* eff, void*, int flag)
@@ -824,33 +820,6 @@ void opacita_pacchetto(const char* buf, int n)
 			g_unita.erase(uid);
 			return;
 		}
-		case 0x0983: // ZC_MSG_STATE_CHANGE2/3 e 0x196: EFST.W AID.L stato.B ... (1 = inizia): aura dello stato
-		case 0x043f:
-		case 0x0196: {
-			if (n < 9 || buf[8] != 1)
-				return;
-			uint16_t efst;
-			uint32_t aid;
-			memcpy(&efst, buf + 2, 2);
-			memcpy(&aid, buf + 4, 4);
-			uint16_t sk = skill_di_stato(efst);
-			if (sk == 0 || opacita_di(sk) >= 100)
-				return; // solo le skill della tabella: uno stato non "copre" la skill appena usata
-			// chi l'ha lanciata: l'ultima volta che questa skill ha toccato il personaggio, se no lui stesso
-			uint32_t da = aid < PRIMO_ID_NON_GIOCATORE ? aid : 0;
-			DWORD ora = GetTickCount();
-			for (int i = 1; i <= 64; ++i) {
-				const Evento& e = g_eventi[(g_prossimo - i + 64) % 64];
-				if (e.quando == 0 || ora - e.quando > FINESTRA_MS)
-					break;
-				if (e.skid == sk && (e.bersaglio == aid || e.src == aid)) {
-					da = e.src;
-					break;
-				}
-			}
-			ricorda(sk, da, aid);
-			return;
-		}
 		case 0x0091: // cambio di mappa: le unita' della mappa vecchia spariscono
 		case 0x0092:
 		case 0x0ac7:
@@ -929,6 +898,8 @@ void opacita_avvio()
 		}
 		pnt_log("opacita' (CDummyEffectLauncher): %s", ok ? "agganciata" : "NON agganciata");
 	}
+	g_ez2_ctor = reinterpret_cast<tSenza>(pnt_aggancia(EZ2STR_CTOR, EZ2STR_CTOR_BYTE, sizeof(EZ2STR_CTOR_BYTE),
+	                                                   reinterpret_cast<void*>(&mio_ez2_ctor), "opacita' (CEZ2STREffect)"));
 	int n = aggancia_cefx();
 	pnt_log("opacita': %d classi CEffect agganciate", n);
 	if (n > 0)
