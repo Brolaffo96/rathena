@@ -86,6 +86,38 @@ const uintptr_t GESTORE_117 = 0x7ffb80;
 const uint8_t GESTORE_117_BYTE[] = { 0x55, 0x8b, 0xec, 0x81, 0xec, 0x8c, 0x00, 0x00, 0x00 };
 const uintptr_t GESTORE_9CA = 0x7d3590;
 const uint8_t GESTORE_9CA_BYTE[] = { 0x55, 0x8b, 0xec, 0x6a, 0xff };
+// Controllo di tutte le skill (07/12/2026): i punti che creano effetti senza padrone (CEffectMgr::Create con GID 0)
+// sono nei gestori 0x117 / 0x1de / 0x9cb, nei messaggi dei personaggi e del CSkill, e nel "lanciatore"
+// CDummyEffectLauncher. Tutti questi ora mettono g_contesto:
+// - ZC_NOTIFY_SKILL2 0x1de -> 0x801150 (thiscall(pacchetto), ret 4);
+// - ZC_USE_SKILL2 0x9cb -> 0x8068e0 (thiscall(skid, livello, chi, su chi, esito), ret 0x14);
+// - CGameActor::SendMsg 0x751c70 (thiscall, 11 argomenti, ret 0x2c; 2o argomento = messaggio): l'opacita' del
+//   personaggio (le sue skill recenti), per gli effetti che crea mentre elabora un messaggio;
+// - CSkill: vtable 0xd3df50, metodi 1 (OnProcess 0x89d980) e 2 (SendMsg 0x8a18f0): l'opacita' dell'area;
+// - CDummyEffectLauncher (vtable 0xd32490, creato da 0x779bc0 per es. nel gestore 0x117, che subito gli manda il
+//   messaggio 0xe; i suoi effetti partono piu' tardi da 1 = OnProcess e 2 = SendMsg 0x8a0a70; 0 = distruttore,
+//   ret 4): prende g_contesto quando nasce e lo rimette ogni volta che lavora.
+const uintptr_t GESTORE_1DE = 0x801150;
+const uint8_t GESTORE_1DE_BYTE[] = { 0x55, 0x8b, 0xec, 0x81, 0xec, 0xa8, 0x00, 0x00, 0x00 };
+const uintptr_t GESTORE_9CB = 0x8068e0;
+const uint8_t GESTORE_9CB_BYTE[] = { 0x55, 0x8b, 0xec, 0x6a, 0xff };
+const uintptr_t MSG_ATTORE = 0x751c70;
+const uint8_t MSG_ATTORE_BYTE[] = { 0x55, 0x8b, 0xec, 0x6a, 0xff };
+const uintptr_t LANCIATORE_VTABLE = 0xd32490;
+// Classi CEffect che sono informazioni di gioco, non animazioni di skill: sempre intere (aree di avviso e di
+// portata, oggetti a terra, aure di livello)
+const uintptr_t CEFFECT_INFO[] = {
+	0xd4cca8, // CWarningPlaneEffect
+	0xd4e330, // CCellRangeEffect
+	0xd4e940, // CSquareRangeEffect
+	0xd65adc, // CItemDropEffect
+	0xd4cfa8, // CRandomOptEffect
+	0xd609c4, // CLevel99Effect
+	0xd60a34, // CLevel99Orb1Effect
+	0xd60aa4, // CLevel99Orb2Effect
+	0xd4e570, // CLevel150Effect
+	0xd4e5fc, // CLevel150SubEffect
+};
 
 using tLaunch = void*(__thiscall*)(void* attore, int id, uint32_t a, uint32_t b, uint32_t c, uint32_t d);
 using tCrea = void*(__thiscall*)(void* mgr, uint32_t gid, int tipo, uint32_t a, uint32_t b, uint32_t c, uint32_t d,
@@ -103,11 +135,18 @@ tSenza g_process = nullptr;
 tAddRP g_add_rp = nullptr;
 tDrawScene g_draw = nullptr;
 using tGestore = void(__thiscall*)(void* modo, const char* pacchetto);
-tGestore g_gestore_117 = nullptr, g_gestore_9ca = nullptr;
+tGestore g_gestore_117 = nullptr, g_gestore_9ca = nullptr, g_gestore_1de = nullptr;
+using tGestore9cb = uint32_t(__thiscall*)(void* modo, uint32_t skid, uint32_t lv, uint32_t src, uint32_t bersaglio,
+                                          uint32_t esito);
+tGestore9cb g_gestore_9cb = nullptr;
+using tMsg = uint32_t(__thiscall*)(void* obj, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t,
+                                   uint32_t, uint32_t, uint32_t, uint32_t);
+tMsg g_msg_attore = nullptr;
 
 struct Evento {
 	uint32_t src = 0, bersaglio = 0;
 	DWORD quando = 0;
+	uint16_t skid = 0;
 	uint8_t op = 100;
 };
 Evento g_eventi[64];
@@ -144,6 +183,7 @@ void ricorda(uint16_t skid, uint32_t src, uint32_t bersaglio)
 	e.src = src;
 	e.bersaglio = bersaglio;
 	e.quando = GetTickCount();
+	e.skid = skid;
 	e.op = opacita_di(skid);
 }
 
@@ -182,8 +222,42 @@ uint8_t op_per(uint32_t gid, uint32_t src_solo = 0)
 struct Unita {
 	uint32_t creatore = 0;
 	uint16_t skill = 0;
+	bool trappola = false;
 };
 std::unordered_map<uint32_t, Unita> g_unita;
+
+// Unita' delle trappole (skill_animazioni.py: IsTrap di skill_db): restano sempre normali, anche se la skill e' nella
+// tabella Skill animations
+const uint32_t UNITA_TRAPPOLE[] = {
+#include "unita_trappole.inc"
+};
+
+bool e_trappola(uint32_t tipo)
+{
+	for (uint32_t t : UNITA_TRAPPOLE)
+		if (t == tipo)
+			return true;
+	return false;
+}
+
+// Stati (EFST) -> skill che li da' (skill_animazioni.py): le aure che il client crea dai pacchetti di stato
+struct StatoSkill {
+	uint16_t efst, skid;
+};
+const StatoSkill STATI_SKILL[] = {
+#include "skill_stati.inc"
+};
+
+uint16_t skill_di_stato(uint16_t efst)
+{
+	for (const StatoSkill& s : STATI_SKILL)
+		if (s.efst == efst)
+			return s.skid;
+	return 0;
+}
+
+// Lanciatori di effetti (CDummyEffectLauncher) -> opacita' presa quando sono nati
+std::unordered_map<void*, uint8_t> g_lanciatori;
 
 // Id dell'unita' se l'oggetto e' un CSkill (area a terra), 0 se no
 uint32_t unita_di(void* attore, uint32_t* creatore = nullptr)
@@ -213,6 +287,8 @@ uint32_t gid_di(void* attore)
 uint8_t op_unita(uint32_t u, uint32_t creatore)
 {
 	auto it = g_unita.find(u);
+	if (it != g_unita.end() && it->second.trappola)
+		return 100;
 	if (it == g_unita.end() || it->second.skill == 0)
 		return 255;
 	uint8_t op = opacita_di(it->second.skill, "anim_terra");
@@ -229,6 +305,11 @@ uint8_t op_attore(void* attore)
 {
 	if (attore == nullptr)
 		return 100;
+	if (!g_lanciatori.empty()) {
+		auto it = g_lanciatori.find(attore);
+		if (it != g_lanciatori.end())
+			return it->second;
+	}
 	uint32_t creatore = 0;
 	if (uint32_t u = unita_di(attore, &creatore)) {
 		uint8_t op = op_unita(u, creatore);
@@ -255,13 +336,13 @@ uint8_t op_gid(uint32_t gid)
 	return it->second.creatore != 0 ? op_per(0, it->second.creatore) : 100;
 }
 
-// Opacita' della skill "skid" lanciata da "src" (su mostri o a terra: conta chi la lancia)
-uint8_t op_skill(uint16_t skid, uint32_t src)
+// Opacita' della skill "skid" lanciata da "src" su "dove" (0 = a terra; su mostri o a terra conta chi la lancia)
+uint8_t op_skill(uint16_t skid, uint32_t src, uint32_t dove = 0)
 {
 	uint8_t op = opacita_di(skid);
 	if (op >= 100)
 		return 100;
-	return pnt_impostazione(e_mio(0, src) ? "anim_su_me" : "anim_su_altri") != 0 ? op : 100;
+	return pnt_impostazione(e_mio(dove, src) ? "anim_su_me" : "anim_su_altri") != 0 ? op : 100;
 }
 
 // Solo g_contesto (per i gestori dei pacchetti: non disegnano)
@@ -298,9 +379,14 @@ void* __fastcall mio_launch(void* attore, void*, int id, uint32_t a, uint32_t b,
 void* __fastcall mio_crea(void* mgr, void*, uint32_t gid, int tipo, uint32_t a, uint32_t b, uint32_t c, uint32_t d,
                           uint32_t e, uint32_t f, uint32_t g)
 {
-	void* eff = g_crea(mgr, gid, tipo, a, b, c, d, e, f, g);
+	uint8_t op = op_gid(gid);
+	void* eff;
+	{
+		Contesto ctx(op); // i figli creati mentre nasce (metodo 1) lo seguono
+		eff = g_crea(mgr, gid, tipo, a, b, c, d, e, f, g);
+	}
 	if (eff != nullptr)
-		marca(eff, op_gid(gid));
+		marca(eff, op);
 	return eff;
 }
 
@@ -337,6 +423,99 @@ void __fastcall mio_gestore_9ca(void* modo, void*, const char* p)
 	g_gestore_9ca(modo, p);
 }
 
+void __fastcall mio_gestore_1de(void* modo, void*, const char* p)
+{
+	uint16_t skid;
+	uint32_t src, bersaglio;
+	memcpy(&skid, p + 2, 2);
+	memcpy(&src, p + 4, 4);
+	memcpy(&bersaglio, p + 8, 4);
+	Contesto c(op_skill(skid, src, bersaglio));
+	g_gestore_1de(modo, p);
+}
+
+uint32_t __fastcall mio_gestore_9cb(void* modo, void*, uint32_t skid, uint32_t lv, uint32_t src, uint32_t bersaglio,
+                                    uint32_t esito)
+{
+	Contesto c(op_skill(static_cast<uint16_t>(skid), src, bersaglio));
+	return g_gestore_9cb(modo, skid, lv, src, bersaglio, esito);
+}
+
+// CGameActor::SendMsg: gli effetti creati mentre un personaggio elabora un messaggio seguono le sue skill recenti
+uint32_t __fastcall mio_msg_attore(void* att, void*, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t a4, uint32_t a5,
+                                   uint32_t a6, uint32_t a7, uint32_t a8, uint32_t a9, uint32_t a10, uint32_t a11)
+{
+	Contesto c(op_attore(att));
+	return g_msg_attore(att, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11);
+}
+
+// CSkill (metodi 1 e 2) e CDummyEffectLauncher (0, 1 e 2): originali delle vtable
+void* g_cskill_1 = nullptr;
+void* g_cskill_2 = nullptr;
+void* g_lanc_0 = nullptr;
+void* g_lanc_1 = nullptr;
+void* g_lanc_2 = nullptr;
+
+uint8_t op_cskill(void* cs)
+{
+	uint32_t creatore = 0;
+	uint32_t u = unita_di(cs, &creatore);
+	if (u == 0)
+		return 100;
+	uint8_t op = op_unita(u, creatore);
+	if (op != 255)
+		return op;
+	return creatore != 0 ? op_per(0, creatore) : 100;
+}
+
+uint32_t __fastcall cskill_1(void* cs, void*)
+{
+	Contesto c(g_unita.empty() ? 100 : op_cskill(cs));
+	return reinterpret_cast<uint32_t(__thiscall*)(void*)>(g_cskill_1)(cs);
+}
+
+uint32_t __fastcall cskill_2(void* cs, void*, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t a4, uint32_t a5,
+                             uint32_t a6, uint32_t a7, uint32_t a8, uint32_t a9, uint32_t a10, uint32_t a11)
+{
+	Contesto c(g_unita.empty() ? 100 : op_cskill(cs));
+	return reinterpret_cast<tMsg>(g_cskill_2)(cs, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11);
+}
+
+uint8_t op_lanciatore(void* l)
+{
+	if (g_lanciatori.empty())
+		return 100;
+	auto it = g_lanciatori.find(l);
+	return it == g_lanciatori.end() ? 100 : it->second;
+}
+
+void* __fastcall lanc_0(void* l, void*, int flag)
+{
+	g_lanciatori.erase(l);
+	return reinterpret_cast<void*(__thiscall*)(void*, int)>(g_lanc_0)(l, flag);
+}
+
+uint32_t __fastcall lanc_1(void* l, void*)
+{
+	Contesto c(op_lanciatore(l));
+	return reinterpret_cast<uint32_t(__thiscall*)(void*)>(g_lanc_1)(l);
+}
+
+uint32_t __fastcall lanc_2(void* l, void*, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t a4, uint32_t a5,
+                           uint32_t a6, uint32_t a7, uint32_t a8, uint32_t a9, uint32_t a10, uint32_t a11)
+{
+	if (a2 == 0xe) { // nasce (0x779bc0): prende l'opacita' del momento (gestore del pacchetto, personaggio)
+		if (g_lanciatori.size() > 5000)
+			g_lanciatori.clear(); // distrutti senza passare dal metodo 0: non si cresce all'infinito
+		if (g_contesto < 100)
+			g_lanciatori[l] = g_contesto;
+		else
+			g_lanciatori.erase(l);
+	}
+	Contesto c(op_lanciatore(l));
+	return reinterpret_cast<tMsg>(g_lanc_2)(l, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11);
+}
+
 // Mentre un oggetto lavora o si disegna: g_fattore (disegno) e g_contesto (figli) = la sua opacita'
 struct Dentro {
 	uint8_t f, c;
@@ -352,21 +531,28 @@ struct Dentro {
 	}
 };
 
+// Un oggetto senza opacita' sua disegnato dentro un altro (figlio tenuto dal padre, es. il CEZ2STREffect di
+// CGlassWall a +0xd4) segue quello di fuori
+uint8_t eredita(uint8_t op)
+{
+	return op < 100 ? op : g_fattore;
+}
+
 void __fastcall mio_render_eff(void* eff, void*, void* arg)
 {
-	Dentro d(fattore_di(eff));
+	Dentro d(eredita(fattore_di(eff)));
 	g_render_eff(eff, arg);
 }
 
 uint32_t __fastcall mio_process(void* eff, void*)
 {
-	Dentro d(fattore_di(eff));
+	Dentro d(eredita(fattore_di(eff)));
 	return g_process(eff);
 }
 
 void __fastcall mio_render_prim(void* prim, void*, void* arg)
 {
-	Dentro d(g_effetti.empty() ? 100 : fattore_di(*reinterpret_cast<void**>(static_cast<char*>(prim) + PRIM_PADRE)));
+	Dentro d(eredita(g_effetti.empty() ? 100 : fattore_di(*reinterpret_cast<void**>(static_cast<char*>(prim) + PRIM_PADRE))));
 	g_render_prim(prim, arg);
 }
 
@@ -391,6 +577,7 @@ struct Originali {
 	void* m3 = nullptr;
 	void* m4 = nullptr;
 	void* m24 = nullptr;
+	bool info = false; // CEFFECT_INFO: sempre intero
 };
 std::unordered_map<void**, Originali> g_cefx;
 
@@ -405,7 +592,7 @@ void __fastcall cefx_3(void* obj, void*)
 	const Originali* o = originali(obj);
 	if (o == nullptr)
 		return;
-	Dentro d(fattore_di(obj));
+	Dentro d(o->info ? 100 : eredita(fattore_di(obj)));
 	reinterpret_cast<void(__thiscall*)(void*)>(o->m3)(obj);
 }
 
@@ -414,7 +601,7 @@ void __fastcall cefx_4(void* obj, void*)
 	const Originali* o = originali(obj);
 	if (o == nullptr)
 		return;
-	Dentro d(fattore_di(obj));
+	Dentro d(o->info ? 100 : eredita(fattore_di(obj)));
 	reinterpret_cast<void(__thiscall*)(void*)>(o->m4)(obj);
 }
 
@@ -437,6 +624,21 @@ bool scrivi_vtable(void** voce, void* nuova)
 	return true;
 }
 
+// Cambia i metodi "quali" della vtable "vt" con "nuovi"; gli originali in "orig"
+bool aggancia_vtable(uintptr_t vt, const int* quali, void* const* nuovi, void** orig, int n)
+{
+	void** v = reinterpret_cast<void**>(vt);
+	for (int i = 0; i < n; ++i) {
+		if (v[quali[i]] == nuovi[i])
+			return true; // gia' fatto
+		orig[i] = v[quali[i]];
+	}
+	for (int i = 0; i < n; ++i)
+		if (!scrivi_vtable(&v[quali[i]], nuovi[i]))
+			return false;
+	return true;
+}
+
 // Trova le vtable delle classi CEffect e cambia i metodi 3, 4 e 24. Restituisce quante.
 int aggancia_cefx()
 {
@@ -447,6 +649,9 @@ int aggancia_cefx()
 		if ((s0 != CEFFECT_SLOT0 && s0 != CEZ2STR_SLOT0) || reinterpret_cast<uintptr_t>(vt[2]) != CEFFECT_SLOT2)
 			continue;
 		Originali o{ vt[3], vt[4], vt[24] };
+		for (uintptr_t i : CEFFECT_INFO)
+			if (i == a)
+				o.info = true;
 		if (o.m3 == reinterpret_cast<void*>(&cefx_3))
 			continue;
 		g_cefx[vt] = o;
@@ -610,13 +815,40 @@ void opacita_pacchetto(const char* buf, int n)
 			memcpy(&tipo, buf + 16, 4);
 			if (g_unita.size() > 20000)
 				g_unita.clear();
-			g_unita[uid] = { creatore, static_cast<uint16_t>(pnt_skill_di_unita(static_cast<int>(tipo))) };
+			g_unita[uid] = { creatore, static_cast<uint16_t>(pnt_skill_di_unita(static_cast<int>(tipo))), e_trappola(tipo) };
 			return;
 		}
 		case 0x0120: { // ZC_SKILL_DISAPPEAR: id.L
 			uint32_t uid;
 			memcpy(&uid, buf + 2, 4);
 			g_unita.erase(uid);
+			return;
+		}
+		case 0x0983: // ZC_MSG_STATE_CHANGE2/3 e 0x196: EFST.W AID.L stato.B ... (1 = inizia): aura dello stato
+		case 0x043f:
+		case 0x0196: {
+			if (n < 9 || buf[8] != 1)
+				return;
+			uint16_t efst;
+			uint32_t aid;
+			memcpy(&efst, buf + 2, 2);
+			memcpy(&aid, buf + 4, 4);
+			uint16_t sk = skill_di_stato(efst);
+			if (sk == 0 || opacita_di(sk) >= 100)
+				return; // solo le skill della tabella: uno stato non "copre" la skill appena usata
+			// chi l'ha lanciata: l'ultima volta che questa skill ha toccato il personaggio, se no lui stesso
+			uint32_t da = aid < PRIMO_ID_NON_GIOCATORE ? aid : 0;
+			DWORD ora = GetTickCount();
+			for (int i = 1; i <= 64; ++i) {
+				const Evento& e = g_eventi[(g_prossimo - i + 64) % 64];
+				if (e.quando == 0 || ora - e.quando > FINESTRA_MS)
+					break;
+				if (e.skid == sk && (e.bersaglio == aid || e.src == aid)) {
+					da = e.src;
+					break;
+				}
+			}
+			ricorda(sk, da, aid);
 			return;
 		}
 		case 0x0091: // cambio di mappa: le unita' della mappa vecchia spariscono
@@ -667,6 +899,36 @@ void opacita_avvio()
 	                                                        reinterpret_cast<void*>(&mio_gestore_117), "opacita' (pacchetto 0x117)"));
 	g_gestore_9ca = reinterpret_cast<tGestore>(pnt_aggancia(GESTORE_9CA, GESTORE_9CA_BYTE, sizeof(GESTORE_9CA_BYTE),
 	                                                        reinterpret_cast<void*>(&mio_gestore_9ca), "opacita' (pacchetto 0x9ca)"));
+	g_gestore_1de = reinterpret_cast<tGestore>(pnt_aggancia(GESTORE_1DE, GESTORE_1DE_BYTE, sizeof(GESTORE_1DE_BYTE),
+	                                                        reinterpret_cast<void*>(&mio_gestore_1de), "opacita' (pacchetto 0x1de)"));
+	g_gestore_9cb = reinterpret_cast<tGestore9cb>(pnt_aggancia(GESTORE_9CB, GESTORE_9CB_BYTE, sizeof(GESTORE_9CB_BYTE),
+	                                                           reinterpret_cast<void*>(&mio_gestore_9cb), "opacita' (pacchetto 0x9cb)"));
+	g_msg_attore = reinterpret_cast<tMsg>(pnt_aggancia(MSG_ATTORE, MSG_ATTORE_BYTE, sizeof(MSG_ATTORE_BYTE),
+	                                                   reinterpret_cast<void*>(&mio_msg_attore), "opacita' (CGameActor::SendMsg)"));
+	{
+		const int quali[] = { 1, 2 };
+		void* const nuovi[] = { reinterpret_cast<void*>(&cskill_1), reinterpret_cast<void*>(&cskill_2) };
+		void* orig[2] = {};
+		bool ok = aggancia_vtable(CSKILL_VTABLE, quali, nuovi, orig, 2);
+		if (ok && orig[0] != nullptr) {
+			g_cskill_1 = orig[0];
+			g_cskill_2 = orig[1];
+		}
+		pnt_log("opacita' (CSkill OnProcess/SendMsg): %s", ok ? "agganciata" : "NON agganciata");
+	}
+	{
+		const int quali[] = { 0, 1, 2 };
+		void* const nuovi[] = { reinterpret_cast<void*>(&lanc_0), reinterpret_cast<void*>(&lanc_1),
+		                        reinterpret_cast<void*>(&lanc_2) };
+		void* orig[3] = {};
+		bool ok = aggancia_vtable(LANCIATORE_VTABLE, quali, nuovi, orig, 3);
+		if (ok && orig[0] != nullptr) {
+			g_lanc_0 = orig[0];
+			g_lanc_1 = orig[1];
+			g_lanc_2 = orig[2];
+		}
+		pnt_log("opacita' (CDummyEffectLauncher): %s", ok ? "agganciata" : "NON agganciata");
+	}
 	int n = aggancia_cefx();
 	pnt_log("opacita': %d classi CEffect agganciate", n);
 	if (n > 0)

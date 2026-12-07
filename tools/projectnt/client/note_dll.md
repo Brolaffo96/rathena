@@ -749,3 +749,34 @@ Le skill del client si disegnano in 4 modi; ora la DLL li copre tutti (`effetti_
   (mappa tipo -> creatore, registrata in 0x96dXXX con 0x97f970; 0x8d -> creatore 0x9612c0 -> 0x995180) crea un
   **CEZ2STREffect** (vtable 0xd4ec6c), che ha [0] = 0x9a87d0 invece di 0x941a60: non era fra le 111 classi. Ora le
   vtable si riconoscono con [2] = 0x9926c0 e [0] = 0x941a60 o 0x9a87d0 (112 classi; metodi 3/4 `ret`, 24 `ret 4`).
+
+### Controllo di tutte le skill (07/12/2026, dopo che Pneuma funziona)
+
+Come il client crea e disegna gli effetti delle skill, e cosa fa la DLL per ognuno (`effetti_opacita.cpp`):
+- **CRagEffect** nasce solo da LaunchEffect (costruttore 0x6d7b70 <- 0x512be0 <- 0x74bf80): marcato dal personaggio.
+- **CEffect** (112 classi) nasce solo dalla fabbrica di CEffectMgr::Create (mappa tipo -> creatore); i pochi creati
+  direttamente sono figli tenuti e disegnati dal padre (CGlassWall -> CEZ2STREffect a +0xd4; CCylinderEffect dal suo
+  metodo 3). Regola: un oggetto senza opacita' sua disegnato dentro un altro segue quello di fuori (`eredita()`), e
+  i figli creati mentre il padre nasce (metodo 1, dentro Create) prendono la sua (`Contesto` in `mio_crea`).
+- **Effetti senza padrone** (Create con GID 0: 105 punti nell'eseguibile), raggruppati per funzione:
+  - gestore 0x117 (10) e le "skill effect" per skill a 0xa1xxxx (vtable 0xd68xxx-0xd6axxx, chiamate da 0xa13d80
+    nel gestore 0x117): contesto del pacchetto;
+  - gestore 0x1de 0x801150 (2) e 0x9cb 0x8068e0 (15): ora agganciati, contesto della skill (chi la lancia, su chi);
+  - CGameActor::SendMsg 0x751c70 e le funzioni che chiama (0x765b90: 20, 0x767340/0x884650: 4, 0x88aba0: 1):
+    contesto = skill recenti del personaggio;
+  - CSkill SendMsg 0x8a18f0 / OnProcess 0x89d980 (vtable 0xd3df50, metodi 2 e 1): contesto dell'area;
+  - CDummyEffectLauncher (vtable 0xd32490; creato da 0x779bc0 nel gestore 0x117 e in 0x765b90, che gli manda
+    subito il messaggio 0xe; poi lancia effetti dal suo SendMsg 0x8a0a70): prende il contesto quando nasce
+    (`g_lanciatori`), lo rimette ogni volta che lavora, esce dalla tabella col distruttore (metodo 0, ret 4);
+  - non toccati: 0x7eb5f0 (cerchio del lancio, 0x7fb/0xb1a: resta normale apposta), 0x7ff460 (0x1f3, effetti
+    speciali del server, non skill), CMsgEffect, UIRenderTargetWnd, CRollingCutterRagEffect (3a classe), 0x5096e0,
+    0x65d6b0.
+- **Aure dagli stati**: il client crea molte aure dei buff dai pacchetti di stato (0x983 / 0x43f / 0x196, EFST.W AID.L
+  stato.B), anche quando un personaggio buffato entra nella visuale, lontano dal lancio. Lo script ora scrive
+  `skill_stati.inc` (EFST -> skill: Status: di skill_db o DurationLookup: di status.yml, 142 stati): uno stato che
+  inizia conta come la skill (solo se e' in tabella, cosi' non "copre" la skill appena usata).
+- **Trappole**: `unita_trappole.inc` (12 unita' IsTrap): sempre normali, anche quando la regola del creatore le
+  avrebbe prese dalla tabella Skill animations.
+- **Informazioni di gioco** (sempre intere): CWarningPlaneEffect, CCellRangeEffect, CSquareRangeEffect,
+  CItemDropEffect, CRandomOptEffect, aure di livello 99/150. I numeri dei danni (CNumEffect) e le scritte
+  (CMsgEffect) non sono CEffect: non vengono mai toccati.
