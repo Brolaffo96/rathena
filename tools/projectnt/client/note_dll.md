@@ -602,7 +602,7 @@ rettangolo disegnato resta di ~550.000 pixel (qualcosa riempie anche il margine:
   mette in fila sotto la voce (a capo se serve) invece di `< valore >` (richiesta di Simone).
 - Niente mercenari in Project NT: nessuna voce per loro.
 
-## Project NT Settings, scheda Monsters: Pets e Monster size (gruppo D, 07/12/2026, da provare)
+## Project NT Settings, scheda Monsters: Pets e Monster size (gruppo D, 07/12/2026, provata da Simone)
 
 - Voci nella DLL: `voci_pet.cpp` (`voci_pet_avvio()` in dllmain.cpp dopo `voci_mostri_avvio`), stessa scheda Monsters
   (gruppi "Pets" e "Monster size"), tutte sull'account. Tutto il lavoro lo fa il server: `src/custom/projectnt_pet.hpp`.
