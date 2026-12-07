@@ -65,7 +65,9 @@ const int D3DBLEND_ONE = 2, D3DBLEND_SRCALPHA = 5, D3DBLEND_INVSRCALPHA = 6;
 // [2] = 0x9926c0 (uguali per tutte), in .rdata.
 const uintptr_t CREA_EFFETTO = 0x96aca0;
 const uint8_t CREA_EFFETTO_BYTE[] = { 0x55, 0x8b, 0xec, 0x6a, 0xff };
-const uintptr_t CEFFECT_SLOT0 = 0x941a60, CEFFECT_SLOT2 = 0x9926c0;
+// CEZ2STREffect (vtable 0xd4ec6c: Pneuma, effetto 0x8d, e gli altri effetti EZ2/STR) ha [0] = 0x9a87d0, stessi
+// metodi 3, 4 e 24: e' la 112a classe.
+const uintptr_t CEFFECT_SLOT0 = 0x941a60, CEZ2STR_SLOT0 = 0x9a87d0, CEFFECT_SLOT2 = 0x9926c0;
 const uintptr_t RDATA_DA = 0xcdb000, RDATA_A = 0xdb0000; // dentro .rdata (0xcdb000-0xe7dde2)
 // CRagEffect::OnProcess (vtable [1], 0x6f85c0, thiscall, ret): crea i figli (altri effetti) mentre lavora
 const uintptr_t EFFETTO_PROCESS = 0x6f85c0;
@@ -441,7 +443,8 @@ int aggancia_cefx()
 	int n = 0;
 	for (uintptr_t a = RDATA_DA; a + 25 * 4 < RDATA_A; a += 4) {
 		void** vt = reinterpret_cast<void**>(a);
-		if (reinterpret_cast<uintptr_t>(vt[0]) != CEFFECT_SLOT0 || reinterpret_cast<uintptr_t>(vt[2]) != CEFFECT_SLOT2)
+		uintptr_t s0 = reinterpret_cast<uintptr_t>(vt[0]);
+		if ((s0 != CEFFECT_SLOT0 && s0 != CEZ2STR_SLOT0) || reinterpret_cast<uintptr_t>(vt[2]) != CEFFECT_SLOT2)
 			continue;
 		Originali o{ vt[3], vt[4], vt[24] };
 		if (o.m3 == reinterpret_cast<void*>(&cefx_3))

@@ -745,3 +745,7 @@ Le skill del client si disegnano in 4 modi; ora la DLL li copre tutti (`effetti_
     posizione, 0x761af0 / 0xa13d80). Ora agganciato: mentre lavora g_contesto = opacita' della skill (SKID a +2,
     chi la lancia a +4). Lo stesso per 0x9ca (0x7d3590) con la regola dell'unita'.
   - CRagEffect si crea solo da LaunchEffect (il costruttore 0x6d7b70 lo chiama solo 0x512be0 <- 0x74bf80).
+- **4a prova: tutto ok tranne Pneuma.** Pneuma (unita' 0x85) fa `CEffectMgr::Create(tipo 0x8d)`; la fabbrica
+  (mappa tipo -> creatore, registrata in 0x96dXXX con 0x97f970; 0x8d -> creatore 0x9612c0 -> 0x995180) crea un
+  **CEZ2STREffect** (vtable 0xd4ec6c), che ha [0] = 0x9a87d0 invece di 0x941a60: non era fra le 111 classi. Ora le
+  vtable si riconoscono con [2] = 0x9926c0 e [0] = 0x941a60 o 0x9a87d0 (112 classi; metodi 3/4 `ret`, 24 `ret 4`).
