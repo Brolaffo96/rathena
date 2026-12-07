@@ -625,13 +625,17 @@ rettangolo disegnato resta di ~550.000 pixel (qualcosa riempie anche il margine:
   Monete degli eventi: `monete_evento()` in projectnt_beam.hpp, vuota (non ne abbiamo ancora).
 - Ordine: beam_on, lista personale, Rare drops, monete, costumi (Armor con un posto Costume_*), carte, armi, armature,
   poi l'effetto dell'item_db (frammenti gialli, effetti del client).
-- **My items** (voce Pezzo `beam_mia`): campo con la tendina dei suggerimenti (`oggetti_cerca`, Invio o clic), Add,
-  colore dei nuovi (l'ultimo scelto), contatore n / 100, Clear all con due clic; righe con icona, nome, id, "Off" +
-  5 quadratini, x. Off = quell'oggetto non ha mai il beam. Salvata nella tabella `pnt_impostazioni_liste`, chiave
+- **My items** (voce Pezzo `beam_mia`, riordinata dopo la prima prova di Simone): campo con la tendina dei
+  suggerimenti (`oggetti_cerca`, Invio o clic) + Add e il contatore a destra; riga "New items get:" col colore dei
+  nuovi (l'ultimo scelto); tabella con intestazione Item | ID | Beam colour e colonne fisse: icona, nome, id, "Off" +
+  5 quadratini + nome del colore scelto (nel suo colore), x; Clear all sotto la tabella (due clic). Off = quell'oggetto non ha mai il beam. Salvata nella tabella `pnt_impostazioni_liste`, chiave
   `beam_lista`, valori `<id>:<colore>`. Pacchetti nostri (una Lista normale non ha un colore per elemento):
   CZ_BEAM 40 (`<azione>.B <nameid>.L <colore>.B`: 0 lista, 1 metti o ricolora (stessa riga, UPDATE), 2 togli,
   3 svuota) -> ZC_BEAM 40 (`<n>.B (<nameid>.L <colore>.B) * n`, sempre la lista intera, vince su quella della DLL).
   La DLL la richiede (ogni 2 s, a finestra aperta) finche' non arriva; a ogni BENVENUTO si richiede (`beam_benvenuto`).
-- Dopo un cambio (voce con `al_cambio`, o la lista) il server, 300 ms dopo il primo cambio, rimanda a quel giocatore gli
-  oggetti a terra intorno caduti da un mostro (0x00A1 + 0x0ADD solo a lui: `solo_per()` fa saltare gli altri in
-  `filtra`). Rifanno l'animazione della caduta.
+- Dopo un cambio (voce con `al_cambio`, o la lista) il server rimanda a quel giocatore gli oggetti a terra intorno
+  caduti da un mostro, in due tempi: 300 ms dopo il primo cambio 0x00A1 (`togli_timer`), un secondo dopo 0x0ADD solo
+  a lui (`rimanda_timer`; `solo_per()` fa saltare gli altri in `filtra`) per quelli ancora a terra e vicini. Rifanno
+  l'animazione della caduta. **Prima prova (07/12/2026):** con 0x00A1 e 0x0ADD subito uno dopo l'altro il client
+  lasciava a terra il beam vecchio (e uno in piu' a ogni cambio): probabilmente cancella l'oggetto dopo e il beam del
+  nuovo prende il suo posto. Da confermare con i due tempi.

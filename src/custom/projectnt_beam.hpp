@@ -21,9 +21,10 @@
 // (es. i frammenti delle carte, gialli da frammenti_carte.py).
 //
 // Cambiando una voce o la lista, gli oggetti a terra intorno (caduti da un mostro) si rimandano a quel giocatore col
-// colore nuovo, 300 ms dopo l'ultimo cambio (rifanno l'animazione della caduta).
+// colore nuovo: tolti 300 ms dopo il cambio, rimandati un secondo dopo (rifanno l'animazione della caduta).
 #pragma once
 
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include <iterator>
@@ -40,6 +41,7 @@
 #include "map/itemdb.hpp"
 #include "map/map.hpp"
 #include "map/packets_struct.hpp"
+#include "map/path.hpp"
 #include "map/pc.hpp"
 
 #include "projectnt_impostazioni.hpp"
@@ -225,17 +227,30 @@ inline bool filtra(map_session_data& sd, uint8* buf, int32 len) {
 
 // --- Rimando degli oggetti intorno dopo un cambio -------------------------------------------------------------------
 
-inline int32 rimanda_sub(block_list* bl, va_list ap) {
+// Due tempi (prova di Simone del 07/12/2026: togliere e rimandare subito lasciava a terra il beam vecchio, il client
+// creava quello nuovo prima di aver cancellato il vecchio): 1) 0x00A1 a lui per gli oggetti da rifare; 2) un secondo
+// dopo, 0x0ADD solo a lui per quelli ancora a terra e ancora vicini.
+inline constexpr t_tick ATTESA_CAMBIO = 300;   // ms fra il cambio e la cancellazione (piu' cambi di fila = un rimando)
+inline constexpr t_tick ATTESA_RIMANDO = 1000; // ms fra la cancellazione e il rimando
+
+inline std::unordered_map<int32, std::vector<int32>>& da_rimandare() { // account -> oggetti tolti, da rimandare
+	static std::unordered_map<int32, std::vector<int32>> m;
+	return m;
+}
+
+inline bool da_rifare(const flooritem_data& f) {
+	auto it = caduti().find(f.id);
+	return it != caduti().end() && it->second.mostra && it->second.nameid == f.item.nameid;
+}
+
+inline int32 togli_sub(block_list* bl, va_list ap) {
 	map_session_data* sd = va_arg(ap, map_session_data*);
+	std::vector<int32>* tolti = va_arg(ap, std::vector<int32>*);
 	flooritem_data* f = reinterpret_cast<flooritem_data*>(bl);
-	auto it = caduti().find(f->id);
-	if (it == caduti().end() || !it->second.mostra || it->second.nameid != f->item.nameid)
+	if (!da_rifare(*f) || std::find(tolti->begin(), tolti->end(), f->id) != tolti->end())
 		return 0;
 	clif_clearflooritem(*f, sd);
-	map_session_data* prima = solo_per();
-	solo_per() = sd;
-	clif_dropflooritem(f, true);
-	solo_per() = prima;
+	tolti->push_back(f->id);
 	return 1;
 }
 
@@ -245,16 +260,45 @@ inline std::unordered_set<int32>& in_attesa() { // account con un rimando gia' i
 }
 
 inline TIMER_FUNC(rimanda_timer) {
+	map_session_data* sd = map_id2sd(id);
+	std::vector<int32> tolti;
+	auto it = da_rimandare().find(id);
+	if (it != da_rimandare().end()) {
+		tolti.swap(it->second);
+		da_rimandare().erase(it);
+	}
+	if (sd == nullptr || !sd->state.active || sd->m < 0)
+		return 0;
+	map_session_data* prima = solo_per();
+	solo_per() = sd;
+	for (int32 fid : tolti) {
+		block_list* bl = map_id2bl(fid);
+		if (bl == nullptr || bl->type != BL_ITEM || bl->m != sd->m || !check_distance_bl(sd, bl, AREA_SIZE))
+			continue; // raccolto o lontano: per il client e' gia' sparito, come deve
+		flooritem_data* f = reinterpret_cast<flooritem_data*>(bl);
+		if (da_rifare(*f))
+			clif_dropflooritem(f, true);
+	}
+	solo_per() = prima;
+	return 0;
+}
+
+inline TIMER_FUNC(togli_timer) {
 	in_attesa().erase(id);
 	map_session_data* sd = map_id2sd(id);
-	if (sd != nullptr && sd->state.active && sd->m >= 0)
-		map_foreachinallrange(rimanda_sub, sd, AREA_SIZE, BL_ITEM, sd);
+	if (sd == nullptr || !sd->state.active || sd->m < 0)
+		return 0;
+	std::vector<int32>& tolti = da_rimandare()[id];
+	bool gia = !tolti.empty(); // un rimando di prima non ancora fatto: si unisce a questo
+	map_foreachinallrange(togli_sub, sd, AREA_SIZE, BL_ITEM, sd, &tolti);
+	if (!tolti.empty() && !gia)
+		add_timer(gettick() + ATTESA_RIMANDO, rimanda_timer, id, 0);
 	return 0;
 }
 
 inline void rimanda_intorno(map_session_data& sd) {
 	if (in_attesa().insert(sd.id).second)
-		add_timer(gettick() + 300, rimanda_timer, sd.id, 0);
+		add_timer(gettick() + ATTESA_CAMBIO, togli_timer, sd.id, 0);
 }
 
 inline void al_cambio_voce(map_session_data& sd, const char*) {

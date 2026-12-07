@@ -141,98 +141,127 @@ void aggiungi_testo()
 		avviso(v.empty() ? "No item found." : "More than one item: pick one from the list.");
 }
 
-// "Off" + i cinque colori, disegnati da destra verso sinistra fino a `destra`; restituisce il bordo sinistro
-int disegna_colori(HDC dc, int destra, int top, int h, int scelto, int base)
+// Selettore del colore: pillola "Off" + i cinque quadratini, poi il nome del colore scelto (nel suo colore).
+// Disegnato da `x` verso destra; restituisce il bordo destro. Larghezza fissa (larghezza_colori), cosi' le righe
+// della tabella restano in colonna.
+const int Q = 18, SP = 6, NOME_W = 58; // misure a scala 1
+
+int larghezza_colori(HDC dc)
 {
-	int q = pnt_s(18), sp = pnt_s(5);
-	int x = destra;
-	for (int c = N_COLORI - 1; c >= 1; --c) {
-		RECT r = { x - q, top + (h - q) / 2, x, top + (h - q) / 2 + q };
+	return tema_larghezza_chip(dc, "Off") + pnt_s(SP) + 5 * (pnt_s(Q) + pnt_s(SP)) + pnt_s(NOME_W);
+}
+
+int disegna_colori(HDC dc, int x, int top, int h, int scelto, int base, bool attiva)
+{
+	int w = tema_larghezza_chip(dc, "Off");
+	RECT off = { x, top + (h - pnt_s(20)) / 2, x + w, top + (h - pnt_s(20)) / 2 + pnt_s(20) };
+	tema_chip(dc, off, "Off", scelto == 0, pnt_pezzo_sopra(base), attiva);
+	pnt_pezzo_area(off, base);
+	x = off.right + pnt_s(SP);
+	int q = pnt_s(Q);
+	for (int c = 1; c < N_COLORI; ++c) {
+		RECT r = { x, top + (h - q) / 2, x + q, top + (h - q) / 2 + q };
 		tema_quadratino(dc, r, TINTE[c], c == scelto, pnt_pezzo_sopra(base + c));
 		pnt_pezzo_area(r, base + c);
-		x = r.left - sp;
+		x = r.right + pnt_s(SP);
 	}
-	int w = tema_larghezza_chip(dc, "Off");
-	RECT off = { x - w, top + (h - pnt_s(20)) / 2, x, top + (h - pnt_s(20)) / 2 + pnt_s(20) };
-	tema_chip(dc, off, "Off", scelto == 0, pnt_pezzo_sopra(base));
-	pnt_pezzo_area(off, base);
-	return off.left;
+	RECT n = { x + pnt_s(2), top, x + pnt_s(NOME_W), top + h };
+	COLORREF cn = !attiva || scelto <= 0 || scelto >= N_COLORI ? tema_spento() : TINTE[scelto];
+	pnt_scrivi(dc, n, NOMI[scelto >= 0 && scelto < N_COLORI ? scelto : 0], cn, pnt_font(12, true), DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+	return n.right;
+}
+
+void scrivi(HDC dc, const RECT& r, const char* t, COLORREF c, HFONT f, UINT allinea)
+{
+	pnt_scrivi(dc, r, t, c, f, allinea | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
 }
 
 int disegna(HDC dc, int x0, int x1, int y, bool fuoco)
 {
 	if (!pnt_impostazioni_server()) {
 		RECT t = { x0, y, x1, y + pnt_s(24) };
-		pnt_scrivi(dc, t, "Enter the game to edit your list.", tema_colore(PntColore::Debole), pnt_font(12, false), DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+		scrivi(dc, t, "Enter the game to edit your list.", tema_colore(PntColore::Debole), pnt_font(12, false), DT_LEFT);
 		return t.bottom;
 	}
 	bool attiva = pnt_impostazione("beam_on") != 0;
-	HFONT f12 = pnt_font(12, false);
+	HFONT f12 = pnt_font(12, false), f12b = pnt_font(12, true);
+	COLORREF debole = tema_colore(PntColore::Debole);
 
-	// Riga in alto: campo, Add, colore dei nuovi, contatore e Clear all
-	RECT campo = { x0, y, x0 + std::min(pnt_s(260), (x1 - x0) / 3), y + pnt_s(28) };
-	pnt_campo_testo(dc, campo, g_testo, "Item ID or name", fuoco, attiva);
+	// 1) Aggiungere: campo + Add; a destra il contatore
+	RECT campo = { x0, y, x0 + std::min(pnt_s(320), (x1 - x0) / 2), y + pnt_s(28) };
+	pnt_campo_testo(dc, campo, g_testo, "Type an item ID or name", fuoco, attiva);
 	pnt_pezzo_area(campo, A_CAMPO);
 	g_campo_r = campo;
-	RECT add = { campo.right + pnt_s(6), campo.top, campo.right + pnt_s(66), campo.bottom };
-	tema_bottone(dc, add, "Add", pnt_pezzo_sopra(A_ADD) ? PntStato::Sopra : PntStato::Normale, false);
+	RECT add = { campo.right + pnt_s(6), campo.top, campo.right + pnt_s(72), campo.bottom };
+	tema_bottone(dc, add, "Add", !attiva ? PntStato::Spento : pnt_pezzo_sopra(A_ADD) ? PntStato::Sopra : PntStato::Normale, false);
 	pnt_pezzo_area(add, A_ADD);
-	RECT nuovi = { add.right + pnt_s(12), campo.top, add.right + pnt_s(60), campo.bottom };
-	pnt_scrivi(dc, nuovi, "Colour:", tema_colore(PntColore::Debole), f12, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-	int xs = nuovi.right + pnt_s(4) + tema_larghezza_chip(dc, "Off") + pnt_s(5) + 5 * pnt_s(23);
-	disegna_colori(dc, xs, campo.top, campo.bottom - campo.top, g_nuovo, A_NUOVO);
+	std::string conta = std::to_string(g_lista.size()) + " / " + std::to_string(MASSIMO) + " items";
+	RECT rc = { add.right + pnt_s(8), campo.top, x1, campo.bottom };
+	scrivi(dc, rc, conta.c_str(), debole, f12, DT_RIGHT);
 
-	RECT svuota = { x1 - pnt_s(80), campo.top, x1, campo.bottom };
-	if (!g_lista.empty()) {
-		tema_bottone(dc, svuota, g_svuota_conferma ? "Sure?" : "Clear all",
-		             pnt_pezzo_sopra(A_SVUOTA) ? PntStato::Sopra : PntStato::Normale, g_svuota_conferma);
-		pnt_pezzo_area(svuota, A_SVUOTA);
-	}
-	std::string conta = std::to_string(g_lista.size()) + " / " + std::to_string(MASSIMO);
-	RECT rc = { svuota.left - pnt_s(80), campo.top, svuota.left - pnt_s(8), campo.bottom };
-	pnt_scrivi(dc, rc, conta.c_str(), tema_colore(PntColore::Debole), f12, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
-	int fondo = campo.bottom;
+	// 2) Colore con cui entrano i nuovi oggetti
+	int ly = campo.bottom + pnt_s(8), lh = pnt_s(26);
+	RECT et = { x0, ly, x0 + pnt_s(130), ly + lh };
+	scrivi(dc, et, "New items get:", debole, f12, DT_LEFT);
+	disegna_colori(dc, et.right, ly, lh, g_nuovo, A_NUOVO, attiva);
+	int fondo = ly + lh;
 
 	if (!g_avviso.empty() && GetTickCount() < g_avviso_fino) {
 		RECT r = { x0, fondo + pnt_s(2), x1, fondo + pnt_s(22) };
-		pnt_scrivi(dc, r, g_avviso.c_str(), tema_colore(PntColore::Arancio), f12, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+		scrivi(dc, r, g_avviso.c_str(), tema_colore(PntColore::Arancio), f12, DT_LEFT);
 		fondo = r.bottom;
 	}
 
-	if (!g_caricata) {
-		RECT r = { x0, fondo + pnt_s(6), x1, fondo + pnt_s(30) };
-		pnt_scrivi(dc, r, "Loading...", tema_colore(PntColore::Debole), f12, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-		return r.bottom;
-	}
-	if (g_lista.empty()) {
-		RECT r = { x0, fondo + pnt_s(6), x1, fondo + pnt_s(30) };
-		pnt_scrivi(dc, r, "No items yet. Off = this item never has a beam.", tema_spento(), f12, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-		return r.bottom;
+	// 3) Tabella: Item | ID | Beam colour | x
+	int wc = larghezza_colori(dc);
+	int xx = x1 - pnt_s(30);            // colonna della x
+	int xc = xx - pnt_s(12) - wc;       // colonna dei colori
+	int xid = xc - pnt_s(76);           // colonna dell'id
+	int xn = x0 + pnt_s(38);            // nome (dopo l'icona)
+	RECT th = { x0, fondo + pnt_s(10), x1, fondo + pnt_s(10) + pnt_s(24) };
+	tema_intestazione(dc, th);
+	scrivi(dc, { xn, th.top, xid - pnt_s(8), th.bottom }, "Item", debole, f12b, DT_LEFT);
+	scrivi(dc, { xid, th.top, xc - pnt_s(16), th.bottom }, "ID", debole, f12b, DT_RIGHT);
+	scrivi(dc, { xc, th.top, xx, th.bottom }, "Beam colour", debole, f12b, DT_LEFT);
+	fondo = th.bottom;
+
+	if (!g_caricata || g_lista.empty()) {
+		RECT r = { x0, fondo, x1, fondo + pnt_s(34) };
+		scrivi(dc, { xn, r.top, x1, r.bottom }, !g_caricata ? "Loading..." : "No items yet. Pick \"Off\" to remove the beam of an item.",
+		       !g_caricata ? debole : tema_spento(), f12, DT_LEFT);
+		pnt_bordo(dc, { x0, th.top, x1, r.bottom }, tema_colore(PntColore::Bordo));
+		fondo = r.bottom;
+	} else {
+		int hr = pnt_s(30);
+		for (size_t i = 0; i < g_lista.size(); ++i) {
+			const Elemento& e = g_lista[i];
+			RECT rr = { x0, fondo + static_cast<int>(i) * hr, x1, fondo + static_cast<int>(i + 1) * hr };
+			tema_riga(dc, rr, static_cast<int>(i), false);
+			int base = A_RIGA + 10 * static_cast<int>(i);
+			if (const PntIcona* ic = oggetto_icona(e.id))
+				pnt_disegna_icona(dc, x0 + pnt_s(8), rr.top + (hr - pnt_s(22)) / 2, pnt_s(22), ic);
+			scrivi(dc, { xn, rr.top, xid - pnt_s(8), rr.bottom }, nome(e.id).c_str(),
+			       attiva ? tema_colore(PntColore::Testo) : tema_spento(), pnt_font(13, false), DT_LEFT);
+			std::string id = std::to_string(e.id);
+			scrivi(dc, { xid, rr.top, xc - pnt_s(16), rr.bottom }, id.c_str(), debole, f12, DT_RIGHT);
+			disegna_colori(dc, xc, rr.top, hr, e.colore, base, attiva);
+			RECT x = { xx, rr.top, x1 - pnt_s(4), rr.bottom };
+			scrivi(dc, x, "x", tema_colore(PntColore::Rosso), pnt_font(pnt_pezzo_sopra(base + 9) ? 15 : 13, true), DT_CENTER);
+			pnt_pezzo_area(x, base + 9);
+		}
+		fondo += static_cast<int>(g_lista.size()) * hr;
+		pnt_bordo(dc, { x0, th.top, x1, fondo }, tema_colore(PntColore::Bordo));
 	}
 
-	// Righe: icona, nome, id, colori, x
-	int hr = pnt_s(28);
-	int y0 = fondo + pnt_s(6);
-	for (size_t i = 0; i < g_lista.size(); ++i) {
-		const Elemento& e = g_lista[i];
-		RECT rr = { x0, y0 + static_cast<int>(i) * hr, x1, y0 + static_cast<int>(i + 1) * hr };
-		tema_riga(dc, rr, static_cast<int>(i), false);
-		int base = A_RIGA + 10 * static_cast<int>(i);
-		RECT x = { rr.right - pnt_s(28), rr.top, rr.right - pnt_s(6), rr.bottom };
-		pnt_scrivi(dc, x, "x", tema_colore(PntColore::Rosso), pnt_font(pnt_pezzo_sopra(base + 9) ? 15 : 13, true), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-		pnt_pezzo_area(x, base + 9);
-		int sx = disegna_colori(dc, x.left - pnt_s(10), rr.top, hr, e.colore, base);
-		int xi = rr.left + pnt_s(8);
-		if (const PntIcona* ic = oggetto_icona(e.id))
-			pnt_disegna_icona(dc, xi, rr.top + (hr - pnt_s(22)) / 2, pnt_s(22), ic);
-		RECT rid = { sx - pnt_s(70), rr.top, sx - pnt_s(12), rr.bottom };
-		std::string id = std::to_string(e.id);
-		pnt_scrivi(dc, rid, id.c_str(), tema_colore(PntColore::Debole), f12, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
-		RECT rn = { xi + pnt_s(30), rr.top, rid.left - pnt_s(6), rr.bottom };
-		pnt_scrivi(dc, rn, nome(e.id).c_str(), attiva ? tema_colore(PntColore::Testo) : tema_spento(), pnt_font(13, false),
-		           DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+	// 4) Clear all sotto la tabella, a destra (lontano da Add: due clic)
+	if (g_caricata && !g_lista.empty()) {
+		RECT svuota = { x1 - pnt_s(g_svuota_conferma ? 136.0f : 96.0f), fondo + pnt_s(8), x1, fondo + pnt_s(8) + pnt_s(26) };
+		tema_bottone(dc, svuota, g_svuota_conferma ? "Sure? Click again" : "Clear all",
+		             pnt_pezzo_sopra(A_SVUOTA) ? PntStato::Sopra : PntStato::Normale, g_svuota_conferma);
+		pnt_pezzo_area(svuota, A_SVUOTA);
+		fondo = svuota.bottom;
 	}
-	return y0 + static_cast<int>(g_lista.size()) * hr;
+	return fondo;
 }
 
 // Tendina dei suggerimenti sotto il campo (sopra a tutto, come nella scheda Loot)
