@@ -10,6 +10,10 @@ Colori decisi da Simone (28/11/2026), il resto si vedra':
 - frammenti delle carte: dorato (lo mette frammenti_carte.py, non questo file);
 - armi e armature ("pezzi di gear"): viola, esclusi i costumi.
 Colori possibili con il client 2022: BLUE, YELLOW, PURPLE, GREEN, RED (_PILLAR).
+
+Dal 07/12/2026 (gruppo F, scheda Beams di Project NT Settings) il server sceglie il beam per ogni giocatore
+(src/custom/projectnt_beam.hpp): carte, armi, armature e costumi seguono le voci del giocatore, i cui predefiniti
+sono gli stessi colori di questo file. Il file generato resta valido ma per questi tipi non cambia piu' niente.
 """
 import re
 from pathlib import Path

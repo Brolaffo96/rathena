@@ -76,6 +76,7 @@
     <ClCompile Include="voci_meteo.cpp" />
     <ClCompile Include="voci_mostri.cpp" />
     <ClCompile Include="voci_pet.cpp" />
+    <ClCompile Include="voci_beam.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="projectnt.hpp" />

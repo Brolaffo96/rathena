@@ -26,6 +26,7 @@
 #include "map/clif.hpp"
 #include "map/pc.hpp"
 
+#include "projectnt_beam.hpp"
 #include "projectnt_impostazioni.hpp"
 #include "projectnt_loot_mostri.hpp"
 #include "projectnt_mercato.hpp"
@@ -58,6 +59,7 @@ inline constexpr uint16 CZ_IMP_SALVA = 12;  // <chiave>.24B <differenza dal pred
 inline constexpr uint16 CZ_IMP_LISTA_CHIEDI = 13; // <n>.B <chiave>.24B * n: liste dell'account
 inline constexpr uint16 CZ_LOOT_CERCA = 30;  // <testo>.24B: mostri per la scheda Loot (projectnt_loot_mostri.hpp)
 inline constexpr uint16 CZ_LOOT_MOSTRO = 31; // <mob_id>.L: drop di un mostro
+inline constexpr uint16 CZ_BEAM = 40;        // <azione>.B <nameid>.L <colore>.B: lista dei beam (projectnt_beam.hpp)
 inline constexpr uint16 CZ_IMP_LISTA_CAMBIA = 14; // <azione>.B (1 aggiungi, 2 togli, 3 svuota) <chiave>.24B <valore>.32B
 // Tipi server -> DLL
 inline constexpr uint16 ZC_BENVENUTO = 1; // <protocollo>.W <char_id>.L (per le voci del personaggio della DLL)
@@ -80,6 +82,7 @@ inline constexpr uint16 ZC_IMP_VALORI = 16;    // <n>.B (<chiave>.24B <differenz
 inline constexpr uint16 ZC_IMP_APRI = 17;      // <scheda>.?B: apre la finestra delle impostazioni (@settings [scheda])
 inline constexpr uint16 ZC_LOOT_MOSTRI = 30; // risposta a CZ_LOOT_CERCA (projectnt_loot_mostri.hpp)
 inline constexpr uint16 ZC_LOOT_DROP = 31;   // risposta a CZ_LOOT_MOSTRO
+inline constexpr uint16 ZC_BEAM = 40;        // <n>.B (<nameid>.L <colore>.B) * n: risposta a CZ_BEAM
 inline constexpr uint16 ZC_IMP_LISTA = 18;     // <chiave>.24B <parte>.B <ultima>.B <n>.B <valore>.32B * n (50 per parte)
 
 // Stati delle celle di ZC_CELLE (mercato: dove si puo' aprire il negozio)
@@ -279,6 +282,12 @@ inline void ricevi(int32 fd, map_session_data* sd) {
 			std::vector<char> r;
 			if (sd->state.active && loot_mostri::rispondi(*sd, tipo, RFIFOP(fd, 6), len - 6, CZ_LOOT_CERCA, CZ_LOOT_MOSTRO, r))
 				manda(*sd, tipo == CZ_LOOT_CERCA ? ZC_LOOT_MOSTRI : ZC_LOOT_DROP, r.data(), r.size());
+			break;
+		}
+		case CZ_BEAM: { // scheda Beams: lista personale con il colore di ogni oggetto
+			std::vector<char> r;
+			if (beam::rispondi(*sd, RFIFOP(fd, 6), len - 6, r))
+				manda(*sd, ZC_BEAM, r.data(), r.size());
 			break;
 		}
 		default:

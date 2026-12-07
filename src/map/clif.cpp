@@ -14,6 +14,7 @@
 #include <custom/projectnt_social.hpp> // Project NT: lista degli ignorati (scheda Ignore list)
 #include <custom/projectnt_meteo.hpp> // Project NT: opzioni Weather & music (meteo scelto dal giocatore)
 #include <custom/projectnt_pet.hpp> // Project NT: opzioni Monsters & pets (pet e dimensioni per chi guarda)
+#include <custom/projectnt_beam.hpp> // Project NT: scheda Beams (beam dei drop per chi guarda)
 
 #include <cstdarg>
 #include <cstdio>
@@ -489,6 +490,8 @@ static int32 clif_send_sub(block_list *bl, va_list ap)
 		return 0;
 	if( !projectnt::pet::filtra( *sd, WFIFOP( fd, 0 ), len ) ) // Project NT: Monsters & pets
 		return 0;
+	if( !projectnt::beam::filtra( *sd, WFIFOP( fd, 0 ), len ) ) // Project NT: scheda Beams (beam del drop per chi guarda)
+		return 0;
 	WFIFOSET(fd,len);
 	projectnt::pet::dopo( *sd ); // Project NT: Monsters & pets (dimensione vista da chi guarda)
 
@@ -956,6 +959,7 @@ void clif_dropflooritem( const flooritem_data* fitem, bool canShowEffect ){
 		p.dropeffectmode = DROPEFFECT_NONE;
 	}
 #endif
+	projectnt::beam::Invio pnt_beam( *fitem, canShowEffect ); // Project NT: scheda Beams (clif_send_sub lo cambia per chi guarda)
 	clif_send( &p, sizeof(p), fitem, AREA );
 }
 

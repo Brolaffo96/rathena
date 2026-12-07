@@ -619,3 +619,44 @@ rettangolo disegnato resta di ~550.000 pixel (qualcosa riempie anche il margine:
   uno schiavo (master_id = un mostro) o di un MVP, e `projectnt::pet::dopo` (dopo il WFIFOSET) lo manda solo a chi
   guarda. Un mostro gia' piccolo o grande sul server resta com'e'. Per tornare normale il client deve dimenticare
   l'unita': al cambio di una voce `cambiata` fa `clif_clearunit_single` + `clif_getareachar_unit` su pet o mostri vicini.
+
+## Project NT Settings, scheda Beams (gruppo F, 07/12/2026, branch `claude/opzioni-beam-9fbfc5`, provata da Simone)
+
+- Tutto il lavoro sul server: `src/custom/projectnt_beam.hpp`. DLL: `voci_beam.cpp` (`voci_beam_avvio()` in dllmain.cpp
+  dopo `impostazioni_avvio`), scheda Beams (sezione Loot, gia' in `SCHEDE`), voci dell'account; chiavi e predefiniti
+  uguali nei due file. Vale anche per chi non ha la DLL (con i predefiniti).
+- Il beam esiste solo nel pacchetto della caduta 0x0ADD (`<mostra>.B <colore>.W`, colore = effetto - 1), che rAthena
+  manda per i drop dei mostri (non per i drop dei giocatori ne' per quello che un mostro aveva raccolto). Un oggetto
+  che entra nella vista dopo arriva con 0x009D, senza beam (come in rAthena). Colori del client 2022 (`COLORI`):
+  0 Off, 1 Blue, 2 Yellow, 3 Purple, 4 Green, 5 Red (bianco e arancio non esistono piu').
+- Per chi guarda: `clif_dropflooritem` apre `beam::Invio` (RAII) intorno a `clif_send` AREA; `clif_send_sub` chiama
+  `beam::filtra(chi_guarda, copia, len)` dopo `giocatori::filtra` e cambia `showdropeffect`/`dropeffectmode` della copia.
+  La probabilita' del drop: campo `pnt_rate` in `s_item_drop` (mob.hpp), scritto in `mob_item_drop` (probabilita' vera,
+  dopo rate e Angry, centesimi di %) e passato con `beam::Drop` (RAII) intorno a `map_addflooritem` in
+  `mob_process_drop_list`. `caduti()`: id dell'oggetto a terra -> nameid, probabilita', beam possibile (ripulita
+  quando supera 4096 righe).
+- Voci: Show drop beams (`beam_on`, 1; spento = nessun beam, nemmeno quelli dell'item_db); Beams by type, Scelte di
+  colore: Rare drops (`beam_rari`, Off) con Drop chance up to (`beam_rari_soglia`, 10 = 0.10% come
+  `rare_drop_announce`, cursore 0.01-5%), Event coins (`beam_monete`, Yellow), Costumes (`beam_costumi`, Off), Cards
+  (`beam_carte`, Red), Weapons (`beam_armi`, Purple), Armor (`beam_armature`, Purple). I predefiniti rifanno
+  `tools/projectnt/beam_drop.py` (db/import/item_db_beam.yml resta, ma per questi tipi non cambia piu' niente).
+  Monete degli eventi: `monete_evento()` in projectnt_beam.hpp, vuota (non ne abbiamo ancora).
+- Ordine: beam_on, lista personale, Rare drops, monete, costumi (Armor con un posto Costume_*), carte, armi, armature,
+  poi l'effetto dell'item_db (frammenti gialli, effetti del client).
+- **My items** (voce Pezzo `beam_mia`, riordinata dopo la prima prova di Simone): campo con la tendina dei
+  suggerimenti (`oggetti_cerca`, Invio o clic) + Add e il contatore a destra; riga "New items get:" col colore dei
+  nuovi (cambia solo da li', non dai colori della tabella); tabella con intestazione Item | ID | Beam colour e colonne fisse: icona, nome, id, "Off" +
+  5 quadratini + nome del colore scelto (nel suo colore), x; Clear all sotto la tabella (due clic). Off = quell'oggetto non ha mai il beam. Salvata nella tabella `pnt_impostazioni_liste`, chiave
+  `beam_lista`, valori `<id>:<colore>`. Pacchetti nostri (una Lista normale non ha un colore per elemento):
+  CZ_BEAM 40 (`<azione>.B <nameid>.L <colore>.B`: 0 lista, 1 metti o ricolora (stessa riga, UPDATE), 2 togli,
+  3 svuota) -> ZC_BEAM 40 (`<n>.B (<nameid>.L <colore>.B) * n`, sempre la lista intera, vince su quella della DLL).
+  La DLL la richiede (ogni 2 s, a finestra aperta) finche' non arriva; a ogni BENVENUTO si richiede (`beam_benvenuto`).
+- Dopo un cambio (voce con `al_cambio`, o la lista) il server rimanda a quel giocatore gli oggetti a terra intorno
+  caduti da un mostro, in due tempi: 20 ms dopo il primo cambio 0x00A1 (`togli_timer`), 150 ms dopo 0x0ADD solo
+  a lui (`rimanda_timer`; `solo_per()` fa saltare gli altri in `filtra`) per quelli ancora a terra e vicini. Rifanno
+  l'animazione della caduta. **Prima prova (07/12/2026):** con 0x00A1 e 0x0ADD subito uno dopo l'altro il client
+  lasciava a terra il beam vecchio (e uno in piu' a ogni cambio): probabilmente cancella l'oggetto dopo e il beam del
+  nuovo prende il suo posto. Con 1 s e 250 ms funziona (provato da Simone); accorciato a 150 ms perche' sembrava un despawn.
+- **Oggetti mangiati dai mostri** (Poring...): rAthena li rifa' cadere senza beam (`canShowEffect` falso). Simone li
+  vuole col beam: `beam::Drop(rate, raccolto)` in `mob_process_drop_list` li segna, `filtra` applica lista personale e
+  tipi (non Rare drops: la probabilita' non si sa) o l'effetto dell'item_db. Anche il rimando li comprende.

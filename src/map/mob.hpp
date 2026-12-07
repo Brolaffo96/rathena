@@ -487,6 +487,7 @@ struct s_item_drop{
 	struct item item_data;
 	uint16 mob_id;
 	enum bl_type src_type;
+	int32 pnt_rate = 0; // Project NT: probabilita' del drop (scheda Beams, src/custom/projectnt_beam.hpp)
 };
 
 struct s_item_drop_list{
