@@ -668,11 +668,15 @@ Indirizzi dell'eseguibile 2022-04-06 (trovati con capstone, RTTI per le vtable):
   sono un altro sistema: **non coperti**.
 
 Come funziona: i pacchetti delle skill (0x9cb, 0x1de, 0x115, 0x117; 0x7fb/0xb1a = inizio del lancio, sempre 100)
-finiscono in un anello di 64 eventi {src, bersaglio, ora, opacita'} (opacita' = quella della tabella secondo "My
-character" / "Others", 100 se la skill non c'e'). LaunchEffect: se l'attore (GID) e' src o bersaglio dell'evento piu'
-recente negli ultimi 2,5 s, il nuovo CRagEffect prende quell'opacita' (mappa effetto -> opacita', tolto dal
-distruttore). I due Render mettono l'opacita' del loro effetto in un globale; AddRP, se < 100, scala il colore dei
-vertici (alfa se l'origine e' SRCALPHA, RGB se e' ONE, altrimenti alfa) e salva i valori originali; dopo DrawScene si
+finiscono in un anello di 64 eventi {src, bersaglio, ora, opacita'} (opacita' della tabella, 100 se la skill non
+c'e'). LaunchEffect: se l'attore (GID) e' src o bersaglio dell'evento piu' recente negli ultimi 2,5 s, il nuovo
+CRagEffect prende quell'opacita' (mappa effetto -> opacita', tolto dal distruttore). "My character" / "Others" li
+decide l'attore dell'effetto (io o un altro), non chi lancia: prima versione col criterio del server (chi lancia o
+riceve) e Simone vedeva Blessing / Angelus lanciati da lui trasparenti anche sugli altri. I due Render mettono
+l'opacita' del loro effetto in un globale; AddRP, se < 100, scala il colore dei vertici e salva i valori originali:
+RGB se l'origine e' ONE, alfa se non e' ONE + ONE (prima versione: con ONE solo l'RGB, ma con ONE + INVSRCALPHA il
+fondo restava coperto e il pezzo diventava **nero**: campana di Angelus, Providence). Ogni coppia di blend vista negli
+effetti marcati va una volta nel log ("opacita': blend o/d"); dopo DrawScene si
 rimettono (cosi' gli effetti che non ricalcolano i colori non sbiadiscono a ogni fotogramma). Costo: un confronto per
 AddRP fuori dagli effetti marcati; una ricerca nella mappa per Render solo se la mappa non e' vuota.
 Limiti noti: un altro effetto dello stesso personaggio entro 2,5 s (senza un'altra skill in mezzo) prende la stessa

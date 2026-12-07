@@ -7,12 +7,14 @@
 //    su chi, quando e l'opacita' scelta (100 se la skill non e' nella tabella: cosi' una skill dopo "copre" la prima).
 // 2. CGameActor::LaunchEffect (0x74bf80, thiscall, ecx = personaggio a cui e' attaccato l'effetto, 5 argomenti,
 //    restituisce il CRagEffect nuovo): se il personaggio (GID a +0x110) ha usato o ricevuto una skill da poco
-//    (FINESTRA_MS), l'effetto prende l'opacita' di quella skill (la piu' recente).
+//    (FINESTRA_MS), l'effetto prende l'opacita' di quella skill (la piu' recente). "My character" / "Others" li
+//    decide il personaggio dell'effetto: io = "My character" (anche se la skill l'ho lanciata su un altro, l'effetto
+//    sull'altro e' "Others"). Diverso dallo 0% del server, che guarda chi lancia e chi riceve.
 // 3. Disegno: CRagEffect::Render (0x703120, le animazioni .str) e CEffectPrim::Render (0x6addc0, i "pezzi" degli
 //    effetti; il CRagEffect a cui appartengono e' a +0x140) mettono l'opacita' dell'effetto in g_fattore.
 // 4. CRenderer::AddRP (0x4e60c0, thiscall(rp, flag)): ogni gruppo di triangoli passa di qui prima di essere messo in
 //    coda. Con g_fattore < 100 si scala il colore dei vertici (rp+0 vertici da 0x20 byte, colore a +0x10, rp+4 quanti;
-//    rp+0x18 / rp+0x1c = blend di origine / destinazione): l'alfa se l'origine usa l'alfa, l'RGB se e' additivo puro.
+//    rp+0x18 / rp+0x1c = blend di origine / destinazione): l'RGB se l'origine e' ONE, l'alfa se non e' ONE + ONE.
 // 5. CRenderer::DrawScene (0x4e81c0): dopo il disegno si rimettono i colori originali (gli effetti che non li
 //    ricalcolano a ogni fotogramma non sbiadiscono sempre di piu').
 // 6. Distruttore di CRagEffect (0x6d8090): l'effetto esce dalla tabella.
@@ -48,7 +50,7 @@ const uintptr_t MIO_AID = 0x113520c;                                 // AID del 
 const int ATTORE_GID = 0x110;                                        // CGameActor: GID (CWorld::GetActor 0x65c580)
 const int PRIM_PADRE = 0x140;                                        // CEffectPrim: il CRagEffect (0x68e350)
 const DWORD FINESTRA_MS = 2500; // dopo il pacchetto: i colpi delle skill partono anche un po' dopo
-const int D3DBLEND_ONE = 2, D3DBLEND_SRCALPHA = 5;
+const int D3DBLEND_ONE = 2;
 
 using tLaunch = void*(__thiscall*)(void* attore, int id, uint32_t a, uint32_t b, uint32_t c, uint32_t d);
 using tDtor = void*(__thiscall*)(void* eff, int flag);
@@ -74,13 +76,9 @@ uint8_t g_fattore = 100;                      // opacita' dell'oggetto che si st
 std::vector<std::pair<uint32_t*, uint32_t>> g_salvati; // colori originali da rimettere dopo DrawScene
 std::unordered_set<void*> g_scalati;                   // vertici gia' scalati in questo fotogramma
 
-// Opacita' scelta per la skill (100 = normale), secondo "My character" / "Others"
-uint8_t opacita_di(uint16_t skid, uint32_t src, uint32_t bersaglio)
+// Opacita' scelta per la skill nella tabella (100 = normale). "My character" / "Others" li guarda mio_launch.
+uint8_t opacita_di(uint16_t skid)
 {
-	uint32_t io = *reinterpret_cast<const uint32_t*>(MIO_AID);
-	const char* voce = (src == io || bersaglio == io) ? "anim_su_me" : "anim_su_altri";
-	if (pnt_impostazione(voce) == 0)
-		return 100;
 	for (const std::string& e : pnt_lista("anim_skill")) {
 		if (atoi(e.c_str()) != skid)
 			continue;
@@ -98,7 +96,7 @@ void ricorda(uint16_t skid, uint32_t src, uint32_t bersaglio)
 	e.src = src;
 	e.bersaglio = bersaglio;
 	e.quando = GetTickCount();
-	e.op = opacita_di(skid, src, bersaglio);
+	e.op = opacita_di(skid);
 }
 
 uint32_t gid_di(void* attore)
@@ -125,7 +123,10 @@ void* __fastcall mio_launch(void* attore, void*, int id, uint32_t a, uint32_t b,
 		if (e.quando == 0 || ora - e.quando > FINESTRA_MS)
 			break;
 		if (e.src == gid || e.bersaglio == gid) {
-			if (e.op < 100)
+			// "My character" / "Others" secondo DOVE sta l'effetto (Simone, 07/12/2026: Blessing o Angelus lanciati da
+			// me sugli altri devono restare pieni sugli altri se "Others" e' spento)
+			bool mio = gid == *reinterpret_cast<const uint32_t*>(MIO_AID);
+			if (e.op < 100 && pnt_impostazione(mio ? "anim_su_me" : "anim_su_altri") != 0)
 				g_effetti[eff] = e.op;
 			break;
 		}
@@ -172,6 +173,21 @@ void rimetti_colori()
 	g_scalati.clear();
 }
 
+// Diagnosi: ogni coppia di blend vista negli effetti marcati, una volta, nel log
+void registra_blend(int origine, int destinazione)
+{
+	static uint32_t viste[32];
+	static int n = 0;
+	uint32_t k = (static_cast<uint32_t>(origine) << 16) | (static_cast<uint32_t>(destinazione) & 0xffff);
+	for (int i = 0; i < n; ++i)
+		if (viste[i] == k)
+			return;
+	if (n < 32) {
+		viste[n++] = k;
+		pnt_log("opacita': blend %d/%d in un effetto marcato", origine, destinazione);
+	}
+}
+
 void scala(void* rp)
 {
 	char* r = static_cast<char*>(rp);
@@ -179,10 +195,12 @@ void scala(void* rp)
 	int n = *reinterpret_cast<int*>(r + 4);
 	if (vertici == nullptr || n <= 0 || n > 4096 || !g_scalati.insert(vertici).second)
 		return;
-	int origine = *reinterpret_cast<int*>(r + 0x18);
-	bool alfa = origine == D3DBLEND_SRCALPHA, rgb = origine == D3DBLEND_ONE;
-	if (!alfa && !rgb)
-		alfa = true;
+	int origine = *reinterpret_cast<int*>(r + 0x18), destinazione = *reinterpret_cast<int*>(r + 0x1c);
+	// SRCALPHA: basta l'alfa. ONE + ONE (additivo puro): l'alfa non conta, si scala l'RGB. ONE + altro (es.
+	// INVSRCALPHA, colore gia' moltiplicato per l'alfa): tutti e due, se no il fondo resta coperto e il pezzo diventa
+	// nero (la campana di Angelus, Providence: Simone, 07/12/2026).
+	bool rgb = origine == D3DBLEND_ONE, alfa = !(origine == D3DBLEND_ONE && destinazione == D3DBLEND_ONE);
+	registra_blend(origine, destinazione);
 	uint32_t f = g_fattore; // 0..99
 	if (g_salvati.size() > 200000)
 		rimetti_colori(); // DrawScene non e' arrivato (finestra ridotta?): non si cresce all'infinito
