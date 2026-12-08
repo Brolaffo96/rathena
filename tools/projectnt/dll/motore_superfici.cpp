@@ -397,6 +397,7 @@ Superficie::~Superficie()
 	if (tex) tex->Release();
 	if (lettura) lettura->Release();
 	if (z) z->Release();
+	if (retro) retro->Release();
 	if (clipper) clipper->Release();
 	if (dc) {
 		SelectObject(dc, dc_prima);
@@ -822,7 +823,14 @@ HRESULT Superficie::EnumAttachedSurfaces(LPVOID ctx, LPDDENUMSURFACESCALLBACK7 c
 	return DD_OK;
 }
 HRESULT Superficie::EnumOverlayZOrders(DWORD, LPVOID, LPDDENUMSURFACESCALLBACK7) { NON_FATTO("EnumOverlayZOrders", DDERR_UNSUPPORTED); }
-HRESULT Superficie::Flip(LPDIRECTDRAWSURFACE7, DWORD) { NON_FATTO("Flip", DDERR_UNSUPPORTED); }
+// Schermo intero: il client disegna sul back buffer e chiama Flip sulla primaria = presentarlo
+HRESULT Superficie::Flip(LPDIRECTDRAWSURFACE7, DWORD)
+{
+	if (genere != G_PRIMARIA || retro == nullptr)
+		NON_FATTO("Flip", DDERR_UNSUPPORTED);
+	presenta_su(retro, clipper && clipper->finestra ? clipper->finestra : g.finestra);
+	return DD_OK;
+}
 HRESULT Superficie::GetAttachedSurface(LPDDSCAPS2 c, LPDIRECTDRAWSURFACE7* out)
 {
 	if (out == nullptr)
@@ -831,6 +839,11 @@ HRESULT Superficie::GetAttachedSurface(LPDDSCAPS2 c, LPDIRECTDRAWSURFACE7* out)
 	if (c && (c->dwCaps & DDSCAPS_ZBUFFER) && z) {
 		z->AddRef();
 		*out = z;
+		return DD_OK;
+	}
+	if (c && (c->dwCaps & (DDSCAPS_BACKBUFFER | DDSCAPS_3DDEVICE | DDSCAPS_FLIP)) && retro) {
+		retro->AddRef();
+		*out = retro;
 		return DD_OK;
 	}
 	return DDERR_NOTFOUND;
@@ -1071,8 +1084,6 @@ HRESULT DirectDraw::CreateSurface(LPDDSURFACEDESC2 d, LPDIRECTDRAWSURFACE7* out,
 		h = GetSystemMetrics(SM_CYSCREEN);
 		f = F_X8R8G8B8;
 		c |= DDSCAPS_VIDEOMEMORY | DDSCAPS_LOCALVIDMEM | DDSCAPS_VISIBLE | DDSCAPS_FRONTBUFFER;
-		if (d->dwFlags & DDSD_BACKBUFFERCOUNT)
-			log_una_volta("flip", "primaria con %lu back buffer: non gestita (solo finestra)", d->dwBackBufferCount);
 	} else if (c & DDSCAPS_ZBUFFER) {
 		genere = G_ZBUFFER;
 		if (!(d->dwFlags & DDSD_PIXELFORMAT)) {
@@ -1103,6 +1114,14 @@ HRESULT DirectDraw::CreateSurface(LPDDSURFACEDESC2 d, LPDIRECTDRAWSURFACE7* out,
 	if (genere != G_PRIMARIA && (w == 0 || h == 0 || w > 16384 || h > 16384))
 		return DDERR_INVALIDPARAMS;
 	auto s = new Superficie(genere, f, w, h, c, c2);
+	if (genere == G_PRIMARIA && (d->dwFlags & DDSD_BACKBUFFERCOUNT) && d->dwBackBufferCount > 0) {
+		// schermo intero (catena di flip): un back buffer solo, bersaglio 3D sulla GPU; Flip lo presenta
+		DWORD cr = DDSCAPS_BACKBUFFER | DDSCAPS_3DDEVICE | DDSCAPS_FLIP | DDSCAPS_COMPLEX | DDSCAPS_VIDEOMEMORY |
+			DDSCAPS_LOCALVIDMEM;
+		s->retro = new Superficie(G_BERSAGLIO, F_X8R8G8B8, w, h, cr, 0);
+		s->caps |= DDSCAPS_FLIP | DDSCAPS_COMPLEX;
+		pnt_log("motore: schermo intero, primaria con back buffer %lux%lu (chiesti %lu)", w, h, d->dwBackBufferCount);
+	}
 	if (d->dwFlags & DDSD_CKSRCBLT) {
 		s->ha_ck = true;
 		s->ck = d->ddckCKSrcBlt;
@@ -1217,17 +1236,128 @@ HRESULT DirectDraw::GetVerticalBlankStatus(LPBOOL b)
 	return DD_OK;
 }
 HRESULT DirectDraw::Initialize(GUID*) { return DDERR_ALREADYINITIALIZED; }
-HRESULT DirectDraw::RestoreDisplayMode() { return DD_OK; }
+// --- Schermo intero (08/12/2026) ---------------------------------------------------------------------------------
+// Prima a schermo intero si tornava al motore Classic. Ora: nessuno schermo intero "esclusivo" di DirectDraw, ma
+// una finestra senza bordi grande come il monitor principale (come i giochi di oggi: Alt+Tab veloce, niente
+// schermo nero). Se il giocatore ha scelto una risoluzione diversa da quella di Windows, la si mette sul monitor
+// (ChangeDisplaySettingsEx con CDS_FULLSCREEN: Windows la toglie da solo se il gioco si chiude) e si torna a quella
+// di Windows mentre il gioco e' in secondo piano (Alt+Tab: finestra ridotta a icona), come faceva DirectDraw.
+namespace {
+
+struct SchermoIntero {
+	bool acceso = false;
+	HWND finestra = nullptr;
+	DWORD w = 0, h = 0, freq = 0; // modo chiesto dal client (SetDisplayMode)
+	bool modo_cambiato = false;   // il monitor e' su un modo diverso da quello di Windows
+	bool in_primo_piano = true;
+};
+SchermoIntero g_si;
+
+void si_applica_modo()
+{
+	if (g_si.w == 0 || g_si.h == 0)
+		return;
+	DEVMODEA ora = {};
+	ora.dmSize = sizeof(ora);
+	if (!g_si.modo_cambiato && EnumDisplaySettingsA(nullptr, ENUM_REGISTRY_SETTINGS, &ora) && ora.dmPelsWidth == g_si.w &&
+		ora.dmPelsHeight == g_si.h)
+		return; // stessa risoluzione di Windows: niente cambi di modo
+	DEVMODEA m = {};
+	m.dmSize = sizeof(m);
+	m.dmPelsWidth = g_si.w;
+	m.dmPelsHeight = g_si.h;
+	m.dmFields = DM_PELSWIDTH | DM_PELSHEIGHT;
+	if (g_si.freq >= 50) {
+		m.dmDisplayFrequency = g_si.freq;
+		m.dmFields |= DM_DISPLAYFREQUENCY;
+	}
+	LONG esito = ChangeDisplaySettingsExA(nullptr, &m, nullptr, CDS_FULLSCREEN, nullptr);
+	if (esito != DISP_CHANGE_SUCCESSFUL && (m.dmFields & DM_DISPLAYFREQUENCY)) {
+		m.dmFields &= ~DM_DISPLAYFREQUENCY;
+		esito = ChangeDisplaySettingsExA(nullptr, &m, nullptr, CDS_FULLSCREEN, nullptr);
+	}
+	g_si.modo_cambiato = esito == DISP_CHANGE_SUCCESSFUL;
+	pnt_log("motore: schermo intero, monitor a %lux%lu %s (%ld)", g_si.w, g_si.h,
+		g_si.modo_cambiato ? "riuscito" : "NON riuscito", esito);
+}
+
+void si_ripristina_modo()
+{
+	if (!g_si.modo_cambiato)
+		return;
+	ChangeDisplaySettingsExA(nullptr, nullptr, nullptr, 0, nullptr);
+	g_si.modo_cambiato = false;
+	pnt_log("motore: schermo intero, monitor tornato alla risoluzione di Windows");
+}
+
+// finestra senza bordi sopra tutto il monitor principale
+void si_copri()
+{
+	HWND f = g_si.finestra;
+	if (f == nullptr || !IsWindow(f))
+		return;
+	MONITORINFO mi = { sizeof(mi) };
+	POINT zero = { 0, 0 };
+	if (!GetMonitorInfoA(MonitorFromPoint(zero, MONITOR_DEFAULTTOPRIMARY), &mi))
+		return;
+	const RECT& r = mi.rcMonitor;
+	LONG_PTR stile = GetWindowLongPtrA(f, GWL_STYLE);
+	LONG_PTR nuovo = (stile & ~static_cast<LONG_PTR>(WS_OVERLAPPEDWINDOW)) | WS_POPUP | WS_VISIBLE;
+	if (nuovo != stile)
+		SetWindowLongPtrA(f, GWL_STYLE, nuovo);
+	SetWindowPos(f, HWND_TOP, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+}
+
+} // namespace
+
+HRESULT DirectDraw::RestoreDisplayMode()
+{
+	si_ripristina_modo();
+	return DD_OK;
+}
 HRESULT DirectDraw::SetCooperativeLevel(HWND w, DWORD f)
 {
 	finestra = w;
 	if (w)
 		g.finestra = g.finestra ? g.finestra : w;
-	if (f & DDSCL_FULLSCREEN)
-		log_una_volta("fullscreen", "schermo intero chiesto: il motore lavora sempre in finestra");
+	if ((f & DDSCL_FULLSCREEN) && w) {
+		if (!g_si.acceso)
+			pnt_log("motore: schermo intero chiesto: finestra senza bordi grande come il monitor");
+		g_si.acceso = true;
+		g_si.finestra = w;
+		si_copri();
+	}
 	return DD_OK;
 }
-HRESULT DirectDraw::SetDisplayMode(DWORD, DWORD, DWORD, DWORD, DWORD) { NON_FATTO("SetDisplayMode", DD_OK); }
+HRESULT DirectDraw::SetDisplayMode(DWORD w, DWORD h, DWORD, DWORD freq, DWORD)
+{
+	g_si.w = w;
+	g_si.h = h;
+	g_si.freq = freq;
+	if (g_si.acceso) {
+		si_applica_modo();
+		si_copri();
+	}
+	return DD_OK;
+}
+
+// interfaccia.cpp (procedura della finestra del gioco): Alt+Tab a schermo intero
+void si_messaggio(HWND w, UINT msg, WPARAM wp)
+{
+	if (!::motore_d3d11_acceso() || !g_si.acceso || w != g_si.finestra || msg != WM_ACTIVATEAPP)
+		return;
+	bool attivo = wp != FALSE;
+	if (attivo == g_si.in_primo_piano)
+		return;
+	g_si.in_primo_piano = attivo;
+	if (attivo) {
+		si_applica_modo();
+		si_copri();
+	} else if (g_si.modo_cambiato) { // risoluzione diversa da Windows: si torna a quella di Windows e si riduce a icona
+		si_ripristina_modo();
+		ShowWindow(w, SW_MINIMIZE);
+	}
+}
 HRESULT DirectDraw::WaitForVerticalBlank(DWORD, HANDLE)
 {
 	// il client lo chiama a ogni fotogramma: l'attesa del monitor la fa Present (vsync in projectnt_diagnosi.ini)
@@ -1278,7 +1408,7 @@ HRESULT motore_d3d11_crea(void** dd)
 
 // Scelta del motore (08/12/2026): voce Interface > Graphics engine (Classic / New, per PC, vale al prossimo avvio).
 // Protezioni, perche' un giocatore con il motore nuovo che non parte non potrebbe aprire le impostazioni:
-// - schermo intero (savedata\OptionInfo.lua, ISFULLSCREENMODE = 1): il motore nuovo lavora solo in finestra -> Classic;
+// - schermo intero: prima -> Classic; dal 08/12/2026 il motore nuovo lo fa con una finestra senza bordi (SetDisplayMode);
 // - avvio non finito: prima di partire si scrive [motore] avvio = 1 in projectnt_impostazioni.ini e si toglie dopo
 //   CONFERMA_FOTOGRAMMI fotogrammi mostrati dopo l'ingresso in una mappa (o all'uscita normale dal gioco: un
 //   gioco chiuso dalla schermata di login non conferma ne' scarta). Prima si confermava dopo 600 fotogrammi da
@@ -1304,24 +1434,6 @@ std::string cartella_gioco()
 		--n;
 	p[n] = '\0';
 	return p;
-}
-
-// savedata\OptionInfo.lua: OptionInfoList["ISFULLSCREENMODE"] = 1
-bool schermo_intero()
-{
-	FILE* f = nullptr;
-	if (fopen_s(&f, (cartella_gioco() + "savedata\\OptionInfo.lua").c_str(), "rb") != 0 || f == nullptr)
-		return false;
-	char riga[256];
-	bool si = false;
-	while (fgets(riga, sizeof(riga), f))
-		if (const char* k = strstr(riga, "\"ISFULLSCREENMODE\"")) {
-			const char* u = strchr(k, '=');
-			si = u != nullptr && atoi(u + 1) != 0;
-			break;
-		}
-	fclose(f);
-	return si;
 }
 
 void segna_avvio(bool in_corso)
@@ -1378,9 +1490,6 @@ void motore_d3d11_avvio()
 	} else if (pnt_impostazione("motore") == 0) {
 		g_motore_acceso = false;
 		pnt_log("motore: classico (scelto nelle impostazioni)");
-	} else if (schermo_intero()) {
-		g_motore_acceso = false;
-		pnt_log("motore: classico, il gioco e' a schermo intero (il motore nuovo lavora solo in finestra)");
 	} else if (GetPrivateProfileIntA("motore", "avvio", 0, g_ini_pc.c_str()) != 0) {
 		g_motore_acceso = false;
 		segna_avvio(false);
@@ -1417,4 +1526,11 @@ void motore_d3d11_fine()
 {
 	if (g_avvio_segnato)
 		segna_avvio(false);
+	motore::si_ripristina_modo();
+}
+
+// interfaccia.cpp (procedura della finestra del gioco)
+void motore_messaggio(HWND w, UINT msg, WPARAM wp)
+{
+	motore::si_messaggio(w, msg, wp);
 }

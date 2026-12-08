@@ -55,6 +55,7 @@ void motore_d3d11_avvio();
 void motore_d3d11_fotogramma(); // presenta_su: un fotogramma mostrato
 void motore_d3d11_fine();       // uscita normale dal gioco
 void motore_d3d11_in_gioco();   // pacchetti.cpp: il personaggio e' entrato in una mappa
+void motore_messaggio(HWND w, UINT msg, WPARAM wp); // interfaccia.cpp: messaggi della finestra (schermo intero)
 // motore_strato.cpp: col motore Direct3D 11 le cose nostre si disegnano in uno strato a parte; chi ci disegna dice
 // dove (altrimenti quella parte non si vede). Senza motore non fa niente.
 // versione: != 0 se chi disegna sa quando il contenuto cambia (finestre nostre): il fotogramma dopo puo' chiedere

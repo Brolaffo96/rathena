@@ -174,6 +174,7 @@ public:
 	ID3D11DepthStencilView* dsv = nullptr;
 
 	Superficie* z = nullptr; // z-buffer attaccato
+	Superficie* retro = nullptr; // primaria a schermo intero: back buffer (Flip lo presenta)
 	Clipper* clipper = nullptr;
 	DDCOLORKEY ck = {};
 	bool ha_ck = false;
