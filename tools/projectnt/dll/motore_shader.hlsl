@@ -8,13 +8,20 @@ cbuffer Parametri : register(b0) {
 	int4 f0a; int4 f0b; int4 f1a; int4 f1b;
 	float4 fattore; float4 nebbia; int4 varie;
 };
+// Mondo (motore_luci.cpp, struct Mondo in motore_d3d11.hpp): telecamera e luci, una volta per fotogramma
+#define MAX_LUCI 64
+cbuffer Mondo : register(b1) {
+	float4 inv[3]; float4 trasl; float4 proiez; int4 info; float4 regola;
+	float4 luci_pos[MAX_LUCI]; float4 luci_col[MAX_LUCI];
+};
 Texture2D tx0 : register(t0);
 Texture2D tx1 : register(t1);
 SamplerState sm0 : register(s0);
 SamplerState sm1 : register(s1);
 
 struct VI { float4 p : POSITION; float4 d : COLOR0; float4 s : COLOR1; float2 t0 : TEXCOORD0; float2 t1 : TEXCOORD1; };
-struct PI { float4 p : SV_Position; float4 d : COLOR0; float4 s : COLOR1; float2 t0 : TEXCOORD0; float2 t1 : TEXCOORD1; };
+struct PI { float4 p : SV_Position; float4 d : COLOR0; float4 s : COLOR1; float2 t0 : TEXCOORD0; float2 t1 : TEXCOORD1;
+	float4 w : TEXCOORD2; }; // w.xyz = posizione nel mondo, w.w = 1 se e' un punto del mondo (non interfaccia)
 
 PI vs(VI i) {
 	PI o;
@@ -24,6 +31,14 @@ PI vs(VI i) {
 	float y = 1.0 - (i.p.y + 0.5) * scala.y;
 	o.p = float4(x * w, y * w, i.p.z * w, w);
 	o.d = i.d; o.s = i.s; o.t0 = i.t0; o.t1 = i.t1;
+	// posizione nel mondo: il client proietta con c = p * V, x = c.x / c.z * hpc + xoff (0x4eb970) e manda rhw = 1 / c.z;
+	// l'interfaccia ha rhw 0,1 fisso (e z spento)
+	o.w = float4(0, 0, 0, 0);
+	if (info.x != 0 && i.p.w > 0.0 && i.p.w < 0.05) {
+		float cz = 1.0 / i.p.w;
+		float3 c = float3((i.p.x - proiez.z) * cz / proiez.x, (i.p.y - proiez.w) * cz / proiez.y, cz) - trasl.xyz;
+		o.w = float4(c.x * inv[0].xyz + c.y * inv[1].xyz + c.z * inv[2].xyz, 1.0);
+	}
 	return o;
 }
 
@@ -67,6 +82,47 @@ float4 fase(int4 fa, int4 fb, float4 tex, PI i, float4 cor) {
 	return saturate(float4(c.rgb, alfa));
 }
 
+// Prova A delle luci ([motore] luci_prova = 1): griglia a ogni cella (5 unita') e cerchi sulle luci dell'RSW
+float3 prova_luci(float3 c, float3 w) {
+	float2 g = w.xz / 5.0;
+	float2 lato = abs(frac(g + 0.5) - 0.5) / max(fwidth(g), 1e-4);
+	float linea = 1.0 - saturate(min(lato.x, lato.y) - 0.5);
+	c = lerp(c, float3(1.0, 1.0, 0.2), linea * 0.6);
+	for (int k = 0; k < info.y; ++k) {
+		float d = length(w.xz - luci_pos[k].xz);
+		float r = luci_pos[k].w;
+		float3 col = saturate(luci_col[k].rgb * 3.0 + 0.2);
+		float bordo = 1.0 - saturate(abs(d - r) / max(fwidth(d) * 1.5, 1e-4));
+		c = lerp(c, col, bordo);
+		if (d < r) c = lerp(c, col, 0.25 * (1.0 - d / r));
+		if (d < 2.0) c = float3(1, 1, 1);
+	}
+	return c;
+}
+
+// Passo B: luci vere. Somma delle luci vicine (y negativa verso l'alto); attenuazione morbida fino al raggio; i fuochi
+// tremolano. Restituisce quanto aggiungere, in proporzione al colore del pixel (una luce non accende il nero).
+float3 luci(float3 w, bool terreno) {
+	float3 somma = float3(0, 0, 0);
+	for (int k = 0; k < info.y; ++k) {
+		float3 dv = w - luci_pos[k].xyz;
+		float r = luci_pos[k].w;
+		float d2 = dot(dv, dv) / (r * r);
+		// sul terreno le luci di Gravity sono gia' nella lightmap: li' contano solo i fuochi nostri
+		if (d2 < 1.0 && (!terreno || luci_col[k].w > 0.0)) {
+			float a = 1.0 - d2;
+			a *= a;
+			float f = luci_col[k].w;
+			if (f > 0.0) {
+				float t = regola.z * 6.0 + f * 7.0;
+				a *= 0.85 + 0.09 * sin(t) + 0.06 * sin(t * 2.3 + f);
+			}
+			somma += luci_col[k].rgb * a;
+		}
+	}
+	return somma;
+}
+
 float4 ps(PI i) : SV_Target {
 	float4 c = i.d;
 	if (f0a.x != 1) {
@@ -80,6 +136,13 @@ float4 ps(PI i) : SV_Target {
 		}
 	}
 	if (varie.x != 0) c.rgb = saturate(c.rgb + i.s.rgb);
+	if (info.x == 1 && i.w.w > 0.5) c.rgb = prova_luci(c.rgb, i.w.xyz);
+	if (info.x == 2 && i.w.w > 0.5 && varie.y != 0) {
+		// terreno = seconda fase della texture accesa (lightmap): la luce c'e' gia', se ne aggiunge poca
+		bool terreno = f1a.x != 1;
+		float forza = regola.x * (terreno ? regola.y : 1.0);
+		c.rgb = saturate(c.rgb + c.rgb * luci(i.w.xyz, terreno) * 2.0 * forza);
+	}
 	if (nebbia.w > 0.5) c.rgb = lerp(nebbia.rgb, c.rgb, i.s.a);
 	if (alfa_test != 0) {
 		float a = round(c.a * 255.0);

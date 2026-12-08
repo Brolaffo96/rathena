@@ -235,6 +235,20 @@ void presenta_su(Superficie* src, HWND finestra);
 void strato_componi(ID3D11Texture2D* retro, UINT larghezza, UINT altezza); // motore_strato.cpp
 Direct3D* crea_direct3d(DirectDraw* dd);  // motore_dispositivo.cpp
 
+// motore_luci.cpp: dati del mondo per lo shader, una volta per fotogramma (cbuffer Mondo, register b1, in
+// motore_shader.hlsl: stesso ordine e stesse misure)
+const int MAX_LUCI = 64;
+struct Mondo {
+	float inv[3][4];   // inversa della parte 3x3 della vista (righe)
+	float trasl[4];    // traslazione della vista
+	float proiez[4];   // hpc, vpc, xoffset, yoffset
+	int info[4];       // [0] 0 spente, 1 prova A, 2 luci vere; [1] quante luci
+	float regola[4];   // forza, forza sul terreno, tempo in secondi
+	float luci_pos[MAX_LUCI][4]; // x, y, z, raggio
+	float luci_col[MAX_LUCI][4]; // r, g, b, fuoco (> 0 = tremola, fase)
+};
+bool luci_mondo(Mondo& m);
+
 // i GUID (ddraw.h e d3d.h li dichiarano soltanto: la definizione sta in dxguid.lib)
 extern const GUID IID_DD7, IID_DD1, IID_SUP7, IID_D3D7, IID_DEV7, IID_TNL, IID_HAL, IID_RGB, IID_UNK;
 
@@ -244,6 +258,8 @@ extern const GUID IID_DD7, IID_DD1, IID_SUP7, IID_D3D7, IID_DEV7, IID_TNL, IID_H
 HDC motore_strato_inizio(int larghezza, int altezza); // motore_strato.cpp: nullptr = motore spento, si usa GetDC
 void motore_strato_fine();
 void motore_strato_avvio(bool acceso, bool tieni, bool misura);
+void motore_luci_avvio(bool prova); // motore_luci.cpp
+bool motore_luci_attive();
 bool motore_d3d11_acceso();
 HRESULT motore_d3d11_crea(void** dd);
 void motore_d3d11_avvio();

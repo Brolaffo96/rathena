@@ -45,6 +45,7 @@ struct Risorse {
 	bool vb_nuovo = true;
 	ID3D11Buffer* mancanti = nullptr; // slot 1: valori per gli elementi che il formato dei vertici non ha
 	ID3D11Buffer* cb = nullptr;
+	ID3D11Buffer* mondo = nullptr; // cbuffer Mondo (b1): telecamera e luci, una volta per fotogramma (motore_luci.cpp)
 	std::map<DWORD, std::pair<ID3D11InputLayout*, UINT>> layout;
 	std::map<uint32_t, ID3D11BlendState*> blend;
 	std::map<uint32_t, ID3D11DepthStencilState*> zeta;
@@ -84,7 +85,14 @@ bool risorse_avvia()
 	dc.Usage = D3D11_USAGE_DEFAULT;
 	dc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
 	g.dev->CreateBuffer(&dc, nullptr, &r.cb);
-	if (!r.vs || !r.ps || !r.ps_piatto || !r.vs_strato || !r.ps_strato || !r.vb || !r.mancanti || !r.cb) {
+	Mondo vuoto = {};
+	D3D11_BUFFER_DESC dmo = {};
+	dmo.ByteWidth = sizeof(Mondo);
+	dmo.Usage = D3D11_USAGE_DEFAULT;
+	dmo.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+	D3D11_SUBRESOURCE_DATA smo = { &vuoto, 0, 0 };
+	g.dev->CreateBuffer(&dmo, &smo, &r.mondo);
+	if (!r.vs || !r.ps || !r.ps_piatto || !r.vs_strato || !r.ps_strato || !r.vb || !r.mancanti || !r.cb || !r.mondo) {
 		pnt_log("motore: risorse di Direct3D 11 non create, resta DirectDraw");
 		return false;
 	}
@@ -592,7 +600,33 @@ HRESULT Dispositivo::EnumTextureFormats(LPD3DENUMPIXELFORMATSCALLBACK cb, LPVOID
 	return D3D_OK;
 }
 
-HRESULT Dispositivo::BeginScene() { return D3D_OK; }
+namespace {
+bool luci_mondo_sicuro(Mondo& m)
+{
+	__try {
+		return luci_mondo(m);
+	} __except (EXCEPTION_EXECUTE_HANDLER) {
+		return false;
+	}
+}
+} // namespace
+
+HRESULT Dispositivo::BeginScene()
+{
+	// luci delle mappe (motore_luci.cpp): telecamera e luci vicine, una volta per fotogramma
+	// voce spenta: il buffer si svuota una volta (prima restava l'ultimo e le luci non si spegnevano)
+	static bool accese = false;
+	bool ora = motore_luci_attive();
+	if ((ora || accese) && r.mondo != nullptr) {
+		static Mondo m;
+		if (!ora || !luci_mondo_sicuro(m))
+			memset(&m, 0, sizeof(m));
+		BloccoGpu b;
+		g.ctx->UpdateSubresource(r.mondo, 0, nullptr, &m, 0, 0);
+	}
+	accese = ora;
+	return D3D_OK;
+}
 HRESULT Dispositivo::EndScene() { return D3D_OK; }
 HRESULT Dispositivo::GetDirect3D(LPDIRECT3D7* out)
 {
@@ -640,8 +674,9 @@ bool Dispositivo::prepara_bersaglio()
 		dsv = z->dsv;
 	if (!fissi) {
 		g.ctx->VSSetShader(r.vs, nullptr, 0);
-		g.ctx->VSSetConstantBuffers(0, 1, &r.cb);
-		g.ctx->PSSetConstantBuffers(0, 1, &r.cb);
+		ID3D11Buffer* cbs[2] = { r.cb, r.mondo };
+		g.ctx->VSSetConstantBuffers(0, 2, cbs);
+		g.ctx->PSSetConstantBuffers(0, 2, cbs);
 		g.ctx->GSSetShader(nullptr, nullptr, 0);
 		fissi = true;
 	}
@@ -755,6 +790,8 @@ bool Dispositivo::prepara_disegno()
 		p.nebbia[3] = 1.0f;
 	}
 	p.varie[0] = rs[D3DRENDERSTATE_SPECULARENABLE] ? 1 : 0;
+	// luci delle mappe (motore_luci.cpp): mai sugli effetti che si sommano allo schermo (fuoco, magie: blend ONE)
+	p.varie[1] = (rs[D3DRENDERSTATE_ALPHABLENDENABLE] && rs[D3DRENDERSTATE_DESTBLEND] == D3DBLEND_ONE) ? 0 : 1;
 	if (!par_valido || memcmp(&p, &a_par, sizeof(p)) != 0) {
 		g.ctx->UpdateSubresource(r.cb, 0, nullptr, &p, 0, 0);
 		a_par = p;

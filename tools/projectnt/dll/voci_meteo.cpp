@@ -142,8 +142,13 @@ void ricorda_sicuro(void* file, const char* nome)
 bool __fastcall mio_open(void* file, void* /*edx*/, const char* nome, int a, int b, int c)
 {
 	bool ok = g_open(file, nome, a, b, c);
-	if (ok)
+	if (ok) {
 		ricorda_sicuro(file, nome);
+		// motore Direct3D 11: luci della mappa dall'RSW (motore_luci.cpp; dati in [+8], lunghezza in [+0x10])
+		if (motore_luci_attive_file())
+			motore_luci_file(nome, *reinterpret_cast<void**>(static_cast<char*>(file) + 8),
+				*reinterpret_cast<uint32_t*>(static_cast<char*>(file) + 0x10));
+	}
 	return ok;
 }
 
