@@ -830,6 +830,7 @@ bool gestisci(UINT msg, WPARAM wp, LPARAM lp)
 LRESULT CALLBACK mia_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
 	bool preso = false;
+	motore_messaggio(hwnd, msg, wp); // motore Direct3D 11: Alt+Tab a schermo intero
 	__try {
 		preso = gestisci(msg, wp, lp);
 	} __except (EXCEPTION_EXECUTE_HANDLER) {
