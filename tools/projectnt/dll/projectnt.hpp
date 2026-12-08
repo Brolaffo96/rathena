@@ -47,6 +47,11 @@ void telecamera_avvio();       // telecamera.cpp: prova della telecamera del cli
 void telecamera_disegna(HDC dc); // telecamera.cpp: segni sopra il fotogramma finito
 void diagnosi_d3d_avvio();     // diagnosi_d3d.cpp: resoconto del disegno Direct3D 7 (solo diagnosi locale)
 void diagnosi_d3d_directdraw(void* dd); // diagnosi_d3d.cpp: chiamata quando il client crea DirectDraw7
+void inventario_dd_avvio();     // inventario_dd.cpp: inventario dei metodi DirectDraw/Direct3D 7 (solo diagnosi locale)
+void inventario_dd_directdraw(void* dd); // inventario_dd.cpp: chiamata quando il client crea DirectDraw7
+bool motore_d3d11_acceso();    // motore_superfici.cpp: motore Direct3D 11 acceso (projectnt_diagnosi.ini)
+HRESULT motore_d3d11_crea(void** dd); // motore_superfici.cpp: DirectDraw nostro in Direct3D 11
+void motore_d3d11_avvio();
 void schede_skill_avvio();     // schede_skill.cpp: schede della finestra delle skill al cambio di classe
 void pacchetti_avvio();        // pacchetti.cpp: pacchetti fra il server e la DLL
 void celle_avvio();            // celle.cpp: celle verdi/rosse del mercato sul terreno

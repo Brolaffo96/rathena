@@ -262,8 +262,12 @@ HRESULT STDMETHODCALLTYPE mio_create_surface(IDirectDraw7* self, LPDDSURFACEDESC
 		g_schermo = *out;
 		pnt_log("Superficie principale creata (back buffer: %lu)",
 		           (desc->dwFlags & DDSD_BACKBUFFERCOUNT) ? desc->dwBackBufferCount : 0);
+		// una volta sola: se il client ricrea lo schermo, un secondo aggancio sopra quello di un altro modulo
+		// (inventario_dd.cpp) farebbe chiamare i due all'infinito
+		if (g_blt == nullptr)
 		if (void* p = aggancia_vtable(g_schermo, 5, reinterpret_cast<void*>(&mio_blt)))
 			g_blt = reinterpret_cast<tBlt>(p);
+		if (g_flip == nullptr)
 		if (void* p = aggancia_vtable(g_schermo, 11, reinterpret_cast<void*>(&mio_flip)))
 			g_flip = reinterpret_cast<tFlip>(p);
 		pnt_log("Blt %s, Flip %s", g_blt ? "agganciato" : "NON agganciato", g_flip ? "agganciato" : "NON agganciato");
@@ -278,13 +282,22 @@ tDirectDrawCreateEx g_dd_create_ex = nullptr;
 
 HRESULT WINAPI mio_dd_create_ex(GUID* guid, LPVOID* dd, REFIID iid, IUnknown* esterno)
 {
-	HRESULT hr = g_dd_create_ex(guid, dd, iid, esterno);
-	pnt_log("DirectDrawCreateEx chiamata: 0x%08lX", hr);
+	// motore nuovo (motore_superfici.cpp): oggetti nostri in Direct3D 11 al posto di quelli di DirectDraw; se non parte,
+	// DirectDraw come prima
+	HRESULT hr = E_FAIL;
+	if (motore_d3d11_acceso())
+		hr = motore_d3d11_crea(dd);
+	if (FAILED(hr))
+		hr = g_dd_create_ex(guid, dd, iid, esterno);
+	pnt_log("DirectDrawCreateEx chiamata: 0x%08lX%s", hr, motore_d3d11_acceso() ? " (motore Direct3D 11)" : "");
 	if (SUCCEEDED(hr) && dd != nullptr && *dd != nullptr) {
+		// una volta sola: il client crea DirectDraw piu' volte all'avvio (vedi sopra, Blt e Flip)
+		if (g_create_surface == nullptr)
 		if (void* p = aggancia_vtable(*dd, 6, reinterpret_cast<void*>(&mio_create_surface)))
 			g_create_surface = reinterpret_cast<tCreateSurface>(p);
 		pnt_log("CreateSurface %s", g_create_surface ? "agganciato" : "NON agganciato");
 		diagnosi_d3d_directdraw(*dd); // diagnosi_d3d.cpp: solo con projectnt_diagnosi.ini [diagnosi] d3d = 1
+		inventario_dd_directdraw(*dd); // inventario_dd.cpp: solo con [diagnosi] inventario = 1
 	}
 	return hr;
 }
@@ -399,6 +412,8 @@ BOOL APIENTRY DllMain(HMODULE modulo, DWORD motivo, LPVOID)
 		voci_buff_avvio(); // scheda Effects (voci_buff.cpp)
 		telecamera_avvio(); // telecamera.cpp: prova della telecamera (solo diagnosi locale)
 		diagnosi_d3d_avvio(); // diagnosi_d3d.cpp: prima del disegno (aggancia DirectDraw7 quando nasce)
+		inventario_dd_avvio(); // inventario_dd.cpp: tutti i metodi di DirectDraw usati (solo diagnosi locale)
+		motore_d3d11_avvio(); // motore_superfici.cpp: motore Direct3D 11 (solo con [motore] d3d11 = 1)
 		dll_disegno_avvio();
 		schede_skill_avvio();
 		pacchetti_avvio();

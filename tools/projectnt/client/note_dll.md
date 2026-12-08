@@ -943,3 +943,46 @@ camminando):
   c = p * M (righe da 3 float, traslazione nella quarta), oow = 1 / c.z, x = c.x * oow * hpc + xoffset,
   y = c.y * oow * vpc + yoffset. A 2560x1415: hpc 5374, vpc 5370, offset 1280,707.
 - `[pg + 0xac/0xb0]` (usati da caccia.cpp) qui valevano 0: non servono, la proiezione nostra basta.
+
+**Inventario di DirectDraw** (`inventario_dd.cpp`, `[diagnosi] inventario = 1`, 75 s di gioco di Simone, 08/12/2026):
+tutto quello che il traduttore deve saper fare. Un solo tipo di oggetto per interfaccia (una vtable ciascuna).
+- Finestra, mai schermo intero: `SetCooperativeLevel` 0xC08 (NORMAL | MULTITHREADED | FPUSETUP), niente
+  SetDisplayMode. Superfici: primaria 2560x1440 con clipper (SetHWnd), bersaglio 3D fuori schermo 2560x1415
+  X8R8G8B8 con z-buffer z16 attaccato (AddAttachedSurface). Presentazione: `Blt` primaria <- bersaglio, DDBLT_WAIT,
+  una volta per fotogramma. `WaitForVerticalBlank` una volta per fotogramma (limite degli FPS?).
+- Texture: tutte "gestite" in memoria di sistema, A1R5G5B5 (quasi tutte), A4R4G4B4 (lightmap del terreno),
+  A8R8G8B8; misure anche non potenze di 2 (220x238, 997x626). Riempite con `Lock` (DDLOCK_WAIT, spesso con
+  rettangolo) / `Unlock`: ~400 al secondo (l'interfaccia di Gravity si disegna nella memoria e si copia nelle
+  texture). **Le texture si creano e si riempiono anche da un altro thread** (caricamento): il resto e' tutto sul
+  thread principale. `SetColorKey` mai chiamato; `Blt` colorfill per svuotare texture (raro).
+- Disegno a texture (raro, 13 volte): texture A8R8G8B8 3D come SetRenderTarget, poi `Blt` in una texture di sistema.
+  Copie del bersaglio in superfici di sistema 4 volte (una con +ck, 2560x1416).
+- Dispositivo: HAL. Solo `DrawPrimitive` (triangoli e strip), formati 0x1C4 (XYZRHW, DIFFUSE, SPECULAR, TEX1) e
+  0x2C4 (TEX2). Mai trasformazioni, materiali, vertex buffer, state block, indici. `GetRenderState` si' (16.000).
+  Clear (z, z+colore), SetViewport una volta, EvictManagedTextures.
+- Stati: ZENABLE, ZWRITE, ZFUNC 4 (LESSEQUAL), ALPHATEST con ALPHAFUNC 7 (GREATEREQUAL) e ALPHAREF 1/207/240,
+  ALPHABLEND, SRCBLEND 2/5, DESTBLEND 2/6/7, CULL 1/2, FOG sempre 0, COLORKEYENABLE (senza color key: niente),
+  AMBIENT (inutile senza luci: vertici gia' illuminati).
+- Fasi delle texture: fase 0 MODULATE di texture e colore (colore e alfa), indirizzi WRAP o CLAMP, filtro LINEAR,
+  mip NONE o LINEAR. Fase 1 spenta, oppure (terreno) **MODULATEALPHA_ADDCOLOR** con la lightmap A4R4G4B4:
+  colore = lightmap.rgb + lightmap.a * colore della fase 0 (alfa = ombra, rgb = luce colorata).
+- I GetDC e Lock sul bersaglio (uno per fotogramma) sono nostri (`disegna_sopra` in dllmain.cpp), non del client:
+  col traduttore la scritta va disegnata in un altro modo (una lettura del bersaglio a ogni fotogramma e' lenta).
+- Lezione: il client crea DirectDraw 4 volte all'avvio. Gli agganci a una vtable vanno messi una volta sola
+  (dllmain.cpp: CreateSurface, Blt, Flip), altrimenti due moduli agganciati allo stesso metodo si chiamano
+  all'infinito (crash all'avvio).
+
+**Traduttore Direct3D 11, scheletro** (`motore_d3d11.hpp`, `motore_superfici.cpp`, `motore_dispositivo.cpp`,
+08/12/2026, provato da Simone nel client di sviluppo: tutto uguale a prima, ~20 FPS in piu'):
+- Interruttore `[motore] d3d11 = 1` (e `vsync`) in `projectnt_diagnosi.ini`; `mio_dd_create_ex` (dllmain.cpp) da'
+  al client un `motore::DirectDraw` nostro; se Direct3D 11 o d3dcompiler non partono, DirectDraw di prima.
+- Superfici: primaria (un Blt su di lei = Present della catena DXGI flip), bersaglio 3D e texture-bersaglio sulla
+  GPU (BGRA8), z-buffer (D16/D24S8), texture e superfici di sistema in memoria (32 bit in una DIB, 16 bit in un
+  vettore) mandate alla GPU solo nelle parti cambiate (convertite a BGRA con tabelle da 65536). Lock e Unlock
+  tengono la sezione critica della superficie: il thread che carica non si scontra con il disegno.
+- Disegno: uno shader dei vertici per XYZRHW (+0.5 pixel, w = 1/rhw), uno shader dei pixel che interpreta COLOROP
+  / ALPHAOP / argomenti delle fasi 0 e 1 da un buffer di costanti, alpha test, specular, nebbia dei vertici; blend,
+  z, cull e campionatori ricordati per combinazione. Bersaglio X8: si scrive solo RGB e l'alfa resta 1.
+- Lento per ora: `disegna_sopra` (scritta e finestre nostre) usa GetDC sul bersaglio a ogni fotogramma = rilettura
+  dalla GPU + rinvio di 14 MB. Prossimo passo: disegnare le nostre cose in uno strato a parte.
+- I metodi mai usati scrivono "motore: X non fatto" nel log la prima volta (nella prima prova: nessuno).
