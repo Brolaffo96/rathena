@@ -180,6 +180,7 @@ void telecamera_disegna(HDC dc)
 {
 	if (!g_acceso)
 		return;
+	pnt_strato_area(0, 0, 100000, 100000); // solo prova: tutto lo schermo (motore_strato.cpp)
 	__try {
 		disegna(dc);
 	} __except (EXCEPTION_EXECUTE_HANDLER) {

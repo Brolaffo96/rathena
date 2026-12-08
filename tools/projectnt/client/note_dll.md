@@ -983,6 +983,12 @@ tutto quello che il traduttore deve saper fare. Un solo tipo di oggetto per inte
 - Disegno: uno shader dei vertici per XYZRHW (+0.5 pixel, w = 1/rhw), uno shader dei pixel che interpreta COLOROP
   / ALPHAOP / argomenti delle fasi 0 e 1 da un buffer di costanti, alpha test, specular, nebbia dei vertici; blend,
   z, cull e campionatori ricordati per combinazione. Bersaglio X8: si scrive solo RGB e l'alfa resta 1.
-- Lento per ora: `disegna_sopra` (scritta e finestre nostre) usa GetDC sul bersaglio a ogni fotogramma = rilettura
-  dalla GPU + rinvio di 14 MB. Prossimo passo: disegnare le nostre cose in uno strato a parte.
+- Strato veloce (`motore_strato.cpp`, 08/12/2026, da provare): prima `disegna_sopra` usava GetDC sul bersaglio a ogni
+  fotogramma (rilettura dalla GPU + rinvio di 14 MB). Ora col motore acceso scritta, finestre nostre e cursore si
+  disegnano in una DIB a parte (sfondo CHIAVE 0x00010203 con alfa 0); chi disegna chiama `pnt_strato_area` (scritta in
+  dllmain, `copia` in interfaccia.cpp, `cursore_disegna`, telecamera = tutto lo schermo). A fine fotogramma: alfa
+  sistemata solo nei rettangoli usati (GDI scrive alfa 0 -> opaco), UpdateSubresource solo di quelli (piu' quelli
+  della volta prima, per cancellarli); in `presenta_su`, dopo CopyResource, `strato_componi` lo fonde nella catena
+  (ONE / INVSRCALPHA, triangolo a tutto schermo, forbice sull'unione). `g.generazione` fa dimenticare al dispositivo
+  gli stati ricordati. Senza motore non cambia niente; `[motore] strato = 0` torna al GetDC sul fotogramma.
 - I metodi mai usati scrivono "motore: X non fatto" nel log la prima volta (nella prima prova: nessuno).

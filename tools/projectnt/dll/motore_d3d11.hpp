@@ -36,6 +36,8 @@ struct Gpu {
 	HWND finestra = nullptr;
 	UINT sw = 0, sh = 0;
 	int vsync = 1;
+	unsigned generazione = 0; // cresce quando qualcuno fuori dal dispositivo cambia il contesto (strato): il
+	                          // dispositivo allora dimentica gli stati che credeva impostati
 	CRITICAL_SECTION cs; // il contesto di Direct3D 11 non si usa da due thread insieme
 };
 extern Gpu g;
@@ -229,6 +231,7 @@ public:
 };
 
 void presenta_su(Superficie* src, HWND finestra);
+void strato_componi(ID3D11Texture2D* retro, UINT larghezza, UINT altezza); // motore_strato.cpp
 Direct3D* crea_direct3d(DirectDraw* dd);  // motore_dispositivo.cpp
 
 // i GUID (ddraw.h e d3d.h li dichiarano soltanto: la definizione sta in dxguid.lib)
@@ -237,6 +240,9 @@ extern const GUID IID_DD7, IID_DD1, IID_SUP7, IID_D3D7, IID_DEV7, IID_TNL, IID_H
 } // namespace motore
 
 // dllmain.cpp
+HDC motore_strato_inizio(int larghezza, int altezza); // motore_strato.cpp: nullptr = motore spento, si usa GetDC
+void motore_strato_fine();
+void motore_strato_avvio(bool acceso);
 bool motore_d3d11_acceso();
 HRESULT motore_d3d11_crea(void** dd);
 void motore_d3d11_avvio();

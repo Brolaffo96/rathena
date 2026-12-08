@@ -157,8 +157,10 @@ void disegna_sopra(IDirectDrawSurface7* superficie)
 			altezza = static_cast<int>(desc.dwHeight);
 	}
 
-	HDC dc;
-	HRESULT hr = superficie->GetDC(&dc);
+	// motore Direct3D 11: strato a parte (motore_strato.cpp), senza rileggere il fotogramma dalla GPU
+	HDC dc = motore_strato_inizio(larghezza, altezza);
+	bool strato = dc != nullptr;
+	HRESULT hr = strato ? DD_OK : superficie->GetDC(&dc);
 	if (FAILED(hr)) {
 		if (g_primo_disegno)
 			pnt_log("GetDC sulla superficie non riuscito (0x%08lX): niente scritta", hr);
@@ -182,6 +184,7 @@ void disegna_sopra(IDirectDrawSurface7* superficie)
 		TextOutA(dc, x + 1, y + 1, testo, static_cast<int>(strlen(testo)));
 		SetTextColor(dc, RGB(255, 210, 60));
 		TextOutA(dc, x, y, testo, static_cast<int>(strlen(testo)));
+		pnt_strato_area(x - 2, y - 2, x + dim.cx + 3, y + dim.cy + 3);
 	} else
 		dim.cy = -4; // l'avviso va in cima
 	if (g_avviso[0] != '\0' && static_cast<int>(g_avviso_fine - GetTickCount()) > 0) {
@@ -193,11 +196,15 @@ void disegna_sopra(IDirectDrawSurface7* superficie)
 		TextOutA(dc, x + 1, y + 1, g_avviso, n);
 		SetTextColor(dc, RGB(120, 230, 255));
 		TextOutA(dc, x, y, g_avviso, n);
+		pnt_strato_area(x - 2, y - 2, x + dim.cx + 3, y + dim.cy + 3);
 	}
 	SelectObject(dc, font_prima);
 	telecamera_disegna(dc); // telecamera.cpp: prova della telecamera (solo con projectnt_diagnosi.ini)
 	interfaccia_disegna(dc, larghezza, altezza); // finestre nostre (catalogo, conferma)
-	superficie->ReleaseDC(dc);
+	if (strato)
+		motore_strato_fine();
+	else
+		superficie->ReleaseDC(dc);
 }
 
 // Lavori da fare a ogni fotogramma (moduli). Il fotogramma appena disegnato sta per andare sullo schermo: quello

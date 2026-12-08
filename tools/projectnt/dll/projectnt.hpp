@@ -52,6 +52,11 @@ void inventario_dd_directdraw(void* dd); // inventario_dd.cpp: chiamata quando i
 bool motore_d3d11_acceso();    // motore_superfici.cpp: motore Direct3D 11 acceso (projectnt_diagnosi.ini)
 HRESULT motore_d3d11_crea(void** dd); // motore_superfici.cpp: DirectDraw nostro in Direct3D 11
 void motore_d3d11_avvio();
+// motore_strato.cpp: col motore Direct3D 11 le cose nostre si disegnano in uno strato a parte; chi ci disegna dice
+// dove (altrimenti quella parte non si vede). Senza motore non fa niente.
+void pnt_strato_area(int sinistra, int sopra, int destra, int sotto);
+HDC motore_strato_inizio(int larghezza, int altezza);
+void motore_strato_fine();
 void schede_skill_avvio();     // schede_skill.cpp: schede della finestra delle skill al cambio di classe
 void pacchetti_avvio();        // pacchetti.cpp: pacchetti fra il server e la DLL
 void celle_avvio();            // celle.cpp: celle verdi/rosse del mercato sul terreno

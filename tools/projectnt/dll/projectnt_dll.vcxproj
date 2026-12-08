@@ -71,6 +71,7 @@
     <ClCompile Include="inventario_dd.cpp" />
     <ClCompile Include="motore_superfici.cpp" />
     <ClCompile Include="motore_dispositivo.cpp" />
+    <ClCompile Include="motore_strato.cpp" />
     <ClCompile Include="ridisegno.cpp" />
     <ClCompile Include="impostazioni.cpp" />
     <ClCompile Include="voci_buff.cpp" />

@@ -522,6 +522,7 @@ void copia(HDC dc, Strato& s, bool con_coperture)
 	if (!s.pieno)
 		return;
 	const RECT& a = s.area;
+	pnt_strato_area(a.left, a.top, a.right, a.bottom); // motore Direct3D 11 (motore_strato.cpp)
 	int salvato = SaveDC(dc);
 	std::vector<Salvato> salvati;
 	if (con_coperture)

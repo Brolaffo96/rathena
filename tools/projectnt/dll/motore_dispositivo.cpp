@@ -116,6 +116,18 @@ float4 ps(PI i) : SV_Target {
 }
 
 float4 ps_piatto(PI i) : SV_Target { return i.d; }
+
+// strato delle cose nostre (motore_strato.cpp): un triangolo che copre tutto, pixel premoltiplicati
+Texture2D strato : register(t2);
+float4 vs_strato(uint id : SV_VertexID) : SV_Position {
+	float2 p = float2((id << 1) & 2, id & 2);
+	return float4(p.x * 2.0 - 1.0, 1.0 - p.y * 2.0, 0.0, 1.0);
+}
+float4 ps_strato(float4 p : SV_Position) : SV_Target {
+	float4 c = strato.Load(int3(p.xy, 0));
+	if (c.a == 0.0) discard;
+	return c;
+}
 )";
 
 struct Parametri {
@@ -132,6 +144,8 @@ struct Risorse {
 	ID3D11VertexShader* vs = nullptr;
 	ID3D11PixelShader* ps = nullptr;
 	ID3D11PixelShader* ps_piatto = nullptr;
+	ID3D11VertexShader* vs_strato = nullptr;
+	ID3D11PixelShader* ps_strato = nullptr;
 	std::string vs_codice;
 	ID3D11Buffer* vb = nullptr;
 	UINT vb_dim = 8u << 20;
@@ -176,10 +190,15 @@ bool risorse_avvia()
 		pnt_log("motore: d3dcompiler non trovato, resta DirectDraw");
 		return false;
 	}
-	ID3DBlob *bvs = nullptr, *bps = nullptr, *bpp = nullptr;
+	ID3DBlob *bvs = nullptr, *bps = nullptr, *bpp = nullptr, *bvst = nullptr, *bpst = nullptr;
 	if (!compila(compila_fn, "vs", "vs_4_0", &bvs) || !compila(compila_fn, "ps", "ps_4_0", &bps) ||
-		!compila(compila_fn, "ps_piatto", "ps_4_0", &bpp))
+		!compila(compila_fn, "ps_piatto", "ps_4_0", &bpp) || !compila(compila_fn, "vs_strato", "vs_4_0", &bvst) ||
+		!compila(compila_fn, "ps_strato", "ps_4_0", &bpst))
 		return false;
+	g.dev->CreateVertexShader(bvst->GetBufferPointer(), bvst->GetBufferSize(), nullptr, &r.vs_strato);
+	g.dev->CreatePixelShader(bpst->GetBufferPointer(), bpst->GetBufferSize(), nullptr, &r.ps_strato);
+	bvst->Release();
+	bpst->Release();
 	g.dev->CreateVertexShader(bvs->GetBufferPointer(), bvs->GetBufferSize(), nullptr, &r.vs);
 	g.dev->CreatePixelShader(bps->GetBufferPointer(), bps->GetBufferSize(), nullptr, &r.ps);
 	g.dev->CreatePixelShader(bpp->GetBufferPointer(), bpp->GetBufferSize(), nullptr, &r.ps_piatto);
@@ -208,7 +227,7 @@ bool risorse_avvia()
 	dc.Usage = D3D11_USAGE_DEFAULT;
 	dc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
 	g.dev->CreateBuffer(&dc, nullptr, &r.cb);
-	if (!r.vs || !r.ps || !r.ps_piatto || !r.vb || !r.mancanti || !r.cb) {
+	if (!r.vs || !r.ps || !r.ps_piatto || !r.vs_strato || !r.ps_strato || !r.vb || !r.mancanti || !r.cb) {
 		pnt_log("motore: risorse di Direct3D 11 non create, resta DirectDraw");
 		return false;
 	}
@@ -503,6 +522,7 @@ private:
 	Parametri a_par = {};
 	bool par_valido = false;
 	bool fissi = false; // shader dei vertici, buffer delle costanti, slot dei mancanti
+	unsigned generazione = 0; // g.generazione quando gli stati qui sopra erano giusti
 
 	void dimentica() // dopo che qualcun altro ha cambiato il contesto
 	{
@@ -516,6 +536,31 @@ private:
 	bool prepara_disegno();
 	bool carica_vertici(const void* dati, UINT byte, UINT& offset);
 };
+
+// Lo strato delle cose nostre sopra il fotogramma, nella catena di presentazione (motore_strato.cpp)
+void disegna_strato(ID3D11RenderTargetView* rtv, UINT w, UINT h, ID3D11ShaderResourceView* srv, const RECT& forbice)
+{
+	++g.generazione;
+	g.ctx->OMSetRenderTargets(1, &rtv, nullptr);
+	D3D11_VIEWPORT v = { 0, 0, static_cast<float>(w), static_cast<float>(h), 0, 1 };
+	g.ctx->RSSetViewports(1, &v);
+	D3D11_RECT f = forbice;
+	g.ctx->RSSetScissorRects(1, &f);
+	g.ctx->RSSetState(stato_raster(D3DCULL_NONE, D3DFILL_SOLID));
+	float zero[4] = {};
+	g.ctx->OMSetBlendState(stato_blend(true, D3DBLEND_ONE, D3DBLEND_INVSRCALPHA, D3D11_COLOR_WRITE_ENABLE_ALL), zero,
+		0xFFFFFFFF);
+	g.ctx->OMSetDepthStencilState(stato_zeta(false, false, D3DCMP_ALWAYS), 0);
+	g.ctx->IASetInputLayout(nullptr);
+	g.ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+	g.ctx->VSSetShader(r.vs_strato, nullptr, 0);
+	g.ctx->PSSetShader(r.ps_strato, nullptr, 0);
+	g.ctx->PSSetShaderResources(2, 1, &srv);
+	g.ctx->Draw(3, 0);
+	ID3D11ShaderResourceView* niente = nullptr;
+	g.ctx->PSSetShaderResources(2, 1, &niente);
+	g.ctx->OMSetRenderTargets(0, nullptr, nullptr);
+}
 
 class Direct3D : public IDirect3D7 {
 public:
@@ -726,6 +771,10 @@ HRESULT Dispositivo::GetRenderTarget(LPDIRECTDRAWSURFACE7* out)
 
 bool Dispositivo::prepara_bersaglio()
 {
+	if (generazione != g.generazione) { // lo strato (motore_strato.cpp) ha cambiato il contesto
+		dimentica();
+		generazione = g.generazione;
+	}
 	if (bersaglio == nullptr || !bersaglio->usa_gpu() || bersaglio->rtv == nullptr)
 		return false;
 	ID3D11DepthStencilView* dsv = nullptr;

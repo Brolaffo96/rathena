@@ -303,6 +303,7 @@ void presenta_su(Superficie* src, HWND w)
 	ID3D11Texture2D* retro = nullptr;
 	if (SUCCEEDED(g.swap->GetBuffer(0, __uuidof(ID3D11Texture2D), reinterpret_cast<void**>(&retro)))) {
 		g.ctx->CopyResource(retro, src->tex);
+		strato_componi(retro, src->larghezza, src->altezza); // scritta e finestre nostre (motore_strato.cpp)
 		retro->Release();
 	}
 	HRESULT hr = g.swap->Present(g.vsync ? 1 : 0, 0);
@@ -1277,6 +1278,7 @@ void motore_d3d11_avvio()
 	InitializeCriticalSection(&motore::g_cs_log);
 	g_motore_acceso = GetPrivateProfileIntA("motore", "d3d11", 0, ini) != 0;
 	motore::g.vsync = GetPrivateProfileIntA("motore", "vsync", 1, ini);
+	motore_strato_avvio(GetPrivateProfileIntA("motore", "strato", 1, ini) != 0);
 	if (g_motore_acceso)
 		pnt_log("motore: Direct3D 11 acceso da projectnt_diagnosi.ini (vsync %d)", motore::g.vsync);
 }
