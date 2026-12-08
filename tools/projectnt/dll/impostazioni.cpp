@@ -630,7 +630,7 @@ bool scelta_sotto(HDC, const Voce& v, const RECT&)
 // Riga di aiuto sotto una voce: va a capo fra le parole invece di finire con "..." (Simone, 06/12/2026: testi tagliati
 // con la finestra stretta). r: left, top, right (bottom non conta). Restituisce il fondo. Disegna solo le righe
 // fra vis_alto e vis_basso, ma conta sempre l'altezza.
-int scrivi_aiuto(HDC dc, const RECT& r, const char* testo, int vis_alto, int vis_basso)
+int scrivi_aiuto(HDC dc, const RECT& r, const char* testo, int vis_alto, int vis_basso, PntColore colore = PntColore::Debole)
 {
 	HFONT f = pnt_font(12, false);
 	int alt = pnt_s(16), w = r.right - r.left, y = r.top;
@@ -638,7 +638,7 @@ int scrivi_aiuto(HDC dc, const RECT& r, const char* testo, int vis_alto, int vis
 	auto chiudi_riga = [&](bool ultima) {
 		RECT rr = { r.left, y, r.right, y + pnt_s(18) };
 		if (rr.bottom > vis_alto && rr.top < vis_basso)
-			pnt_scrivi(dc, rr, riga.c_str(), tema_colore(PntColore::Debole), f, DT_LEFT | DT_TOP | DT_SINGLELINE | DT_END_ELLIPSIS);
+			pnt_scrivi(dc, rr, riga.c_str(), tema_colore(colore), f, DT_LEFT | DT_TOP | DT_SINGLELINE | DT_END_ELLIPSIS);
 		y += ultima ? pnt_s(18) : alt;
 		riga.clear();
 	};
@@ -1093,6 +1093,10 @@ void disegna(HDC dc)
 			if (v.d.tipo == PntVoceTipo::Lista || v.d.tipo == PntVoceTipo::Pezzo || sotto)
 				ra = { rt.left, fondo + pnt_s(4), lista.right - pnt_s(4), fondo + pnt_s(4) + pnt_s(18) };
 			fondo = scrivi_aiuto(dc, ra, v.d.aiuto, lista.top, lista.bottom);
+		}
+		if (const char* rosso = v.d.avviso ? v.d.avviso() : nullptr) {
+			RECT ra = { tit.left, fondo, lista.right - pnt_s(4), fondo + pnt_s(18) };
+			fondo = scrivi_aiuto(dc, ra, rosso, lista.top, lista.bottom, PntColore::Rosso);
 		}
 		if (!accanto) {
 			y = fondo + pnt_s(4);

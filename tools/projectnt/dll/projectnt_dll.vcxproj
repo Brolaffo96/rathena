@@ -66,6 +66,12 @@
     <ClCompile Include="info_oggetto.cpp" />
     <ClCompile Include="cursore.cpp" />
     <ClCompile Include="profilo.cpp" />
+    <ClCompile Include="diagnosi_d3d.cpp" />
+    <ClCompile Include="telecamera.cpp" />
+    <ClCompile Include="inventario_dd.cpp" />
+    <ClCompile Include="motore_superfici.cpp" />
+    <ClCompile Include="motore_dispositivo.cpp" />
+    <ClCompile Include="motore_strato.cpp" />
     <ClCompile Include="ridisegno.cpp" />
     <ClCompile Include="impostazioni.cpp" />
     <ClCompile Include="voci_buff.cpp" />
@@ -83,6 +89,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="projectnt.hpp" />
+    <ClInclude Include="motore_d3d11.hpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="projectnt.def" />

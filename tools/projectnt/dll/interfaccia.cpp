@@ -59,8 +59,10 @@ struct Strato {
 	int alfa_obiettivo = 255;
 	DWORD alfa_tick = 0;
 	std::vector<RECT> opachi; // area disegnata divisa in rettangoli tutti opachi (copia con BitBlt, senza AlphaBlend)
+	unsigned long long versione = 0; // cambia a ogni rendi (motore Direct3D 11: finestre ferme, motore_strato.cpp)
 };
 Strato g_strato_conf;
+unsigned long long g_versioni = 0;
 bool g_ritaglio_on = false; // pnt_ritaglio
 RECT g_ritaglio = {};
 Strato* g_strato_in_disegno = nullptr; // strato che rendi() sta disegnando (pnt_disegna_pezzo ci scrive direttamente)
@@ -313,6 +315,7 @@ void rendi(Strato& s, RECT a, tDisegno f)
 	a.right = std::min<LONG>(a.right, s.w);
 	a.bottom = std::min<LONG>(a.bottom, s.h);
 	s.area = a;
+	s.versione = ++g_versioni;
 	if (a.right <= a.left || a.bottom <= a.top)
 		return;
 	GdiFlush();
@@ -522,7 +525,33 @@ void copia(HDC dc, Strato& s, bool con_coperture)
 	if (!s.pieno)
 		return;
 	const RECT& a = s.area;
+	// Motore Direct3D 11 (motore_strato.cpp): se la finestra non e' cambiata (stesso disegno, posto e opacita') lo
+	// strato la tiene e si ridisegnano solo i pezzi coperti il fotogramma prima (il cursore). Con una finestra di
+	// Gravity sopra si ridisegna sempre (la sua immagine puo' cambiare senza che lo sappiamo).
+	unsigned long long versione = (s.versione << 8) | static_cast<unsigned>(s.alfa & 0xff);
+	if (con_coperture)
+		for (int i = 0; i < g_nfin; ++i) {
+			RECT x;
+			if (g_sopra.count(g_fin[i].p) && IntersectRect(&x, &g_fin[i].r, &a))
+				versione = 0;
+		}
+	const RECT* sporchi = nullptr;
+	int n_sporchi = versione != 0 ? pnt_strato_tieni(a.left, a.top, a.right, a.bottom, versione, &sporchi) : -1;
+	if (n_sporchi == 0)
+		return;
+	if (n_sporchi < 0)
+		pnt_strato_area(a.left, a.top, a.right, a.bottom, versione);
 	int salvato = SaveDC(dc);
+	if (n_sporchi > 0) {
+		HRGN rgn = CreateRectRgnIndirect(&sporchi[0]);
+		for (int i = 1; i < n_sporchi; ++i) {
+			HRGN altro = CreateRectRgnIndirect(&sporchi[i]);
+			CombineRgn(rgn, rgn, altro, RGN_OR);
+			DeleteObject(altro);
+		}
+		SelectClipRgn(dc, rgn);
+		DeleteObject(rgn);
+	}
 	std::vector<Salvato> salvati;
 	if (con_coperture)
 		for (int i = 0; i < g_nfin; ++i) {

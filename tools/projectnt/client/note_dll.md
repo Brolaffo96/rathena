@@ -916,3 +916,95 @@ calcolata solo alla creazione a 0x5c5cb7), `[+0xec]` x della X di /bm, `[+0xfc]/
   Nomi, fumetti e barre HP (UI*BalloonText, UI*Gage: `sopra_al_mondo`) non vanno mai sopra le nostre finestre.
 - Lettere accentate: il client converte con la codifica coreana (949), "e'" diventa "?" gia' nel campo: da fare a
   parte.
+
+## Motore nuovo in Direct3D 11: studio di fattibilita' (branch `motore-d3d11`, 08/12/2026)
+
+Solo nel client di sviluppo `C:\ProjectNT\Client2022_Dev` (mai in quello stabile ne' nelle patch). Moduli accesi da
+`projectnt_diagnosi.ini` ([diagnosi] `d3d = 1`, `telecamera = 1`).
+
+**Come disegna il client** (`diagnosi_d3d.cpp`, 6 scene registrate da Simone a Prontera e in un dungeon):
+- Solo `IDirect3DDevice7::DrawPrimitive`, sempre vertici `XYZRHW + DIFFUSE + SPECULAR + TEX1/TEX2` (gia' proiettati
+  dal client sulla CPU). Niente SetTransform, luci DirectX, materiali, vertex buffer, DrawIndexed. Dispositivo HAL.
+- 250-550 disegni per scena, ~57 scene al secondo; ~15 render state usati (7 ZENABLE, 14 ZWRITE, 15 ALPHATEST,
+  19/20 SRC/DESTBLEND, 22 CULL, 24 ALPHAREF, 27 ALPHABLEND, 28 FOG, 41 COLORKEY, 139 AMBIENT) e poche combinazioni
+  delle texture stage (fase 1 = lightmap del terreno).
+- Ordine fisso di una scena, riconoscibile dalla "firma": modelli RSM (triangoli, TEX1, opachi, alpha test 207) ->
+  terreno GND (strip TEX2: texture + lightmap in fase 1) -> sprite e ombre (strip, blend 5/6, z acceso) -> effetti
+  (blend additivo 9/2, z senza scrittura) -> interfaccia (z spento, texture 512x512 ecc.).
+
+**Telecamera** (`telecamera.cpp`, provata da Simone: i segni restano fermi sul loro punto girando, zoomando e
+camminando):
+- `[0xe8e300 + 4]` CGameMode (se `[+0x58]` == 1) -> `[+0xd0]` CView (vtable 0xd29cd0, creato in 0x777fdd),
+  `[+0xcc]` CWorld -> `[+0x2c]` il proprio personaggio, posizione nel mondo in `[pg + 0x10/0x14/0x18]`.
+- CView: +0x20 punto guardato, +0x2c latitudine, +0x30 longitudine, +0x34 distanza (+0x38.. i valori di
+  destinazione), +0x80 occhio, +0x8c "su", +0x98 matrice di vista 4x3 (0x4de560, LookAt), +0xc8 inversa (0x4ddd20).
+  Calcolata in 0x667c40 (vtable +0x10), 0x6679c0 avvicina i valori attuali a quelli di destinazione.
+- Renderer `[0xee5be0]`: +0 hpc, +4 vpc (float), +0x1c xoffset, +0x20 yoffset (int). Proiezione 0x4eb970:
+  c = p * M (righe da 3 float, traslazione nella quarta), oow = 1 / c.z, x = c.x * oow * hpc + xoffset,
+  y = c.y * oow * vpc + yoffset. A 2560x1415: hpc 5374, vpc 5370, offset 1280,707.
+- `[pg + 0xac/0xb0]` (usati da caccia.cpp) qui valevano 0: non servono, la proiezione nostra basta.
+
+**Inventario di DirectDraw** (`inventario_dd.cpp`, `[diagnosi] inventario = 1`, 75 s di gioco di Simone, 08/12/2026):
+tutto quello che il traduttore deve saper fare. Un solo tipo di oggetto per interfaccia (una vtable ciascuna).
+- Finestra, mai schermo intero: `SetCooperativeLevel` 0xC08 (NORMAL | MULTITHREADED | FPUSETUP), niente
+  SetDisplayMode. Superfici: primaria 2560x1440 con clipper (SetHWnd), bersaglio 3D fuori schermo 2560x1415
+  X8R8G8B8 con z-buffer z16 attaccato (AddAttachedSurface). Presentazione: `Blt` primaria <- bersaglio, DDBLT_WAIT,
+  una volta per fotogramma. `WaitForVerticalBlank` una volta per fotogramma (limite degli FPS?).
+- Texture: tutte "gestite" in memoria di sistema, A1R5G5B5 (quasi tutte), A4R4G4B4 (lightmap del terreno),
+  A8R8G8B8; misure anche non potenze di 2 (220x238, 997x626). Riempite con `Lock` (DDLOCK_WAIT, spesso con
+  rettangolo) / `Unlock`: ~400 al secondo (l'interfaccia di Gravity si disegna nella memoria e si copia nelle
+  texture). **Le texture si creano e si riempiono anche da un altro thread** (caricamento): il resto e' tutto sul
+  thread principale. `SetColorKey` mai chiamato; `Blt` colorfill per svuotare texture (raro).
+- Disegno a texture (raro, 13 volte): texture A8R8G8B8 3D come SetRenderTarget, poi `Blt` in una texture di sistema.
+  Copie del bersaglio in superfici di sistema 4 volte (una con +ck, 2560x1416).
+- Dispositivo: HAL. Solo `DrawPrimitive` (triangoli e strip), formati 0x1C4 (XYZRHW, DIFFUSE, SPECULAR, TEX1) e
+  0x2C4 (TEX2). Mai trasformazioni, materiali, vertex buffer, state block, indici. `GetRenderState` si' (16.000).
+  Clear (z, z+colore), SetViewport una volta, EvictManagedTextures.
+- Stati: ZENABLE, ZWRITE, ZFUNC 4 (LESSEQUAL), ALPHATEST con ALPHAFUNC 7 (GREATEREQUAL) e ALPHAREF 1/207/240,
+  ALPHABLEND, SRCBLEND 2/5, DESTBLEND 2/6/7, CULL 1/2, FOG sempre 0, COLORKEYENABLE (senza color key: niente),
+  AMBIENT (inutile senza luci: vertici gia' illuminati).
+- Fasi delle texture: fase 0 MODULATE di texture e colore (colore e alfa), indirizzi WRAP o CLAMP, filtro LINEAR,
+  mip NONE o LINEAR. Fase 1 spenta, oppure (terreno) **MODULATEALPHA_ADDCOLOR** con la lightmap A4R4G4B4:
+  colore = lightmap.rgb + lightmap.a * colore della fase 0 (alfa = ombra, rgb = luce colorata).
+- I GetDC e Lock sul bersaglio (uno per fotogramma) sono nostri (`disegna_sopra` in dllmain.cpp), non del client:
+  col traduttore la scritta va disegnata in un altro modo (una lettura del bersaglio a ogni fotogramma e' lenta).
+- Lezione: il client crea DirectDraw 4 volte all'avvio. Gli agganci a una vtable vanno messi una volta sola
+  (dllmain.cpp: CreateSurface, Blt, Flip), altrimenti due moduli agganciati allo stesso metodo si chiamano
+  all'infinito (crash all'avvio).
+
+**Traduttore Direct3D 11, scheletro** (`motore_d3d11.hpp`, `motore_superfici.cpp`, `motore_dispositivo.cpp`,
+08/12/2026, provato da Simone nel client di sviluppo: tutto uguale a prima, ~20 FPS in piu'):
+- Interruttore `[motore] d3d11 = 1` (e `vsync`) in `projectnt_diagnosi.ini`; `mio_dd_create_ex` (dllmain.cpp) da'
+  al client un `motore::DirectDraw` nostro; se Direct3D 11 o d3dcompiler non partono, DirectDraw di prima.
+- Superfici: primaria (un Blt su di lei = Present della catena DXGI flip), bersaglio 3D e texture-bersaglio sulla
+  GPU (BGRA8), z-buffer (D16/D24S8), texture e superfici di sistema in memoria (32 bit in una DIB, 16 bit in un
+  vettore) mandate alla GPU solo nelle parti cambiate (convertite a BGRA con tabelle da 65536). Lock e Unlock
+  tengono la sezione critica della superficie: il thread che carica non si scontra con il disegno.
+- Disegno: uno shader dei vertici per XYZRHW (+0.5 pixel, w = 1/rhw), uno shader dei pixel che interpreta COLOROP
+  / ALPHAOP / argomenti delle fasi 0 e 1 da un buffer di costanti, alpha test, specular, nebbia dei vertici; blend,
+  z, cull e campionatori ricordati per combinazione. Bersaglio X8: si scrive solo RGB e l'alfa resta 1.
+- Strato veloce (`motore_strato.cpp`, 08/12/2026, da provare): prima `disegna_sopra` usava GetDC sul bersaglio a ogni
+  fotogramma (rilettura dalla GPU + rinvio di 14 MB). Ora col motore acceso scritta, finestre nostre e cursore si
+  disegnano in una DIB a parte (sfondo CHIAVE 0x00010203 con alfa 0); chi disegna chiama `pnt_strato_area` (scritta in
+  dllmain, `copia` in interfaccia.cpp, `cursore_disegna`, telecamera = tutto lo schermo). A fine fotogramma: alfa
+  sistemata solo nei rettangoli usati (GDI scrive alfa 0 -> opaco), UpdateSubresource solo di quelli (piu' quelli
+  della volta prima, per cancellarli); in `presenta_su`, dopo CopyResource, `strato_componi` lo fonde nella catena
+  (ONE / INVSRCALPHA, triangolo a tutto schermo, forbice sull'unione). `g.generazione` fa dimenticare al dispositivo
+  gli stati ricordati. Senza motore non cambia niente; `[motore] strato = 0` torna al GetDC sul fotogramma.
+  Finestre ferme (08/12/2026, dopo la prova di un amico: settings/market aperti 165 -> 120 FPS, da provare):
+  `pnt_strato_area` ha una versione (finestre nostre: `Strato::versione` di interfaccia.cpp, nuova a ogni `rendi`, piu'
+  l'opacita'; 0 = cambia sempre: scritta, cursore). Un rettangolo con versione che non incrocia altri rettangoli con
+  versione resta nello strato (candidato); `pnt_strato_tieni` con stesso rettangolo e versione = niente da fare, salvo
+  i pezzi coperti il fotogramma prima da altro (cursore), ridisegnati con una regione di clip. Candidati non chiesti o
+  toccati prima da un disegno nuovo si puliscono. Regola: `pnt_strato_area` si chiama PRIMA di disegnare. Con una
+  finestra di Gravity sopra la nostra si ridisegna sempre. Il ridisegno ogni 250 ms di interfaccia.cpp cambia la
+  versione: la finestra si rimanda 4 volte al secondo invece che a ogni fotogramma.
+- Scelta del motore (08/12/2026, da provare): voce Interface > Graphics engine (Classic / New, per PC, predefinito
+  New, vale al prossimo avvio; `motore_d3d11_avvio` in motore_superfici.cpp). Protezioni: schermo intero in
+  `savedata\OptionInfo.lua` (ISFULLSCREENMODE = 1) -> Classic (il motore nuovo lavora solo in finestra); `[motore] avvio = 1`
+  in projectnt_impostazioni.ini scritto prima di partire e tolto dopo 600 fotogrammi dall'ingresso in una mappa (ZC_ACCEPT_ENTER) o all'uscita normale: se c'e'
+  ancora all'avvio dopo, la volta prima il gioco si e' chiuso o bloccato -> Classic da solo + avviso sullo schermo;
+  dopo un cambio la voce dice in rosso di riavviare (campo `avviso` di PntVoce);
+  scheda video persa (DXGI_ERROR_DEVICE_REMOVED/RESET in Present) -> messaggio e chiusura del gioco.
+  `[motore] d3d11 = 0 / 1` in projectnt_diagnosi.ini (solo locale) vince sulla voce, per le prove.
+- I metodi mai usati scrivono "motore: X non fatto" nel log la prima volta (nella prima prova: nessuno).

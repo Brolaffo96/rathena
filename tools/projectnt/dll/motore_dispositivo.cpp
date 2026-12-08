@@ -1,0 +1,1182 @@
+// Project NT: motore Direct3D 11, parte Direct3D (IDirect3D7, IDirect3DDevice7: shader, stati, disegno).
+// Spiegazione generale in motore_d3d11.hpp.
+//
+// Come si traduce il disegno del client:
+// - i vertici arrivano gia' proiettati sullo schermo (XYZRHW): lo shader dei vertici li riporta nelle coordinate di
+//   Direct3D 11 (con il mezzo pixel di differenza fra Direct3D 7 e 11) e tiene la w per la prospettiva;
+// - le "fasi delle texture" di Direct3D 7 (COLOROP, ALPHAOP, argomenti) le fa lo shader dei pixel leggendo le
+//   impostazioni da un buffer di costanti: un solo shader per tutte le combinazioni;
+// - alpha test, specular e nebbia dei vertici nello shader; blend, z e cull con gli oggetti di stato di Direct3D 11,
+//   creati una volta per combinazione e ricordati.
+#include "motore_d3d11.hpp"
+
+#include <d3dcompiler.h>
+
+#include <cfloat>
+#include <cstring>
+#include <map>
+#include <string>
+
+namespace motore {
+
+namespace {
+
+const char* HLSL = R"(
+cbuffer Parametri : register(b0) {
+	float2 scala; float alfa_rif; int alfa_test;
+	int4 f0a; int4 f0b; int4 f1a; int4 f1b;
+	float4 fattore; float4 nebbia; int4 varie;
+};
+Texture2D tx0 : register(t0);
+Texture2D tx1 : register(t1);
+SamplerState sm0 : register(s0);
+SamplerState sm1 : register(s1);
+
+struct VI { float4 p : POSITION; float4 d : COLOR0; float4 s : COLOR1; float2 t0 : TEXCOORD0; float2 t1 : TEXCOORD1; };
+struct PI { float4 p : SV_Position; float4 d : COLOR0; float4 s : COLOR1; float2 t0 : TEXCOORD0; float2 t1 : TEXCOORD1; };
+
+PI vs(VI i) {
+	PI o;
+	float w = i.p.w > 0.0 ? 1.0 / i.p.w : 1.0;
+	// Direct3D 7: centro del pixel (0,0) in 0.0; Direct3D 11: in 0.5
+	float x = (i.p.x + 0.5) * scala.x - 1.0;
+	float y = 1.0 - (i.p.y + 0.5) * scala.y;
+	o.p = float4(x * w, y * w, i.p.z * w, w);
+	o.d = i.d; o.s = i.s; o.t0 = i.t0; o.t1 = i.t1;
+	return o;
+}
+
+float4 argomento(int a, float4 cor, float4 tex, float4 d, float4 s) {
+	int q = a & 15;
+	float4 v = cor;
+	if (q == 0) v = d; else if (q == 2) v = tex; else if (q == 3) v = fattore; else if (q == 4) v = s;
+	if (a & 16) v = 1.0 - v;
+	if (a & 32) v = v.aaaa;
+	return v;
+}
+
+float4 opera(int o, float4 a, float4 b, float4 d, float4 tex, float4 cor) {
+	if (o == 2) return a;
+	if (o == 3) return b;
+	if (o == 4) return a * b;
+	if (o == 5) return a * b * 2.0;
+	if (o == 6) return a * b * 4.0;
+	if (o == 7) return a + b;
+	if (o == 8) return a + b - 0.5;
+	if (o == 9) return (a + b - 0.5) * 2.0;
+	if (o == 10) return a - b;
+	if (o == 11) return a + b - a * b;
+	if (o == 12) return lerp(b, a, d.a);
+	if (o == 13) return lerp(b, a, tex.a);
+	if (o == 14) return lerp(b, a, fattore.a);
+	if (o == 15) return a + b * (1.0 - tex.a);
+	if (o == 16) return lerp(b, a, cor.a);
+	if (o == 18) return float4(a.rgb + a.a * b.rgb, a.a);
+	if (o == 19) return float4(a.rgb * b.rgb + a.a, a.a);
+	if (o == 20) return float4(a.rgb + (1.0 - a.a) * b.rgb, a.a);
+	if (o == 21) return float4((1.0 - a.rgb) * b.rgb + a.a, a.a);
+	return a;
+}
+
+float4 fase(int4 fa, int4 fb, float4 tex, PI i, float4 cor) {
+	float4 c = opera(fa.x, argomento(fa.y, cor, tex, i.d, i.s), argomento(fa.z, cor, tex, i.d, i.s), i.d, tex, cor);
+	float alfa = cor.a;
+	if (fa.w != 1)
+		alfa = opera(fa.w, argomento(fb.x, cor, tex, i.d, i.s), argomento(fb.y, cor, tex, i.d, i.s), i.d, tex, cor).a;
+	return saturate(float4(c.rgb, alfa));
+}
+
+float4 ps(PI i) : SV_Target {
+	float4 c = i.d;
+	if (f0a.x != 1) {
+		float4 t = float4(1, 1, 1, 1);
+		if (f0b.w != 0) t = tx0.Sample(sm0, f0b.z == 1 ? i.t1 : i.t0);
+		c = fase(f0a, f0b, t, i, c);
+		if (f1a.x != 1) {
+			float4 t1 = float4(1, 1, 1, 1);
+			if (f1b.w != 0) t1 = tx1.Sample(sm1, f1b.z == 0 ? i.t0 : i.t1);
+			c = fase(f1a, f1b, t1, i, c);
+		}
+	}
+	if (varie.x != 0) c.rgb = saturate(c.rgb + i.s.rgb);
+	if (nebbia.w > 0.5) c.rgb = lerp(nebbia.rgb, c.rgb, i.s.a);
+	if (alfa_test != 0) {
+		float a = round(c.a * 255.0);
+		bool ok = true;
+		if (alfa_test == 1) ok = false;
+		else if (alfa_test == 2) ok = a < alfa_rif;
+		else if (alfa_test == 3) ok = a == alfa_rif;
+		else if (alfa_test == 4) ok = a <= alfa_rif;
+		else if (alfa_test == 5) ok = a > alfa_rif;
+		else if (alfa_test == 6) ok = a != alfa_rif;
+		else if (alfa_test == 7) ok = a >= alfa_rif;
+		if (!ok) discard;
+	}
+	return c;
+}
+
+float4 ps_piatto(PI i) : SV_Target { return i.d; }
+
+// strato delle cose nostre (motore_strato.cpp): un triangolo che copre tutto, pixel premoltiplicati
+Texture2D strato : register(t2);
+float4 vs_strato(uint id : SV_VertexID) : SV_Position {
+	float2 p = float2((id << 1) & 2, id & 2);
+	return float4(p.x * 2.0 - 1.0, 1.0 - p.y * 2.0, 0.0, 1.0);
+}
+float4 ps_strato(float4 p : SV_Position) : SV_Target {
+	float4 c = strato.Load(int3(p.xy, 0));
+	if (c.a == 0.0) discard;
+	return c;
+}
+)";
+
+struct Parametri {
+	float scala[2];
+	float alfa_rif;
+	int alfa_test;
+	int f0a[4], f0b[4], f1a[4], f1b[4];
+	float fattore[4];
+	float nebbia[4];
+	int varie[4];
+};
+
+struct Risorse {
+	ID3D11VertexShader* vs = nullptr;
+	ID3D11PixelShader* ps = nullptr;
+	ID3D11PixelShader* ps_piatto = nullptr;
+	ID3D11VertexShader* vs_strato = nullptr;
+	ID3D11PixelShader* ps_strato = nullptr;
+	std::string vs_codice;
+	ID3D11Buffer* vb = nullptr;
+	UINT vb_dim = 8u << 20;
+	UINT vb_pos = 0;
+	bool vb_nuovo = true;
+	ID3D11Buffer* mancanti = nullptr; // slot 1: valori per gli elementi che il formato dei vertici non ha
+	ID3D11Buffer* cb = nullptr;
+	std::map<DWORD, std::pair<ID3D11InputLayout*, UINT>> layout;
+	std::map<uint32_t, ID3D11BlendState*> blend;
+	std::map<uint32_t, ID3D11DepthStencilState*> zeta;
+	std::map<uint32_t, ID3D11RasterizerState*> raster;
+	std::map<uint32_t, ID3D11SamplerState*> campionatori;
+};
+Risorse r;
+
+bool compila(pD3DCompile f, const char* entrata, const char* modello, ID3DBlob** codice)
+{
+	ID3DBlob* errori = nullptr;
+	HRESULT hr = f(HLSL, strlen(HLSL), "projectnt_motore", nullptr, nullptr, entrata, modello,
+		D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, codice, &errori);
+	if (FAILED(hr)) {
+		pnt_log("motore: shader %s non compilato (0x%08lX): %s", entrata, hr,
+			errori ? static_cast<const char*>(errori->GetBufferPointer()) : "");
+	}
+	if (errori) errori->Release();
+	return SUCCEEDED(hr);
+}
+
+} // namespace
+
+bool risorse_avvia()
+{
+	pD3DCompile compila_fn = nullptr;
+	for (const char* nome : { "d3dcompiler_47.dll", "d3dcompiler_46.dll", "d3dcompiler_43.dll" }) {
+		if (HMODULE m = LoadLibraryA(nome)) {
+			compila_fn = reinterpret_cast<pD3DCompile>(GetProcAddress(m, "D3DCompile"));
+			if (compila_fn)
+				break;
+		}
+	}
+	if (compila_fn == nullptr) {
+		pnt_log("motore: d3dcompiler non trovato, resta DirectDraw");
+		return false;
+	}
+	ID3DBlob *bvs = nullptr, *bps = nullptr, *bpp = nullptr, *bvst = nullptr, *bpst = nullptr;
+	if (!compila(compila_fn, "vs", "vs_4_0", &bvs) || !compila(compila_fn, "ps", "ps_4_0", &bps) ||
+		!compila(compila_fn, "ps_piatto", "ps_4_0", &bpp) || !compila(compila_fn, "vs_strato", "vs_4_0", &bvst) ||
+		!compila(compila_fn, "ps_strato", "ps_4_0", &bpst))
+		return false;
+	g.dev->CreateVertexShader(bvst->GetBufferPointer(), bvst->GetBufferSize(), nullptr, &r.vs_strato);
+	g.dev->CreatePixelShader(bpst->GetBufferPointer(), bpst->GetBufferSize(), nullptr, &r.ps_strato);
+	bvst->Release();
+	bpst->Release();
+	g.dev->CreateVertexShader(bvs->GetBufferPointer(), bvs->GetBufferSize(), nullptr, &r.vs);
+	g.dev->CreatePixelShader(bps->GetBufferPointer(), bps->GetBufferSize(), nullptr, &r.ps);
+	g.dev->CreatePixelShader(bpp->GetBufferPointer(), bpp->GetBufferSize(), nullptr, &r.ps_piatto);
+	r.vs_codice.assign(static_cast<const char*>(bvs->GetBufferPointer()), bvs->GetBufferSize());
+	bvs->Release();
+	bps->Release();
+	bpp->Release();
+
+	D3D11_BUFFER_DESC d = {};
+	d.ByteWidth = r.vb_dim;
+	d.Usage = D3D11_USAGE_DYNAMIC;
+	d.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+	d.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+	g.dev->CreateBuffer(&d, nullptr, &r.vb);
+
+	const uint32_t mancanti[4] = { 0xFFFFFFFFu, 0, 0, 0 }; // diffuse bianco, specular nero, coordinate 0
+	D3D11_BUFFER_DESC dm = {};
+	dm.ByteWidth = sizeof(mancanti);
+	dm.Usage = D3D11_USAGE_IMMUTABLE;
+	dm.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+	D3D11_SUBRESOURCE_DATA sm = { mancanti, 0, 0 };
+	g.dev->CreateBuffer(&dm, &sm, &r.mancanti);
+
+	D3D11_BUFFER_DESC dc = {};
+	dc.ByteWidth = sizeof(Parametri);
+	dc.Usage = D3D11_USAGE_DEFAULT;
+	dc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+	g.dev->CreateBuffer(&dc, nullptr, &r.cb);
+	if (!r.vs || !r.ps || !r.ps_piatto || !r.vs_strato || !r.ps_strato || !r.vb || !r.mancanti || !r.cb) {
+		pnt_log("motore: risorse di Direct3D 11 non create, resta DirectDraw");
+		return false;
+	}
+	return true;
+}
+
+namespace {
+
+// --- Oggetti di stato ricordati -------------------------------------------------------------------------------------
+
+std::pair<ID3D11InputLayout*, UINT> layout_per(DWORD fvf)
+{
+	auto it = r.layout.find(fvf);
+	if (it != r.layout.end())
+		return it->second;
+	std::pair<ID3D11InputLayout*, UINT> esito = { nullptr, 0 };
+	if ((fvf & D3DFVF_POSITION_MASK) != D3DFVF_XYZRHW) {
+		log_una_volta(("fvf" + std::to_string(fvf)).c_str(), "formato dei vertici %lX non gestito (non XYZRHW)", fvf);
+		r.layout[fvf] = esito;
+		return esito;
+	}
+	UINT o = 16;
+	int od = -1, os = -1, ot[2] = { -1, -1 };
+	if (fvf & D3DFVF_NORMAL) o += 12;
+	if (fvf & D3DFVF_RESERVED1) o += 4;
+	if (fvf & D3DFVF_DIFFUSE) { od = o; o += 4; }
+	if (fvf & D3DFVF_SPECULAR) { os = o; o += 4; }
+	int n = (fvf & D3DFVF_TEXCOUNT_MASK) >> D3DFVF_TEXCOUNT_SHIFT;
+	for (int i = 0; i < n; ++i) {
+		DWORD f = (fvf >> (16 + 2 * i)) & 3;
+		UINT dim = f == 0 ? 8 : f == 1 ? 12 : f == 2 ? 16 : 4;
+		if (i < 2 && dim >= 8)
+			ot[i] = static_cast<int>(o);
+		o += dim;
+	}
+	auto el = [](const char* nome, UINT indice, DXGI_FORMAT formato, int offset, UINT da_mancanti) {
+		D3D11_INPUT_ELEMENT_DESC e = {};
+		e.SemanticName = nome;
+		e.SemanticIndex = indice;
+		e.Format = formato;
+		e.InputSlot = offset >= 0 ? 0 : 1;
+		e.AlignedByteOffset = offset >= 0 ? static_cast<UINT>(offset) : da_mancanti;
+		e.InputSlotClass = D3D11_INPUT_PER_VERTEX_DATA;
+		return e;
+	};
+	D3D11_INPUT_ELEMENT_DESC el_desc[5] = {
+		el("POSITION", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, 0),
+		el("COLOR", 0, DXGI_FORMAT_B8G8R8A8_UNORM, od, 0),
+		el("COLOR", 1, DXGI_FORMAT_B8G8R8A8_UNORM, os, 4),
+		el("TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, ot[0], 8),
+		el("TEXCOORD", 1, DXGI_FORMAT_R32G32_FLOAT, ot[1] >= 0 ? ot[1] : ot[0], 8),
+	};
+	HRESULT hr = g.dev->CreateInputLayout(el_desc, 5, r.vs_codice.data(), r.vs_codice.size(), &esito.first);
+	if (FAILED(hr))
+		log_una_volta(("lay" + std::to_string(fvf)).c_str(), "input layout per %lX non creato (0x%08lX)", fvf, hr);
+	esito.second = o;
+	r.layout[fvf] = esito;
+	return esito;
+}
+
+D3D11_BLEND fattore_blend(DWORD v, bool alfa)
+{
+	if (v < 1 || v > 11)
+		return D3D11_BLEND_ONE;
+	if (alfa) { // i fattori di colore non valgono per l'alfa in Direct3D 11
+		if (v == 3) v = 5;
+		else if (v == 4) v = 6;
+		else if (v == 9) v = 7;
+		else if (v == 10) v = 8;
+	}
+	return static_cast<D3D11_BLEND>(v);
+}
+
+ID3D11BlendState* stato_blend(bool acceso, DWORD src, DWORD dst, UINT8 maschera)
+{
+	if (src == 12) { src = 5; dst = 6; }      // D3DBLEND_BOTHSRCALPHA
+	else if (src == 13) { src = 6; dst = 5; } // D3DBLEND_BOTHINVSRCALPHA
+	uint32_t chiave = (acceso ? 1u : 0u) | ((src & 31) << 1) | ((dst & 31) << 6) | (static_cast<uint32_t>(maschera) << 11);
+	auto it = r.blend.find(chiave);
+	if (it != r.blend.end())
+		return it->second;
+	D3D11_BLEND_DESC d = {};
+	auto& t = d.RenderTarget[0];
+	t.BlendEnable = acceso;
+	t.SrcBlend = fattore_blend(src, false);
+	t.DestBlend = fattore_blend(dst, false);
+	t.BlendOp = D3D11_BLEND_OP_ADD;
+	t.SrcBlendAlpha = fattore_blend(src, true);
+	t.DestBlendAlpha = fattore_blend(dst, true);
+	t.BlendOpAlpha = D3D11_BLEND_OP_ADD;
+	t.RenderTargetWriteMask = maschera;
+	ID3D11BlendState* s = nullptr;
+	g.dev->CreateBlendState(&d, &s);
+	r.blend[chiave] = s;
+	return s;
+}
+
+ID3D11DepthStencilState* stato_zeta(bool acceso, bool scrive, DWORD funzione)
+{
+	if (funzione < 1 || funzione > 8)
+		funzione = 4;
+	uint32_t chiave = (acceso ? 1u : 0u) | (scrive ? 2u : 0u) | (funzione << 2);
+	auto it = r.zeta.find(chiave);
+	if (it != r.zeta.end())
+		return it->second;
+	D3D11_DEPTH_STENCIL_DESC d = {};
+	d.DepthEnable = acceso;
+	d.DepthWriteMask = scrive ? D3D11_DEPTH_WRITE_MASK_ALL : D3D11_DEPTH_WRITE_MASK_ZERO;
+	d.DepthFunc = static_cast<D3D11_COMPARISON_FUNC>(funzione);
+	ID3D11DepthStencilState* s = nullptr;
+	g.dev->CreateDepthStencilState(&d, &s);
+	r.zeta[chiave] = s;
+	return s;
+}
+
+ID3D11RasterizerState* stato_raster(DWORD cull, DWORD riempimento)
+{
+	uint32_t chiave = (cull & 3) | ((riempimento & 3) << 2);
+	auto it = r.raster.find(chiave);
+	if (it != r.raster.end())
+		return it->second;
+	D3D11_RASTERIZER_DESC d = {};
+	d.FillMode = riempimento == 2 ? D3D11_FILL_WIREFRAME : D3D11_FILL_SOLID;
+	// D3DCULL_CW toglie i triangoli in senso orario (in Direct3D 11, con FrontCounterClockwise = FALSE, quelli
+	// "davanti"); D3DCULL_CCW quelli antiorari
+	d.CullMode = cull == 2 ? D3D11_CULL_FRONT : cull == 3 ? D3D11_CULL_BACK : D3D11_CULL_NONE;
+	d.FrontCounterClockwise = FALSE;
+	d.DepthClipEnable = FALSE; // Direct3D 7 non taglia i vertici gia' proiettati fuori da 0..1
+	d.ScissorEnable = TRUE;
+	ID3D11RasterizerState* s = nullptr;
+	g.dev->CreateRasterizerState(&d, &s);
+	r.raster[chiave] = s;
+	return s;
+}
+
+ID3D11SamplerState* stato_campionatore(DWORD u, DWORD v, DWORD mag, DWORD min)
+{
+	if (u < 1 || u > 4) u = 1;
+	if (v < 1 || v > 4) v = 1;
+	bool mag_lin = mag >= 2, min_lin = min >= 2;
+	uint32_t chiave = u | (v << 3) | (mag_lin ? 64u : 0u) | (min_lin ? 128u : 0u);
+	auto it = r.campionatori.find(chiave);
+	if (it != r.campionatori.end())
+		return it->second;
+	D3D11_SAMPLER_DESC d = {};
+	d.Filter = mag_lin && min_lin ? D3D11_FILTER_MIN_MAG_MIP_LINEAR
+		: min_lin ? D3D11_FILTER_MIN_LINEAR_MAG_MIP_POINT
+		: mag_lin ? D3D11_FILTER_MIN_POINT_MAG_LINEAR_MIP_POINT : D3D11_FILTER_MIN_MAG_MIP_POINT;
+	d.AddressU = static_cast<D3D11_TEXTURE_ADDRESS_MODE>(u);
+	d.AddressV = static_cast<D3D11_TEXTURE_ADDRESS_MODE>(v);
+	d.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
+	d.ComparisonFunc = D3D11_COMPARISON_NEVER;
+	d.MaxLOD = FLT_MAX;
+	ID3D11SamplerState* s = nullptr;
+	g.dev->CreateSamplerState(&d, &s);
+	r.campionatori[chiave] = s;
+	return s;
+}
+
+void descrizione_dispositivo(D3DDEVICEDESC7& d, REFCLSID tipo)
+{
+	memset(&d, 0, sizeof(d));
+	d.dwDevCaps = D3DDEVCAPS_FLOATTLVERTEX | D3DDEVCAPS_EXECUTESYSTEMMEMORY | D3DDEVCAPS_TLVERTEXSYSTEMMEMORY |
+		D3DDEVCAPS_TEXTURESYSTEMMEMORY | D3DDEVCAPS_TEXTUREVIDEOMEMORY | D3DDEVCAPS_DRAWPRIMTLVERTEX |
+		D3DDEVCAPS_CANRENDERAFTERFLIP | D3DDEVCAPS_DRAWPRIMITIVES2 | D3DDEVCAPS_DRAWPRIMITIVES2EX |
+		D3DDEVCAPS_CANBLTSYSTONONLOCAL | D3DDEVCAPS_TLVERTEXVIDEOMEMORY;
+	if (tipo != IID_RGB)
+		d.dwDevCaps |= D3DDEVCAPS_HWRASTERIZATION;
+	if (tipo == IID_TNL)
+		d.dwDevCaps |= D3DDEVCAPS_HWTRANSFORMANDLIGHT;
+	for (D3DPRIMCAPS* p : { &d.dpcLineCaps, &d.dpcTriCaps }) {
+		p->dwSize = sizeof(D3DPRIMCAPS);
+		p->dwMiscCaps = D3DPMISCCAPS_MASKZ | D3DPMISCCAPS_CULLNONE | D3DPMISCCAPS_CULLCW | D3DPMISCCAPS_CULLCCW;
+		p->dwRasterCaps = D3DPRASTERCAPS_DITHER | D3DPRASTERCAPS_ZTEST | D3DPRASTERCAPS_FOGVERTEX |
+			D3DPRASTERCAPS_SUBPIXEL;
+		p->dwZCmpCaps = 0xFF;
+		p->dwSrcBlendCaps = 0x1FFF;
+		p->dwDestBlendCaps = 0x1FFF;
+		p->dwAlphaCmpCaps = 0xFF;
+		p->dwShadeCaps = D3DPSHADECAPS_COLORGOURAUDRGB | D3DPSHADECAPS_SPECULARGOURAUDRGB |
+			D3DPSHADECAPS_ALPHAGOURAUDBLEND | D3DPSHADECAPS_FOGGOURAUD;
+		p->dwTextureCaps = D3DPTEXTURECAPS_PERSPECTIVE | D3DPTEXTURECAPS_ALPHA | D3DPTEXTURECAPS_TRANSPARENCY |
+			D3DPTEXTURECAPS_BORDER;
+		p->dwTextureFilterCaps = D3DPTFILTERCAPS_NEAREST | D3DPTFILTERCAPS_LINEAR | D3DPTFILTERCAPS_MIPNEAREST |
+			D3DPTFILTERCAPS_MIPLINEAR | D3DPTFILTERCAPS_LINEARMIPNEAREST | D3DPTFILTERCAPS_LINEARMIPLINEAR |
+			D3DPTFILTERCAPS_MINFPOINT | D3DPTFILTERCAPS_MINFLINEAR | D3DPTFILTERCAPS_MIPFPOINT |
+			D3DPTFILTERCAPS_MIPFLINEAR | D3DPTFILTERCAPS_MAGFPOINT | D3DPTFILTERCAPS_MAGFLINEAR;
+		p->dwTextureBlendCaps = 0xFF;
+		p->dwTextureAddressCaps = D3DPTADDRESSCAPS_WRAP | D3DPTADDRESSCAPS_MIRROR | D3DPTADDRESSCAPS_CLAMP |
+			D3DPTADDRESSCAPS_BORDER | D3DPTADDRESSCAPS_INDEPENDENTUV;
+	}
+	d.dwDeviceRenderBitDepth = DDBD_16 | DDBD_32;
+	d.dwDeviceZBufferBitDepth = DDBD_16 | DDBD_24 | DDBD_32;
+	d.dwMinTextureWidth = d.dwMinTextureHeight = 1;
+	d.dwMaxTextureWidth = d.dwMaxTextureHeight = 8192;
+	d.dwMaxTextureRepeat = 8192;
+	d.dwMaxTextureAspectRatio = 8192;
+	d.dwMaxAnisotropy = 16;
+	d.dvGuardBandLeft = -32768.0f;
+	d.dvGuardBandTop = -32768.0f;
+	d.dvGuardBandRight = 32767.0f;
+	d.dvGuardBandBottom = 32767.0f;
+	d.dwFVFCaps = 8;
+	d.dwTextureOpCaps = 0x00FFFFFF;
+	d.wMaxTextureBlendStages = 8;
+	d.wMaxSimultaneousTextures = 8;
+	d.dwMaxActiveLights = 8;
+	d.dvMaxVertexW = 1e10f;
+	d.deviceGUID = tipo;
+	d.wMaxUserClipPlanes = 6;
+	d.dwVertexProcessingCaps = D3DVTXPCAPS_TEXGEN | D3DVTXPCAPS_MATERIALSOURCE7 | D3DVTXPCAPS_VERTEXFOG |
+		D3DVTXPCAPS_DIRECTIONALLIGHTS | D3DVTXPCAPS_POSITIONALLIGHTS | D3DVTXPCAPS_LOCALVIEWER;
+}
+
+} // namespace
+
+// --- IDirect3DDevice7 ---------------------------------------------------------------------------------------------------
+
+class Dispositivo : public IDirect3DDevice7 {
+public:
+	Dispositivo(Direct3D* d3d, Superficie* bersaglio);
+
+	PNT_IUNKNOWN
+	STDMETHOD(GetCaps)(LPD3DDEVICEDESC7) override;
+	STDMETHOD(EnumTextureFormats)(LPD3DENUMPIXELFORMATSCALLBACK, LPVOID) override;
+	STDMETHOD(BeginScene)() override;
+	STDMETHOD(EndScene)() override;
+	STDMETHOD(GetDirect3D)(LPDIRECT3D7*) override;
+	STDMETHOD(SetRenderTarget)(LPDIRECTDRAWSURFACE7, DWORD) override;
+	STDMETHOD(GetRenderTarget)(LPDIRECTDRAWSURFACE7*) override;
+	STDMETHOD(Clear)(DWORD, LPD3DRECT, DWORD, D3DCOLOR, D3DVALUE, DWORD) override;
+	STDMETHOD(SetTransform)(D3DTRANSFORMSTATETYPE, LPD3DMATRIX) override;
+	STDMETHOD(GetTransform)(D3DTRANSFORMSTATETYPE, LPD3DMATRIX) override;
+	STDMETHOD(SetViewport)(LPD3DVIEWPORT7) override;
+	STDMETHOD(MultiplyTransform)(D3DTRANSFORMSTATETYPE, LPD3DMATRIX) override;
+	STDMETHOD(GetViewport)(LPD3DVIEWPORT7) override;
+	STDMETHOD(SetMaterial)(LPD3DMATERIAL7) override;
+	STDMETHOD(GetMaterial)(LPD3DMATERIAL7) override;
+	STDMETHOD(SetLight)(DWORD, LPD3DLIGHT7) override;
+	STDMETHOD(GetLight)(DWORD, LPD3DLIGHT7) override;
+	STDMETHOD(SetRenderState)(D3DRENDERSTATETYPE, DWORD) override;
+	STDMETHOD(GetRenderState)(D3DRENDERSTATETYPE, LPDWORD) override;
+	STDMETHOD(BeginStateBlock)() override;
+	STDMETHOD(EndStateBlock)(LPDWORD) override;
+	STDMETHOD(PreLoad)(LPDIRECTDRAWSURFACE7) override;
+	STDMETHOD(DrawPrimitive)(D3DPRIMITIVETYPE, DWORD, LPVOID, DWORD, DWORD) override;
+	STDMETHOD(DrawIndexedPrimitive)(D3DPRIMITIVETYPE, DWORD, LPVOID, DWORD, LPWORD, DWORD, DWORD) override;
+	STDMETHOD(SetClipStatus)(LPD3DCLIPSTATUS) override;
+	STDMETHOD(GetClipStatus)(LPD3DCLIPSTATUS) override;
+	STDMETHOD(DrawPrimitiveStrided)(D3DPRIMITIVETYPE, DWORD, LPD3DDRAWPRIMITIVESTRIDEDDATA, DWORD, DWORD) override;
+	STDMETHOD(DrawIndexedPrimitiveStrided)(D3DPRIMITIVETYPE, DWORD, LPD3DDRAWPRIMITIVESTRIDEDDATA, DWORD, LPWORD, DWORD, DWORD) override;
+	STDMETHOD(DrawPrimitiveVB)(D3DPRIMITIVETYPE, LPDIRECT3DVERTEXBUFFER7, DWORD, DWORD, DWORD) override;
+	STDMETHOD(DrawIndexedPrimitiveVB)(D3DPRIMITIVETYPE, LPDIRECT3DVERTEXBUFFER7, DWORD, DWORD, LPWORD, DWORD, DWORD) override;
+	STDMETHOD(ComputeSphereVisibility)(LPD3DVECTOR, LPD3DVALUE, DWORD, DWORD, LPDWORD) override;
+	STDMETHOD(GetTexture)(DWORD, LPDIRECTDRAWSURFACE7*) override;
+	STDMETHOD(SetTexture)(DWORD, LPDIRECTDRAWSURFACE7) override;
+	STDMETHOD(GetTextureStageState)(DWORD, D3DTEXTURESTAGESTATETYPE, LPDWORD) override;
+	STDMETHOD(SetTextureStageState)(DWORD, D3DTEXTURESTAGESTATETYPE, DWORD) override;
+	STDMETHOD(ValidateDevice)(LPDWORD) override;
+	STDMETHOD(ApplyStateBlock)(DWORD) override;
+	STDMETHOD(CaptureStateBlock)(DWORD) override;
+	STDMETHOD(DeleteStateBlock)(DWORD) override;
+	STDMETHOD(CreateStateBlock)(D3DSTATEBLOCKTYPE, LPDWORD) override;
+	STDMETHOD(Load)(LPDIRECTDRAWSURFACE7, LPPOINT, LPDIRECTDRAWSURFACE7, LPRECT, DWORD) override;
+	STDMETHOD(LightEnable)(DWORD, BOOL) override;
+	STDMETHOD(GetLightEnable)(DWORD, BOOL*) override;
+	STDMETHOD(SetClipPlane)(DWORD, D3DVALUE*) override;
+	STDMETHOD(GetClipPlane)(DWORD, D3DVALUE*) override;
+	STDMETHOD(GetInfo)(DWORD, LPVOID, DWORD) override;
+
+private:
+	volatile LONG rif = 1;
+	Direct3D* d3d;
+	Superficie* bersaglio;
+	Superficie* texture[8] = {};
+	DWORD rs[256] = {};
+	DWORD tss[8][32] = {};
+	D3DVIEWPORT7 vista = {};
+
+	// quello che e' gia' impostato nel contesto (per non ripeterlo)
+	ID3D11RenderTargetView* a_rtv = nullptr;
+	ID3D11DepthStencilView* a_dsv = nullptr;
+	ID3D11BlendState* a_blend = nullptr;
+	ID3D11DepthStencilState* a_zeta = nullptr;
+	ID3D11RasterizerState* a_raster = nullptr;
+	ID3D11SamplerState* a_camp[2] = {};
+	ID3D11ShaderResourceView* a_srv[2] = {};
+	ID3D11PixelShader* a_ps = nullptr;
+	ID3D11InputLayout* a_layout = nullptr;
+	D3D11_PRIMITIVE_TOPOLOGY a_topologia = D3D11_PRIMITIVE_TOPOLOGY_UNDEFINED;
+	RECT a_forbice = { -1, -1, -1, -1 };
+	Parametri a_par = {};
+	bool par_valido = false;
+	bool fissi = false; // shader dei vertici, buffer delle costanti, slot dei mancanti
+	unsigned generazione = 0; // g.generazione quando gli stati qui sopra erano giusti
+
+	void dimentica() // dopo che qualcun altro ha cambiato il contesto
+	{
+		a_rtv = nullptr; a_dsv = nullptr; a_blend = nullptr; a_zeta = nullptr; a_raster = nullptr;
+		a_camp[0] = a_camp[1] = nullptr; a_srv[0] = a_srv[1] = nullptr; a_ps = nullptr; a_layout = nullptr;
+		a_topologia = D3D11_PRIMITIVE_TOPOLOGY_UNDEFINED; a_forbice = { -1, -1, -1, -1 }; par_valido = false;
+		fissi = false;
+	}
+	bool prepara_bersaglio();
+	void forbice(const RECT& f);
+	bool prepara_disegno();
+	bool carica_vertici(const void* dati, UINT byte, UINT& offset);
+};
+
+// Lo strato delle cose nostre sopra il fotogramma, nella catena di presentazione (motore_strato.cpp)
+void disegna_strato(ID3D11RenderTargetView* rtv, UINT w, UINT h, ID3D11ShaderResourceView* srv, const RECT& forbice)
+{
+	++g.generazione;
+	g.ctx->OMSetRenderTargets(1, &rtv, nullptr);
+	D3D11_VIEWPORT v = { 0, 0, static_cast<float>(w), static_cast<float>(h), 0, 1 };
+	g.ctx->RSSetViewports(1, &v);
+	D3D11_RECT f = forbice;
+	g.ctx->RSSetScissorRects(1, &f);
+	g.ctx->RSSetState(stato_raster(D3DCULL_NONE, D3DFILL_SOLID));
+	float zero[4] = {};
+	g.ctx->OMSetBlendState(stato_blend(true, D3DBLEND_ONE, D3DBLEND_INVSRCALPHA, D3D11_COLOR_WRITE_ENABLE_ALL), zero,
+		0xFFFFFFFF);
+	g.ctx->OMSetDepthStencilState(stato_zeta(false, false, D3DCMP_ALWAYS), 0);
+	g.ctx->IASetInputLayout(nullptr);
+	g.ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+	g.ctx->VSSetShader(r.vs_strato, nullptr, 0);
+	g.ctx->PSSetShader(r.ps_strato, nullptr, 0);
+	g.ctx->PSSetShaderResources(2, 1, &srv);
+	g.ctx->Draw(3, 0);
+	ID3D11ShaderResourceView* niente = nullptr;
+	g.ctx->PSSetShaderResources(2, 1, &niente);
+	g.ctx->OMSetRenderTargets(0, nullptr, nullptr);
+}
+
+class Direct3D : public IDirect3D7 {
+public:
+	explicit Direct3D(DirectDraw* dd_) : dd(dd_) {}
+	PNT_IUNKNOWN
+	STDMETHOD(EnumDevices)(LPD3DENUMDEVICESCALLBACK7, LPVOID) override;
+	STDMETHOD(CreateDevice)(REFCLSID, LPDIRECTDRAWSURFACE7, LPDIRECT3DDEVICE7*) override;
+	STDMETHOD(CreateVertexBuffer)(LPD3DVERTEXBUFFERDESC, LPDIRECT3DVERTEXBUFFER7*, DWORD) override;
+	STDMETHOD(EnumZBufferFormats)(REFCLSID, LPD3DENUMPIXELFORMATSCALLBACK, LPVOID) override;
+	STDMETHOD(EvictManagedTextures)() override;
+
+	volatile LONG rif = 1;
+	DirectDraw* dd;
+};
+
+Direct3D* crea_direct3d(DirectDraw* dd)
+{
+	auto d = new Direct3D(dd);
+	d->rif = 0; // il primo AddRef lo fa QueryInterface
+	return d;
+}
+
+HRESULT Direct3D::QueryInterface(REFIID i, LPVOID* out)
+{
+	if (out == nullptr)
+		return E_POINTER;
+	if (i == IID_D3D7 || i == IID_UNK) {
+		AddRef();
+		*out = static_cast<IDirect3D7*>(this);
+		return S_OK;
+	}
+	return dd->QueryInterface(i, out);
+}
+ULONG Direct3D::AddRef() { return InterlockedIncrement(&rif); }
+ULONG Direct3D::Release()
+{
+	LONG n = InterlockedDecrement(&rif);
+	return n > 0 ? static_cast<ULONG>(n) : 0; // resta: lo tiene DirectDraw
+}
+
+HRESULT Direct3D::EnumDevices(LPD3DENUMDEVICESCALLBACK7 cb, LPVOID ctx)
+{
+	if (cb == nullptr)
+		return DDERR_INVALIDPARAMS;
+	struct { const GUID* tipo; const char* descrizione; const char* nome; } elenco[] = {
+		{ &IID_RGB, "Microsoft Direct3D RGB Software Emulation", "RGB Emulation" },
+		{ &IID_HAL, "Microsoft Direct3D Hardware acceleration through Direct3D HAL", "Direct3D HAL" },
+		{ &IID_TNL, "Microsoft Direct3D Hardware Transform and Lighting acceleration capable device", "Direct3D T&L HAL" },
+	};
+	for (auto& e : elenco) {
+		D3DDEVICEDESC7 d;
+		descrizione_dispositivo(d, *e.tipo);
+		if (cb(const_cast<char*>(e.descrizione), const_cast<char*>(e.nome), &d, ctx) == D3DENUMRET_CANCEL)
+			break;
+	}
+	return D3D_OK;
+}
+
+HRESULT Direct3D::CreateDevice(REFCLSID tipo, LPDIRECTDRAWSURFACE7 s, LPDIRECT3DDEVICE7* out)
+{
+	if (out == nullptr || s == nullptr)
+		return DDERR_INVALIDPARAMS;
+	auto b = static_cast<Superficie*>(s);
+	*out = new Dispositivo(this, b);
+	pnt_log("motore: dispositivo %s creato su %lux%lu%s", tipo == IID_TNL ? "T&L HAL" : tipo == IID_HAL ? "HAL" : "RGB",
+		b->larghezza, b->altezza, b->z ? " con z-buffer" : "");
+	return D3D_OK;
+}
+
+HRESULT Direct3D::CreateVertexBuffer(LPD3DVERTEXBUFFERDESC, LPDIRECT3DVERTEXBUFFER7*, DWORD) { NON_FATTO("CreateVertexBuffer", DDERR_UNSUPPORTED); }
+
+HRESULT Direct3D::EnumZBufferFormats(REFCLSID, LPD3DENUMPIXELFORMATSCALLBACK cb, LPVOID ctx)
+{
+	if (cb == nullptr)
+		return DDERR_INVALIDPARAMS;
+	for (Formato f : { F_Z16, F_Z24, F_Z32 }) {
+		DDPIXELFORMAT p;
+		pixel_format(f, p);
+		if (cb(&p, ctx) == D3DENUMRET_CANCEL)
+			break;
+	}
+	return D3D_OK;
+}
+
+HRESULT Direct3D::EvictManagedTextures() { return D3D_OK; }
+
+// --- Dispositivo -------------------------------------------------------------------------------------------------------
+
+Dispositivo::Dispositivo(Direct3D* d3d_, Superficie* b) : d3d(d3d_), bersaglio(b)
+{
+	bersaglio->AddRef();
+	rs[D3DRENDERSTATE_ZENABLE] = b->z ? D3DZB_TRUE : D3DZB_FALSE;
+	rs[D3DRENDERSTATE_ZWRITEENABLE] = TRUE;
+	rs[D3DRENDERSTATE_ZFUNC] = D3DCMP_LESSEQUAL;
+	rs[D3DRENDERSTATE_SRCBLEND] = D3DBLEND_ONE;
+	rs[D3DRENDERSTATE_DESTBLEND] = D3DBLEND_ZERO;
+	rs[D3DRENDERSTATE_CULLMODE] = D3DCULL_CCW;
+	rs[D3DRENDERSTATE_FILLMODE] = D3DFILL_SOLID;
+	rs[D3DRENDERSTATE_SHADEMODE] = D3DSHADE_GOURAUD;
+	rs[D3DRENDERSTATE_ALPHAFUNC] = D3DCMP_ALWAYS;
+	rs[D3DRENDERSTATE_TEXTUREPERSPECTIVE] = TRUE;
+	rs[D3DRENDERSTATE_LIGHTING] = TRUE;
+	rs[D3DRENDERSTATE_TEXTUREFACTOR] = 0xFFFFFFFF;
+	for (int s = 0; s < 8; ++s) {
+		tss[s][D3DTSS_COLOROP] = s == 0 ? D3DTOP_MODULATE : D3DTOP_DISABLE;
+		tss[s][D3DTSS_COLORARG1] = D3DTA_TEXTURE;
+		tss[s][D3DTSS_COLORARG2] = D3DTA_CURRENT;
+		tss[s][D3DTSS_ALPHAOP] = s == 0 ? D3DTOP_SELECTARG1 : D3DTOP_DISABLE;
+		tss[s][D3DTSS_ALPHAARG1] = D3DTA_TEXTURE;
+		tss[s][D3DTSS_ALPHAARG2] = D3DTA_CURRENT;
+		tss[s][D3DTSS_TEXCOORDINDEX] = s;
+		tss[s][D3DTSS_ADDRESS] = tss[s][D3DTSS_ADDRESSU] = tss[s][D3DTSS_ADDRESSV] = D3DTADDRESS_WRAP;
+		tss[s][D3DTSS_MAGFILTER] = D3DTFG_POINT;
+		tss[s][D3DTSS_MINFILTER] = D3DTFN_POINT;
+		tss[s][D3DTSS_MIPFILTER] = D3DTFP_NONE;
+	}
+	vista.dwWidth = b->larghezza;
+	vista.dwHeight = b->altezza;
+	vista.dvMaxZ = 1.0f;
+}
+
+HRESULT Dispositivo::QueryInterface(REFIID i, LPVOID* out)
+{
+	if (out == nullptr)
+		return E_POINTER;
+	if (i == IID_DEV7 || i == IID_UNK) {
+		AddRef();
+		*out = static_cast<IDirect3DDevice7*>(this);
+		return S_OK;
+	}
+	*out = nullptr;
+	log_una_volta("devqi", "dispositivo: QueryInterface non gestita");
+	return E_NOINTERFACE;
+}
+ULONG Dispositivo::AddRef() { return InterlockedIncrement(&rif); }
+ULONG Dispositivo::Release()
+{
+	LONG n = InterlockedDecrement(&rif);
+	if (n == 0) {
+		for (auto& t : texture) {
+			if (t) t->Release();
+			t = nullptr;
+		}
+		if (bersaglio) bersaglio->Release();
+		bersaglio = nullptr;
+		BloccoGpu b;
+		g.ctx->ClearState();
+		delete this;
+		return 0;
+	}
+	return n > 0 ? static_cast<ULONG>(n) : 0;
+}
+
+HRESULT Dispositivo::GetCaps(LPD3DDEVICEDESC7 d)
+{
+	if (d == nullptr)
+		return DDERR_INVALIDPARAMS;
+	descrizione_dispositivo(*d, IID_HAL);
+	return D3D_OK;
+}
+
+HRESULT Dispositivo::EnumTextureFormats(LPD3DENUMPIXELFORMATSCALLBACK cb, LPVOID ctx)
+{
+	if (cb == nullptr)
+		return DDERR_INVALIDPARAMS;
+	for (Formato f : { F_R5G6B5, F_X1R5G5B5, F_A1R5G5B5, F_A4R4G4B4, F_X8R8G8B8, F_A8R8G8B8 }) {
+		DDPIXELFORMAT p;
+		pixel_format(f, p);
+		if (cb(&p, ctx) == D3DENUMRET_CANCEL)
+			break;
+	}
+	return D3D_OK;
+}
+
+HRESULT Dispositivo::BeginScene() { return D3D_OK; }
+HRESULT Dispositivo::EndScene() { return D3D_OK; }
+HRESULT Dispositivo::GetDirect3D(LPDIRECT3D7* out)
+{
+	if (out == nullptr)
+		return DDERR_INVALIDPARAMS;
+	d3d->AddRef();
+	*out = d3d;
+	return D3D_OK;
+}
+
+HRESULT Dispositivo::SetRenderTarget(LPDIRECTDRAWSURFACE7 s, DWORD)
+{
+	auto b = static_cast<Superficie*>(s);
+	if (b == nullptr)
+		return DDERR_INVALIDPARAMS;
+	b->AddRef();
+	if (bersaglio) bersaglio->Release();
+	bersaglio = b;
+	vista.dwX = vista.dwY = 0;
+	vista.dwWidth = b->larghezza;
+	vista.dwHeight = b->altezza;
+	return D3D_OK;
+}
+
+HRESULT Dispositivo::GetRenderTarget(LPDIRECTDRAWSURFACE7* out)
+{
+	if (out == nullptr)
+		return DDERR_INVALIDPARAMS;
+	*out = bersaglio;
+	if (bersaglio) bersaglio->AddRef();
+	return D3D_OK;
+}
+
+bool Dispositivo::prepara_bersaglio()
+{
+	if (generazione != g.generazione) { // lo strato (motore_strato.cpp) ha cambiato il contesto
+		dimentica();
+		generazione = g.generazione;
+	}
+	if (bersaglio == nullptr || !bersaglio->usa_gpu() || bersaglio->rtv == nullptr)
+		return false;
+	ID3D11DepthStencilView* dsv = nullptr;
+	Superficie* z = bersaglio->z;
+	if (z && z->larghezza >= bersaglio->larghezza && z->altezza >= bersaglio->altezza && z->usa_gpu())
+		dsv = z->dsv;
+	if (!fissi) {
+		g.ctx->VSSetShader(r.vs, nullptr, 0);
+		g.ctx->VSSetConstantBuffers(0, 1, &r.cb);
+		g.ctx->PSSetConstantBuffers(0, 1, &r.cb);
+		g.ctx->GSSetShader(nullptr, nullptr, 0);
+		fissi = true;
+	}
+	if (bersaglio->rtv != a_rtv || dsv != a_dsv) {
+		// una texture che diventa bersaglio non puo' restare anche fra le texture lette
+		ID3D11ShaderResourceView* niente[2] = {};
+		g.ctx->PSSetShaderResources(0, 2, niente);
+		a_srv[0] = a_srv[1] = nullptr;
+		g.ctx->OMSetRenderTargets(1, &bersaglio->rtv, dsv);
+		D3D11_VIEWPORT v = { 0, 0, static_cast<float>(bersaglio->larghezza), static_cast<float>(bersaglio->altezza), 0, 1 };
+		g.ctx->RSSetViewports(1, &v);
+		a_rtv = bersaglio->rtv;
+		a_dsv = dsv;
+		par_valido = false;
+	}
+	return true;
+}
+
+void Dispositivo::forbice(const RECT& f)
+{
+	if (EqualRect(&f, &a_forbice))
+		return;
+	a_forbice = f;
+	D3D11_RECT d = f;
+	g.ctx->RSSetScissorRects(1, &d);
+}
+
+bool Dispositivo::prepara_disegno()
+{
+	if (!prepara_bersaglio())
+		return false;
+	bool x8 = bersaglio->formato == F_X8R8G8B8 || bersaglio->formato == F_R5G6B5 || bersaglio->formato == F_X1R5G5B5;
+	// bersaglio senza alfa: l'alfa resta 1 (Direct3D 7 legge 1 come alfa della destinazione, DESTBLEND 7)
+	UINT8 maschera = x8 ? (D3D11_COLOR_WRITE_ENABLE_RED | D3D11_COLOR_WRITE_ENABLE_GREEN | D3D11_COLOR_WRITE_ENABLE_BLUE)
+	                    : D3D11_COLOR_WRITE_ENABLE_ALL;
+	auto b = stato_blend(rs[D3DRENDERSTATE_ALPHABLENDENABLE] != 0, rs[D3DRENDERSTATE_SRCBLEND],
+		rs[D3DRENDERSTATE_DESTBLEND], maschera);
+	if (b != a_blend) {
+		float zero[4] = {};
+		g.ctx->OMSetBlendState(b, zero, 0xFFFFFFFF);
+		a_blend = b;
+	}
+	auto zz = stato_zeta(rs[D3DRENDERSTATE_ZENABLE] != 0, rs[D3DRENDERSTATE_ZWRITEENABLE] != 0, rs[D3DRENDERSTATE_ZFUNC]);
+	if (zz != a_zeta) {
+		g.ctx->OMSetDepthStencilState(zz, 0);
+		a_zeta = zz;
+	}
+	auto ra = stato_raster(rs[D3DRENDERSTATE_CULLMODE], rs[D3DRENDERSTATE_FILLMODE]);
+	if (ra != a_raster) {
+		g.ctx->RSSetState(ra);
+		a_raster = ra;
+	}
+	RECT f = { static_cast<LONG>(vista.dwX), static_cast<LONG>(vista.dwY), static_cast<LONG>(vista.dwX + vista.dwWidth),
+		static_cast<LONG>(vista.dwY + vista.dwHeight) };
+	RECT t = bersaglio->tutta();
+	IntersectRect(&f, &f, &t);
+	forbice(f);
+	if (a_ps != r.ps) {
+		g.ctx->PSSetShader(r.ps, nullptr, 0);
+		a_ps = r.ps;
+	}
+
+	Parametri p = {};
+	p.scala[0] = 2.0f / bersaglio->larghezza;
+	p.scala[1] = 2.0f / bersaglio->altezza;
+	ID3D11ShaderResourceView* srv[2] = {};
+	for (int s = 0; s < 2; ++s) {
+		Superficie* tx = texture[s];
+		if (tx && tx != bersaglio && tx->usa_gpu())
+			srv[s] = tx->srv;
+		int* fa = s == 0 ? p.f0a : p.f1a;
+		int* fb = s == 0 ? p.f0b : p.f1b;
+		fa[0] = static_cast<int>(tss[s][D3DTSS_COLOROP]);
+		fa[1] = static_cast<int>(tss[s][D3DTSS_COLORARG1]);
+		fa[2] = static_cast<int>(tss[s][D3DTSS_COLORARG2]);
+		fa[3] = static_cast<int>(tss[s][D3DTSS_ALPHAOP]);
+		fb[0] = static_cast<int>(tss[s][D3DTSS_ALPHAARG1]);
+		fb[1] = static_cast<int>(tss[s][D3DTSS_ALPHAARG2]);
+		fb[2] = static_cast<int>(tss[s][D3DTSS_TEXCOORDINDEX] & 0xFFFF);
+		fb[3] = srv[s] != nullptr ? 1 : 0;
+		auto c = stato_campionatore(tss[s][D3DTSS_ADDRESSU], tss[s][D3DTSS_ADDRESSV], tss[s][D3DTSS_MAGFILTER],
+			tss[s][D3DTSS_MINFILTER]);
+		if (c != a_camp[s]) {
+			g.ctx->PSSetSamplers(s, 1, &c);
+			a_camp[s] = c;
+		}
+	}
+	if (tss[2][D3DTSS_COLOROP] != D3DTOP_DISABLE && tss[1][D3DTSS_COLOROP] != D3DTOP_DISABLE)
+		log_una_volta("fase2", "usata la terza fase delle texture: non gestita");
+	if (srv[0] != a_srv[0] || srv[1] != a_srv[1]) {
+		g.ctx->PSSetShaderResources(0, 2, srv);
+		a_srv[0] = srv[0];
+		a_srv[1] = srv[1];
+	}
+	DWORD funzione = rs[D3DRENDERSTATE_ALPHAFUNC];
+	p.alfa_test = (rs[D3DRENDERSTATE_ALPHATESTENABLE] && funzione != D3DCMP_ALWAYS) ? static_cast<int>(funzione) : 0;
+	p.alfa_rif = static_cast<float>(rs[D3DRENDERSTATE_ALPHAREF] & 0xFF);
+	DWORD tf = rs[D3DRENDERSTATE_TEXTUREFACTOR];
+	p.fattore[0] = ((tf >> 16) & 255) / 255.0f;
+	p.fattore[1] = ((tf >> 8) & 255) / 255.0f;
+	p.fattore[2] = (tf & 255) / 255.0f;
+	p.fattore[3] = (tf >> 24) / 255.0f;
+	if (rs[D3DRENDERSTATE_FOGENABLE]) {
+		if (rs[D3DRENDERSTATE_FOGTABLEMODE] != D3DFOG_NONE)
+			log_una_volta("nebbia", "nebbia a tabella (%lu): non gestita, uso quella dei vertici",
+				rs[D3DRENDERSTATE_FOGTABLEMODE]);
+		DWORD nc = rs[D3DRENDERSTATE_FOGCOLOR];
+		p.nebbia[0] = ((nc >> 16) & 255) / 255.0f;
+		p.nebbia[1] = ((nc >> 8) & 255) / 255.0f;
+		p.nebbia[2] = (nc & 255) / 255.0f;
+		p.nebbia[3] = 1.0f;
+	}
+	p.varie[0] = rs[D3DRENDERSTATE_SPECULARENABLE] ? 1 : 0;
+	if (!par_valido || memcmp(&p, &a_par, sizeof(p)) != 0) {
+		g.ctx->UpdateSubresource(r.cb, 0, nullptr, &p, 0, 0);
+		a_par = p;
+		par_valido = true;
+	}
+	return true;
+}
+
+bool Dispositivo::carica_vertici(const void* dati, UINT byte, UINT& offset)
+{
+	if (byte == 0 || byte > r.vb_dim)
+		return false;
+	D3D11_MAP modo = D3D11_MAP_WRITE_NO_OVERWRITE;
+	if (r.vb_nuovo || r.vb_pos + byte > r.vb_dim) {
+		r.vb_pos = 0;
+		r.vb_nuovo = false;
+		modo = D3D11_MAP_WRITE_DISCARD;
+	}
+	D3D11_MAPPED_SUBRESOURCE m;
+	if (FAILED(g.ctx->Map(r.vb, 0, modo, 0, &m)))
+		return false;
+	memcpy(static_cast<uint8_t*>(m.pData) + r.vb_pos, dati, byte);
+	g.ctx->Unmap(r.vb, 0);
+	offset = r.vb_pos;
+	r.vb_pos = (r.vb_pos + byte + 15) & ~15u;
+	return true;
+}
+
+HRESULT Dispositivo::DrawPrimitive(D3DPRIMITIVETYPE tipo, DWORD fvf, LPVOID v, DWORD n, DWORD)
+{
+	if (v == nullptr || n == 0)
+		return D3D_OK;
+	BloccoGpu b;
+	auto lay = layout_per(fvf);
+	if (lay.first == nullptr || !prepara_disegno())
+		return D3D_OK;
+	UINT passo = lay.second;
+	D3D11_PRIMITIVE_TOPOLOGY topo;
+	const void* dati = v;
+	UINT quanti = n;
+	static std::vector<uint8_t> ventaglio; // solo con BloccoGpu
+	switch (tipo) {
+	case D3DPT_POINTLIST: topo = D3D11_PRIMITIVE_TOPOLOGY_POINTLIST; break;
+	case D3DPT_LINELIST: topo = D3D11_PRIMITIVE_TOPOLOGY_LINELIST; break;
+	case D3DPT_LINESTRIP: topo = D3D11_PRIMITIVE_TOPOLOGY_LINESTRIP; break;
+	case D3DPT_TRIANGLELIST: topo = D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST; break;
+	case D3DPT_TRIANGLESTRIP: topo = D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP; break;
+	case D3DPT_TRIANGLEFAN: {
+		// Direct3D 11 non ha il ventaglio: diventa una lista di triangoli (0, i, i+1)
+		if (n < 3)
+			return D3D_OK;
+		topo = D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST;
+		quanti = (n - 2) * 3;
+		ventaglio.resize(static_cast<size_t>(quanti) * passo);
+		const uint8_t* s = static_cast<const uint8_t*>(v);
+		uint8_t* d = ventaglio.data();
+		for (DWORD i = 1; i + 1 < n; ++i) {
+			memcpy(d, s, passo); d += passo;
+			memcpy(d, s + i * passo, passo); d += passo;
+			memcpy(d, s + (i + 1) * passo, passo); d += passo;
+		}
+		dati = ventaglio.data();
+		break;
+	}
+	default:
+		return D3D_OK;
+	}
+	UINT offset = 0;
+	if (!carica_vertici(dati, quanti * passo, offset))
+		return D3D_OK;
+	ID3D11Buffer* buffer[2] = { r.vb, r.mancanti };
+	UINT passi[2] = { passo, 0 };
+	UINT offsets[2] = { offset, 0 };
+	g.ctx->IASetVertexBuffers(0, 2, buffer, passi, offsets);
+	if (lay.first != a_layout) {
+		g.ctx->IASetInputLayout(lay.first);
+		a_layout = lay.first;
+	}
+	if (topo != a_topologia) {
+		g.ctx->IASetPrimitiveTopology(topo);
+		a_topologia = topo;
+	}
+	g.ctx->Draw(quanti, 0);
+	bersaglio->gpu_nuova = true;
+	return D3D_OK;
+}
+
+HRESULT Dispositivo::Clear(DWORD n, LPD3DRECT rett, DWORD flag, D3DCOLOR colore, D3DVALUE zv, DWORD)
+{
+	BloccoGpu b;
+	if (!prepara_bersaglio())
+		return D3D_OK;
+	RECT t = bersaglio->tutta();
+	RECT v = { static_cast<LONG>(vista.dwX), static_cast<LONG>(vista.dwY), static_cast<LONG>(vista.dwX + vista.dwWidth),
+		static_cast<LONG>(vista.dwY + vista.dwHeight) };
+	IntersectRect(&v, &v, &t);
+	std::vector<RECT> parti;
+	if (n == 0 || rett == nullptr) {
+		parti.push_back(v);
+	} else {
+		for (DWORD i = 0; i < n; ++i) {
+			RECT x = { rett[i].x1, rett[i].y1, rett[i].x2, rett[i].y2 };
+			if (IntersectRect(&x, &x, &v))
+				parti.push_back(x);
+		}
+	}
+	bool x8 = bersaglio->formato == F_X8R8G8B8;
+	float c[4] = { ((colore >> 16) & 255) / 255.0f, ((colore >> 8) & 255) / 255.0f, (colore & 255) / 255.0f,
+		x8 ? 1.0f : (colore >> 24) / 255.0f };
+	for (const RECT& p : parti) {
+		if (EqualRect(&p, &t)) {
+			if (flag & D3DCLEAR_TARGET)
+				g.ctx->ClearRenderTargetView(bersaglio->rtv, c);
+			if ((flag & D3DCLEAR_ZBUFFER) && a_dsv)
+				g.ctx->ClearDepthStencilView(a_dsv, D3D11_CLEAR_DEPTH, zv, 0);
+			continue;
+		}
+		// solo una parte: due triangoli con lo shader "piatto" (colore e z del Clear)
+		struct V { float x, y, z, rhw; DWORD d, s; float u, v; };
+		V q[4] = {
+			{ static_cast<float>(p.left), static_cast<float>(p.top), zv, 1, colore, 0, 0, 0 },
+			{ static_cast<float>(p.right), static_cast<float>(p.top), zv, 1, colore, 0, 0, 0 },
+			{ static_cast<float>(p.left), static_cast<float>(p.bottom), zv, 1, colore, 0, 0, 0 },
+			{ static_cast<float>(p.right), static_cast<float>(p.bottom), zv, 1, colore, 0, 0, 0 },
+		};
+		auto lay = layout_per(D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_SPECULAR | D3DFVF_TEX1);
+		UINT offset = 0;
+		if (lay.first == nullptr || !carica_vertici(q, sizeof(q), offset))
+			continue;
+		UINT8 maschera = (flag & D3DCLEAR_TARGET)
+			? (x8 ? (D3D11_COLOR_WRITE_ENABLE_RED | D3D11_COLOR_WRITE_ENABLE_GREEN | D3D11_COLOR_WRITE_ENABLE_BLUE)
+			      : D3D11_COLOR_WRITE_ENABLE_ALL)
+			: 0;
+		float zero[4] = {};
+		g.ctx->OMSetBlendState(stato_blend(false, 2, 1, maschera), zero, 0xFFFFFFFF);
+		g.ctx->OMSetDepthStencilState(stato_zeta((flag & D3DCLEAR_ZBUFFER) && a_dsv, true, D3DCMP_ALWAYS), 0);
+		g.ctx->RSSetState(stato_raster(D3DCULL_NONE, D3DFILL_SOLID));
+		g.ctx->PSSetShader(r.ps_piatto, nullptr, 0);
+		ID3D11Buffer* buffer[2] = { r.vb, r.mancanti };
+		UINT passi[2] = { lay.second, 0 };
+		UINT offsets[2] = { offset, 0 };
+		g.ctx->IASetVertexBuffers(0, 2, buffer, passi, offsets);
+		g.ctx->IASetInputLayout(lay.first);
+		g.ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+		forbice(t);
+		if (!par_valido) {
+			Parametri pp = {};
+			pp.scala[0] = 2.0f / bersaglio->larghezza;
+			pp.scala[1] = 2.0f / bersaglio->altezza;
+			g.ctx->UpdateSubresource(r.cb, 0, nullptr, &pp, 0, 0);
+			a_par = pp;
+			par_valido = true;
+		}
+		g.ctx->Draw(4, 0);
+		// stati cambiati alle spalle del prossimo disegno
+		a_blend = nullptr; a_zeta = nullptr; a_raster = nullptr; a_ps = nullptr; a_layout = nullptr;
+		a_topologia = D3D11_PRIMITIVE_TOPOLOGY_UNDEFINED;
+	}
+	bersaglio->gpu_nuova = true;
+	return D3D_OK;
+}
+
+HRESULT Dispositivo::SetTransform(D3DTRANSFORMSTATETYPE, LPD3DMATRIX) { return D3D_OK; }
+HRESULT Dispositivo::GetTransform(D3DTRANSFORMSTATETYPE, LPD3DMATRIX m)
+{
+	if (m) {
+		memset(m, 0, sizeof(*m));
+		m->_11 = m->_22 = m->_33 = m->_44 = 1.0f;
+	}
+	return D3D_OK;
+}
+HRESULT Dispositivo::SetViewport(LPD3DVIEWPORT7 v)
+{
+	if (v == nullptr)
+		return DDERR_INVALIDPARAMS;
+	vista = *v;
+	return D3D_OK;
+}
+HRESULT Dispositivo::MultiplyTransform(D3DTRANSFORMSTATETYPE, LPD3DMATRIX) { return D3D_OK; }
+HRESULT Dispositivo::GetViewport(LPD3DVIEWPORT7 v)
+{
+	if (v == nullptr)
+		return DDERR_INVALIDPARAMS;
+	*v = vista;
+	return D3D_OK;
+}
+HRESULT Dispositivo::SetMaterial(LPD3DMATERIAL7) { return D3D_OK; }
+HRESULT Dispositivo::GetMaterial(LPD3DMATERIAL7 m)
+{
+	if (m) memset(m, 0, sizeof(*m));
+	return D3D_OK;
+}
+HRESULT Dispositivo::SetLight(DWORD, LPD3DLIGHT7) { return D3D_OK; } // vertici gia' illuminati dal client
+HRESULT Dispositivo::GetLight(DWORD, LPD3DLIGHT7) { NON_FATTO("GetLight", DDERR_INVALIDPARAMS); }
+
+HRESULT Dispositivo::SetRenderState(D3DRENDERSTATETYPE s, DWORD v)
+{
+	if (static_cast<unsigned>(s) < 256)
+		rs[s] = v;
+	return D3D_OK;
+}
+HRESULT Dispositivo::GetRenderState(D3DRENDERSTATETYPE s, LPDWORD v)
+{
+	if (v == nullptr)
+		return DDERR_INVALIDPARAMS;
+	*v = static_cast<unsigned>(s) < 256 ? rs[s] : 0;
+	return D3D_OK;
+}
+
+HRESULT Dispositivo::BeginStateBlock() { NON_FATTO("BeginStateBlock", DDERR_UNSUPPORTED); }
+HRESULT Dispositivo::EndStateBlock(LPDWORD) { NON_FATTO("EndStateBlock", DDERR_UNSUPPORTED); }
+HRESULT Dispositivo::PreLoad(LPDIRECTDRAWSURFACE7) { return D3D_OK; }
+HRESULT Dispositivo::DrawIndexedPrimitive(D3DPRIMITIVETYPE, DWORD, LPVOID, DWORD, LPWORD, DWORD, DWORD) { NON_FATTO("DrawIndexedPrimitive", D3D_OK); }
+HRESULT Dispositivo::SetClipStatus(LPD3DCLIPSTATUS) { return D3D_OK; }
+HRESULT Dispositivo::GetClipStatus(LPD3DCLIPSTATUS s)
+{
+	if (s) memset(s, 0, sizeof(*s));
+	return D3D_OK;
+}
+HRESULT Dispositivo::DrawPrimitiveStrided(D3DPRIMITIVETYPE, DWORD, LPD3DDRAWPRIMITIVESTRIDEDDATA, DWORD, DWORD) { NON_FATTO("DrawPrimitiveStrided", D3D_OK); }
+HRESULT Dispositivo::DrawIndexedPrimitiveStrided(D3DPRIMITIVETYPE, DWORD, LPD3DDRAWPRIMITIVESTRIDEDDATA, DWORD, LPWORD, DWORD, DWORD) { NON_FATTO("DrawIndexedPrimitiveStrided", D3D_OK); }
+HRESULT Dispositivo::DrawPrimitiveVB(D3DPRIMITIVETYPE, LPDIRECT3DVERTEXBUFFER7, DWORD, DWORD, DWORD) { NON_FATTO("DrawPrimitiveVB", D3D_OK); }
+HRESULT Dispositivo::DrawIndexedPrimitiveVB(D3DPRIMITIVETYPE, LPDIRECT3DVERTEXBUFFER7, DWORD, DWORD, LPWORD, DWORD, DWORD) { NON_FATTO("DrawIndexedPrimitiveVB", D3D_OK); }
+HRESULT Dispositivo::ComputeSphereVisibility(LPD3DVECTOR, LPD3DVALUE, DWORD, DWORD, LPDWORD) { NON_FATTO("ComputeSphereVisibility", DDERR_UNSUPPORTED); }
+
+HRESULT Dispositivo::GetTexture(DWORD fase, LPDIRECTDRAWSURFACE7* out)
+{
+	if (out == nullptr || fase >= 8)
+		return DDERR_INVALIDPARAMS;
+	*out = texture[fase];
+	if (texture[fase]) texture[fase]->AddRef();
+	return D3D_OK;
+}
+HRESULT Dispositivo::SetTexture(DWORD fase, LPDIRECTDRAWSURFACE7 t)
+{
+	if (fase >= 8)
+		return DDERR_INVALIDPARAMS;
+	auto s = static_cast<Superficie*>(t);
+	if (s == texture[fase])
+		return D3D_OK;
+	if (s) s->AddRef();
+	if (texture[fase]) texture[fase]->Release();
+	texture[fase] = s;
+	return D3D_OK;
+}
+HRESULT Dispositivo::GetTextureStageState(DWORD fase, D3DTEXTURESTAGESTATETYPE t, LPDWORD v)
+{
+	if (v == nullptr || fase >= 8 || static_cast<unsigned>(t) >= 32)
+		return DDERR_INVALIDPARAMS;
+	*v = tss[fase][t];
+	return D3D_OK;
+}
+HRESULT Dispositivo::SetTextureStageState(DWORD fase, D3DTEXTURESTAGESTATETYPE t, DWORD v)
+{
+	if (fase >= 8 || static_cast<unsigned>(t) >= 32)
+		return DDERR_INVALIDPARAMS;
+	tss[fase][t] = v;
+	if (t == D3DTSS_ADDRESS) // vale per U e V insieme
+		tss[fase][D3DTSS_ADDRESSU] = tss[fase][D3DTSS_ADDRESSV] = v;
+	return D3D_OK;
+}
+HRESULT Dispositivo::ValidateDevice(LPDWORD n)
+{
+	if (n) *n = 1;
+	return D3D_OK;
+}
+HRESULT Dispositivo::ApplyStateBlock(DWORD) { NON_FATTO("ApplyStateBlock", DDERR_UNSUPPORTED); }
+HRESULT Dispositivo::CaptureStateBlock(DWORD) { NON_FATTO("CaptureStateBlock", DDERR_UNSUPPORTED); }
+HRESULT Dispositivo::DeleteStateBlock(DWORD) { NON_FATTO("DeleteStateBlock", DDERR_UNSUPPORTED); }
+HRESULT Dispositivo::CreateStateBlock(D3DSTATEBLOCKTYPE, LPDWORD) { NON_FATTO("CreateStateBlock", DDERR_UNSUPPORTED); }
+HRESULT Dispositivo::Load(LPDIRECTDRAWSURFACE7, LPPOINT, LPDIRECTDRAWSURFACE7, LPRECT, DWORD) { NON_FATTO("Load", DDERR_UNSUPPORTED); }
+HRESULT Dispositivo::LightEnable(DWORD, BOOL) { return D3D_OK; }
+HRESULT Dispositivo::GetLightEnable(DWORD, BOOL* b)
+{
+	if (b) *b = FALSE;
+	return D3D_OK;
+}
+HRESULT Dispositivo::SetClipPlane(DWORD, D3DVALUE*) { return D3D_OK; }
+HRESULT Dispositivo::GetClipPlane(DWORD, D3DVALUE*) { NON_FATTO("GetClipPlane", DDERR_UNSUPPORTED); }
+HRESULT Dispositivo::GetInfo(DWORD, LPVOID, DWORD) { return S_FALSE; }
+
+} // namespace motore

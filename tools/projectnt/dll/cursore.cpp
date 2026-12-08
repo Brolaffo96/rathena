@@ -231,6 +231,8 @@ bool disegna_sprite(HDC dc, int x, int y)
 
 void cursore_disegna(HDC dc, int x, int y)
 {
+	int m = pnt_s(96.0f); // lo sprite del cursore (anche animato) sta qui dentro
+	pnt_strato_area(x - m, y - m, x + 2 * m, y + 2 * m); // motore Direct3D 11 (motore_strato.cpp)
 	bool ok = false;
 	__try {
 		ok = disegna_sprite(dc, x, y);
