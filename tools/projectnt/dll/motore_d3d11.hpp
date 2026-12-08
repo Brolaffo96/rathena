@@ -248,6 +248,8 @@ struct Mondo {
 	float luci_col[MAX_LUCI][4]; // r, g, b, fuoco (> 0 = tremola, fase)
 };
 bool luci_mondo(Mondo& m);
+bool luci_passata(Superficie* src, ID3D11Texture2D* retro); // motore_dispositivo.cpp: passata finale delle luci
+void luci_segna_2d(Superficie* s, const RECT& r, int origine);            // pixel scritti senza Direct3D: niente luce
 
 // i GUID (ddraw.h e d3d.h li dichiarano soltanto: la definizione sta in dxguid.lib)
 extern const GUID IID_DD7, IID_DD1, IID_SUP7, IID_D3D7, IID_DEV7, IID_TNL, IID_HAL, IID_RGB, IID_UNK;
@@ -258,7 +260,8 @@ extern const GUID IID_DD7, IID_DD1, IID_SUP7, IID_D3D7, IID_DEV7, IID_TNL, IID_H
 HDC motore_strato_inizio(int larghezza, int altezza); // motore_strato.cpp: nullptr = motore spento, si usa GetDC
 void motore_strato_fine();
 void motore_strato_avvio(bool acceso, bool tieni, bool misura);
-void motore_luci_avvio(bool prova, const std::string& cartella); // motore_luci.cpp
+void motore_luci_avvio(bool prova, const std::string& cartella);
+bool motore_luci_debug(); // [motore] luci_debug in projectnt_diagnosi.ini: vista dei tipi e diario // motore_luci.cpp
 bool motore_luci_attive();
 bool motore_d3d11_acceso();
 HRESULT motore_d3d11_crea(void** dd);

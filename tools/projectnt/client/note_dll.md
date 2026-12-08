@@ -1017,3 +1017,10 @@ tutto quello che il traduttore deve saper fare. Un solo tipo di oggetto per inte
   Il client chiede la primaria con 1 back buffer: `CreateSurface` crea `retro` (bersaglio 3D), `GetAttachedSurface`
   (BACKBUFFER) lo restituisce, `Flip` lo presenta; il client 2022 poi presenta comunque con Blt.
 - I metodi mai usati scrivono "motore: X non fatto" nel log la prima volta (nella prima prova: nessuno).
+- **Da studiare per gli FPS (scoperta del 08/12/2026, lavoro sulle luci):** a ogni fotogramma in gioco il fotogramma
+  intero (2560x1415, ~14 MB) torna dalla memoria alla GPU: `Superficie::usa_gpu` manda il rettangolo `sporco`, che e'
+  sempre tutto lo schermo (diario "luci: pezzo 2D origine 1 (0,0)-(2560,1415)", poche decine di disegni dopo
+  l'inizio del fotogramma). Vuol dire che il client scrive nella memoria del fotogramma (Lock o GetDC, quasi certamente
+  le scritte con GDI) e quindi prima la GPU lo rilegge (`leggi_gpu`) e poi lo rimanda: due copie intere a fotogramma.
+  Da capire chi lo fa (Lock/GetDC sul bersaglio, con chi chiama) e mandare solo i pezzi cambiati, o disegnare quelle
+  scritte in un altro modo: potrebbe essere una buona parte della distanza da MyRO (~160 FPS).

@@ -38,6 +38,7 @@ struct Risorse {
 	ID3D11PixelShader* ps_piatto = nullptr;
 	ID3D11VertexShader* vs_strato = nullptr;
 	ID3D11PixelShader* ps_strato = nullptr;
+	ID3D11PixelShader* ps_luci = nullptr; // passata finale delle luci (fase 1, motore_luci.cpp)
 	std::string vs_codice;
 	ID3D11Buffer* vb = nullptr;
 	UINT vb_dim = 8u << 20;
@@ -63,6 +64,7 @@ bool risorse_avvia()
 	g.dev->CreateVertexShader(SHADER_VS, sizeof(SHADER_VS), nullptr, &r.vs);
 	g.dev->CreatePixelShader(SHADER_PS, sizeof(SHADER_PS), nullptr, &r.ps);
 	g.dev->CreatePixelShader(SHADER_PS_PIATTO, sizeof(SHADER_PS_PIATTO), nullptr, &r.ps_piatto);
+	g.dev->CreatePixelShader(SHADER_PS_LUCI, sizeof(SHADER_PS_LUCI), nullptr, &r.ps_luci);
 	r.vs_codice.assign(reinterpret_cast<const char*>(SHADER_VS), sizeof(SHADER_VS));
 
 	D3D11_BUFFER_DESC d = {};
@@ -92,7 +94,8 @@ bool risorse_avvia()
 	dmo.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
 	D3D11_SUBRESOURCE_DATA smo = { &vuoto, 0, 0 };
 	g.dev->CreateBuffer(&dmo, &smo, &r.mondo);
-	if (!r.vs || !r.ps || !r.ps_piatto || !r.vs_strato || !r.ps_strato || !r.vb || !r.mancanti || !r.cb || !r.mondo) {
+	if (!r.vs || !r.ps || !r.ps_piatto || !r.vs_strato || !r.ps_strato || !r.ps_luci || !r.vb || !r.mancanti || !r.cb ||
+		!r.mondo) {
 		pnt_log("motore: risorse di Direct3D 11 non create, resta DirectDraw");
 		return false;
 	}
@@ -184,6 +187,14 @@ ID3D11BlendState* stato_blend(bool acceso, DWORD src, DWORD dst, UINT8 maschera)
 	t.DestBlendAlpha = fattore_blend(dst, true);
 	t.BlendOpAlpha = D3D11_BLEND_OP_ADD;
 	t.RenderTargetWriteMask = maschera;
+	// seconda immagine delle luci (profondita' e tipo del pixel): lo shader manda alfa 0 (lascia) o 1 (sovrascrivi)
+	d.IndependentBlendEnable = TRUE;
+	auto& t1 = d.RenderTarget[1];
+	t1.BlendEnable = TRUE;
+	t1.SrcBlend = t1.SrcBlendAlpha = D3D11_BLEND_SRC_ALPHA;
+	t1.DestBlend = t1.DestBlendAlpha = D3D11_BLEND_INV_SRC_ALPHA;
+	t1.BlendOp = t1.BlendOpAlpha = D3D11_BLEND_OP_ADD;
+	t1.RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
 	ID3D11BlendState* s = nullptr;
 	g.dev->CreateBlendState(&d, &s);
 	r.blend[chiave] = s;
@@ -374,6 +385,9 @@ private:
 
 	// quello che e' gia' impostato nel contesto (per non ripeterlo)
 	ID3D11RenderTargetView* a_rtv = nullptr;
+	ID3D11RenderTargetView* a_rt1 = nullptr;
+	DWORD tipo_ora = 0; // tipo di primitiva del disegno in corso
+	DWORD fvf_ora = 0; // formato dei vertici del disegno in corso (DrawPrimitive) // seconda immagine delle luci legata (o nullptr)
 	ID3D11DepthStencilView* a_dsv = nullptr;
 	ID3D11BlendState* a_blend = nullptr;
 	ID3D11DepthStencilState* a_zeta = nullptr;
@@ -391,7 +405,7 @@ private:
 
 	void dimentica() // dopo che qualcun altro ha cambiato il contesto
 	{
-		a_rtv = nullptr; a_dsv = nullptr; a_blend = nullptr; a_zeta = nullptr; a_raster = nullptr;
+		a_rtv = nullptr; a_rt1 = nullptr; a_dsv = nullptr; a_blend = nullptr; a_zeta = nullptr; a_raster = nullptr;
 		a_camp[0] = a_camp[1] = nullptr; a_srv[0] = a_srv[1] = nullptr; a_ps = nullptr; a_layout = nullptr;
 		a_topologia = D3D11_PRIMITIVE_TOPOLOGY_UNDEFINED; a_forbice = { -1, -1, -1, -1 }; par_valido = false;
 		fissi = false;
@@ -425,6 +439,66 @@ void disegna_strato(ID3D11RenderTargetView* rtv, UINT w, UINT h, ID3D11ShaderRes
 	ID3D11ShaderResourceView* niente = nullptr;
 	g.ctx->PSSetShaderResources(2, 1, &niente);
 	g.ctx->OMSetRenderTargets(0, nullptr, nullptr);
+}
+
+// --- Passata finale delle luci (fase 1 del motore di luci, tools/projectnt/client/note_luci.md) ------------------------
+// Mentre il client disegna, accanto al colore il motore scrive per ogni pixel la profondita' dalla telecamera e il tipo
+// (0 = niente luce: interfaccia, effetti, cielo; 1 = terreno; 2 = modelli e sprite) in una seconda immagine (R32G32).
+// Alla presentazione un solo shader (ps_luci) ricava la posizione nel mondo di ogni pixel e ci mette le luci vicine.
+// I pixel scritti senza Direct3D (copie, memoria) diventano tipo 0 (luci_segna_2d).
+struct SecondaImmagine {
+	ID3D11Texture2D* tex = nullptr;
+	ID3D11RenderTargetView* rtv = nullptr;
+	ID3D11ShaderResourceView* srv = nullptr;
+	UINT w = 0, h = 0;
+	Superficie* bersaglio = nullptr; // il fotogramma del gioco (bersaglio con lo z-buffer)
+	bool scritta = false;            // qualcosa e' stato disegnato con la seconda immagine in questo fotogramma
+};
+SecondaImmagine si2;
+unsigned g_diag_fot = 0; // disegni con la seconda immagine nel fotogramma in corso
+unsigned g_diag_2d = 0, g_diag_2d_px = 0, g_diag_disegni = 0, g_diag_clear = 0; // diario della passata
+bool g_passata = false; // luci accese e telecamera letta in questo fotogramma (BeginScene)
+
+void si2_libera()
+{
+	if (si2.srv) si2.srv->Release();
+	if (si2.rtv) si2.rtv->Release();
+	if (si2.tex) si2.tex->Release();
+	si2 = SecondaImmagine();
+}
+
+ID3D11RenderTargetView* si2_per(Superficie* b)
+{
+	if (si2.tex == nullptr || si2.w != b->larghezza || si2.h != b->altezza) {
+		si2_libera();
+		D3D11_TEXTURE2D_DESC d = {};
+		d.Width = b->larghezza;
+		d.Height = b->altezza;
+		d.MipLevels = 1;
+		d.ArraySize = 1;
+		d.Format = DXGI_FORMAT_R32G32_FLOAT;
+		d.SampleDesc.Count = 1;
+		d.Usage = D3D11_USAGE_DEFAULT;
+		d.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+		if (FAILED(g.dev->CreateTexture2D(&d, nullptr, &si2.tex))) {
+			log_una_volta("si2", "seconda immagine delle luci non creata");
+			si2_libera();
+			return nullptr;
+		}
+		g.dev->CreateRenderTargetView(si2.tex, nullptr, &si2.rtv);
+		g.dev->CreateShaderResourceView(si2.tex, nullptr, &si2.srv);
+		if (!si2.rtv || !si2.srv) {
+			si2_libera();
+			return nullptr;
+		}
+		float zero[4] = {};
+		g.ctx->ClearRenderTargetView(si2.rtv, zero);
+		si2.w = b->larghezza;
+		si2.h = b->altezza;
+		pnt_log("luci: seconda immagine %ux%u", si2.w, si2.h);
+	}
+	si2.bersaglio = b;
+	return si2.rtv;
 }
 
 class Direct3D : public IDirect3D7 {
@@ -621,10 +695,13 @@ HRESULT Dispositivo::BeginScene()
 		static Mondo m;
 		if (!ora || !luci_mondo_sicuro(m))
 			memset(&m, 0, sizeof(m));
+		g_passata = m.info[0] == 2;
 		BloccoGpu b;
 		g.ctx->UpdateSubresource(r.mondo, 0, nullptr, &m, 0, 0);
 	}
 	accese = ora;
+	if (!ora)
+		g_passata = false;
 	return D3D_OK;
 }
 HRESULT Dispositivo::EndScene() { return D3D_OK; }
@@ -680,17 +757,26 @@ bool Dispositivo::prepara_bersaglio()
 		g.ctx->GSSetShader(nullptr, nullptr, 0);
 		fissi = true;
 	}
-	if (bersaglio->rtv != a_rtv || dsv != a_dsv) {
+	// seconda immagine delle luci: solo sul fotogramma del gioco (quello con lo z-buffer)
+	ID3D11RenderTargetView* rt1 = (g_passata && dsv != nullptr) ? si2_per(bersaglio) : nullptr;
+	if (bersaglio->rtv != a_rtv || dsv != a_dsv || rt1 != a_rt1) {
 		// una texture che diventa bersaglio non puo' restare anche fra le texture lette
 		ID3D11ShaderResourceView* niente[2] = {};
 		g.ctx->PSSetShaderResources(0, 2, niente);
 		a_srv[0] = a_srv[1] = nullptr;
-		g.ctx->OMSetRenderTargets(1, &bersaglio->rtv, dsv);
+		ID3D11RenderTargetView* rtv[2] = { bersaglio->rtv, rt1 };
+		g.ctx->OMSetRenderTargets(rt1 ? 2 : 1, rtv, dsv);
+		a_rt1 = rt1;
 		D3D11_VIEWPORT v = { 0, 0, static_cast<float>(bersaglio->larghezza), static_cast<float>(bersaglio->altezza), 0, 1 };
 		g.ctx->RSSetViewports(1, &v);
 		a_rtv = bersaglio->rtv;
 		a_dsv = dsv;
 		par_valido = false;
+	}
+	if (rt1) {
+		si2.scritta = true;
+		++g_diag_disegni;
+		++g_diag_fot;
 	}
 	return true;
 }
@@ -790,8 +876,18 @@ bool Dispositivo::prepara_disegno()
 		p.nebbia[3] = 1.0f;
 	}
 	p.varie[0] = rs[D3DRENDERSTATE_SPECULARENABLE] ? 1 : 0;
-	// luci delle mappe (motore_luci.cpp): mai sugli effetti che si sommano allo schermo (fuoco, magie: blend ONE)
-	p.varie[1] = (rs[D3DRENDERSTATE_ALPHABLENDENABLE] && rs[D3DRENDERSTATE_DESTBLEND] == D3DBLEND_ONE) ? 0 : 1;
+	// seconda immagine delle luci: la scrivono solo i disegni "normali" (senza blend o con la trasparenza solita);
+	// gli effetti che si sommano (fuoco, magie) e le passate che moltiplicano (lightmap, ombre) lasciano quello che c'e'
+	{
+		DWORD sb = rs[D3DRENDERSTATE_SRCBLEND], db = rs[D3DRENDERSTATE_DESTBLEND];
+		bool normale = !rs[D3DRENDERSTATE_ALPHABLENDENABLE] || (sb == D3DBLEND_SRCALPHA && db == D3DBLEND_INVSRCALPHA) ||
+			(sb == D3DBLEND_ONE && db == D3DBLEND_ZERO);
+		p.varie[1] = normale ? 1 : 0;
+	}
+	p.varie[2] = rs[D3DRENDERSTATE_ALPHABLENDENABLE] ? 1 : 0; // trasparenza: nella seconda immagine solo i pixel pieni
+	// terreno: nel client 2022 e' l'unico disegno del mondo opaco a strisce di triangoli (i modelli sono liste di
+	// triangoli, gli sprite strisce con la trasparenza; diario del 08/12/2026 in note_luci.md)
+	p.varie[3] = (!rs[D3DRENDERSTATE_ALPHABLENDENABLE] && tipo_ora == D3DPT_TRIANGLESTRIP) ? 1 : 0;
 	if (!par_valido || memcmp(&p, &a_par, sizeof(p)) != 0) {
 		g.ctx->UpdateSubresource(r.cb, 0, nullptr, &p, 0, 0);
 		a_par = p;
@@ -826,6 +922,8 @@ HRESULT Dispositivo::DrawPrimitive(D3DPRIMITIVETYPE tipo, DWORD fvf, LPVOID v, D
 		return D3D_OK;
 	BloccoGpu b;
 	auto lay = layout_per(fvf);
+	fvf_ora = fvf;
+	tipo_ora = static_cast<DWORD>(tipo);
 	if (lay.first == nullptr || !prepara_disegno())
 		return D3D_OK;
 	UINT passo = lay.second;
@@ -1072,5 +1170,87 @@ HRESULT Dispositivo::GetLightEnable(DWORD, BOOL* b)
 HRESULT Dispositivo::SetClipPlane(DWORD, D3DVALUE*) { return D3D_OK; }
 HRESULT Dispositivo::GetClipPlane(DWORD, D3DVALUE*) { NON_FATTO("GetClipPlane", DDERR_UNSUPPORTED); }
 HRESULT Dispositivo::GetInfo(DWORD, LPVOID, DWORD) { return S_FALSE; }
+
+} // namespace motore
+
+namespace motore {
+
+// presenta_su (motore_superfici.cpp): il fotogramma src con le luci, disegnato in retro. false = da copiare com'e'
+bool luci_passata(Superficie* src, ID3D11Texture2D* retro)
+{
+	bool usa = g_passata && si2.scritta && si2.bersaglio == src && si2.srv && src->srv && r.ps_luci;
+	g_diag_fot = 0;
+	static DWORD ultimo = 0;
+	static unsigned si = 0, no = 0;
+	++(usa ? si : no);
+	if (motore_luci_debug() && GetTickCount() - ultimo > 5000) { // diario ogni 5 s (solo con luci_debug)
+		ultimo = GetTickCount();
+		pnt_log("luci: passata %u, saltata %u (accese %d, scritta %d, stesso bersaglio %d, %ux%u -> %lux%lu); "
+			"disegni con la seconda immagine %u, pezzi 2D %u (%u kpx), clear %u", si, no,
+			g_passata ? 1 : 0, si2.scritta ? 1 : 0, si2.bersaglio == src ? 1 : 0, si2.w, si2.h, src->larghezza,
+			src->altezza, g_diag_disegni, g_diag_2d, g_diag_2d_px / 1000, g_diag_clear);
+		si = no = 0;
+		g_diag_2d = g_diag_2d_px = g_diag_disegni = g_diag_clear = 0;
+	}
+	if (!usa) {
+		if (si2.scritta && si2.rtv) {
+			float zero[4] = {};
+			g.ctx->ClearRenderTargetView(si2.rtv, zero);
+			si2.scritta = false;
+		}
+		return false;
+	}
+	ID3D11RenderTargetView* rtv = nullptr;
+	if (FAILED(g.dev->CreateRenderTargetView(retro, nullptr, &rtv)))
+		return false;
+	++g.generazione; // il dispositivo dimentica gli stati: li rimette al prossimo disegno
+	g.ctx->OMSetRenderTargets(1, &rtv, nullptr);
+	D3D11_VIEWPORT v = { 0, 0, static_cast<float>(src->larghezza), static_cast<float>(src->altezza), 0, 1 };
+	g.ctx->RSSetViewports(1, &v);
+	D3D11_RECT f = { 0, 0, static_cast<LONG>(src->larghezza), static_cast<LONG>(src->altezza) };
+	g.ctx->RSSetScissorRects(1, &f);
+	g.ctx->RSSetState(stato_raster(D3DCULL_NONE, D3DFILL_SOLID));
+	float zero[4] = {};
+	g.ctx->OMSetBlendState(stato_blend(false, D3DBLEND_ONE, D3DBLEND_ZERO, D3D11_COLOR_WRITE_ENABLE_ALL), zero, 0xFFFFFFFF);
+	g.ctx->OMSetDepthStencilState(stato_zeta(false, false, D3DCMP_ALWAYS), 0);
+	g.ctx->IASetInputLayout(nullptr);
+	g.ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+	g.ctx->VSSetShader(r.vs_strato, nullptr, 0);
+	g.ctx->PSSetShader(r.ps_luci, nullptr, 0);
+	g.ctx->PSSetConstantBuffers(1, 1, &r.mondo);
+	ID3D11ShaderResourceView* srv[2] = { src->srv, si2.srv };
+	g.ctx->PSSetShaderResources(3, 2, srv);
+	g.ctx->Draw(3, 0);
+	ID3D11ShaderResourceView* niente[2] = {};
+	g.ctx->PSSetShaderResources(3, 2, niente);
+	g.ctx->OMSetRenderTargets(0, nullptr, nullptr);
+	rtv->Release();
+	g.ctx->ClearRenderTargetView(si2.rtv, zero);
+	si2.scritta = false;
+	return true;
+}
+
+// pixel del fotogramma scritti senza Direct3D (copie fra superfici, memoria): niente luce li'
+void luci_segna_2d(Superficie* s, const RECT& rr, int origine)
+{
+	static int volte = 0;
+	if (s == si2.bersaglio && volte < 12 && motore_luci_debug()) {
+		++volte;
+		pnt_log("luci: pezzo 2D origine %d (%ld,%ld)-(%ld,%ld), dopo %u disegni del fotogramma", origine, rr.left, rr.top,
+			rr.right, rr.bottom, g_diag_fot);
+	}
+	if (s == nullptr || s != si2.bersaglio || si2.rtv == nullptr || !si2.scritta || g.ctx1 == nullptr)
+		return;
+	// tutto lo schermo ogni fotogramma (le scritte del client con GetDC rimandano l'intera immagine): non e'
+	// interfaccia, e cancellerebbe la seconda immagine; i pezzi piccoli si' (finestre copiate, icone)
+	LONG area = (rr.right - rr.left) * (rr.bottom - rr.top);
+	if (area >= static_cast<LONG>(si2.w * si2.h) * 9 / 10)
+		return;
+	D3D11_RECT d = rr;
+	float zero[4] = {};
+	g.ctx1->ClearView(si2.rtv, zero, &d, 1);
+	++g_diag_2d;
+	g_diag_2d_px += static_cast<unsigned>((rr.right - rr.left) * (rr.bottom - rr.top));
+}
 
 } // namespace motore

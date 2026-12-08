@@ -23,6 +23,7 @@ SHADER = [
     ("ps_piatto", "ps_4_0", "SHADER_PS_PIATTO"),
     ("vs_strato", "vs_4_0", "SHADER_VS_STRATO"),
     ("ps_strato", "ps_4_0", "SHADER_PS_STRATO"),
+    ("ps_luci", "ps_4_0", "SHADER_PS_LUCI"),
 ]
 
 

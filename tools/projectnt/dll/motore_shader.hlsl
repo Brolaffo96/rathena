@@ -21,7 +21,9 @@ SamplerState sm1 : register(s1);
 
 struct VI { float4 p : POSITION; float4 d : COLOR0; float4 s : COLOR1; float2 t0 : TEXCOORD0; float2 t1 : TEXCOORD1; };
 struct PI { float4 p : SV_Position; float4 d : COLOR0; float4 s : COLOR1; float2 t0 : TEXCOORD0; float2 t1 : TEXCOORD1;
-	float4 w : TEXCOORD2; }; // w.xyz = posizione nel mondo, w.w = 1 se e' un punto del mondo (non interfaccia)
+	float4 w : TEXCOORD2;    // w.xyz = posizione nel mondo (solo con info.x != 0), w.w = 1 se e' un punto del mondo
+	float cz : TEXCOORD3; }; // distanza dalla telecamera (1 / rhw) per la seconda immagine delle luci
+struct PO { float4 c : SV_Target0; float4 k : SV_Target1; }; // k: seconda immagine (profondita', tipo, -, sovrascrivi)
 
 PI vs(VI i) {
 	PI o;
@@ -34,10 +36,15 @@ PI vs(VI i) {
 	// posizione nel mondo: il client proietta con c = p * V, x = c.x / c.z * hpc + xoff (0x4eb970) e manda rhw = 1 / c.z;
 	// l'interfaccia ha rhw 0,1 fisso (e z spento)
 	o.w = float4(0, 0, 0, 0);
-	if (info.x != 0 && i.p.w > 0.0 && i.p.w < 0.05) {
+	o.cz = 0;
+	if (i.p.w > 0.0 && i.p.w < 0.05) {
 		float cz = 1.0 / i.p.w;
-		float3 c = float3((i.p.x - proiez.z) * cz / proiez.x, (i.p.y - proiez.w) * cz / proiez.y, cz) - trasl.xyz;
-		o.w = float4(c.x * inv[0].xyz + c.y * inv[1].xyz + c.z * inv[2].xyz, 1.0);
+		o.cz = cz;
+		o.w.w = 1.0;
+		if (info.x != 0) {
+			float3 c = float3((i.p.x - proiez.z) * cz / proiez.x, (i.p.y - proiez.w) * cz / proiez.y, cz) - trasl.xyz;
+			o.w.xyz = c.x * inv[0].xyz + c.y * inv[1].xyz + c.z * inv[2].xyz;
+		}
 	}
 	return o;
 }
@@ -123,7 +130,13 @@ float3 luci(float3 w, bool terreno) {
 	return somma;
 }
 
-float4 ps(PI i) : SV_Target {
+// posizione nel mondo del pixel (x, y del bersaglio come le coordinate del client, cz = distanza dalla telecamera)
+float3 nel_mondo(float2 xy, float cz) {
+	float3 c = float3((xy.x - proiez.z) * cz / proiez.x, (xy.y - proiez.w) * cz / proiez.y, cz) - trasl.xyz;
+	return c.x * inv[0].xyz + c.y * inv[1].xyz + c.z * inv[2].xyz;
+}
+
+PO ps(PI i) {
 	float4 c = i.d;
 	if (f0a.x != 1) {
 		float4 t = float4(1, 1, 1, 1);
@@ -137,12 +150,6 @@ float4 ps(PI i) : SV_Target {
 	}
 	if (varie.x != 0) c.rgb = saturate(c.rgb + i.s.rgb);
 	if (info.x == 1 && i.w.w > 0.5) c.rgb = prova_luci(c.rgb, i.w.xyz);
-	if (info.x == 2 && i.w.w > 0.5 && varie.y != 0) {
-		// terreno = seconda fase della texture accesa (lightmap): la luce c'e' gia', se ne aggiunge poca
-		bool terreno = f1a.x != 1;
-		float forza = regola.x * (terreno ? regola.y : 1.0);
-		c.rgb = saturate(c.rgb + c.rgb * luci(i.w.xyz, terreno) * 2.0 * forza);
-	}
 	if (nebbia.w > 0.5) c.rgb = lerp(nebbia.rgb, c.rgb, i.s.a);
 	if (alfa_test != 0) {
 		float a = round(c.a * 255.0);
@@ -156,10 +163,38 @@ float4 ps(PI i) : SV_Target {
 		else if (alfa_test == 7) ok = a >= alfa_rif;
 		if (!ok) discard;
 	}
-	return c;
+	// seconda immagine: i punti del mondo (non gli effetti che si sommano) dove il pixel e' pieno; tipo 1 = terreno
+	// (opaco a strisce di triangoli), 2 = modelli e sprite. Interfaccia piena: tipo 0 (niente luce sotto).
+	PO o;
+	o.c = c;
+	float pieno = varie.z != 0 ? step(0.5, c.a) : 1.0;
+	if (i.w.w > 0.5)
+		o.k = float4(i.cz, varie.w != 0 ? 1.0 : 2.0, 0, varie.y != 0 ? pieno : 0.0);
+	else
+		o.k = float4(0, 0, 0, varie.y != 0 ? (varie.z != 0 ? step(0.1, c.a) : 1.0) : 0.0);
+	return o;
 }
 
-float4 ps_piatto(PI i) : SV_Target { return i.d; }
+PO ps_piatto(PI i) { PO o; o.c = i.d; o.k = float4(0, 0, 0, 0); return o; }
+
+// Passata finale delle luci (motore_dispositivo.cpp, luci_passata): colore del fotogramma + seconda immagine
+Texture2D fotogramma : register(t3);
+Texture2D seconda : register(t4);
+float4 ps_luci(float4 p : SV_Position) : SV_Target {
+	int3 q = int3(p.xy, 0);
+	float4 c = fotogramma.Load(q);
+	float2 k = seconda.Load(q).xy;
+	if (info.z == 1) // [motore] luci_debug = 1: terreno rosso, modelli e sprite verdi, il resto scuro
+		return k.y < 0.5 ? float4(c.rgb * 0.3, 1) : float4(k.y < 1.5 ? 1.0 : 0.0, k.y > 1.5 ? 1.0 : 0.0, frac(k.x / 100.0), 1);
+	if (k.y < 0.5 || k.x <= 0.0)
+		return c;
+	bool terreno = k.y < 1.5;
+	float3 w = nel_mondo(p.xy - 0.5, k.x); // centro del pixel di Direct3D 7 = intero
+	float3 l = luci(w, terreno) * 2.0 * regola.x * (terreno ? regola.y : 1.0);
+	// morbido: molte luci vicine si avvicinano al doppio del colore, mai oltre (niente "bruciato")
+	c.rgb = saturate(c.rgb * (2.0 - exp(-l)));
+	return c;
+}
 
 // strato delle cose nostre (motore_strato.cpp): un triangolo che copre tutto, pixel premoltiplicati
 Texture2D strato : register(t2);

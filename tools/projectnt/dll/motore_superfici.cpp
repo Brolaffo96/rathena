@@ -302,7 +302,8 @@ void presenta_su(Superficie* src, HWND w)
 		return;
 	ID3D11Texture2D* retro = nullptr;
 	if (SUCCEEDED(g.swap->GetBuffer(0, __uuidof(ID3D11Texture2D), reinterpret_cast<void**>(&retro)))) {
-		g.ctx->CopyResource(retro, src->tex);
+		if (!luci_passata(src, retro)) // luci delle mappe (fase 1): disegna src illuminato in retro
+			g.ctx->CopyResource(retro, src->tex);
 		strato_componi(retro, src->larghezza, src->altezza); // scritta e finestre nostre (motore_strato.cpp)
 		retro->Release();
 	}
@@ -522,6 +523,7 @@ bool Superficie::usa_gpu()
 				}
 				g.ctx->UpdateSubresource(tex, 0, &box, tmp.data(), w * 4, 0);
 			}
+			luci_segna_2d(this, r, 1); // memoria
 		}
 		LeaveCriticalSection(&cs);
 	}
@@ -716,6 +718,7 @@ HRESULT Superficie::copia_da(Superficie* src, RECT rs, RECT rd, const DDCOLORKEY
 			D3D11_BOX box = { static_cast<UINT>(rs.left), static_cast<UINT>(rs.top), 0, static_cast<UINT>(rs.right),
 				static_cast<UINT>(rs.bottom), 1 };
 			g.ctx->CopySubresourceRegion(tex, 0, rd.left, rd.top, 0, src->tex, 0, &box);
+			luci_segna_2d(this, rd, 2); // copia
 			gpu_nuova = true; // la memoria (se c'e') si rilegge al prossimo Lock
 			return DD_OK;
 		}

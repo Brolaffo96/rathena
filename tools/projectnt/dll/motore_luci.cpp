@@ -119,6 +119,7 @@ const int LUCI_SHADER = 32;
 const float DISTANZA_MAX = 450.0f;
 
 bool g_prova = false;
+int g_debug = 0; // [motore] luci_debug = 1 in projectnt_diagnosi.ini: la passata finale mostra i tipi dei pixel
 CRITICAL_SECTION g_cs;
 bool g_cs_pronta = false;
 std::vector<Luce> g_luci;
@@ -235,6 +236,7 @@ void motore_luci_avvio(bool prova, const std::string& cartella)
 {
 	g_prova = prova;
 	carica_tabella(cartella + "projectnt_luci.txt");
+	g_debug = GetPrivateProfileIntA("motore", "luci_debug", 0, (cartella + "projectnt_diagnosi.ini").c_str());
 	PntVoce v;
 	v.scheda = "Display";
 	v.gruppo = "Map lights";
@@ -269,6 +271,11 @@ void motore_luci_avvio(bool prova, const std::string& cartella)
 	}
 	if (prova)
 		pnt_log("luci: prova A accesa (griglia del mondo e cerchi sulle luci dell'RSW)");
+}
+
+bool motore_luci_debug()
+{
+	return g_debug != 0;
 }
 
 bool motore_luci_attive()
@@ -382,8 +389,9 @@ bool luci_mondo(Mondo& m)
 		m.luci_col[i][2] = l.b;
 		m.luci_col[i][3] = l.fuoco;
 	}
-	m.info[0] = g_prova ? 1 : 2; // 1 = prova A (griglia), 2 = luci vere
+	m.info[0] = g_prova ? 1 : 2; // 1 = prova A (griglia), 2 = luci vere (passata finale, motore_dispositivo.cpp)
 	m.info[1] = static_cast<int>(n);
+	m.info[2] = g_debug;
 	m.regola[0] = pnt_impostazione("luci_forza") / 100.0f;
 	m.regola[1] = pnt_impostazione("luci_terreno") / 100.0f;
 	m.regola[2] = static_cast<float>(GetTickCount64() % 100000) / 1000.0f; // secondi, per il tremolio dei fuochi

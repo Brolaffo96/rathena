@@ -55,6 +55,15 @@ va bene per illuminarlo. **Da verificare in gioco** (prova A sotto).
   mano), letto dalla DLL all'avvio. Risultato visto da Simone: a Prontera tutto "bruciato" (61 lampioni che sommano
   luce su un selciato gia' chiaro). Sommare luce sopra la scena gia' illuminata da Gravity non basta.
 
+### Come disegna il mondo il client 2022 (diario del motore, 08/12/2026)
+
+Tutti i disegni del mondo hanno lo stesso formato di vertici (0x1C4: XYZRHW, diffuse, specular, 1 texture) e l'alpha
+test acceso; **niente lightmap in una seconda fase** (diversamente da quanto pensato al punto 1). Si distinguono cosi':
+- **terreno**: opaco (blend spento) a strisce di triangoli (TRIANGLESTRIP), texture 256x256, scrive la z;
+- **modelli**: opachi a liste di triangoli (TRIANGLELIST), texture di misure diverse, scrivono la z;
+- **sprite** (personaggi, mostri, ombre a disco): trasparenza 5/6 a strisce, quasi sempre senza scrivere la z;
+- **effetti**: 9/2 o 5/2 (si sommano), senza scrivere la z.
+
 ## 5. Il risultato che vogliamo (Simone, 08/12/2026)
 
 Come "Legends of Old Prontera" (video del diario #2, guardato fotogramma per fotogramma) o MyRO:
