@@ -88,6 +88,16 @@
     <ClCompile Include="voci_beam.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <!-- shader del motore: compilati in motore_shader.inc da crea_shader.py (fxc del Windows SDK) -->
+    <CustomBuild Include="motore_shader.hlsl">
+      <Command>python "$(ProjectDir)crea_shader.py"</Command>
+      <Message>Shader del motore (crea_shader.py)</Message>
+      <Outputs>$(ProjectDir)motore_shader.inc</Outputs>
+      <AdditionalInputs>$(ProjectDir)crea_shader.py</AdditionalInputs>
+      <LinkObjects>false</LinkObjects>
+    </CustomBuild>
+  </ItemGroup>
+  <ItemGroup>
     <ClInclude Include="projectnt.hpp" />
     <ClInclude Include="motore_d3d11.hpp" />
   </ItemGroup>
