@@ -195,6 +195,7 @@ void disegna_sopra(IDirectDrawSurface7* superficie)
 		TextOutA(dc, x, y, g_avviso, n);
 	}
 	SelectObject(dc, font_prima);
+	telecamera_disegna(dc); // telecamera.cpp: prova della telecamera (solo con projectnt_diagnosi.ini)
 	interfaccia_disegna(dc, larghezza, altezza); // finestre nostre (catalogo, conferma)
 	superficie->ReleaseDC(dc);
 }
@@ -283,6 +284,7 @@ HRESULT WINAPI mio_dd_create_ex(GUID* guid, LPVOID* dd, REFIID iid, IUnknown* es
 		if (void* p = aggancia_vtable(*dd, 6, reinterpret_cast<void*>(&mio_create_surface)))
 			g_create_surface = reinterpret_cast<tCreateSurface>(p);
 		pnt_log("CreateSurface %s", g_create_surface ? "agganciato" : "NON agganciato");
+		diagnosi_d3d_directdraw(*dd); // diagnosi_d3d.cpp: solo con projectnt_diagnosi.ini [diagnosi] d3d = 1
 	}
 	return hr;
 }
@@ -395,6 +397,8 @@ BOOL APIENTRY DllMain(HMODULE modulo, DWORD motivo, LPVOID)
 		voci_pet_avvio(); // scheda Monsters: Pets e Monster size (voci_pet.cpp)
 		voci_beam_avvio(); // scheda Beams (voci_beam.cpp)
 		voci_buff_avvio(); // scheda Effects (voci_buff.cpp)
+		telecamera_avvio(); // telecamera.cpp: prova della telecamera (solo diagnosi locale)
+		diagnosi_d3d_avvio(); // diagnosi_d3d.cpp: prima del disegno (aggancia DirectDraw7 quando nasce)
 		dll_disegno_avvio();
 		schede_skill_avvio();
 		pacchetti_avvio();

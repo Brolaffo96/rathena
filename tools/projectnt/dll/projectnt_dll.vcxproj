@@ -66,6 +66,8 @@
     <ClCompile Include="info_oggetto.cpp" />
     <ClCompile Include="cursore.cpp" />
     <ClCompile Include="profilo.cpp" />
+    <ClCompile Include="diagnosi_d3d.cpp" />
+    <ClCompile Include="telecamera.cpp" />
     <ClCompile Include="ridisegno.cpp" />
     <ClCompile Include="impostazioni.cpp" />
     <ClCompile Include="voci_buff.cpp" />

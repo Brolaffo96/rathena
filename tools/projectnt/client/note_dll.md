@@ -916,3 +916,30 @@ calcolata solo alla creazione a 0x5c5cb7), `[+0xec]` x della X di /bm, `[+0xfc]/
   Nomi, fumetti e barre HP (UI*BalloonText, UI*Gage: `sopra_al_mondo`) non vanno mai sopra le nostre finestre.
 - Lettere accentate: il client converte con la codifica coreana (949), "e'" diventa "?" gia' nel campo: da fare a
   parte.
+
+## Motore nuovo in Direct3D 11: studio di fattibilita' (branch `motore-d3d11`, 08/12/2026)
+
+Solo nel client di sviluppo `C:\ProjectNT\Client2022_Dev` (mai in quello stabile ne' nelle patch). Moduli accesi da
+`projectnt_diagnosi.ini` ([diagnosi] `d3d = 1`, `telecamera = 1`).
+
+**Come disegna il client** (`diagnosi_d3d.cpp`, 6 scene registrate da Simone a Prontera e in un dungeon):
+- Solo `IDirect3DDevice7::DrawPrimitive`, sempre vertici `XYZRHW + DIFFUSE + SPECULAR + TEX1/TEX2` (gia' proiettati
+  dal client sulla CPU). Niente SetTransform, luci DirectX, materiali, vertex buffer, DrawIndexed. Dispositivo HAL.
+- 250-550 disegni per scena, ~57 scene al secondo; ~15 render state usati (7 ZENABLE, 14 ZWRITE, 15 ALPHATEST,
+  19/20 SRC/DESTBLEND, 22 CULL, 24 ALPHAREF, 27 ALPHABLEND, 28 FOG, 41 COLORKEY, 139 AMBIENT) e poche combinazioni
+  delle texture stage (fase 1 = lightmap del terreno).
+- Ordine fisso di una scena, riconoscibile dalla "firma": modelli RSM (triangoli, TEX1, opachi, alpha test 207) ->
+  terreno GND (strip TEX2: texture + lightmap in fase 1) -> sprite e ombre (strip, blend 5/6, z acceso) -> effetti
+  (blend additivo 9/2, z senza scrittura) -> interfaccia (z spento, texture 512x512 ecc.).
+
+**Telecamera** (`telecamera.cpp`, provata da Simone: i segni restano fermi sul loro punto girando, zoomando e
+camminando):
+- `[0xe8e300 + 4]` CGameMode (se `[+0x58]` == 1) -> `[+0xd0]` CView (vtable 0xd29cd0, creato in 0x777fdd),
+  `[+0xcc]` CWorld -> `[+0x2c]` il proprio personaggio, posizione nel mondo in `[pg + 0x10/0x14/0x18]`.
+- CView: +0x20 punto guardato, +0x2c latitudine, +0x30 longitudine, +0x34 distanza (+0x38.. i valori di
+  destinazione), +0x80 occhio, +0x8c "su", +0x98 matrice di vista 4x3 (0x4de560, LookAt), +0xc8 inversa (0x4ddd20).
+  Calcolata in 0x667c40 (vtable +0x10), 0x6679c0 avvicina i valori attuali a quelli di destinazione.
+- Renderer `[0xee5be0]`: +0 hpc, +4 vpc (float), +0x1c xoffset, +0x20 yoffset (int). Proiezione 0x4eb970:
+  c = p * M (righe da 3 float, traslazione nella quarta), oow = 1 / c.z, x = c.x * oow * hpc + xoffset,
+  y = c.y * oow * vpc + yoffset. A 2560x1415: hpc 5374, vpc 5370, offset 1280,707.
+- `[pg + 0xac/0xb0]` (usati da caccia.cpp) qui valevano 0: non servono, la proiezione nostra basta.

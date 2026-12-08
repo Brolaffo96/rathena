@@ -43,6 +43,10 @@ bool pnt_manda_grezzo(const char* dati, int len);
 
 // Moduli
 void dll_disegno_avvio();      // dllmain.cpp: scritta con gli FPS sopra ogni fotogramma
+void telecamera_avvio();       // telecamera.cpp: prova della telecamera del client (solo diagnosi locale)
+void telecamera_disegna(HDC dc); // telecamera.cpp: segni sopra il fotogramma finito
+void diagnosi_d3d_avvio();     // diagnosi_d3d.cpp: resoconto del disegno Direct3D 7 (solo diagnosi locale)
+void diagnosi_d3d_directdraw(void* dd); // diagnosi_d3d.cpp: chiamata quando il client crea DirectDraw7
 void schede_skill_avvio();     // schede_skill.cpp: schede della finestra delle skill al cambio di classe
 void pacchetti_avvio();        // pacchetti.cpp: pacchetti fra il server e la DLL
 void celle_avvio();            // celle.cpp: celle verdi/rosse del mercato sul terreno
