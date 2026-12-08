@@ -307,8 +307,17 @@ void presenta_su(Superficie* src, HWND w)
 		retro->Release();
 	}
 	HRESULT hr = g.swap->Present(g.vsync ? 1 : 0, 0);
+	if (hr == DXGI_ERROR_DEVICE_REMOVED || hr == DXGI_ERROR_DEVICE_RESET) {
+		// scheda video persa (driver riavviato, scheda tolta): il gioco non mostrerebbe piu' niente
+		pnt_log("motore: scheda video persa (0x%08lX, motivo 0x%08lX): chiudo il gioco", hr, g.dev->GetDeviceRemovedReason());
+		MessageBoxA(w, "The graphics card stopped responding (driver reset).\nThe game will close: please start it again.\n\n"
+			"If it happens often, choose Settings > Interface > Graphics engine > Classic.", "Project NT", MB_OK | MB_ICONWARNING);
+		ExitProcess(0);
+	}
 	if (FAILED(hr))
 		log_una_volta("present", "Present non riuscito (0x%08lX)", hr);
+	else
+		motore_d3d11_fotogramma();
 }
 
 // --- Clipper -----------------------------------------------------------------------------------------------------------
@@ -1267,18 +1276,143 @@ HRESULT motore_d3d11_crea(void** dd)
 	return DD_OK;
 }
 
+// Scelta del motore (08/12/2026): voce Interface > Graphics engine (Classic / New, per PC, vale al prossimo avvio).
+// Protezioni, perche' un giocatore con il motore nuovo che non parte non potrebbe aprire le impostazioni:
+// - schermo intero (savedata\OptionInfo.lua, ISFULLSCREENMODE = 1): il motore nuovo lavora solo in finestra -> Classic;
+// - avvio non finito: prima di partire si scrive [motore] avvio = 1 in projectnt_impostazioni.ini e si toglie dopo
+//   CONFERMA_FOTOGRAMMI fotogrammi mostrati dopo l'ingresso in una mappa (o all'uscita normale dal gioco: un
+//   gioco chiuso dalla schermata di login non conferma ne' scarta). Prima si confermava dopo 600 fotogrammi da
+//   subito: a ~100 FPS erano 6 secondi, sulla schermata di login (Simone, 08/12/2026). Se all'avvio c'e' ancora, la volta prima
+//   il gioco si e' chiuso o bloccato col motore nuovo: si torna a Classic da soli e lo si dice sullo schermo;
+// - Direct3D 11 che non parte (driver, Windows vecchio): DirectDraw di prima (motore_d3d11_crea);
+// - scheda video persa durante il gioco (driver riavviato): messaggio e chiusura del gioco (vedi presenta_su).
+// [motore] d3d11 = 0 / 1 in projectnt_diagnosi.ini (solo locale) vince su tutto, per le prove.
+namespace {
+
+const int CONFERMA_FOTOGRAMMI = 600; // ~10 secondi
+std::string g_ini_pc;                // projectnt_impostazioni.ini
+int g_fotogrammi = 0;
+bool g_avvio_segnato = false;
+bool g_in_gioco = false;
+int g_scelta_avvio = -1; // valore della voce all'avvio: se cambia, la voce dice in rosso di riavviare
+
+std::string cartella_gioco()
+{
+	char p[MAX_PATH];
+	DWORD n = GetModuleFileNameA(nullptr, p, MAX_PATH);
+	while (n > 0 && p[n - 1] != '\\' && p[n - 1] != '/')
+		--n;
+	p[n] = '\0';
+	return p;
+}
+
+// savedata\OptionInfo.lua: OptionInfoList["ISFULLSCREENMODE"] = 1
+bool schermo_intero()
+{
+	FILE* f = nullptr;
+	if (fopen_s(&f, (cartella_gioco() + "savedata\\OptionInfo.lua").c_str(), "rb") != 0 || f == nullptr)
+		return false;
+	char riga[256];
+	bool si = false;
+	while (fgets(riga, sizeof(riga), f))
+		if (const char* k = strstr(riga, "\"ISFULLSCREENMODE\"")) {
+			const char* u = strchr(k, '=');
+			si = u != nullptr && atoi(u + 1) != 0;
+			break;
+		}
+	fclose(f);
+	return si;
+}
+
+void segna_avvio(bool in_corso)
+{
+	WritePrivateProfileStringA("motore", "avvio", in_corso ? "1" : nullptr, g_ini_pc.c_str());
+	g_avvio_segnato = in_corso;
+}
+
+void motore_cambiato(int valore)
+{
+	if (g_scelta_avvio >= 0 && valore != g_scelta_avvio)
+		pnt_avviso("Graphics engine: restart the game to apply.", 6000);
+}
+
+const char* motore_da_riavviare()
+{
+	int v = pnt_impostazione("motore");
+	if (g_scelta_avvio < 0 || v == g_scelta_avvio)
+		return nullptr;
+	return v == 0 ? "Restart the game to use the Classic engine." : "Restart the game to use the New engine.";
+}
+
+} // namespace
+
 void motore_d3d11_avvio()
 {
-	char ini[MAX_PATH];
-	DWORD n = GetModuleFileNameA(nullptr, ini, MAX_PATH);
-	while (n > 0 && ini[n - 1] != '\\' && ini[n - 1] != '/')
-		--n;
-	ini[n] = '\0';
-	strcat_s(ini, "projectnt_diagnosi.ini"); // file solo locale: il patcher non lo distribuisce
 	InitializeCriticalSection(&motore::g_cs_log);
-	g_motore_acceso = GetPrivateProfileIntA("motore", "d3d11", 0, ini) != 0;
-	motore::g.vsync = GetPrivateProfileIntA("motore", "vsync", 1, ini);
-	motore_strato_avvio(GetPrivateProfileIntA("motore", "strato", 1, ini) != 0);
-	if (g_motore_acceso)
-		pnt_log("motore: Direct3D 11 acceso da projectnt_diagnosi.ini (vsync %d)", motore::g.vsync);
+	std::string cartella = cartella_gioco();
+	std::string diagnosi = cartella + "projectnt_diagnosi.ini"; // file solo locale: il patcher non lo distribuisce
+	g_ini_pc = cartella + "projectnt_impostazioni.ini";
+
+	PntVoce v;
+	v.chiave = "motore";
+	v.scheda = "Interface";
+	v.gruppo = "Graphics engine";
+	v.titolo = "Graphics engine";
+	v.aiuto = "New: Direct3D 11, more FPS. Classic: the old one, if the new one gives problems. Restart the game to apply.";
+	v.tipo = PntVoceTipo::Scelta;
+	v.scelte = { "Classic", "New" };
+	v.predefinito = 1;
+	v.cambiata = motore_cambiato;
+	v.avviso = motore_da_riavviare;
+	pnt_voce(v);
+
+	motore::g.vsync = GetPrivateProfileIntA("motore", "vsync", 1, diagnosi.c_str());
+	motore_strato_avvio(GetPrivateProfileIntA("motore", "strato", 1, diagnosi.c_str()) != 0);
+	int forzato = static_cast<int>(GetPrivateProfileIntA("motore", "d3d11", -1, diagnosi.c_str()));
+	if (forzato >= 0) {
+		g_motore_acceso = forzato != 0;
+		pnt_log("motore: %s da projectnt_diagnosi.ini (vsync %d)", g_motore_acceso ? "Direct3D 11" : "classico",
+			motore::g.vsync);
+	} else if (pnt_impostazione("motore") == 0) {
+		g_motore_acceso = false;
+		pnt_log("motore: classico (scelto nelle impostazioni)");
+	} else if (schermo_intero()) {
+		g_motore_acceso = false;
+		pnt_log("motore: classico, il gioco e' a schermo intero (il motore nuovo lavora solo in finestra)");
+	} else if (GetPrivateProfileIntA("motore", "avvio", 0, g_ini_pc.c_str()) != 0) {
+		g_motore_acceso = false;
+		segna_avvio(false);
+		pnt_imposta("motore", 0);
+		pnt_log("motore: l'ultimo avvio col motore nuovo non e' finito (gioco chiuso o bloccato): torno al classico");
+		pnt_avviso("The new graphics engine had a problem last time: back to Classic (Settings > Interface).", 20000);
+	} else {
+		g_motore_acceso = true;
+		pnt_log("motore: Direct3D 11 (vsync %d)", motore::g.vsync);
+	}
+	if (g_motore_acceso && forzato < 0)
+		segna_avvio(true);
+	g_scelta_avvio = pnt_impostazione("motore"); // dopo l'eventuale ritorno a Classic
+}
+
+void motore_d3d11_in_gioco()
+{
+	if (!g_in_gioco)
+		g_fotogrammi = 0;
+	g_in_gioco = true;
+}
+
+// presenta_su: il motore nuovo mostra fotogrammi, l'avvio e' riuscito
+void motore_d3d11_fotogramma()
+{
+	if (g_avvio_segnato && g_in_gioco && ++g_fotogrammi >= CONFERMA_FOTOGRAMMI) {
+		segna_avvio(false);
+		pnt_log("motore: avvio confermato (%d fotogrammi)", g_fotogrammi);
+	}
+}
+
+// uscita normale dal gioco (dllmain.cpp, DLL_PROCESS_DETACH)
+void motore_d3d11_fine()
+{
+	if (g_avvio_segnato)
+		segna_avvio(false);
 }

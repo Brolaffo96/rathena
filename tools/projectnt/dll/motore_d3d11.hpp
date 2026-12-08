@@ -246,3 +246,6 @@ void motore_strato_avvio(bool acceso);
 bool motore_d3d11_acceso();
 HRESULT motore_d3d11_crea(void** dd);
 void motore_d3d11_avvio();
+void motore_d3d11_fotogramma(); // presenta_su: un fotogramma mostrato
+void motore_d3d11_fine();       // uscita normale dal gioco
+void motore_d3d11_in_gioco();   // pacchetti.cpp: il personaggio e' entrato in una mappa

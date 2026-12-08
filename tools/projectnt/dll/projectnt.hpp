@@ -49,9 +49,12 @@ void diagnosi_d3d_avvio();     // diagnosi_d3d.cpp: resoconto del disegno Direct
 void diagnosi_d3d_directdraw(void* dd); // diagnosi_d3d.cpp: chiamata quando il client crea DirectDraw7
 void inventario_dd_avvio();     // inventario_dd.cpp: inventario dei metodi DirectDraw/Direct3D 7 (solo diagnosi locale)
 void inventario_dd_directdraw(void* dd); // inventario_dd.cpp: chiamata quando il client crea DirectDraw7
-bool motore_d3d11_acceso();    // motore_superfici.cpp: motore Direct3D 11 acceso (projectnt_diagnosi.ini)
+bool motore_d3d11_acceso();    // motore_superfici.cpp: motore Direct3D 11 acceso (Interface > Graphics engine)
 HRESULT motore_d3d11_crea(void** dd); // motore_superfici.cpp: DirectDraw nostro in Direct3D 11
 void motore_d3d11_avvio();
+void motore_d3d11_fotogramma(); // presenta_su: un fotogramma mostrato
+void motore_d3d11_fine();       // uscita normale dal gioco
+void motore_d3d11_in_gioco();   // pacchetti.cpp: il personaggio e' entrato in una mappa
 // motore_strato.cpp: col motore Direct3D 11 le cose nostre si disegnano in uno strato a parte; chi ci disegna dice
 // dove (altrimenti quella parte non si vede). Senza motore non fa niente.
 void pnt_strato_area(int sinistra, int sopra, int destra, int sotto);
@@ -246,6 +249,7 @@ struct PntVoce {
 	const char* genitore = nullptr;         // chiave della voce sopra: questa e' rientrata e attiva solo se quella e' != 0
 	bool accanto = false;                   // Spunta senza aiuto: nella seconda colonna della riga della Spunta prima
 	PntLista lista = PntLista::Testo;       // Lista: cosa contiene
+	const char* (*avviso)() = nullptr;      // riga in rosso sotto la voce (nullptr = niente), es. "riavvia il gioco"
 	void (*cambiata)(int valore) = nullptr; // dopo ogni cambio (anche ai valori dal server); Pulsante: clic; Lista: elementi
 	// Pezzo: disegna da y fra x0 e x1 e restituisce il fondo (aree cliccabili con pnt_pezzo_area); clic su un'area
 	// (true = i tasti vanno al pezzo finche' non si clicca altrove); tasti; ogni fotogramma a finestra aperta.

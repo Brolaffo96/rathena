@@ -181,8 +181,10 @@ bool __fastcall mio_recv(void* conn, void* /*edx*/, char* buf, int* len)
 			continue; // il gioco non deve vederlo: si prende il pacchetto dopo
 		}
 		for (uint16_t a : ZC_ACCEPT_ENTER)
-			if (id == a)
+			if (id == a) {
 				manda_ciao();
+				motore_d3d11_in_gioco(); // motore_superfici.cpp: l'avvio col motore nuovo si conferma da qui
+			}
 		__try {
 			conferma_visto(buf, n); // lista del negozio e zeny (per la conferma d'acquisto)
 			opacita_pacchetto(buf, n); // skill usate: opacita' delle loro animazioni (effetti_opacita.cpp)

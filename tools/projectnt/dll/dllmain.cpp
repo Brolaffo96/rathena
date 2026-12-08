@@ -420,7 +420,7 @@ BOOL APIENTRY DllMain(HMODULE modulo, DWORD motivo, LPVOID)
 		telecamera_avvio(); // telecamera.cpp: prova della telecamera (solo diagnosi locale)
 		diagnosi_d3d_avvio(); // diagnosi_d3d.cpp: prima del disegno (aggancia DirectDraw7 quando nasce)
 		inventario_dd_avvio(); // inventario_dd.cpp: tutti i metodi di DirectDraw usati (solo diagnosi locale)
-		motore_d3d11_avvio(); // motore_superfici.cpp: motore Direct3D 11 (solo con [motore] d3d11 = 1)
+		motore_d3d11_avvio(); // motore_superfici.cpp: motore Direct3D 11 (Interface > Graphics engine)
 		dll_disegno_avvio();
 		schede_skill_avvio();
 		pacchetti_avvio();
@@ -433,6 +433,7 @@ BOOL APIENTRY DllMain(HMODULE modulo, DWORD motivo, LPVOID)
 		ridisegno_avvio();
 		profilo_avvio();
 	} else if (motivo == DLL_PROCESS_DETACH) {
+		motore_d3d11_fine(); // motore_superfici.cpp: l'avvio col motore nuovo e' andato bene
 		pnt_log("Chiusura");
 		if (g_log != nullptr)
 			fclose(g_log);

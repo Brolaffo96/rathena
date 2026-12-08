@@ -991,4 +991,12 @@ tutto quello che il traduttore deve saper fare. Un solo tipo di oggetto per inte
   della volta prima, per cancellarli); in `presenta_su`, dopo CopyResource, `strato_componi` lo fonde nella catena
   (ONE / INVSRCALPHA, triangolo a tutto schermo, forbice sull'unione). `g.generazione` fa dimenticare al dispositivo
   gli stati ricordati. Senza motore non cambia niente; `[motore] strato = 0` torna al GetDC sul fotogramma.
+- Scelta del motore (08/12/2026, da provare): voce Interface > Graphics engine (Classic / New, per PC, predefinito
+  New, vale al prossimo avvio; `motore_d3d11_avvio` in motore_superfici.cpp). Protezioni: schermo intero in
+  `savedata\OptionInfo.lua` (ISFULLSCREENMODE = 1) -> Classic (il motore nuovo lavora solo in finestra); `[motore] avvio = 1`
+  in projectnt_impostazioni.ini scritto prima di partire e tolto dopo 600 fotogrammi dall'ingresso in una mappa (ZC_ACCEPT_ENTER) o all'uscita normale: se c'e'
+  ancora all'avvio dopo, la volta prima il gioco si e' chiuso o bloccato -> Classic da solo + avviso sullo schermo;
+  dopo un cambio la voce dice in rosso di riavviare (campo `avviso` di PntVoce);
+  scheda video persa (DXGI_ERROR_DEVICE_REMOVED/RESET in Present) -> messaggio e chiusura del gioco.
+  `[motore] d3d11 = 0 / 1` in projectnt_diagnosi.ini (solo locale) vince sulla voce, per le prove.
 - I metodi mai usati scrivono "motore: X non fatto" nel log la prima volta (nella prima prova: nessuno).
