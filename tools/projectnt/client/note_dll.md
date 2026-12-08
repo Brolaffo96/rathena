@@ -991,6 +991,14 @@ tutto quello che il traduttore deve saper fare. Un solo tipo di oggetto per inte
   della volta prima, per cancellarli); in `presenta_su`, dopo CopyResource, `strato_componi` lo fonde nella catena
   (ONE / INVSRCALPHA, triangolo a tutto schermo, forbice sull'unione). `g.generazione` fa dimenticare al dispositivo
   gli stati ricordati. Senza motore non cambia niente; `[motore] strato = 0` torna al GetDC sul fotogramma.
+  Finestre ferme (08/12/2026, dopo la prova di un amico: settings/market aperti 165 -> 120 FPS, da provare):
+  `pnt_strato_area` ha una versione (finestre nostre: `Strato::versione` di interfaccia.cpp, nuova a ogni `rendi`, piu'
+  l'opacita'; 0 = cambia sempre: scritta, cursore). Un rettangolo con versione che non incrocia altri rettangoli con
+  versione resta nello strato (candidato); `pnt_strato_tieni` con stesso rettangolo e versione = niente da fare, salvo
+  i pezzi coperti il fotogramma prima da altro (cursore), ridisegnati con una regione di clip. Candidati non chiesti o
+  toccati prima da un disegno nuovo si puliscono. Regola: `pnt_strato_area` si chiama PRIMA di disegnare. Con una
+  finestra di Gravity sopra la nostra si ridisegna sempre. Il ridisegno ogni 250 ms di interfaccia.cpp cambia la
+  versione: la finestra si rimanda 4 volte al secondo invece che a ogni fotogramma.
 - Scelta del motore (08/12/2026, da provare): voce Interface > Graphics engine (Classic / New, per PC, predefinito
   New, vale al prossimo avvio; `motore_d3d11_avvio` in motore_superfici.cpp). Protezioni: schermo intero in
   `savedata\OptionInfo.lua` (ISFULLSCREENMODE = 1) -> Classic (il motore nuovo lavora solo in finestra); `[motore] avvio = 1`

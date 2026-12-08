@@ -180,11 +180,11 @@ void disegna_sopra(IDirectDrawSurface7* superficie)
 	GetTextExtentPoint32A(dc, testo, static_cast<int>(strlen(testo)), &dim);
 	int x = (larghezza - dim.cx) / 2, y = 4;
 	if (pnt_impostazione("riga_dll") != 0) { // Project NT Settings > Interface
+		pnt_strato_area(x - 2, y - 2, x + dim.cx + 3, y + dim.cy + 3); // prima di disegnare (motore_strato.cpp)
 		SetTextColor(dc, RGB(0, 0, 0));
 		TextOutA(dc, x + 1, y + 1, testo, static_cast<int>(strlen(testo)));
 		SetTextColor(dc, RGB(255, 210, 60));
 		TextOutA(dc, x, y, testo, static_cast<int>(strlen(testo)));
-		pnt_strato_area(x - 2, y - 2, x + dim.cx + 3, y + dim.cy + 3);
 	} else
 		dim.cy = -4; // l'avviso va in cima
 	if (g_avviso[0] != '\0' && static_cast<int>(g_avviso_fine - GetTickCount()) > 0) {
@@ -192,11 +192,11 @@ void disegna_sopra(IDirectDrawSurface7* superficie)
 		GetTextExtentPoint32A(dc, g_avviso, n, &dim);
 		x = (larghezza - dim.cx) / 2;
 		y += dim.cy + 4;
+		pnt_strato_area(x - 2, y - 2, x + dim.cx + 3, y + dim.cy + 3);
 		SetTextColor(dc, RGB(0, 0, 0));
 		TextOutA(dc, x + 1, y + 1, g_avviso, n);
 		SetTextColor(dc, RGB(120, 230, 255));
 		TextOutA(dc, x, y, g_avviso, n);
-		pnt_strato_area(x - 2, y - 2, x + dim.cx + 3, y + dim.cy + 3);
 	}
 	SelectObject(dc, font_prima);
 	telecamera_disegna(dc); // telecamera.cpp: prova della telecamera (solo con projectnt_diagnosi.ini)

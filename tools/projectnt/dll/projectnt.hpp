@@ -57,7 +57,12 @@ void motore_d3d11_fine();       // uscita normale dal gioco
 void motore_d3d11_in_gioco();   // pacchetti.cpp: il personaggio e' entrato in una mappa
 // motore_strato.cpp: col motore Direct3D 11 le cose nostre si disegnano in uno strato a parte; chi ci disegna dice
 // dove (altrimenti quella parte non si vede). Senza motore non fa niente.
-void pnt_strato_area(int sinistra, int sopra, int destra, int sotto);
+// versione: != 0 se chi disegna sa quando il contenuto cambia (finestre nostre): il fotogramma dopo puo' chiedere
+// pnt_strato_tieni con lo stesso rettangolo e versione invece di ridisegnare. Va chiamata PRIMA di disegnare.
+void pnt_strato_area(int sinistra, int sopra, int destra, int sotto, unsigned long long versione = 0);
+// -1 = da ridisegnare tutta (poi pnt_strato_area); altrimenti lo strato ha gia' quel disegno e restituisce quanti
+// pezzi (in *sporchi) vanno ridisegnati perche' coperti da altro il fotogramma prima (es. il cursore)
+int pnt_strato_tieni(int sinistra, int sopra, int destra, int sotto, unsigned long long versione, const RECT** sporchi);
 HDC motore_strato_inizio(int larghezza, int altezza);
 void motore_strato_fine();
 void schede_skill_avvio();     // schede_skill.cpp: schede della finestra delle skill al cambio di classe
