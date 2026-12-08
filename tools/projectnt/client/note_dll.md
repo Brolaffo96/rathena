@@ -975,7 +975,11 @@ tutto quello che il traduttore deve saper fare. Un solo tipo di oggetto per inte
 **Traduttore Direct3D 11, scheletro** (`motore_d3d11.hpp`, `motore_superfici.cpp`, `motore_dispositivo.cpp`,
 08/12/2026, provato da Simone nel client di sviluppo: tutto uguale a prima, ~20 FPS in piu'):
 - Interruttore `[motore] d3d11 = 1` (e `vsync`) in `projectnt_diagnosi.ini`; `mio_dd_create_ex` (dllmain.cpp) da'
-  al client un `motore::DirectDraw` nostro; se Direct3D 11 o d3dcompiler non partono, DirectDraw di prima.
+  al client un `motore::DirectDraw` nostro; se Direct3D 11 non parte, DirectDraw di prima.
+- Shader (08/12/2026): sorgente in `motore_shader.hlsl`, compilati prima da `crea_shader.py` (fxc del Windows SDK,
+  /O3, vs_4_0/ps_4_0) in `motore_shader.inc` (array di byte dentro la DLL). Prima li compilava il gioco con
+  d3dcompiler_47/46/43.dll, che su alcuni Windows manca (motore rimasto Classic). Visual Studio rilancia lo script
+  quando l'.hlsl cambia (CustomBuild nel vcxproj); il .inc va su Git insieme all'.hlsl.
 - Superfici: primaria (un Blt su di lei = Present della catena DXGI flip), bersaglio 3D e texture-bersaglio sulla
   GPU (BGRA8), z-buffer (D16/D24S8), texture e superfici di sistema in memoria (32 bit in una DIB, 16 bit in un
   vettore) mandate alla GPU solo nelle parti cambiate (convertite a BGRA con tabelle da 65536). Lock e Unlock
