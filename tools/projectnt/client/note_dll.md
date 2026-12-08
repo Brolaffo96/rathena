@@ -1004,11 +1004,16 @@ tutto quello che il traduttore deve saper fare. Un solo tipo di oggetto per inte
   finestra di Gravity sopra la nostra si ridisegna sempre. Il ridisegno ogni 250 ms di interfaccia.cpp cambia la
   versione: la finestra si rimanda 4 volte al secondo invece che a ogni fotogramma.
 - Scelta del motore (08/12/2026, da provare): voce Interface > Graphics engine (Classic / New, per PC, predefinito
-  New, vale al prossimo avvio; `motore_d3d11_avvio` in motore_superfici.cpp). Protezioni: schermo intero in
-  `savedata\OptionInfo.lua` (ISFULLSCREENMODE = 1) -> Classic (il motore nuovo lavora solo in finestra); `[motore] avvio = 1`
+  New, vale al prossimo avvio; `motore_d3d11_avvio` in motore_superfici.cpp). Protezioni: `[motore] avvio = 1`
   in projectnt_impostazioni.ini scritto prima di partire e tolto dopo 600 fotogrammi dall'ingresso in una mappa (ZC_ACCEPT_ENTER) o all'uscita normale: se c'e'
   ancora all'avvio dopo, la volta prima il gioco si e' chiuso o bloccato -> Classic da solo + avviso sullo schermo;
   dopo un cambio la voce dice in rosso di riavviare (campo `avviso` di PntVoce);
   scheda video persa (DXGI_ERROR_DEVICE_REMOVED/RESET in Present) -> messaggio e chiusura del gioco.
   `[motore] d3d11 = 0 / 1` in projectnt_diagnosi.ini (solo locale) vince sulla voce, per le prove.
+- Schermo intero (08/12/2026, provato da Simone a 2560x1440 e 1920x1440): prima -> Classic. Ora `SetCooperativeLevel`
+  con DDSCL_FULLSCREEN = finestra senza bordi (WS_POPUP) grande come il monitor principale; `SetDisplayMode` diverso
+  dalla risoluzione di Windows -> ChangeDisplaySettingsEx(CDS_FULLSCREEN), tolto con Alt+Tab (WM_ACTIVATEAPP da
+  `mia_proc` di interfaccia.cpp -> `motore_messaggio`, finestra a icona), rimesso al ritorno, tolto all'uscita.
+  Il client chiede la primaria con 1 back buffer: `CreateSurface` crea `retro` (bersaglio 3D), `GetAttachedSurface`
+  (BACKBUFFER) lo restituisce, `Flip` lo presenta; il client 2022 poi presenta comunque con Blt.
 - I metodi mai usati scrivono "motore: X non fatto" nel log la prima volta (nella prima prova: nessuno).
