@@ -15,7 +15,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
+#include <map>
+#include <string>
 
 namespace {
 
@@ -30,12 +33,87 @@ struct Luce {
 	float fuoco; // 0 = luce fissa; > 0 = fuoco che tremola (fase diversa per ognuno)
 };
 
-// Fuochi: gli effetti 47 dell'RSW (fiamma) stanno proprio sui bracieri e sulle torce, mentre le luci di Gravity sono a
-// 20-50 unita' di distanza (servivano a "cuocere" la lightmap del terreno). Ogni fuoco diventa una luce arancione.
-const int EFFETTO_FUOCO = 47;
-const float FUOCO_RAGGIO = 75.0f;
-const float FUOCO_ALTEZZA = 8.0f; // y negativa = verso l'alto
-const float FUOCO_COLORE[3] = { 1.0f, 0.55f, 0.22f };
+// Luci nostre (passo C), da projectnt_luci.txt nella cartella del client (tools/projectnt/client/luci_mappe.py):
+// - M: ogni modello con quel nome (lampioni, lanterne) accende una luce ad "altezza" sopra la sua base (per la scala
+//   y del modello nell'RSW);
+// - E: ogni effetto dell'RSW con quell'id (fiamme 47 sui bracieri e sulle torce: le luci di Gravity sono a 20-50 unita'
+//   di distanza, servivano a "cuocere" la lightmap del terreno) accende una luce "altezza" sopra l'effetto;
+// - L: luci messe a mano in una mappa (coordinate del mondo).
+// Senza file: solo le fiamme 47, come nel passo B.
+struct Sorgente {
+	float altezza, r, g, b, raggio;
+	bool tremola;
+};
+std::map<std::string, Sorgente> g_modelli; // nome del modello in minuscolo (cp949, come nell'RSW)
+std::map<int, Sorgente> g_effetti;
+std::multimap<std::string, Luce> g_a_mano; // nome della mappa in minuscolo (senza .rsw)
+
+std::string minuscolo(std::string t)
+{
+	for (char& c : t)
+		if (c >= 'A' && c <= 'Z')
+			c = static_cast<char>(c - 'A' + 'a');
+		else if (c == '/')
+			c = '\\';
+	return t;
+}
+
+void carica_tabella(const std::string& file)
+{
+	g_effetti[47] = { 8.0f, 1.0f, 0.55f, 0.22f, 75.0f, true };
+	FILE* f = nullptr;
+	if (fopen_s(&f, file.c_str(), "rb") != 0 || f == nullptr) {
+		pnt_log("luci: %s non c'e': solo le fiamme degli effetti 47", file.c_str());
+		return;
+	}
+	char riga[512];
+	int m = 0, e = 0, l = 0;
+	while (fgets(riga, sizeof(riga), f)) {
+		size_t n = strlen(riga);
+		while (n > 0 && (riga[n - 1] == '\n' || riga[n - 1] == '\r'))
+			riga[--n] = '\0';
+		Sorgente s{};
+		int tremola = 0, usati = 0;
+		if (riga[0] == 'M' && sscanf_s(riga, "M %f %f %f %f %f %d %n", &s.altezza, &s.r, &s.g, &s.b, &s.raggio,
+				&tremola, &usati) == 6 && usati > 0 && riga[usati] != '\0') {
+			s.tremola = tremola != 0;
+			g_modelli[minuscolo(riga + usati)] = s;
+			++m;
+		} else if (riga[0] == 'E') {
+			int id = 0;
+			if (sscanf_s(riga, "E %d %f %f %f %f %f %d", &id, &s.altezza, &s.r, &s.g, &s.b, &s.raggio, &tremola) == 7) {
+				s.tremola = tremola != 0;
+				g_effetti[id] = s;
+				++e;
+			}
+		} else if (riga[0] == 'L') {
+			char mappa[64] = "";
+			Luce x{};
+			if (sscanf_s(riga, "L %63s %f %f %f %f %f %f %f %d", mappa, static_cast<unsigned>(sizeof(mappa)), &x.x, &x.y,
+					&x.z, &x.r, &x.g, &x.b, &x.raggio, &tremola) == 9) {
+				x.fuoco = tremola ? 1.0f : 0.0f;
+				g_a_mano.insert({ minuscolo(mappa), x });
+				++l;
+			}
+		}
+	}
+	fclose(f);
+	pnt_log("luci: projectnt_luci.txt, %d modelli, %d effetti, %d luci a mano", m, e, l);
+}
+
+Luce da_sorgente(const Sorgente& s, float x, float y, float z, size_t indice)
+{
+	Luce l;
+	l.x = x;
+	l.y = y - s.altezza; // y negativa = verso l'alto
+	l.z = z;
+	l.raggio = s.raggio;
+	l.r = s.r;
+	l.g = s.g;
+	l.b = s.b;
+	l.fuoco = s.tremola ? 1.0f + static_cast<float>(indice % 17) * 0.37f : 0.0f;
+	return l;
+}
 // luci mandate allo shader: le piu' vicine al punto guardato, entro DISTANZA_MAX (piu' lontane non si vedono)
 const int LUCI_SHADER = 32;
 const float DISTANZA_MAX = 450.0f;
@@ -87,7 +165,19 @@ bool analizza(const uint8_t* d, size_t n, std::vector<Luce>& luci, int& oggetti)
 		size_t dim = tipo == 1 ? 248 : tipo == 2 ? 108 : tipo == 3 ? 192 : tipo == 4 ? 116 : 0;
 		if (dim == 0 || p + dim > n)
 			return false;
-		if (tipo == 2) {
+		if (tipo == 1 && !g_modelli.empty()) {
+			char nome[81];
+			memcpy(nome, d + p + 52, 80);
+			nome[80] = '\0';
+			auto it = g_modelli.find(minuscolo(nome));
+			if (it != g_modelli.end()) {
+				float x = leggi<float>(d, p + 212), y = leggi<float>(d, p + 216), z = leggi<float>(d, p + 220);
+				Sorgente s = it->second;
+				s.altezza *= std::fabs(leggi<float>(d, p + 240)); // scala y del modello
+				if (std::isfinite(x) && std::isfinite(y) && std::isfinite(z) && std::isfinite(s.altezza))
+					luci.push_back(da_sorgente(s, x, y, z, luci.size()));
+			}
+		} else if (tipo == 2) {
 			Luce l;
 			l.x = leggi<float>(d, p + 80);
 			l.y = leggi<float>(d, p + 84);
@@ -102,18 +192,13 @@ bool analizza(const uint8_t* d, size_t n, std::vector<Luce>& luci, int& oggetti)
 			l.fuoco = 0;
 			if (ok)
 				luci.push_back(l);
-		} else if (tipo == 4 && leggi<int>(d, p + 92) == EFFETTO_FUOCO) {
-			Luce l;
-			l.x = leggi<float>(d, p + 80);
-			l.y = leggi<float>(d, p + 84) - FUOCO_ALTEZZA;
-			l.z = leggi<float>(d, p + 88);
-			l.raggio = FUOCO_RAGGIO;
-			l.r = FUOCO_COLORE[0];
-			l.g = FUOCO_COLORE[1];
-			l.b = FUOCO_COLORE[2];
-			l.fuoco = 1.0f + static_cast<float>(luci.size() % 17) * 0.37f;
-			if (std::isfinite(l.x) && std::isfinite(l.y) && std::isfinite(l.z))
-				luci.push_back(l);
+		} else if (tipo == 4) {
+			auto it = g_effetti.find(leggi<int>(d, p + 92));
+			if (it != g_effetti.end()) {
+				float x = leggi<float>(d, p + 80), y = leggi<float>(d, p + 84), z = leggi<float>(d, p + 88);
+				if (std::isfinite(x) && std::isfinite(y) && std::isfinite(z))
+					luci.push_back(da_sorgente(it->second, x, y, z, luci.size()));
+			}
 		}
 		p += dim;
 		++oggetti;
@@ -146,9 +231,10 @@ bool analizza_sicuro(const uint8_t* d, size_t n, std::vector<Luce>& luci, int& o
 
 } // namespace
 
-void motore_luci_avvio(bool prova)
+void motore_luci_avvio(bool prova, const std::string& cartella)
 {
 	g_prova = prova;
+	carica_tabella(cartella + "projectnt_luci.txt");
 	PntVoce v;
 	v.scheda = "Display";
 	v.gruppo = "Map lights";
@@ -209,6 +295,14 @@ void motore_luci_file(const char* nome, const void* dati, size_t n)
 	bool ok = analizza_sicuro(static_cast<const uint8_t*>(dati), n, luci, oggetti);
 	const char* breve = strrchr(nome, '\\');
 	breve = breve ? breve + 1 : nome;
+	std::string chiave = minuscolo(std::string(breve, strlen(breve) - 4));
+	auto mano = g_a_mano.equal_range(chiave);
+	for (auto it = mano.first; it != mano.second; ++it) {
+		Luce x = it->second;
+		if (x.fuoco > 0)
+			x.fuoco = 1.0f + static_cast<float>(luci.size() % 17) * 0.37f;
+		luci.push_back(x);
+	}
 	EnterCriticalSection(&g_cs);
 	g_luci.swap(luci);
 	strncpy_s(g_mappa, breve, _TRUNCATE);

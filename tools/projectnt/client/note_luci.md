@@ -45,24 +45,50 @@ va bene per illuminarlo. **Da verificare in gioco** (prova A sotto).
   Una tabella nostra "modello -> luce (colore, raggio, altezza)" accende da sola tutti i lampioni di quel tipo in
   ogni mappa; un file nostro per le luci messe a mano dove serve.
 
-## 4. Piano proposto (a passi, ognuno provato da Simone, sempre dietro l'interruttore Classic/New)
+## 4. Fatto finora (08/12/2026, branch `luci-mappe`)
 
-**A. Prova di verifica (piccola).** `[motore] luci_prova = 1` in projectnt_diagnosi.ini: lo shader colora il mondo con
-una griglia a ogni cella (5 unita') ricavata dalla posizione ricostruita e disegna un cerchio colorato dove l'RSW
-mette ogni luce. Se la griglia resta incollata al terreno girando/zoomando e i cerchi cadono su torce e bracieri
-(pay_dun00, gef_dun01), formula e coordinate sono giuste. Serve sapere la mappa: si aggancia l'apertura
-`data\<mappa>.rsw` (CFile::Open, gia' agganciato da canzoni.cpp) e si legge l'RSW con CFile come le icone.
+- **A. Prova di verifica**: griglia del mondo e cerchi sulle luci (`[motore] luci_prova = 1` in projectnt_diagnosi.ini).
+  Provata da Simone: la griglia resta ferma sul terreno girando e zoomando, i conti della posizione sono giusti.
+- **B. Luci puntiformi** (commit a3d10493d): luci dell'RSW + fuochi (effetti 47) sommati nello shader su modelli e
+  sprite, sul terreno solo i fuochi; voce Display > Map lights (forza, luce sul terreno). Funziona, FPS uguali.
+- **C. Lampioni e torce** (prototipo): `luci_mappe.py` -> `projectnt_luci.txt` (modello -> luce, effetti, luci a
+  mano), letto dalla DLL all'avvio. Risultato visto da Simone: a Prontera tutto "bruciato" (61 lampioni che sommano
+  luce su un selciato gia' chiaro). Sommare luce sopra la scena gia' illuminata da Gravity non basta.
 
-**B. Luci puntiformi.** Per ogni fotogramma le luci piu' vicine al punto guardato (al massimo 32, scelte sulla CPU)
-nel buffer di costanti; nello shader dei pixel `colore += texture * somma(colore_luce * attenuazione(distanza/raggio))`
-su **modelli e sprite** (sul terreno sono gia' nella lightmap: al massimo un poco, da provare). Interfaccia ed effetti
-mai. Voce in Project NT Settings (Display): Map lights Off / On + intensita'. Misura degli FPS (obiettivo: nessun
-calo visibile; ispirarsi a MyRO).
+## 5. Il risultato che vogliamo (Simone, 08/12/2026)
 
-**C. Lampioni e torce delle citta'.** Tabella modello -> luce (lampioni di Prontera, Glast Heim, bracieri...) e
-luci a mano, in un file nostro letto dalla DLL (distribuito col patcher). Luce che tremola per fuochi e torce.
+Come "Legends of Old Prontera" (video del diario #2, guardato fotogramma per fotogramma) o MyRO:
+- **di giorno**: niente aloni dei lampioni, ma **ombre vere e nette** del sole (edifici, alberi, personaggi);
+- **di notte e nei dungeon**: scena scura, le luci fanno **pozze piccole** intorno a torce, bracieri e lampioni
+  (anche sul terreno), il resto resta scuro: e' il contrasto che fa l'effetto;
+- ogni mappa tiene il suo umore: luce globale dell'RSW (direzione, diffusa, ambiente);
+- **i lampioni delle citta' contano solo di notte** (decisione di Simone); torce e bracieri sempre;
+- voce Classic / New come ora, piu' qualita' (ombre basse/medie/alte) per i PC deboli.
 
-**D. Dopo:** notte (ambiente piu' scuro quando le luci contano), ombre dinamiche, RSW piu' nuovi.
+## 6. Tabella di marcia (ogni fase provata da Simone; se una non riesce ci si ferma li')
 
-Rischi: l'rhw potrebbe non essere `1/c.z` per tutto (si vede subito nella prova A); il client potrebbe disegnare
-qualche modello con coordinate gia' "spostate" (es. ombre); costo per pixel su PC deboli (si misura, voce spegnibile).
+1. **Passata finale delle luci.** Mentre il client disegna, oltre al colore il motore scrive in una seconda
+   immagine la posizione nel mondo e il tipo di ogni pixel (terreno, modello, sprite; effetti e interfaccia esclusi).
+   A fine fotogramma un solo shader su tutto lo schermo applica le luci, con un limite (niente "bruciato": le luci
+   vicine si mescolano invece di sommarsi all'infinito). Le luci del passo B passano li'. Prova: stesso aspetto dei
+   dungeon di adesso, Prontera non piu' bruciata, FPS uguali.
+2. **Giorno e notte.** La DLL sa se e' notte (stato EFST_SKE che manda il server con la notte di rAthena, gia' usato
+   da "Hide the night") e se la mappa e' un dungeon/interno (luce globale scura). Lampioni accesi solo di notte (con
+   un'accensione graduale); torce e bracieri sempre. La notte la fa il nostro motore (scena piu' scura e fredda) al
+   posto del velo rosa del client.
+3. **Luce della mappa nostra.** Normali ricavate dalla posizione nel mondo (ogni triangolo di RO e' piatto: bastano
+   le derivate dello shader); luce del sole dalla direzione dell'RSW. Sul terreno si separa la texture dalla lightmap
+   di Gravity (sono due fasi diverse), cosi' la luce del terreno la decidiamo noi; la lightmap resta come ombra morbida
+   di base (occlusione) con un peso regolabile.
+4. **Ombre del sole.** Ogni fotogramma i triangoli del mondo (gia' riportati nel mondo dallo shader) si ridisegnano
+   visti dal sole in una mappa delle ombre; la passata finale scurisce i pixel in ombra. Gli sprite (personaggi,
+   mostri, alberi a sprite) fanno ombra come rettangoli ritti. E' la parte piu' difficile e piu' importante per il giorno.
+5. **Pozze di luce e rifiniture.** Luci sul terreno anche di notte (pozze), tabella completa di torce, candele e
+   lampade dei dungeon, luci a mano dove serve, nebbia regolabile, qualita' delle ombre (voce), misura degli FPS con
+   l'obiettivo di MyRO (~160 FPS).
+6. **Dopo:** RSW piu' nuovi (2.2+), luci che si muovono (skill, Fire Wall), e il resto del loro elenco (movimento
+   interpolato sopra i 60 Hz, sprite caricati in un thread a parte) come progetti a parte.
+
+Rischi: il client disegna alcune cose gia' "spostate" (ombre a disco, effetti): vanno riconosciute ed escluse dalla
+mappa delle ombre; costo della mappa delle ombre (si misura, voce di qualita'); ordine di disegno con trasparenze
+(sprite e acqua) nella seconda immagine.

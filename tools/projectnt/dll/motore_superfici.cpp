@@ -1482,7 +1482,7 @@ void motore_d3d11_avvio()
 	motore_strato_avvio(GetPrivateProfileIntA("motore", "strato", 1, diagnosi.c_str()) != 0,
 		GetPrivateProfileIntA("motore", "tieni", 1, diagnosi.c_str()) != 0,
 		GetPrivateProfileIntA("motore", "strato_log", 0, diagnosi.c_str()) != 0);
-	motore_luci_avvio(GetPrivateProfileIntA("motore", "luci_prova", 0, diagnosi.c_str()) != 0);
+	motore_luci_avvio(GetPrivateProfileIntA("motore", "luci_prova", 0, diagnosi.c_str()) != 0, cartella);
 	int forzato = static_cast<int>(GetPrivateProfileIntA("motore", "d3d11", -1, diagnosi.c_str()));
 	if (forzato >= 0) {
 		g_motore_acceso = forzato != 0;

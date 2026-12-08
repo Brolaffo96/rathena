@@ -258,7 +258,7 @@ extern const GUID IID_DD7, IID_DD1, IID_SUP7, IID_D3D7, IID_DEV7, IID_TNL, IID_H
 HDC motore_strato_inizio(int larghezza, int altezza); // motore_strato.cpp: nullptr = motore spento, si usa GetDC
 void motore_strato_fine();
 void motore_strato_avvio(bool acceso, bool tieni, bool misura);
-void motore_luci_avvio(bool prova); // motore_luci.cpp
+void motore_luci_avvio(bool prova, const std::string& cartella); // motore_luci.cpp
 bool motore_luci_attive();
 bool motore_d3d11_acceso();
 HRESULT motore_d3d11_crea(void** dd);
