@@ -851,3 +851,54 @@ Come il client crea e disegna gli effetti delle skill, e cosa fa la DLL per ognu
   skill non e' li' ma e' in Ground skills, ora il lancio segue Ground skills (`op_lancio`).
 - Da provare: colpi che il client fa partire in ritardo (fuori dal gestore), per es. le hit di Storm Gust o di
   Jupitel Thunder: se restano piene, servira' seguire la coda dei messaggi dei personaggi.
+
+## Project NT Settings, scheda Chat (gruppo K, 08/12/2026, provata da Simone)
+
+Tutto in `tools/projectnt/dll/chat.cpp`, voci della scheda Chat salvate per PC. Finestra UINewChatWnd (vtable
+0xd22cd0): `[+0x14]/[+0x18]` larghezza/altezza, `[+0x1c]/[+0x20]` x/y, `[+0x24]` superficie, `[+0x30]` righe,
+`[+0x50]` lista dei figli (coordinate dei figli gia' relative alla chat), `[+0x9c]` campo dove si scrive (vtable
+0xd169e0, `[+0x88]` caratteri al massimo, 70 in Gravity), `[+0xa0]` campo del nome del sussurro, `[+0xd4]..[+0xd8]`
+riquadri dei messaggi (UIChatHisBox, vtable 0xd1a8a4, uno per scheda), `[+0xe8]` x del lucchetto (larghezza - 20,
+calcolata solo alla creazione a 0x5c5cb7), `[+0xec]` x della X di /bm, `[+0xfc]/[+0x104]` altezze sopra/sotto.
+
+- **Larghezza** (`chat_larghezza`, 400-1400): aggancio di SetLines 0x5ddb60 (thiscall (righe), ret 4: altezza =
+  `[+0x104]` + 16 * (righe + 3) + `[+0xfc]`, poi Resize vtable +4 e pulsanti a destra a x fisse: immediati 0x24a/0x23c
+  a 0x5c67cf, 0x5c67d9, 0x5d40da, 0x5d40f7, 0x5ddd33, 0x5ddd3a, 0x5dde41, 0x5dde48, riscritti dalla DLL). Prima
+  dell'originale si scrivono `[+0x14]` e `[+0xe8]` (non se il gestore delle finestre ha la chat, 0x62f140). Campo
+  dove si scrive allargato (460 + (W - 600)) e 90 caratteri invece di 70. Barra in basso: `dialog_bg.bmp` (600 x 24)
+  ridisegnata allungando la colonna 300 (dentro il campo), Blit della superficie (vtable +0x10).
+  **`[superficie + 0x28]` (magenta trasparente) va rimesso com'era dopo la Blit**: lasciato a 1 la chat e' tutta
+  magenta.
+- **Bordo destro**: maniglia del client (vtable 0xd17bd4, new 0xb0 -> 0x522510, direzione 1 con 0x5391f0, colori
+  0x535660, AddChild 0xa8d1e0); trascinandola manda alla chat SendMsg (vtable +0x88) (maniglia, 0xe, direzione, w, h).
+  Anche la maniglia in alto (direzione 2) va allungata a w - 26. Le coordinate del mouse della DLL (`g_mx`) non sono
+  quelle dell'interfaccia del client: per i bordi si usano le maniglie del client.
+- **Altezza massima** (`chat_righe_max`, 15-50): tetto a 15 in SetLines (0x5ddb9f, byte 0x5ddba6) e nel
+  trascinamento (0x5d927c).
+- **A capo**: i messaggi arrivano spezzati ogni 94 caratteri **agli spazi** (0xa84aa0 a 0x5d816b, cdecl (testo,
+  righe, 0x5e)), poi il riquadro li manda a capo **per lettere** (AddWrapped 0x546070 -> 0xa93c00 con la larghezza
+  `[+0x14]` - 16, poi AddItem 0x546440 = vtable +0xd0); il client rispezza solo ricreando i riquadri (cambio di
+  scheda). La DLL: niente taglio a 94 (512), a capo per parole suo (`spezza_parole`, misura 0xa92350 con il font
+  della chat, colori `^RRGGBB` portati alla riga dopo) e ogni riga ad AddWrapped; memoria dei pezzi per riquadro
+  (`g_memoria`) e, a larghezza o font cambiati, ClearAll (vtable +0xd4) e di nuovo tutto **dal nostro a capo**.
+  Rifatto solo quando si lascia il mouse (bordo o cursore delle impostazioni): a ogni passo calavano gli FPS.
+  I riquadri appena ricreati non sono ancora nella lista `[+0xd4]`: si riconoscono dal padre (`[+0x10]` = chat).
+- **Font** (`chat_font`, 10-20): tutto il testo sceglie il font con 0x4d9a70 (thiscall (quale, dimensione, ?, ?),
+  ret 0x10; la chat usa 12); la DLL lo cambia solo mentre il riquadro disegna (vtable +0x44, 0x557ec0), manda a capo
+  o la chat misura (chiamata 0xa92350 a 0x5d8274). Altezza delle righe `[riquadro + 0xb8]` = dimensione + 2.
+- **Storico** (`chat_storico`, almeno 100-1000 righe): `[riquadro + 0xec]` (240, costruttore 0x53dab4), scritto
+  prima di ogni AddItem. Il client, pieno, toglie **meta'** delle righe (0x54d1a0, 0x54cfd0, 0x54ce80): il limite
+  scritto e' il doppio, cosi' restano sempre almeno quelle scelte.
+- **Battle mode** (`chat_battaglia`): Gravity ha /bm (0x77f13c, flag `[0xee87ea]`): con la riga chiusa
+  (`[0xee87e8]` = 0, la "linea grigia") lettere e tasti vanno alle scorciatoie, Invio con la riga vuota la chiude.
+  La X rosa sopra la chat e' il suo indicatore (disegnata solo con /bm, x in `[chat + 0xec]`). La nostra battle mode
+  accende /bm, chiude la riga (0 in `[0xee87e8]`, 0x5d4050, fuoco a nessuno con 0x643b10) e aggancia 0x5b8fd0 (Invio
+  apre la riga): con la battle mode non la apre. Spenta: /bm torna com'era, la riga resta chiusa. Spade 11 x 11 a
+  sinistra della X (o del cerchio blu, primo figlio, se /bm e' spento), clic in OnLBtnDown (vtable +0x58, 0x5d1b50,
+  coordinate relative alla chat). Avvisi in chat con 0x642fb0 (gestore, 1, testo, 0x64ffff, 0, 0). Niente tasto
+  (tolto da Simone). Al cambio di mappa SetLines rimette /bm se la battle mode e' accesa.
+- **Mouse e finestre nostre** (interfaccia.cpp): se la pressione di un tasto del mouse e' andata al gioco, anche il
+  rilascio gli arriva (prima, rilasciato sopra una finestra nostra, il client restava "a tasto giu'": tutto bloccato).
+  Nomi, fumetti e barre HP (UI*BalloonText, UI*Gage: `sopra_al_mondo`) non vanno mai sopra le nostre finestre.
+- Lettere accentate: il client converte con la codifica coreana (949), "e'" diventa "?" gia' nel campo: da fare a
+  parte.

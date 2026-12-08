@@ -126,6 +126,10 @@ bool pnt_info_oggetto(uint32_t nameid, uint8_t tipo, uint32_t posizione, uint8_t
 void catalogo_apri_oggetto(int scheda, uint32_t id, int raff = -1); // raff >= 0: filtro Refine su quel valore (Buy)
 // --- Riga "Market: Who sells | Who buys" nella descrizione degli oggetti (chi_vende.cpp) ---
 void chi_vende_avvio();
+
+// --- Finestra della chat: impostazioni gruppo K (chat.cpp) ---
+void chat_avvio();
+bool chat_mouse(UINT msg, int x, int y); // bordo destro della chat trascinabile (interfaccia.cpp; true = preso)
 uint32_t catalogo_prezzo_abituale(uint32_t nameid, int refine); // mediana delle vendite (senza carte), 0 se non la conosce
 // chiede al server la mediana delle vendite di questi oggetti (id, raffinamento): per l'avviso della conferma d'acquisto
 void catalogo_chiedi_abituali(const std::vector<std::pair<uint32_t, uint8_t>>& oggetti);

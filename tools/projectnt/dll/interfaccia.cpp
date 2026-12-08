@@ -552,6 +552,29 @@ void copia(HDC dc, Strato& s, bool con_coperture)
 	}
 }
 
+// Nomi, fumetti e barre sopra personaggi e mostri sono finestre di Gravity anche loro (RTTI): non stanno mai sopra le
+// nostre. Prima un nome comparso entro un secondo da un clic sul gioco finiva sopra le impostazioni (Simone, 08/12/2026)
+bool sopra_al_mondo(uintptr_t f)
+{
+	switch (*reinterpret_cast<uint32_t*>(f)) {
+		case 0xd16dd8: // UIBalloonText
+		case 0xd16e9c: // UINameBalloonText
+		case 0xd16f6c: // UITransBalloonText
+		case 0xd19704: // UIColorTransBalloonText
+		case 0xd3239c: // UIVerticalNameBalloonText
+		case 0xd2239c: // UICharInfoBalloonText
+		case 0xd17030: // UIAchBalloonText
+		case 0xd19330: // UIGage
+		case 0xd19640: // UIMonsterGage
+		case 0xd194b8: // UIPcGage
+		case 0xd1957c: // UIPlayerGage
+		case 0xd193f4: // UIRechargeGage
+		case 0xd6aa98: // UICustomGageBar
+			return true;
+	}
+	return false;
+}
+
 // Finestre di Gravity visibili, nell'ordine in cui si disegnano (l'ultima e' sopra)
 int leggi_finestre(FinG* out, int massimo, int sw, int sh)
 {
@@ -563,7 +586,7 @@ int leggi_finestre(FinG* out, int massimo, int sw, int sh)
 		uintptr_t nodo = *reinterpret_cast<uintptr_t*>(testa);
 		for (int k = 0; nodo != testa && nodo >= 0x10000 && k < 1000 && n < massimo; ++k) {
 			uintptr_t f = *reinterpret_cast<uintptr_t*>(nodo + 8);
-			if (f >= 0x10000 && *reinterpret_cast<int*>(f + 0x28) != 0) {
+			if (f >= 0x10000 && *reinterpret_cast<int*>(f + 0x28) != 0 && !sopra_al_mondo(f)) {
 				int x = *reinterpret_cast<int*>(f + 0x1c), y = *reinterpret_cast<int*>(f + 0x20);
 				int w = *reinterpret_cast<int*>(f + 0x14), h = *reinterpret_cast<int*>(f + 0x18);
 				// niente finestre vuote o grandi come lo schermo (contenitori)
@@ -670,7 +693,7 @@ bool e_tasto(UINT msg)
 	return false;
 }
 
-bool gestisci(UINT msg, WPARAM wp, LPARAM lp)
+bool gestisci_dentro(UINT msg, WPARAM wp, LPARAM lp)
 {
 	bool aperte = qualcuna_aperta() || conferma_aperta();
 	if (msg == WM_MOUSEMOVE) {
@@ -681,6 +704,7 @@ bool gestisci(UINT msg, WPARAM wp, LPARAM lp)
 		if (aperte && (prima || dentro_strati(g_mx, g_my) || qualcuna_trascinata() || conferma_trascinata()))
 			g_mouse_sporco = true;
 		conferma_mouse(msg, g_mx, g_my, wp);
+		chat_mouse(msg, g_mx, g_my); // si trascina il bordo destro della chat (chat.cpp); il movimento passa sempre
 		// il mouse c'e' solo per la finestra che lo riceve: sotto un'altra finestra (nostra o di Gravity) niente evidenziati
 		int b = bersaglio(g_mx, g_my);
 		for (int i = 0; i < N_NOSTRE; ++i)
@@ -697,6 +721,8 @@ bool gestisci(UINT msg, WPARAM wp, LPARAM lp)
 			conferma_mouse(msg, g_mx, g_my, wp);
 			return true; // finestra modale: niente al gioco
 		}
+		if ((msg == WM_LBUTTONUP || (msg == WM_LBUTTONDOWN && bersaglio(g_mx, g_my) < 0)) && chat_mouse(msg, g_mx, g_my))
+			return true; // bordo destro della chat (chat.cpp)
 		bool giu = msg == WM_LBUTTONDOWN || msg == WM_RBUTTONDOWN || msg == WM_LBUTTONDBLCLK || msg == WM_RBUTTONDBLCLK;
 		int b = bersaglio(g_mx, g_my);
 		if (b >= 0) {
@@ -739,6 +765,37 @@ bool gestisci(UINT msg, WPARAM wp, LPARAM lp)
 		return false;
 	}
 	return false;
+}
+
+// Rilascio dei tasti del mouse (Simone, 08/12/2026: personaggio e interfaccia bloccati, si esce solo con Alt+F4):
+// se la pressione e' andata al gioco (per esempio sul bordo della chat, su una maniglia o trascinando un oggetto di
+// Gravity), anche il rilascio deve arrivargli, anche sopra una finestra nostra. Altrimenti il client resta "con il tasto
+// giu'" e manda tutti i clic successivi a quello che stava trascinando.
+bool g_sinistro_al_gioco = false;
+bool g_destro_al_gioco = false;
+
+bool gestisci(UINT msg, WPARAM wp, LPARAM lp)
+{
+	bool preso = gestisci_dentro(msg, wp, lp);
+	switch (msg) {
+		case WM_LBUTTONDOWN: case WM_LBUTTONDBLCLK:
+			g_sinistro_al_gioco = !preso;
+			break;
+		case WM_RBUTTONDOWN: case WM_RBUTTONDBLCLK:
+			g_destro_al_gioco = !preso;
+			break;
+		case WM_LBUTTONUP:
+			if (g_sinistro_al_gioco)
+				preso = false;
+			g_sinistro_al_gioco = false;
+			break;
+		case WM_RBUTTONUP:
+			if (g_destro_al_gioco)
+				preso = false;
+			g_destro_al_gioco = false;
+			break;
+	}
+	return preso;
 }
 
 LRESULT CALLBACK mia_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)

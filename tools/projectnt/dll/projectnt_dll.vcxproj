@@ -59,6 +59,7 @@
     <ClCompile Include="oggetti.cpp" />
     <ClCompile Include="interfaccia.cpp" />
     <ClCompile Include="catalogo.cpp" />
+    <ClCompile Include="chat.cpp" />
     <ClCompile Include="chi_vende.cpp" />
     <ClCompile Include="conferma.cpp" />
     <ClCompile Include="tema.cpp" />
