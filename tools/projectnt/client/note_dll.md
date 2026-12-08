@@ -886,6 +886,20 @@ calcolata solo alla creazione a 0x5c5cb7), `[+0xec]` x della X di /bm, `[+0xfc]/
 - **Font** (`chat_font`, 10-20): tutto il testo sceglie il font con 0x4d9a70 (thiscall (quale, dimensione, ?, ?),
   ret 0x10; la chat usa 12); la DLL lo cambia solo mentre il riquadro disegna (vtable +0x44, 0x557ec0), manda a capo
   o la chat misura (chiamata 0xa92350 a 0x5d8274). Altezza delle righe `[riquadro + 0xb8]` = dimensione + 2.
+- **Link degli oggetti** (patch 0106-0114, provato da Simone l'08/12/2026): finestrelle figlie del riquadro, di due tipi.
+  Vecchi: 0x552ab0, vtable 0xd1c00c, tipo `[+0x2c]` = 0x1ae, x `[+0x110]`, riga `[+0x114]`, lista `[riquadro + 0xd8]`,
+  spostati a ogni disegno da 0x54f330. Con le informazioni dell'oggetto (`<ITEML>`: @mi, drop rari, link dei giocatori):
+  0x552110, vtable 0xd1ba94, tipo 0x1c8, x `[+0x1e0]`, riga `[+0x1e4]`, lista `[riquadro + 0xd0]`, spostati da 0x54ee30.
+  Liste: nodo `[+0]` successivo, `[+8]..[+0xc]` vettore dei link. Tutti e due: testo `[+0x7c]` (std::string), dimensione
+  `[+0xc8]`, SetText 0x54c6a0 (thiscall (testo, colore, ?, dimensione, ?, ?), ret 0x18), larghezza 0x564120 (w, h).
+  La x il client la calcola **una volta sola** alla creazione (misura del testo prima del link a 12, meno
+  `[riquadro + 0x9c]`): cambiando font o larghezza restavano fuori posto. Dopo ogni disegno del riquadro (tutti e due:
+  vtable +0x44 = 0x557ec0 e +0x120 = 0x557c70, il secondo usato mentre si trascina il cursore del font) la DLL
+  (`riallinea_link`) cerca il testo del link nella sua riga, misura il prefisso con il font della chat, rifa' testo e
+  larghezza se la dimensione e' diversa e fa Move (vtable +0x10) a (x + 1, (riga - prima) * altezza + 2).
+  ClearAll toglie da solo i link 0x1c8 (0x54cbc0); i 0x1ae no: prima di rifare la chat la DLL mette la riga a -1 e
+  0x54d1a0 li cancella. L'a capo per parole misura "<Nome>" al posto del codice del link (base62, come rAthena).
+  Tentativi scartati: nasconderli (Move a -100) mentre si trascina (0107-0109): il secondo disegno li rimetteva.
 - **Storico** (`chat_storico`, almeno 100-1000 righe): `[riquadro + 0xec]` (240, costruttore 0x53dab4), scritto
   prima di ogni AddItem. Il client, pieno, toglie **meta'** delle righe (0x54d1a0, 0x54cfd0, 0x54ce80): il limite
   scritto e' il doppio, cosi' restano sempre almeno quelle scelte.

@@ -352,8 +352,67 @@ bool e_colore(const std::string& t, size_t i)
 	return true;
 }
 
-int misura_riga(void* box, const std::string& t)
+// Link degli oggetti (rAthena, ItemDatabase::create_item_link): "<ITEML>" + 5 cifre base62 (posizioni) + 1 (equip si'/no)
+// + id in base62 + "%" raffinamento (2 cifre) + "&" aspetto + "'" grade + ")" carte ... + "</ITEML>". Il client li mostra
+// come "<Nome>" (finestrelle figlie del riquadro, 0x552ab0): per andare a capo giusto si misura quel testo, non il codice
+// (Simone, 08/12/2026: con il codice le righe uscivano troppo lunghe e il client le spezzava a meta' parola).
+int base62(char c)
 {
+	if (c >= '0' && c <= '9') return c - '0';
+	if (c >= 'a' && c <= 'z') return c - 'a' + 10;
+	if (c >= 'A' && c <= 'Z') return c - 'A' + 36;
+	return -1;
+}
+
+std::string link_visibile(const std::string& codice)
+{
+	uint32_t id = 0;
+	size_t i = 6; // 5 cifre delle posizioni + 1 equip
+	for (; i < codice.size() && base62(codice[i]) >= 0; ++i)
+		id = id * 62 + static_cast<uint32_t>(base62(codice[i]));
+	int raff = 0;
+	if (i < codice.size() && codice[i] == '%')
+		for (size_t k = i + 1; k < codice.size() && k <= i + 2 && base62(codice[k]) >= 0; ++k)
+			raff = raff * 62 + base62(codice[k]);
+	std::string nome = "Unknown Item";
+	int slot = 0;
+	const PntOggetto* o = oggetti_pronti() ? oggetto(id) : nullptr;
+	if (o != nullptr) {
+		nome = o->nome;
+		slot = o->slot;
+	}
+	std::string s = "<";
+	if (raff > 0)
+		s += "+" + std::to_string(raff) + " ";
+	s += nome;
+	if (slot > 0)
+		s += " [" + std::to_string(slot) + "]";
+	return s + ">";
+}
+
+std::string senza_link(const std::string& t)
+{
+	static const std::string APRI = "<ITEML>", CHIUDI = "</ITEML>";
+	if (t.find(APRI) == std::string::npos)
+		return t;
+	std::string r;
+	size_t i = 0;
+	for (;;) {
+		size_t a = t.find(APRI, i);
+		size_t b = a == std::string::npos ? a : t.find(CHIUDI, a + APRI.size());
+		if (b == std::string::npos) {
+			r += t.substr(i);
+			return r;
+		}
+		r += t.substr(i, a - i);
+		r += link_visibile(t.substr(a + APRI.size(), b - a - APRI.size()));
+		i = b + CHIUDI.size();
+	}
+}
+
+int misura_riga(void* box, const std::string& riga)
+{
+	std::string t = senza_link(riga);
 	std::string pulito;
 	pulito.reserve(t.size());
 	for (size_t i = 0; i < t.size();) {
@@ -508,8 +567,43 @@ void __fastcall mio_aggiungi_riga(void* box, void*, const char* testo, int color
 	g_aggiungi_riga(box, testo, colore, nome);
 }
 
+// I link degli oggetti sono finestrelle figlie del riquadro (tipo [+0x2c] = 0x1ae, riga in [+0x114], x in [+0x110]),
+// in una lista [riquadro + 0xd8] (nodi: [+0] successivo, [+8]..[+0xc] vettore dei figli). ClearAll (0x54a360) svuota le
+// righe ma non questi: rifacendo la chat restavano i link vecchi sulle righe nuove. ClearAll finisce con 0x54d1a0, che
+// toglie (0xa94520) i link con la riga negativa: si mettono a -1 prima di svuotare.
+const int TIPO_LINK = 0x1ae;
+const int TIPO_LINK_OGGETTO = 0x1c8; // link <ITEML> (0x552110), lista [riquadro + 0xd0]: ClearAll (0x54cbc0) li toglie da solo
+
+void togli_link(void* box)
+{
+	char* b = static_cast<char*>(box);
+	char* testa = *reinterpret_cast<char**>(b + 0xd8);
+	if (testa == nullptr)
+		return;
+	int giri = 0;
+	for (char* n = *reinterpret_cast<char**>(testa); n != nullptr && n != testa && giri < 10000; n = *reinterpret_cast<char**>(n), ++giri) {
+		void** inizio = *reinterpret_cast<void***>(n + 8);
+		void** fine = *reinterpret_cast<void***>(n + 0xc);
+		for (void** f = inizio; f != nullptr && f < fine; ++f) {
+			char* figlio = static_cast<char*>(*f);
+			if (figlio != nullptr && *reinterpret_cast<int*>(figlio + 0x2c) == TIPO_LINK)
+				*reinterpret_cast<int*>(figlio + 0x114) = -1;
+		}
+	}
+}
+
+void togli_link_sicuro(void* box)
+{
+	__try {
+		togli_link(box);
+	} __except (EXCEPTION_EXECUTE_HANDLER) {
+		pnt_log("chat: errore togliendo i link vecchi");
+	}
+}
+
 void rimetti_pezzi(void* box, const Memoria& m)
 {
+	togli_link_sicuro(box);
 	void** vt = *reinterpret_cast<void***>(box);
 	reinterpret_cast<void(__thiscall*)(void*)>(vt[SVUOTA_IDX])(box);
 	for (const Pezzo& p : m.pezzi)
@@ -770,7 +864,149 @@ int __fastcall mia_misura(void* f, void*, const char* testo, int n, int a, int d
 	return w;
 }
 
-void __fastcall mio_riquadro_disegna(void* box, void*)
+// I link degli oggetti: la x la calcola il client una volta sola, quando arriva il messaggio (0x552ab0: misura del testo
+// prima del link a 12, meno [riquadro + 0x9c], in [link + 0x110]), e a ogni disegno 0x54f330 li rimette li'. Cambiando
+// font o larghezza (anche mentre si trascina, quando i messaggi non sono ancora rifatti) restavano fuori posto e della
+// grandezza vecchia (Simone, 08/12/2026). Dopo ogni disegno del riquadro la DLL li rimette sul testo disegnato davvero:
+// cerca il testo del link ([link + 0x7c]) nella sua riga, misura quello che c'e' prima con il font della chat e, se la
+// grandezza e' cambiata, rifa' il testo del link (SetText 0x54c6a0) e la sua larghezza (0x564120, come alla creazione).
+using tTestoLink = void(__thiscall*)(void* f, const char* testo, int colore, int a, int dimensione, int b, int c);
+extern tTestoLink g_testo_link;
+const uintptr_t LINK_LARGHEZZA = 0x564120; // thiscall (larghezza, altezza), ret 8
+const int LINK_MAX = 256;
+const int PREFISSO_MAX = 1024;
+
+// std::string di MSVC: testo dentro fino a 15 caratteri, poi puntatore; lunghezza in +0x10, capacita' in +0x14
+const char* testo_std(const char* s, size_t* n)
+{
+	*n = *reinterpret_cast<const size_t*>(s + 0x10);
+	return *reinterpret_cast<const size_t*>(s + 0x14) >= 0x10 ? *reinterpret_cast<const char* const*>(s) : s;
+}
+
+int misura_chat(void* box, const char* t)
+{
+	return reinterpret_cast<tMisura>(MISURA)(box, t, 0, 0, FONT_GRAVITY, 0, 0);
+}
+
+struct LinkRiga { char* f; int riga; int x; int campo_x; };
+
+// Due tipi di link nel riquadro: i vecchi (0x552ab0, tipo 0x1ae, lista [riquadro + 0xd8], x/riga in +0x110/+0x114,
+// messi a posto da 0x54f330) e quelli degli oggetti con le informazioni (<ITEML>, 0x552110, tipo 0x1c8, lista
+// [riquadro + 0xd0], x/riga in +0x1e0/+0x1e4, messi a posto da 0x54ee30: @mi, drop rari, link dei giocatori). Tutti e
+// due hanno il testo in +0x7c e la dimensione in +0xc8 (stessa SetText 0x54c6a0).
+struct TipoLink { int lista; int tipo; int x; int riga; };
+const TipoLink TIPI_LINK[] = { { 0xd8, 0x1ae, 0x110, 0x114 }, { 0xd0, 0, 0x1e0, 0x1e4 } };
+
+void riallinea_link(void* box)
+{
+	char* b = static_cast<char*>(box);
+	// testo allineato a destra (0x557f70: altra lingua): li lascia come li mette il client
+	if (*reinterpret_cast<int*>(0x1226950) == 0x13 && *reinterpret_cast<uint8_t*>(0xee8830) != 0)
+		return;
+	int alta = *reinterpret_cast<int*>(b + 0xb8);
+	if (alta <= 0)
+		return;
+	char* righe = *reinterpret_cast<char**>(b + 0x88);
+	char* righe_fine = *reinterpret_cast<char**>(b + 0x8c);
+	if (righe == nullptr || righe_fine <= righe)
+		return;
+	int n = static_cast<int>((righe_fine - righe) / 0x18);
+	int prima = *reinterpret_cast<int*>(b + 0x98);
+	int ultima = *reinterpret_cast<int*>(b + 0x18) / alta - *reinterpret_cast<int*>(b + 0xa8) + prima;
+	if (ultima > n)
+		ultima = n;
+	int font = font_chat();
+	int scosta = *reinterpret_cast<int*>(b + 0x9c);
+
+	// link delle righe visibili (gli altri 0x54f330 / 0x54ee30 li hanno gia' messi fuori vista)
+	LinkRiga lista[LINK_MAX];
+	int k = 0;
+	for (const TipoLink& t : TIPI_LINK) {
+		char* testa = *reinterpret_cast<char**>(b + t.lista);
+		if (testa == nullptr)
+			continue;
+		int giri = 0;
+		for (char* nodo = *reinterpret_cast<char**>(testa); nodo != nullptr && nodo != testa && giri < 10000 && k < LINK_MAX;
+			nodo = *reinterpret_cast<char**>(nodo), ++giri) {
+			void** inizio = *reinterpret_cast<void***>(nodo + 8);
+			void** fine = *reinterpret_cast<void***>(nodo + 0xc);
+			for (void** f = inizio; f != nullptr && f < fine && k < LINK_MAX; ++f) {
+				char* figlio = static_cast<char*>(*f);
+				if (figlio == nullptr || (t.tipo != 0 && *reinterpret_cast<int*>(figlio + 0x2c) != t.tipo))
+					continue;
+				int riga = *reinterpret_cast<int*>(figlio + t.riga);
+				if (riga < prima || riga >= ultima)
+					continue;
+				lista[k++] = { figlio, riga, *reinterpret_cast<int*>(figlio + t.x), t.x };
+			}
+		}
+	}
+	// in ordine di riga e di x: due link uguali sulla stessa riga prendono il primo e il secondo posto
+	for (int i = 1; i < k; ++i)
+		for (int j = i; j > 0 && (lista[j].riga < lista[j - 1].riga ||
+			(lista[j].riga == lista[j - 1].riga && lista[j].x < lista[j - 1].x)); --j) {
+			LinkRiga t = lista[j]; lista[j] = lista[j - 1]; lista[j - 1] = t;
+		}
+
+	int riga_ora = -1;
+	size_t cursore = 0;
+	static char prefisso[PREFISSO_MAX];
+	static char testo[PREFISSO_MAX];
+	for (int i = 0; i < k; ++i) {
+		char* f = lista[i].f;
+		if (lista[i].riga != riga_ora) {
+			riga_ora = lista[i].riga;
+			cursore = 0;
+		}
+		size_t nl = 0, nt = 0;
+		const char* linea = testo_std(righe + riga_ora * 0x18, &nl);
+		const char* lt = testo_std(f + 0x7c, &nt);
+		if (nt == 0 || nt >= PREFISSO_MAX)
+			continue;
+		size_t pos = static_cast<size_t>(-1);
+		for (size_t p = cursore; p + nt <= nl; ++p)
+			if (memcmp(linea + p, lt, nt) == 0) {
+				pos = p;
+				break;
+			}
+		if (pos == static_cast<size_t>(-1) || pos >= PREFISSO_MAX)
+			continue; // non trovato: resta dove l'ha messo il client
+		cursore = pos + nt;
+		memcpy(prefisso, linea, pos);
+		prefisso[pos] = 0;
+		int x = misura_chat(box, prefisso) - scosta;
+
+		if (*reinterpret_cast<int*>(f + 0xc8) != font && g_testo_link != nullptr) {
+			memcpy(testo, lt, nt);
+			testo[nt] = 0;
+			// SetText scrive lo stesso colore nei tre campi: si tengono quelli di adesso (es. mouse sopra)
+			int c1 = *reinterpret_cast<int*>(f + 0xb4), c2 = *reinterpret_cast<int*>(f + 0xb8), c3 = *reinterpret_cast<int*>(f + 0xbc);
+			g_testo_link(f, testo, c3, *reinterpret_cast<int*>(f + 0xcc), font,
+				*reinterpret_cast<uint8_t*>(f + 0xc4), *reinterpret_cast<uint8_t*>(f + 0xc5));
+			*reinterpret_cast<int*>(f + 0xb4) = c1;
+			*reinterpret_cast<int*>(f + 0xb8) = c2;
+			*reinterpret_cast<int*>(f + 0xbc) = c3;
+			reinterpret_cast<void(__thiscall*)(void*, int, int)>(LINK_LARGHEZZA)(f, misura_chat(box, testo) + 1,
+				*reinterpret_cast<int*>(f + 0x18));
+		}
+		*reinterpret_cast<int*>(f + lista[i].campo_x) = x;
+		void** vt = *reinterpret_cast<void***>(f);
+		reinterpret_cast<void(__thiscall*)(void*, int, int)>(vt[0x10 / 4])(f, x + 1, (riga_ora - prima) * alta + 2);
+	}
+}
+
+void riallinea_link_sicuro(void* box)
+{
+	__try {
+		riallinea_link(box);
+	} __except (EXCEPTION_EXECUTE_HANDLER) {
+		static int errori = 0;
+		if (errori++ < 5)
+			pnt_log("chat link: errore rimettendo i link (codice %08X)", GetExceptionCode());
+	}
+}
+
+void disegna_riquadro(void* box, tDisegna originale)
 {
 	bool chat = false;
 	__try {
@@ -782,9 +1018,56 @@ void __fastcall mio_riquadro_disegna(void* box, void*)
 	}
 	if (chat)
 		++g_font_chat;
-	g_riquadro_disegna(box);
+	originale(box);
+	if (chat)
+		riallinea_link_sicuro(box); // con g_font_chat > 0: misure con il font della chat
 	if (chat)
 		--g_font_chat;
+}
+
+void __fastcall mio_riquadro_disegna(void* box, void*)
+{
+	disegna_riquadro(box, g_riquadro_disegna);
+}
+
+// Il riquadro ha un secondo disegno (vtable + 0x120, 0x557c70: sfondo col colore di [+0x120..+0x128]), che il client usa
+// in certi momenti (visto mentre si trascina il cursore del font): scrive anche lui il testo a 12 e rimette i link al loro
+// posto (0x54f330). Senza aggancio, trascinando il cursore del font il testo tornava a 12 e i link restavano visibili
+// (Simone, 08/12/2026).
+const uintptr_t RIQUADRO_DISEGNA2 = 0x557c70;
+const int RIQUADRO_DISEGNA2_IDX = 0x120 / 4;
+tDisegna g_riquadro_disegna2 = nullptr;
+
+void __fastcall mio_riquadro_disegna2(void* box, void*)
+{
+	disegna_riquadro(box, g_riquadro_disegna2);
+}
+
+// Testo dei link degli oggetti: la finestrella del link (0x552ab0) prende testo, colore e dimensione con SetText 0x54c6a0
+// (thiscall (testo, colore, ?, dimensione, ?, ?), ret 0x18; dimensione in [+0xc8], altezza = dimensione + 2) e poi si
+// disegna da sola con quella dimensione, fuori dal disegno del riquadro: restava a 12 sopra il testo piu' grande.
+// Quando nasce dentro la chat (g_font_chat > 0) prende la dimensione della chat.
+const uintptr_t TESTO_LINK = 0x54c6a0;
+const uint8_t TESTO_LINK_BYTE[] = { 0x55, 0x8B, 0xEC, 0x6A, 0xFF }; // push ebp; mov ebp,esp; push -1
+tTestoLink g_testo_link = nullptr;
+
+// Un link gia' nella chat (ripreso piu' tardi, es. colore al passaggio del mouse): tipo 0x1ae e padre un riquadro della chat
+bool link_della_chat(void* f)
+{
+	__try {
+		char* p = static_cast<char*>(f);
+		int tipo = *reinterpret_cast<int*>(p + 0x2c);
+		return (tipo == TIPO_LINK || tipo == TIPO_LINK_OGGETTO) && riquadro_chat(*reinterpret_cast<void**>(p + 0x10));
+	} __except (EXCEPTION_EXECUTE_HANDLER) {
+		return false;
+	}
+}
+
+void __fastcall mio_testo_link(void* f, void*, const char* testo, int colore, int a, int dimensione, int b, int c)
+{
+	if (dimensione == FONT_GRAVITY && (g_font_chat > 0 || link_della_chat(f)))
+		dimensione = font_chat();
+	g_testo_link(f, testo, colore, a, dimensione, b, c);
 }
 
 void aggancia_font()
@@ -805,6 +1088,8 @@ void aggancia_font()
 		reinterpret_cast<void*>(&mio_font_scegli), "chat (scelta del font)"));
 	if (g_font_scegli == nullptr)
 		return;
+	g_testo_link = reinterpret_cast<tTestoLink>(pnt_aggancia(TESTO_LINK, TESTO_LINK_BYTE, sizeof(TESTO_LINK_BYTE),
+		reinterpret_cast<void*>(&mio_testo_link), "chat (font dei link)"));
 	uint8_t nuova[5] = { 0xE8 };
 	int32_t rel = static_cast<int32_t>(reinterpret_cast<uintptr_t>(&mia_misura) - (MISURA_CHIAMATA + 5));
 	memcpy(nuova + 1, &rel, 4);
@@ -815,6 +1100,14 @@ void aggancia_font()
 	g_riquadro_disegna = reinterpret_cast<tDisegna>(vt[RIQUADRO_DISEGNA_IDX]);
 	vt[RIQUADRO_DISEGNA_IDX] = reinterpret_cast<void*>(&mio_riquadro_disegna);
 	VirtualProtect(&vt[RIQUADRO_DISEGNA_IDX], sizeof(void*), vecchia, &vecchia);
+	if (reinterpret_cast<uintptr_t>(vt[RIQUADRO_DISEGNA2_IDX]) == RIQUADRO_DISEGNA2 &&
+		VirtualProtect(&vt[RIQUADRO_DISEGNA2_IDX], sizeof(void*), PAGE_READWRITE, &vecchia)) {
+		g_riquadro_disegna2 = reinterpret_cast<tDisegna>(vt[RIQUADRO_DISEGNA2_IDX]);
+		vt[RIQUADRO_DISEGNA2_IDX] = reinterpret_cast<void*>(&mio_riquadro_disegna2);
+		VirtualProtect(&vt[RIQUADRO_DISEGNA2_IDX], sizeof(void*), vecchia, &vecchia);
+	} else {
+		pnt_log("chat: secondo disegno dei messaggi inatteso");
+	}
 }
 
 // --- Battle mode (Simone, 08/12/2026) ---

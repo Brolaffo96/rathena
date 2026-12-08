@@ -1,0 +1,1609 @@
+# Project NT: livello e EXP dei mostri, generato da tools/projectnt/bilanciamento_mostri.py.
+# Non modificare a mano: cambia i CSV in tools/projectnt/bilanciamento_mostri/ e rilancia lo script.
+
+Header:
+  Type: MOB_DB
+  Version: 5
+
+Body:
+  # Scorpion
+  - Id: 1001
+    BaseExp: 516
+    JobExp: 312
+  # Spore
+  - Id: 1014
+    Level: 20
+    BaseExp: 187
+    JobExp: 113
+  # Zombie
+  - Id: 1015
+    Level: 19
+    BaseExp: 201
+    JobExp: 121
+  # Archer Skeleton
+  - Id: 1016
+    BaseExp: 1088
+    JobExp: 658
+  # Creamy
+  - Id: 1018
+    Level: 20
+    BaseExp: 245
+    JobExp: 148
+  # Peco Peco
+  - Id: 1019
+    Level: 21
+    BaseExp: 190
+    JobExp: 115
+  # Mandragora
+  - Id: 1020
+    Level: 17
+    BaseExp: 163
+    JobExp: 99
+  # Orc Warrior
+  - Id: 1023
+    BaseExp: 565
+    JobExp: 342
+  # Wormtail
+  - Id: 1024
+    Level: 18
+    BaseExp: 160
+    JobExp: 97
+  # Boa
+  - Id: 1025
+    Level: 19
+    BaseExp: 169
+    JobExp: 102
+  # Munak
+  - Id: 1026
+    BaseExp: 1028
+    JobExp: 622
+  # Soldier Skeleton
+  - Id: 1028
+    BaseExp: 988
+    JobExp: 598
+  # Isis
+  - Id: 1029
+    Level: 49
+    BaseExp: 4032
+    JobExp: 1827
+  # Anacondaq
+  - Id: 1030
+    Level: 24
+    BaseExp: 397
+    JobExp: 240
+  # Poporing
+  - Id: 1031
+    Level: 18
+    BaseExp: 129
+    JobExp: 78
+  # Verit
+  - Id: 1032
+    Level: 44
+    BaseExp: 2407
+    JobExp: 1090
+  # Elder Willow
+  - Id: 1033
+    Level: 22
+    BaseExp: 314
+    JobExp: 190
+  # Thara Frog
+  - Id: 1034
+    Level: 23
+    BaseExp: 809
+    JobExp: 489
+  # Hunter Fly
+  - Id: 1035
+    Level: 46
+    BaseExp: 3138
+    JobExp: 1421
+  # Ghoul
+  - Id: 1036
+    Level: 45
+    BaseExp: 2788
+    JobExp: 1263
+  # Side Winder
+  - Id: 1037
+    Level: 47
+    BaseExp: 2421
+    JobExp: 1097
+  # Golem
+  - Id: 1040
+    BaseExp: 1955
+    JobExp: 1182
+  # Mummy
+  - Id: 1041
+    Level: 43
+    BaseExp: 2421
+    JobExp: 1097
+  # Steel Chonchon
+  - Id: 1042
+    Level: 20
+    BaseExp: 218
+    JobExp: 132
+  # Obeaune
+  - Id: 1044
+    BaseExp: 1698
+    JobExp: 1027
+  # Marc
+  - Id: 1045
+    Level: 42
+    BaseExp: 3389
+    JobExp: 1535
+  # Thief Bug Female
+  - Id: 1053
+    Level: 16
+    BaseExp: 66
+    JobExp: 40
+  # Thief Bug Male
+  - Id: 1054
+    Level: 21
+    BaseExp: 246
+    JobExp: 149
+  # Muka
+  - Id: 1055
+    Level: 20
+    BaseExp: 235
+    JobExp: 142
+  # Smokie
+  - Id: 1056
+    Level: 21
+    BaseExp: 241
+    JobExp: 146
+  # Yoyo
+  - Id: 1057
+    Level: 23
+    BaseExp: 315
+    JobExp: 190
+  # Metaller
+  - Id: 1058
+    Level: 23
+    BaseExp: 438
+    JobExp: 265
+  # Bigfoot
+  - Id: 1060
+    BaseExp: 638
+    JobExp: 386
+  # Nightmare
+  - Id: 1061
+    Level: 50
+    BaseExp: 2372
+    JobExp: 1074
+  # Megalodon
+  - Id: 1064
+    BaseExp: 634
+    JobExp: 384
+  # Strouf
+  - Id: 1065
+    Level: 50
+    BaseExp: 7010
+    JobExp: 3176
+  # Vadon
+  - Id: 1066
+    Level: 21
+    BaseExp: 437
+    JobExp: 264
+  # Cornutus
+  - Id: 1067
+    Level: 24
+    BaseExp: 754
+    JobExp: 456
+  # Hydra
+  - Id: 1068
+    Level: 18
+    BaseExp: 284
+    JobExp: 171
+  # Swordfish
+  - Id: 1069
+    BaseExp: 1778
+    JobExp: 1075
+  # Kukre
+  - Id: 1070
+    Level: 17
+    BaseExp: 209
+    JobExp: 126
+  # Pirate Skeleton
+  - Id: 1071
+    BaseExp: 710
+    JobExp: 429
+  # Kaho
+  - Id: 1072
+    BaseExp: 4916
+    JobExp: 2227
+  # Shellfish
+  - Id: 1074
+    Level: 19
+    BaseExp: 445
+    JobExp: 269
+  # Skeleton
+  - Id: 1076
+    Level: 16
+    BaseExp: 97
+    JobExp: 59
+  # Poison Spore
+  - Id: 1077
+    Level: 21
+    BaseExp: 238
+    JobExp: 144
+  # Ambernite
+  - Id: 1094
+    Level: 18
+    BaseExp: 230
+    JobExp: 139
+  # Andre
+  - Id: 1095
+    Level: 20
+    BaseExp: 271
+    JobExp: 164
+  # Anubis
+  - Id: 1098
+    Level: 77
+    BaseExp: 16479
+    JobExp: 11257
+  # Argiope
+  - Id: 1099
+    Level: 45
+    BaseExp: 2538
+    JobExp: 1150
+  # Argos
+  - Id: 1100
+    BaseExp: 460
+    JobExp: 278
+  # Baphomet Jr.
+  - Id: 1101
+    Level: 51
+    BaseExp: 4944
+    JobExp: 2240
+  # Bathory
+  - Id: 1102
+    Level: 47
+    BaseExp: 3136
+    JobExp: 1421
+  # Caramel
+  - Id: 1103
+    Level: 24
+    BaseExp: 549
+    JobExp: 332
+  # Coco
+  - Id: 1104
+    Level: 20
+    BaseExp: 292
+    JobExp: 177
+  # Deniro
+  - Id: 1105
+    Level: 21
+    BaseExp: 313
+    JobExp: 189
+  # Desert Wolf
+  - Id: 1106
+    BaseExp: 645
+    JobExp: 390
+  # Deviace
+  - Id: 1108
+    Level: 49
+    BaseExp: 10829
+    JobExp: 4905
+  # Deviruchi
+  - Id: 1109
+    Level: 48
+    BaseExp: 3675
+    JobExp: 1665
+  # Dokebi
+  - Id: 1110
+    BaseExp: 1014
+    JobExp: 613
+  # Drainliar
+  - Id: 1111
+    BaseExp: 416
+    JobExp: 252
+  # Dustiness
+  - Id: 1114
+    Level: 23
+    BaseExp: 392
+    JobExp: 237
+  # Eggyra
+  - Id: 1116
+    BaseExp: 306
+    JobExp: 185
+  # Evil Druid
+  - Id: 1117
+    BaseExp: 10036
+    JobExp: 4547
+  # Flora
+  - Id: 1118
+    BaseExp: 968
+    JobExp: 586
+  # Frilldora
+  - Id: 1119
+    BaseExp: 760
+    JobExp: 460
+  # Giearth
+  - Id: 1121
+    BaseExp: 1109
+    JobExp: 671
+  # Goblin
+  - Id: 1122
+    BaseExp: 475
+    JobExp: 287
+  # Goblin
+  - Id: 1123
+    BaseExp: 417
+    JobExp: 252
+  # Goblin
+  - Id: 1125
+    Level: 24
+    BaseExp: 549
+    JobExp: 332
+  # Goblin
+  - Id: 1126
+    Level: 23
+    BaseExp: 788
+    JobExp: 477
+  # Hode
+  - Id: 1127
+    BaseExp: 939
+    JobExp: 568
+  # Horn
+  - Id: 1128
+    Level: 21
+    BaseExp: 260
+    JobExp: 157
+  # Horong
+  - Id: 1129
+    BaseExp: 1727
+    JobExp: 1044
+  # Jakk
+  - Id: 1130
+    Level: 44
+    BaseExp: 1926
+    JobExp: 873
+  # Joker
+  - Id: 1131
+    BaseExp: 7168
+    JobExp: 3247
+  # Khalitzburg
+  - Id: 1132
+    Level: 69
+    BaseExp: 8815
+    JobExp: 6021
+  # Kobold
+  - Id: 1134
+    BaseExp: 942
+    JobExp: 570
+  # Magnolia
+  - Id: 1138
+    BaseExp: 1381
+    JobExp: 835
+  # Mantis
+  - Id: 1139
+    BaseExp: 973
+    JobExp: 589
+  # Marduk
+  - Id: 1140
+    Level: 45
+    BaseExp: 2440
+    JobExp: 1105
+  # Marina
+  - Id: 1141
+    Level: 23
+    BaseExp: 766
+    JobExp: 463
+  # Marine Sphere
+  - Id: 1142
+    BaseExp: 1511
+    JobExp: 914
+  # Marionette
+  - Id: 1143
+    Level: 45
+    BaseExp: 1615
+    JobExp: 731
+  # Marse
+  - Id: 1144
+    BaseExp: 1847
+    JobExp: 1117
+  # Martin
+  - Id: 1145
+    Level: 21
+    BaseExp: 407
+    JobExp: 246
+  # Matyr
+  - Id: 1146
+    BaseExp: 925
+    JobExp: 560
+  # Minorous
+  - Id: 1149
+    BaseExp: 3902
+    JobExp: 1768
+  # Myst
+  - Id: 1151
+    Level: 44
+    BaseExp: 2002
+    JobExp: 907
+  # Orc Skeleton
+  - Id: 1152
+    BaseExp: 942
+    JobExp: 570
+  # Orc Zombie
+  - Id: 1153
+    BaseExp: 619
+    JobExp: 374
+  # Pasana
+  - Id: 1154
+    Level: 68
+    BaseExp: 3774
+    JobExp: 2578
+  # Petite
+  - Id: 1155
+    Level: 47
+    BaseExp: 4582
+    JobExp: 2076
+  # Phen
+  - Id: 1158
+    BaseExp: 1288
+    JobExp: 779
+  # Piere
+  - Id: 1160
+    Level: 21
+    BaseExp: 302
+    JobExp: 183
+  # Plankton
+  - Id: 1161
+    Level: 16
+    BaseExp: 130
+    JobExp: 79
+  # Rafflesia
+  - Id: 1162
+    Level: 20
+    BaseExp: 482
+    JobExp: 292
+  # Raydric
+  - Id: 1163
+    BaseExp: 5774
+    JobExp: 2616
+  # Requiem
+  - Id: 1164
+    BaseExp: 1189
+    JobExp: 719
+  # Sandman
+  - Id: 1165
+    BaseExp: 1512
+    JobExp: 915
+  # Savage
+  - Id: 1166
+    BaseExp: 844
+    JobExp: 511
+  # Skeleton Worker
+  - Id: 1169
+    BaseExp: 1105
+    JobExp: 669
+  # Sohee
+  - Id: 1170
+    BaseExp: 2116
+    JobExp: 1280
+  # Stainer
+  - Id: 1174
+    Level: 20
+    BaseExp: 212
+    JobExp: 128
+  # Tarou
+  - Id: 1175
+    Level: 17
+    BaseExp: 102
+    JobExp: 61
+  # Vitata
+  - Id: 1176
+    Level: 22
+    BaseExp: 405
+    JobExp: 245
+  # Zenorc
+  - Id: 1177
+    BaseExp: 995
+    JobExp: 602
+  # Zerom
+  - Id: 1178
+    Level: 24
+    BaseExp: 417
+    JobExp: 252
+  # Nine Tail
+  - Id: 1180
+    BaseExp: 4281
+    JobExp: 1939
+  # Whisper
+  - Id: 1185
+    BaseExp: 788
+    JobExp: 476
+  # Giant Whisper
+  - Id: 1186
+    BaseExp: 2210
+    JobExp: 1337
+  # Bongun
+  - Id: 1188
+    BaseExp: 1260
+    JobExp: 762
+  # Orc Archer
+  - Id: 1189
+    Level: 50
+    BaseExp: 3737
+    JobExp: 1693
+  # Wraith
+  - Id: 1192
+    BaseExp: 5916
+    JobExp: 2680
+  # Alarm
+  - Id: 1193
+    BaseExp: 5863
+    JobExp: 2656
+  # Arclouze
+  - Id: 1194
+    BaseExp: 3200
+    JobExp: 1450
+  # Rideword
+  - Id: 1195
+    BaseExp: 6396
+    JobExp: 2897
+  # Skeleton Prisoner
+  - Id: 1196
+    BaseExp: 4684
+    JobExp: 2122
+  # Zombie Prisoner
+  - Id: 1197
+    BaseExp: 6080
+    JobExp: 2754
+  # Punk
+  - Id: 1199
+    Level: 47
+    BaseExp: 1975
+    JobExp: 895
+  # Zealotus
+  - Id: 1200
+    Level: 69
+    BaseExp: 6500
+    JobExp: 4440
+  # Rybio
+  - Id: 1201
+    Level: 74
+    BaseExp: 4940
+    JobExp: 3375
+  # Phendark
+  - Id: 1202
+    Level: 75
+    BaseExp: 12245
+    JobExp: 8364
+  # Anolian
+  - Id: 1206
+    Level: 68
+    BaseExp: 7040
+    JobExp: 4809
+  # Sting
+  - Id: 1207
+    Level: 68
+    BaseExp: 3446
+    JobExp: 2354
+  # Wanderer
+  - Id: 1208
+    Level: 76
+    BaseExp: 2641
+    JobExp: 1804
+  # Cramp
+  - Id: 1209
+    BaseExp: 2155
+    JobExp: 976
+  # Brilight
+  - Id: 1211
+    Level: 48
+    BaseExp: 3301
+    JobExp: 1496
+  # Iron Fist
+  - Id: 1212
+    Level: 49
+    BaseExp: 2698
+    JobExp: 1222
+  # Choco
+  - Id: 1214
+    Level: 47
+    BaseExp: 2051
+    JobExp: 929
+  # Stem Worm
+  - Id: 1215
+    Level: 45
+    BaseExp: 3013
+    JobExp: 1365
+  # Penomena
+  - Id: 1216
+    BaseExp: 4242
+    JobExp: 1922
+  # Abysmal Knight
+  - Id: 1219
+    BaseExp: 21032
+    JobExp: 14367
+  # Yoyo
+  - Id: 1234
+    Level: 21
+    BaseExp: 315
+    JobExp: 190
+  # Smoking Orc
+  - Id: 1235
+    BaseExp: 606
+    JobExp: 367
+  # Marin
+  - Id: 1242
+    Level: 19
+    BaseExp: 279
+    JobExp: 169
+  # Sasquatch
+  - Id: 1243
+    BaseExp: 1189
+    JobExp: 719
+  # Cruiser
+  - Id: 1248
+    BaseExp: 1087
+    JobExp: 657
+  # Myst Case
+  - Id: 1249
+    Level: 44
+    BaseExp: 1694
+    JobExp: 768
+  # Chepet
+  - Id: 1250
+    Level: 46
+    BaseExp: 2481
+    JobExp: 1124
+  # Gargoyle
+  - Id: 1253
+    Level: 50
+    BaseExp: 2032
+    JobExp: 921
+  # Raggler
+  - Id: 1254
+    Level: 23
+    BaseExp: 374
+    JobExp: 226
+  # Nereid
+  - Id: 1255
+    Level: 45
+    BaseExp: 1927
+    JobExp: 873
+  # Pest
+  - Id: 1256
+    Level: 45
+    BaseExp: 1479
+    JobExp: 670
+  # Injustice
+  - Id: 1257
+    BaseExp: 3385
+    JobExp: 1534
+  # Goblin Archer
+  - Id: 1258
+    BaseExp: 626
+    JobExp: 379
+  # Dark Frame
+  - Id: 1260
+    BaseExp: 4502
+    JobExp: 2039
+  # Wild Rose
+  - Id: 1261
+    Level: 44
+    BaseExp: 1427
+    JobExp: 646
+  # Wind Ghost
+  - Id: 1263
+    BaseExp: 2630
+    JobExp: 1192
+  # Merman
+  - Id: 1264
+    BaseExp: 8458
+    JobExp: 3831
+  # Cookie
+  - Id: 1265
+    BaseExp: 383
+    JobExp: 231
+  # Aster
+  - Id: 1266
+    Level: 21
+    BaseExp: 516
+    JobExp: 312
+  # Carat
+  - Id: 1267
+    BaseExp: 2606
+    JobExp: 1181
+  # Bloody Knight
+  - Id: 1268
+    BaseExp: 34764
+    JobExp: 23747
+  # Clock
+  - Id: 1269
+    BaseExp: 5944
+    JobExp: 2693
+  # Clock Tower Manager
+  - Id: 1270
+    Level: 69
+    BaseExp: 8673
+    JobExp: 5925
+  # Alligator
+  - Id: 1271
+    Level: 46
+    BaseExp: 3242
+    JobExp: 1469
+  # Orc Lady
+  - Id: 1273
+    BaseExp: 827
+    JobExp: 500
+  # Megalith
+  - Id: 1274
+    Level: 48
+    BaseExp: 3984
+    JobExp: 1805
+  # Alice
+  - Id: 1275
+    Level: 69
+    BaseExp: 3233
+    JobExp: 2208
+  # Raydric Archer
+  - Id: 1276
+    BaseExp: 3236
+    JobExp: 1466
+  # Greatest General
+  - Id: 1277
+    Level: 45
+    BaseExp: 2000
+    JobExp: 906
+  # Stalactic Golem
+  - Id: 1278
+    BaseExp: 12807
+    JobExp: 5802
+  # Tri Joint
+  - Id: 1279
+    BaseExp: 1013
+    JobExp: 613
+  # Goblin Steamrider
+  - Id: 1280
+    BaseExp: 1096
+    JobExp: 663
+  # Sage Worm
+  - Id: 1281
+    Level: 47
+    BaseExp: 2144
+    JobExp: 971
+  # Kobold Archer
+  - Id: 1282
+    BaseExp: 1033
+    JobExp: 625
+  # Skeleton General
+  - Id: 1290
+    Level: 75
+    BaseExp: 7350
+    JobExp: 5021
+  # Wraith Dead
+  - Id: 1291
+    Level: 76
+    BaseExp: 18575
+    JobExp: 12689
+  # Mini Demon
+  - Id: 1292
+    Level: 72
+    BaseExp: 14293
+    JobExp: 9764
+  # Creamy Fear
+  - Id: 1293
+    Level: 69
+    BaseExp: 6705
+    JobExp: 4580
+  # Killer Mantis
+  - Id: 1294
+    BaseExp: 8721
+    JobExp: 3951
+  # Kobold Leader
+  - Id: 1296
+    Level: 71
+    BaseExp: 8930
+    JobExp: 6100
+  # Ancient Mummy
+  - Id: 1297
+    Level: 70
+    BaseExp: 17578
+    JobExp: 12007
+  # Zombie Master
+  - Id: 1298
+    Level: 69
+    BaseExp: 6608
+    JobExp: 4514
+  # Goblin Leader
+  - Id: 1299
+    Level: 70
+    BaseExp: 9675
+    JobExp: 6609
+  # Caterpillar
+  - Id: 1300
+    Level: 70
+    BaseExp: 7300
+    JobExp: 4986
+  # Am Mut
+  - Id: 1301
+    Level: 68
+    BaseExp: 5724
+    JobExp: 3910
+  # Giant Hornet
+  - Id: 1303
+    BaseExp: 9788
+    JobExp: 4434
+  # Giant Spider
+  - Id: 1304
+    BaseExp: 8502
+    JobExp: 3852
+  # Ancient Worm
+  - Id: 1305
+    Level: 72
+    BaseExp: 10538
+    JobExp: 7198
+  # Leib Olmai
+  - Id: 1306
+    BaseExp: 15834
+    JobExp: 7173
+  # Panzer Goblin
+  - Id: 1308
+    BaseExp: 10117
+    JobExp: 4583
+  # Gajomart
+  - Id: 1309
+    Level: 69
+    BaseExp: 9494
+    JobExp: 6486
+  # Majoruros
+  - Id: 1310
+    Level: 71
+    BaseExp: 21555
+    JobExp: 14724
+  # Gullinbursti
+  - Id: 1311
+    Level: 69
+    BaseExp: 7576
+    JobExp: 5175
+  # Mobster
+  - Id: 1313
+    Level: 68
+    BaseExp: 4010
+    JobExp: 2739
+  # Permeter
+  - Id: 1314
+    Level: 69
+    BaseExp: 4420
+    JobExp: 3019
+  # Assaulter
+  - Id: 1315
+    Level: 74
+    BaseExp: 5163
+    JobExp: 3527
+  # Solider
+  - Id: 1316
+    Level: 74
+    BaseExp: 6932
+    JobExp: 4735
+  # Seal
+  - Id: 1317
+    Level: 69
+    BaseExp: 3986
+    JobExp: 2723
+  # Heater
+  - Id: 1318
+    Level: 72
+    BaseExp: 5607
+    JobExp: 3830
+  # Freezer
+  - Id: 1319
+    Level: 75
+    BaseExp: 4885
+    JobExp: 3337
+  # Dragon Tail
+  - Id: 1321
+    Level: 68
+    BaseExp: 3440
+    JobExp: 2350
+  # Spring Rabbit
+  - Id: 1322
+    BaseExp: 5743
+    JobExp: 2602
+  # Sea Otter
+  - Id: 1323
+    BaseExp: 6961
+    JobExp: 3153
+  # Apocalypse
+  - Id: 1365
+    Level: 71
+    BaseExp: 13861
+    JobExp: 9468
+  # Lava Golem
+  - Id: 1366
+    Level: 78
+    BaseExp: 15069
+    JobExp: 10293
+  # Blazer
+  - Id: 1367
+    Level: 47
+    BaseExp: 6617
+    JobExp: 2997
+  # Geographer
+  - Id: 1368
+    BaseExp: 5200
+    JobExp: 2356
+  # Grand Peco
+  - Id: 1369
+    BaseExp: 5652
+    JobExp: 2561
+  # Succubus
+  - Id: 1370
+    BaseExp: 9725
+    JobExp: 6643
+  # False Angel
+  - Id: 1371
+    Level: 71
+    BaseExp: 8918
+    JobExp: 6092
+  # Goat
+  - Id: 1372
+    Level: 73
+    BaseExp: 5390
+    JobExp: 3682
+  # Incubus
+  - Id: 1374
+    Level: 77
+    BaseExp: 10087
+    JobExp: 6891
+  # The Paper
+  - Id: 1375
+    BaseExp: 11573
+    JobExp: 5243
+  # Harpy
+  - Id: 1376
+    Level: 74
+    BaseExp: 8637
+    JobExp: 5900
+  # Elder
+  - Id: 1377
+    Level: 70
+    BaseExp: 12601
+    JobExp: 8608
+  # Demon Pungus
+  - Id: 1378
+    BaseExp: 5527
+    JobExp: 2504
+  # Nightmare Terror
+  - Id: 1379
+    BaseExp: 11023
+    JobExp: 7530
+  # Driller
+  - Id: 1380
+    BaseExp: 5674
+    JobExp: 2571
+  # Grizzly
+  - Id: 1381
+    Level: 72
+    BaseExp: 5887
+    JobExp: 4021
+  # Diabolic
+  - Id: 1382
+    Level: 72
+    BaseExp: 5604
+    JobExp: 3828
+  # Explosion
+  - Id: 1383
+    Level: 48
+    BaseExp: 5497
+    JobExp: 2490
+  # Deleter
+  - Id: 1385
+    Level: 71
+    BaseExp: 8760
+    JobExp: 5984
+  # Sleeper
+  - Id: 1386
+    Level: 72
+    BaseExp: 4331
+    JobExp: 2959
+  # Gig
+  - Id: 1387
+    BaseExp: 6832
+    JobExp: 3095
+  # Violy
+  - Id: 1390
+    Level: 77
+    BaseExp: 8865
+    JobExp: 6056
+  # Galapago
+  - Id: 1391
+    Level: 68
+    BaseExp: 4256
+    JobExp: 2907
+  # Rotar Zairo
+  - Id: 1392
+    BaseExp: 527
+    JobExp: 319
+  # Karakasa
+  - Id: 1400
+    BaseExp: 1146
+    JobExp: 693
+  # Shinobi
+  - Id: 1401
+    Level: 73
+    BaseExp: 5648
+    JobExp: 3858
+  # Poison Toad
+  - Id: 1402
+    Level: 48
+    BaseExp: 3256
+    JobExp: 1475
+  # Firelock Soldier
+  - Id: 1403
+    Level: 49
+    BaseExp: 1982
+    JobExp: 898
+  # Miyabi Doll
+  - Id: 1404
+    BaseExp: 2506
+    JobExp: 1516
+  # Tengu
+  - Id: 1405
+    Level: 71
+    BaseExp: 8035
+    JobExp: 5489
+  # Kapha
+  - Id: 1406
+    Level: 45
+    BaseExp: 5020
+    JobExp: 2274
+  # Bloody Butterfly
+  - Id: 1408
+    BaseExp: 4215
+    JobExp: 1909
+  # Dumpling Child
+  - Id: 1409
+    BaseExp: 836
+    JobExp: 506
+  # Enchanted Peach Tree
+  - Id: 1410
+    BaseExp: 5193
+    JobExp: 2352
+  # Taoist Hermit
+  - Id: 1412
+    BaseExp: 7493
+    JobExp: 3395
+  # Baby Leopard
+  - Id: 1415
+    BaseExp: 950
+    JobExp: 575
+  # Evil Nymph
+  - Id: 1416
+    Level: 69
+    BaseExp: 7414
+    JobExp: 5065
+  # Zipper Bear
+  - Id: 1417
+    BaseExp: 1171
+    JobExp: 708
+  # Dryad
+  - Id: 1493
+    Level: 51
+    BaseExp: 5246
+    JobExp: 2377
+  # Beetle King
+  - Id: 1494
+    BaseExp: 1031
+    JobExp: 624
+  # Stone Shooter
+  - Id: 1495
+    Level: 46
+    BaseExp: 2508
+    JobExp: 1136
+  # Wooden Golem
+  - Id: 1497
+    BaseExp: 6383
+    JobExp: 2892
+  # Wootan Shooter
+  - Id: 1498
+    Level: 44
+    BaseExp: 2222
+    JobExp: 1006
+  # Wootan Fighter
+  - Id: 1499
+    Level: 45
+    BaseExp: 2826
+    JobExp: 1280
+  # Parasite
+  - Id: 1500
+    Level: 50
+    BaseExp: 2784
+    JobExp: 1261
+  # Gibbet
+  - Id: 1503
+    BaseExp: 4505
+    JobExp: 2041
+  # Dullahan
+  - Id: 1504
+    Level: 69
+    BaseExp: 6535
+    JobExp: 4464
+  # Loli Ruri
+  - Id: 1505
+    Level: 74
+    BaseExp: 11955
+    JobExp: 8166
+  # Disguise
+  - Id: 1506
+    BaseExp: 4540
+    JobExp: 2057
+  # Bloody Murderer
+  - Id: 1507
+    Level: 75
+    BaseExp: 13646
+    JobExp: 9322
+  # Quve
+  - Id: 1508
+    Level: 45
+    BaseExp: 2411
+    JobExp: 1092
+  # Lude
+  - Id: 1509
+    Level: 42
+    BaseExp: 1714
+    JobExp: 776
+  # Heirozoist
+  - Id: 1510
+    BaseExp: 4660
+    JobExp: 2111
+  # Yao Jun
+  - Id: 1512
+    BaseExp: 5229
+    JobExp: 2369
+  # Mao Guai
+  - Id: 1513
+    Level: 69
+    BaseExp: 6291
+    JobExp: 4297
+  # Zhu Po Long
+  - Id: 1514
+    BaseExp: 5940
+    JobExp: 2691
+  # Baby Hatii
+  - Id: 1515
+    Level: 68
+    BaseExp: 8658
+    JobExp: 5914
+  # Mi Gao
+  - Id: 1516
+    BaseExp: 5052
+    JobExp: 2289
+  # Jing Guai
+  - Id: 1517
+    Level: 50
+    BaseExp: 3503
+    JobExp: 1587
+  # White Lady
+  - Id: 1518
+    Level: 75
+    BaseExp: 20025
+    JobExp: 13679
+  # Green Maiden
+  - Id: 1519
+    Level: 50
+    BaseExp: 12360
+    JobExp: 5599
+  # Leaf Cat
+  - Id: 1586
+    Level: 44
+    BaseExp: 1227
+    JobExp: 556
+  # Kraben
+  - Id: 1587
+    Level: 51
+    BaseExp: 3328
+    JobExp: 1508
+  # Metaling
+  - Id: 1613
+    BaseExp: 339
+    JobExp: 205
+  # Mineral
+  - Id: 1614
+    BaseExp: 5368
+    JobExp: 2432
+  # Obsidian
+  - Id: 1615
+    Level: 51
+    BaseExp: 5432
+    JobExp: 2461
+  # Pitman
+  - Id: 1616
+    Level: 47
+    BaseExp: 3080
+    JobExp: 1395
+  # Old Stove
+  - Id: 1617
+    Level: 72
+    BaseExp: 6166
+    JobExp: 4212
+  # Ungoliant
+  - Id: 1618
+    Level: 73
+    BaseExp: 12308
+    JobExp: 8408
+  # Porcellio
+  - Id: 1619
+    BaseExp: 616
+    JobExp: 372
+  # Noxious
+  - Id: 1620
+    BaseExp: 948
+    JobExp: 574
+  # Venomous
+  - Id: 1621
+    Level: 46
+    BaseExp: 2581
+    JobExp: 1169
+  # Teddy Bear
+  - Id: 1622
+    Level: 74
+    BaseExp: 3362
+    JobExp: 2297
+  # Anopheles
+  - Id: 1627
+    Level: 24
+    BaseExp: 52
+    JobExp: 31
+  # Holden
+  - Id: 1628
+    Level: 42
+    BaseExp: 1009
+    JobExp: 457
+  # Hill Wind
+  - Id: 1629
+    Level: 47
+    BaseExp: 1680
+    JobExp: 761
+  # Gremlin
+  - Id: 1632
+    BaseExp: 5999
+    JobExp: 2718
+  # Beholder
+  - Id: 1633
+    BaseExp: 4765
+    JobExp: 2159
+  # Howard Alt-Eisen
+  - Id: 1636
+    BaseExp: 39459
+    JobExp: 26955
+  # Cecil Damon
+  - Id: 1638
+    BaseExp: 23773
+    JobExp: 16239
+  # Egnigem Cenia
+  - Id: 1652
+    BaseExp: 7005
+    JobExp: 3173
+  # Wickebine Tres
+  - Id: 1653
+    Level: 69
+    BaseExp: 2492
+    JobExp: 1703
+  # Armeyer Dinze
+  - Id: 1654
+    Level: 71
+    BaseExp: 3123
+    JobExp: 2134
+  # Laurell Weinder
+  - Id: 1657
+    Level: 68
+    BaseExp: 2481
+    JobExp: 1695
+  # Photon Cannon
+  - Id: 1666
+    Level: 70
+    BaseExp: 2649
+    JobExp: 1809
+  # Archdam
+  - Id: 1668
+    BaseExp: 9283
+    JobExp: 6341
+  # Dimik
+  - Id: 1670
+    BaseExp: 7944
+    JobExp: 5427
+  # Venatu
+  - Id: 1676
+    Level: 75
+    BaseExp: 3823
+    JobExp: 2611
+  # Remover
+  - Id: 1682
+    BaseExp: 5294
+    JobExp: 2398
+  # Orc Baby
+  - Id: 1686
+    Level: 23
+    BaseExp: 377
+    JobExp: 228
+  # Grove
+  - Id: 1687
+    BaseExp: 3014
+    JobExp: 1365
+  # Breeze
+  - Id: 1692
+    BaseExp: 2819
+    JobExp: 1277
+  # Plasma
+  - Id: 1694
+    Level: 47
+    BaseExp: 2920
+    JobExp: 1323
+  # Death Word
+  - Id: 1698
+    Level: 71
+    BaseExp: 7529
+    JobExp: 5143
+  # Novus
+  - Id: 1715
+    Level: 46
+    BaseExp: 3309
+    JobExp: 1499
+  # Acidus
+  - Id: 1716
+    Level: 77
+    BaseExp: 17555
+    JobExp: 11992
+  # Ferus
+  - Id: 1717
+    Level: 73
+    BaseExp: 8631
+    JobExp: 5896
+  # Alicel
+  - Id: 1735
+    Level: 77
+    BaseExp: 16848
+    JobExp: 11509
+  # Aliot
+  - Id: 1736
+    Level: 77
+    BaseExp: 21050
+    JobExp: 14379
+  # Aliza
+  - Id: 1737
+    Level: 73
+    BaseExp: 6317
+    JobExp: 4315
+  # Skogul
+  - Id: 1752
+    Level: 74
+    BaseExp: 33920
+    JobExp: 23171
+  # Frus
+  - Id: 1753
+    Level: 73
+    BaseExp: 32323
+    JobExp: 22080
+  # Agav
+  - Id: 1769
+    Level: 75
+    BaseExp: 12022
+    JobExp: 8212
+  # Echio
+  - Id: 1770
+    Level: 73
+    BaseExp: 14709
+    JobExp: 10047
+  # Vanberk
+  - Id: 1771
+    BaseExp: 5683
+    JobExp: 2574
+  # Isilla
+  - Id: 1772
+    Level: 69
+    BaseExp: 3029
+    JobExp: 2069
+  # Hodremlin
+  - Id: 1773
+    Level: 68
+    BaseExp: 5309
+    JobExp: 3627
+  # Seeker
+  - Id: 1774
+    Level: 71
+    BaseExp: 4078
+    JobExp: 2786
+  # Snowier
+  - Id: 1775
+    BaseExp: 11078
+    JobExp: 5018
+  # Siroma
+  - Id: 1776
+    Level: 46
+    BaseExp: 3528
+    JobExp: 1598
+  # Ice Titan
+  - Id: 1777
+    BaseExp: 31280
+    JobExp: 14170
+  # Gazeti
+  - Id: 1778
+    BaseExp: 10171
+    JobExp: 4607
+  # Muscipular
+  - Id: 1780
+    BaseExp: 2291
+    JobExp: 1038
+  # Drosera
+  - Id: 1781
+    Level: 48
+    BaseExp: 3768
+    JobExp: 1707
+  # Roween
+  - Id: 1782
+    BaseExp: 2118
+    JobExp: 1281
+  # Stapo
+  - Id: 1784
+    Level: 24
+    BaseExp: 464
+    JobExp: 281
+  # Aunoe
+  - Id: 1796
+    Level: 69
+    BaseExp: 7775
+    JobExp: 5311
+  # Fanat
+  - Id: 1797
+    Level: 69
+    BaseExp: 7775
+    JobExp: 5311
+  # Magmaring
+  - Id: 1836
+    Level: 45
+    BaseExp: 3305
+    JobExp: 1497
+  # Fire Imp
+  - Id: 1837
+    Level: 77
+    BaseExp: 22139
+    JobExp: 15123
+  # Knocker
+  - Id: 1838
+    Level: 51
+    BaseExp: 5527
+    JobExp: 2504
+  # Zombie Slaughter
+  - Id: 1864
+    Level: 78
+    BaseExp: 21359
+    JobExp: 14590
+  # Ragged Zombie
+  - Id: 1865
+    Level: 77
+    BaseExp: 11029
+    JobExp: 7534
+  # Hell Poodle
+  - Id: 1866
+    Level: 74
+    BaseExp: 4014
+    JobExp: 2742
+  # Banshee
+  - Id: 1867
+    BaseExp: 17480
+    JobExp: 11941
+  # Flame Skull
+  - Id: 1869
+    BaseExp: 6466
+    JobExp: 2929
+  # Wood Goblin
+  - Id: 1880
+    Level: 46
+    BaseExp: 4167
+    JobExp: 1888
+  # Les
+  - Id: 1881
+    Level: 44
+    BaseExp: 1489
+    JobExp: 674
+  # Baba Yaga
+  - Id: 1882
+    Level: 50
+    BaseExp: 3949
+    JobExp: 1789
+  # Uzhas
+  - Id: 1883
+    Level: 68
+    BaseExp: 5347
+    JobExp: 3652
+  # Mavka
+  - Id: 1884
+    Level: 69
+    BaseExp: 8336
+    JobExp: 5694
+  # New Year Doll
+  - Id: 1963
+    Level: 50
+    BaseExp: 12360
+    JobExp: 5599
+  # Beholder master
+  - Id: 1975
+    Level: 74
+    BaseExp: 9760
+    JobExp: 6667
+  # Cobalt Mineral
+  - Id: 1976
+    Level: 75
+    BaseExp: 14345
+    JobExp: 9799
+  # Heavy Metaling
+  - Id: 1977
+    Level: 75
+    BaseExp: 13750
+    JobExp: 9392
+  # Zakudam
+  - Id: 1979
+    BaseExp: 19623
+    JobExp: 13404
+  # Orc Sniper
+  - Id: 1982
+    BaseExp: 20997
+    JobExp: 14343
+  # Nepenthes
+  - Id: 1988
+    Level: 77
+    BaseExp: 4080
+    JobExp: 2787
+  # Pinguicula
+  - Id: 1995
+    BaseExp: 5265
+    JobExp: 3596
+  # Centipede Larva
+  - Id: 1999
+    BaseExp: 4758
+    JobExp: 3250
+  # Draco
+  - Id: 2013
+    BaseExp: 6197
+    JobExp: 4233
+  # Draco Egg
+  - Id: 2014
+    Level: 72
+    BaseExp: 5523
+    JobExp: 3773
+  # Dark Pinguicula
+  - Id: 2015
+    BaseExp: 3109
+    JobExp: 2123
+  # Aqua Elemental
+  - Id: 2016
+    BaseExp: 11423
+    JobExp: 7803
+  # Rhyncho
+  - Id: 2020
+    BaseExp: 6527
+    JobExp: 4459
+  # Phylla
+  - Id: 2021
+    BaseExp: 8599
+    JobExp: 5874
+  # Iara
+  - Id: 2069
+    BaseExp: 7856
+    JobExp: 5366
+  # Piranha
+  - Id: 2070
+    Level: 77
+    BaseExp: 5411
+    JobExp: 3696
+  # Headless Mule
+  - Id: 2071
+    BaseExp: 9779
+    JobExp: 6680
+  # Jaguar
+  - Id: 2072
+    Level: 74
+    BaseExp: 5854
+    JobExp: 3999
+  # Toucan
+  - Id: 2073
+    Level: 74
+    BaseExp: 3764
+    JobExp: 2571
+  # Curupira
+  - Id: 2074
+    Level: 72
+    BaseExp: 3919
+    JobExp: 2677

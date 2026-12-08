@@ -1,0 +1,119 @@
+Nome,ID,Lv_attuale,Lv_NUOVO,HP,DEF,MDEF,HP_Effettivi,ATK,AI,BaseEXP_att,JobEXP_att,BaseEXP_TARGET_1x,JobEXP_TARGET_1x,Base_TARGET_3x,Job_TARGET_3x,Delta_Base,Delta_Job,Mappe
+Pasana,1154,61,68,8.289,29,35,12564,513-682,"AI 09: aggressive, change-target ",4087,2135,3774,2578,11322,7734,-8%,+21%,in_sphinx3 5 · in_sphinx4 20 · in_sphinx5 70 in_sphinx3 25 · in_sphinx4 40 · in_sphinx5 90 Pasana
+Anolian,1206,61,68,18.960,15,15,23439,640-980,"AI 21: aggressive, change-target ",5900,3700,7040,4809,21120,14427,+19%,+30%,cmd_fild03 90 · gl_sew04 100 (respawn 2 min) cmd_fild03 90 · gl_sew04 120 Anolian
+Sting,1207,61,68,9.500,5,30,11471,850-1032,"AI 21: aggressive, change-target ",4081,2970,3446,2354,10338,7062,-16%,-21%,gl_dun01 40 · gl_sew03 70 gl_dun01 60 · gl_sew03 90 Sting
+Am Mut,1301,61,68,12.099,50,10,19056,1040-1121,"AI 21: aggressive, change-target ",7709,2690,5724,3910,17172,11730,-26%,+45%,gld_dun01 20 · pay_dun04 1 uguale Am Mut
+Mobster,1313,61,68,7.991,41,37,13352,910-1128,"AI 21: aggressive, change-target ",4424,1688,4010,2739,12030,8217,-9%,+62%,cmd_fild02 1 uguale Mobster
+Dragon Tail,1321,61,68,8.368,25,19,11454,520-715,"AI 21: aggressive, change-target ",3587,1453,3440,2350,10320,7050,-4%,+62%,pay_fild05 5 · pay_fild11 50 (respawn 3 min) · tur_dun01 25 · um_fild03 20 pay_fild05 5 · pay_fild11 50 (respawn 3 min) · tur_dun01 35 · um_fild03 20 Dragon Tail
+Galapago,1391,61,68,9.145,33,33,14170,457-608,"AI 07: passive, looter, assist, change-",3204,1966,4256,2907,12768,8721,+33%,+48%,cmd_fild02 20 uguale Galapago
+Baby Hatii,1515,61,68,20.199,34,13,28826,680-1179,"AI 04: angry, change-target melee/chase",1022,2980,8658,5914,25974,17742,+747%,+98%,xmas_dun02 1 (respawn 30 min) · xmas_fild01 1 (respawn 30 min) uguale Baby Hatii
+Laurell Weinder,1657,61,68,6.168,8,48,8260,430-517,"AI 04: angry, change-target melee/chase",4620,30,2481,1695,7443,5085,-46%,+5550%,lhz_dun01 11 (respawn 15 min) · lhz_dun02 50 (respawn 5 min) uguale Laurell Weinder
+Hodremlin,1773,61,68,12.180,29,25,17676,845-1678,"AI 04: angry, change-target melee/chase",6782,2022,5309,3627,15927,10881,-22%,+79%,ra_san01 6 (respawn 1 min) · ra_san02 3 · ra_san03 60 · ra_san04 10 · ra_san05 20 ra_san01 21 · ra_san02 18 · ra_san03 75 · ra_san04 25 · ra_san05 35 Hodremlin
+Uzhas,1883,61,68,13.707,11,34,17801,293-960,"AI 04: angry, change-target melee/chase",4002,3003,5347,3652,16041,10956,+34%,+22%,mosk_dun02 5 · mosk_dun03 35 mosk_dun02 20 · mosk_dun03 50 Uzhas
+Alice,1275,62,69,10.000,5,5,10762,550-700,"AI 17: passive, cast sensor idle",3583,2400,3233,2208,9699,6624,-10%,-8%,gl_cas01 1 · gl_cas02 1 · gl_in01 1 · gl_knt01 1 · gl_knt02 1 · kh_dun01 25 (respawn 30 min) · tha_t01 5 · tha_t02 10 gl_cas01 1 · gl_cas02 1 · gl_in01 1 · gl_knt01 1 · gl_knt02 1 · kh_dun01 40 · tha_t01 5 · tha_t02 10 Alice
+Creamy Fear,1293,62,69,13.387,45,30,22323,666-829,"AI 21: aggressive, change-target ",7365,2691,6705,4580,20115,13740,-9%,+70%,gld_dun03 20 uguale Creamy Fear
+Zombie Master,1298,62,69,14.211,37,26,22000,824-1084,"AI 21: aggressive, change-target ",7610,2826,6608,4514,19824,13542,-13%,+60%,gld_dun04 20 uguale Zombie Master
+Gullinbursti,1311,62,69,21.331,10,15,25224,699-1431,"AI 21: aggressive, change-target ",5814,2376,7576,5175,22728,15525,+30%,+118%,gld_dun03 10 uguale Gullinbursti
+Dullahan,1504,62,69,12.437,47,38,21756,647-1065,"AI 04: angry, change-target melee/chase",4517,2963,6535,4464,19605,13392,+45%,+51%,nif_fild01 20 (respawn 30 min) · nif_fild02 10 (respawn 10 min) · niflheim 5 (respawn 30 min) uguale Dullahan
+Mao Guai,1513,62,69,14.390,42,5,20945,650-1010,"AI 04: angry, change-target melee/chase",4023,2750,6291,4297,18873,12891,+56%,+56%,lou_dun03 15 lou_dun03 35 Mao Guai
+Wickebine Tres,1653,62,69,7.320,9,8,8298,693-889,"AI 04: angry, change-target melee/chase",4204,21,2492,1703,7476,5109,-41%,+8010%,lhz_dun01 11 (respawn 15 min) · lhz_dun02 50 (respawn 5 min) uguale Wickebine Tres
+Isilla,1772,62,69,8.297,11,19,10085,89-733,"AI 04: angry, change-target melee/chase",3001,3001,3029,2069,9087,6207,+1%,-31%,ra_san01 36 (respawn 3 min) · ra_san02 85 · ra_san05 10 ra_san01 51 · ra_san02 100 · ra_san05 25 Isilla
+Aunoe,1796,62,69,21.297,11,19,25885,89-733,"AI 20: aggressive, change-target ",4102,4102,7775,5311,23325,15933,+90%,+29%,arug_dun01 17 uguale Aunoe
+Fanat,1797,62,69,21.297,11,19,25885,89-733,"AI 21: aggressive, change-target ",4102,4102,7775,5311,23325,15933,+90%,+29%,arug_dun01 17 uguale Fanat
+Khalitzburg,1132,63,69,19.276,45,10,29348,875-1025,"AI 21: aggressive, change-target ",4378,2750,8815,6021,26445,18063,+101%,+119%,gl_cas02 6 (respawn 6 min) · gl_knt01 10 · gl_knt02 40 (respawn 30 min) · pvp_n_8-5 1 (respawn 6 min) gl_cas02 26 · gl_knt01 30 · gl_knt02 60 · pvp_n_8-5 1 (respawn 6 min) Khalitzburg
+Zealotus,1200,63,69,18.300,10,15,21640,700-850,"AI 13: aggressive, change-target ",3608,2304,6500,4440,19500,13320,+80%,+93%,gl_prison1 1 (respawn 60 min) uguale Zealotus
+Clock Tower Manager,1270,63,69,18.600,35,30,28876,880-1180,"AI 17: passive, cast sensor idle",4378,2850,8673,5925,26019,17775,+98%,+108%,c_tower1 1 · c_tower2 1 · c_tower3 3 · c_tower4 3 (respawn 60 min) uguale Clock Tower Manager
+Gajomart,1309,63,69,13.669,85,50,31610,917-950,"AI 21: aggressive, change-target ",6625,2900,9494,6486,28482,19458,+43%,+124%,gld_dun01 10 uguale Gajomart
+Permeter,1314,63,69,8.228,46,45,14716,943-1211,"AI 17: passive, cast sensor idle",3756,1955,4420,3019,13260,9057,+18%,+54%,tur_dun01 10 · tur_dun02 40 · tur_dun03 15 · tur_dun04 4 (respawn 10 min) · tur_dun05 3 tur_dun01 20 · tur_dun02 50 · tur_dun03 25 · tur_dun04 14 · tur_dun05 3 Permeter
+Seal,1317,63,69,9.114,25,33,13272,845-1203,"AI 04: angry, change-target melee/chase",3765,1824,3986,2723,11958,8169,+6%,+49%,cmd_fild02 20 (respawn 3 min) uguale Seal
+Evil Nymph,1416,63,69,16.029,12,75,24685,399-1090,"AI 21: aggressive, change-target ",3945,2599,7414,5065,22242,15195,+88%,+95%,gon_dun03 50 (respawn 10 min) gon_dun03 70 Evil Nymph
+Mavka,1884,63,69,19.200,32,19,27752,589-623,"AI 04: angry, change-target melee/chase",8301,6353,8336,5694,25008,17082,+0%,-10%,mosk_dun03 15 mosk_dun03 30 Mavka
+Ancient Mummy,1297,64,70,40.599,27,27,58521,836-1129,"AI 21: aggressive, change-target ",8040,3499,17578,12007,52734,36021,+119%,+243%,moc_pryd04 3 · moc_pryd06 20 moc_pryd04 18 · moc_pryd06 35 Ancient Mummy
+Goblin Leader,1299,64,70,20.152,48,16,32211,663-752,"AI 21: aggressive, change-target ",6036,2184,9675,6609,29025,19827,+60%,+203%,gef_fild11 1 (respawn 30 min) uguale Goblin Leader
+Caterpillar,1300,64,70,14.439,47,29,24303,894-1447,"AI 21: aggressive, change-target ",6272,3107,7300,4986,21900,14958,+16%,+60%,gld_dun03 20 uguale Caterpillar
+Elder,1377,64,70,21.592,45,68,41953,421-560,"AI 04: angry, change-target melee/chase",5650,3408,12601,8608,37803,25824,+123%,+153%,c_tower2 2 (respawn 60 min) · c_tower4 2 (respawn 60 min) · tha_t02 10 · tha_t03 10 · tha_t04 20 · tha_t05 20 · tha_t06 20 uguale Elder
+Photon Cannon,1666,64,70,7.100,8,30,8818,800-900,"AI 10: aggressive, immobile",3100,2700,2649,1809,7947,5427,-15%,-33%,
+Kobold Leader,1296,65,71,18.313,37,37,29730,649-958,"AI 21: aggressive, change-target ",7432,2713,8930,6100,26790,18300,+20%,+125%,gef_fild12 1 (respawn 30 min) uguale Kobold Leader
+False Angel,1371,65,71,16.845,50,35,29689,513-682,"AI 04: angry, change-target melee/chase",3371,1949,8918,6092,26754,18276,+165%,+213%,gefenia01 60 · gefenia02 30 · gefenia03 40 · gefenia04 30 gefenia01 25 · gefenia02 5 · gefenia03 12 · gefenia04 5 False Angel
+Deleter,1385,65,71,15.168,52,53,29165,446-593,"AI 13: aggressive, change-target ",3403,2066,8760,5984,26280,17952,+157%,+190%,hu_fild04 10 (respawn 7 min) · hu_fild07 10 (respawn 7 min) · mag_dun02 40 (respawn 5 min) hu_fild04 10 (respawn 7 min) · hu_fild07 10 (respawn 7 min) · mag_dun02 50 Deleter
+Tengu,1405,65,71,16.940,12,82,26752,660-980,"AI 04: angry, change-target melee/chase",4207,2843,8035,5489,24105,16467,+91%,+93%,ama_dun03 55 (respawn 90 min) ama_dun03 70 Tengu
+Death Word,1698,65,71,18.990,10,40,25067,622-1102,"AI 21: aggressive, change-target ",2986,4912,7529,5143,22587,15429,+152%,+5%,
+Seeker,1774,65,71,10.090,17,30,13576,723-852,"AI 20: aggressive, change-target ",5671,4278,4078,2786,12234,8358,-28%,-35%,ra_san02 2 · ra_san03 40 · ra_san04 10 · ra_san05 20 ra_san03 30 · ra_san05 10 Seeker
+Majoruros,1310,66,71,57.991,10,25,71764,780-1300,"AI 21: aggressive, change-target ",8525,3799,21555,14724,64665,44172,+153%,+288%,gl_dun02 45 uguale Majoruros
+Apocalypse,1365,66,71,22.880,62,49,46147,1030-1370,"AI 17: passive, cast sensor idle",6540,4935,13861,9468,41583,28404,+112%,+92%,juperos_02 70 uguale Apocalypse
+Armeyer Dinze,1654,66,71,7.110,42,6,10399,750-913,"AI 04: angry, change-target melee/chase",4008,35,3123,2134,9369,6402,-22%,+5997%,lhz_dun01 8 (respawn 15 min) · lhz_dun02 50 (respawn 5 min) uguale Armeyer Dinze
+Ancient Worm,1305,67,72,22.598,35,30,35083,948-1115,"AI 21: aggressive, change-target ",8174,3782,10538,7198,31614,21594,+29%,+90%,gld_dun02 5 (respawn 2 min) uguale Ancient Worm
+Diabolic,1382,67,72,9.642,64,36,18659,796-1059,"AI 04: angry, change-target melee/chase",3662,2223,5604,3828,16812,11484,+53%,+72%,mag_dun02 15 (respawn 5 min) mag_dun02 25 Diabolic
+Sleeper,1386,67,72,8.237,49,35,14421,593-789,"AI 04: angry, change-target melee/chase",3603,2144,4331,2959,12993,8877,+20%,+38%,hu_fild04 7 (respawn 10 min) · ve_fild03 5 · ve_fild05 55 (respawn 2 min) · yuno_fild06 70 · yuno_fild11 43 uguale Sleeper
+Draco Egg,2014,67,72,9.822,56,40,18387,1-2,"AI 06: passive, immobile, can't attack",1200,1600,5523,3773,16569,11319,+360%,+136%,
+Mini Demon,1292,68,72,32.538,30,25,47587,1073-1414,"AI 21: aggressive, change-target ",8396,3722,14293,9764,42879,29292,+70%,+162%,gefenia01 20 · gefenia02 30 · gefenia03 30 · gefenia04 20 · gld_dun04 20 gefenia01 30 · gefenia02 40 · gefenia03 40 · gefenia04 30 · gld_dun04 20 Mini Demon
+Heater,1318,68,72,11.020,40,42,18668,683-1008,"AI 21: aggressive, change-target ",3766,2359,5607,3830,16821,11490,+49%,+62%,tur_dun03 10 · tur_dun04 33 (respawn 10 min) tur_dun03 20 · tur_dun04 43 Heater
+Grizzly,1381,68,72,11.733,44,32,19599,809-1076,"AI 04: angry, change-target melee/chase",3341,2012,5887,4021,17661,12063,+76%,+100%,lou_dun01 15 · mag_dun01 10 lou_dun01 35 · mag_dun01 20 Grizzly
+Old Stove,1617,68,72,15.895,23,10,20528,692-1081,"AI 04: angry, change-target melee/chase",4412,1135,6166,4212,18498,12636,+40%,+271%,ein_dun01 1 (respawn 30 min) · ein_dun02 30 (respawn 8 min) uguale Old Stove
+Curupira,2074,68,72,8.669,42,12,13049,409-444,"AI 07: passive, looter, assist, change-",1209,850,3919,2677,11757,8031,+224%,+215%,
+Goat,1372,69,73,11.077,44,25,17945,457-608,"AI 03: passive, assist, change-target ",3357,2015,5390,3682,16170,11046,+61%,+83%,ein_fild06 55 · yuno_fild06 40 · yuno_fild07 10 uguale Goat
+Shinobi,1401,69,73,12.700,34,21,18805,460-1410,"AI 21: aggressive, change-target ",4970,3010,5648,3858,16944,11574,+14%,+28%,ama_dun01 2 (respawn 3 min) · ama_dun02 2 (respawn 3 min) · ama_dun03 55 (respawn 90 min) ama_dun01 2 · ama_dun02 2 · ama_dun03 70 Shinobi
+Ungoliant,1618,69,73,29.140,25,25,40978,1290-2280,"AI 21: aggressive, change-target ",8211,142,12308,8408,36924,25224,+50%,+5821%,ein_dun01 1 (respawn 60 min) · ein_fild02 1 (respawn 1260 min) · ein_fild07 1 (respawn 1440 min) uguale Ungoliant
+Ferus,1717,69,73,21.182,14,38,28736,930-1170,"AI 09: aggressive, change-target ",6750,2230,8631,5896,25893,17688,+28%,+164%,abyss_01 55 (respawn 5 min) · abyss_03 10 (respawn 5 min) abyss_01 75 · abyss_03 30 Ferus
+Aliza,1737,69,73,19.000,8,5,21033,750-1100,"AI 17: passive, cast sensor idle",6583,3400,6317,4315,18951,12945,-4%,+27%,kh_dun01 45 (respawn 5 min) · kh_dun02 10 · kh_kiehl01 1 (respawn 3 min) kh_dun01 60 · kh_dun02 25 · kh_kiehl01 1 (respawn 3 min) Aliza
+Frus,1753,69,73,83.422,20,15,107614,1110-1780,"AI 20: aggressive, change-target ",20620,10,32323,22080,96969,66240,+57%,+220700%,odin_tem01 5 · odin_tem02 30 · odin_tem03 4 odin_tem01 5 · odin_tem02 50 · odin_tem03 4 Frus
+Echio,1770,69,73,34.900,33,11,48970,750-1800,"AI 20: aggressive, change-target ",13560,4300,14709,10047,44127,30141,+8%,+134%,ra_san04 60 · ra_san05 30 (respawn 300 min) ra_san04 60 · ra_san05 30 Echio
+Solider,1316,70,74,12.099,57,43,23079,797-979,"AI 17: passive, cast sensor idle",4458,1951,6932,4735,20796,14205,+55%,+143%,tur_dun02 40 tur_dun02 50 Solider
+Harpy,1376,70,74,16.599,42,44,28756,926-1231,"AI 04: angry, change-target melee/chase",3562,2133,8637,5900,25911,17700,+142%,+177%,cmd_fild06 1 (respawn 25 min) · ein_fild06 5 (respawn 30 min) · ra_fild09 1 (respawn 60 min) · um_fild01 2 · yuno_fild07 40 (respawn 10 min) uguale Harpy
+Skogul,1752,70,74,87.544,20,15,112932,1110-1930,"AI 20: aggressive, change-target ",27620,10,33920,23171,101760,69513,+23%,+231610%,odin_tem01 5 · odin_tem02 30 · odin_tem03 4 odin_tem01 5 · odin_tem02 50 · odin_tem03 4 Skogul
+Beholder master,1975,70,74,24.150,17,30,32494,1723-2300,"AI 20: aggressive, change-target ",9000,11400,9760,6667,29280,20001,+8%,-42%,arug_dun01 17 uguale Beholder master
+Toucan,2073,70,74,10.555,12,12,12531,478-513,"AI 03: passive, assist, change-target ",1002,1552,3764,2571,11292,7713,+276%,+66%,
+Rybio,1201,71,74,9.572,45,37,16447,686-912,"AI 13: aggressive, change-target ",6317,3520,4940,3375,14820,10125,-22%,-4%,gl_prison 15 · gl_prison1 10 uguale Rybio
+Assaulter,1315,71,74,11.170,35,28,17191,764-1499,"AI 21: aggressive, change-target ",4854,2654,5163,3527,15489,10581,+6%,+33%,tur_dun03 35 · tur_dun04 41 (respawn 5 min) · tur_dun05 1 tur_dun03 45 · tur_dun04 51 · tur_dun05 1 Assaulter
+Loli Ruri,1505,71,74,23.470,39,44,39800,1476-2317,"AI 04: angry, change-target melee/chase",6641,4314,11955,8166,35865,24498,+80%,+89%,nif_fild02 21 (respawn 20 min) uguale Loli Ruri
+Teddy Bear,1622,71,74,8.109,19,32,11194,621-1432,"AI 20: aggressive, change-target ",5891,3455,3362,2297,10086,6891,-43%,-34%,ein_dun02 30 (respawn 8 min) uguale Teddy Bear
+Hell Poodle,1866,71,74,9.000,35,20,13365,400-600,"AI 21: aggressive, change-target ",4000,3000,4014,2742,12042,8226,+0%,-9%,abbey01 25 · nameless_n 17 abbey01 45 · nameless_n 17 Hell Poodle
+Jaguar,2072,71,74,12.590,44,15,19489,538-580,"AI 17: passive, cast sensor idle",1820,1012,5854,3999,17562,11997,+222%,+295%,
+Freezer,1319,72,75,8.636,55,43,16264,671-983,"AI 21: aggressive, change-target ",3665,2197,4885,3337,14655,10011,+33%,+52%,tur_dun02 20 · tur_dun03 40 · tur_dun04 15 (respawn 10 min) · tur_dun05 5 tur_dun02 30 · tur_dun03 50 · tur_dun04 25 · tur_dun05 5 Freezer
+Bloody Murderer,1507,72,75,27.521,37,41,45433,864-1081,"AI 04: angry, change-target melee/chase",9742,3559,13646,9322,40938,27966,+40%,+162%,nif_fild02 11 (respawn 20 min) uguale Bloody Murderer
+White Lady,1518,72,75,56.380,10,15,66669,560-1446,"AI 21: aggressive, change-target ",5590,1659,20025,13679,60075,41037,+258%,+725%,
+Venatu,1676,72,75,8.900,30,20,12727,800-1400,"AI 04: angry, change-target melee/chase",4000,2000,3823,2611,11469,7833,-4%,+31%,jupe_core 25 · juperos_01 70 (respawn 5 min) · juperos_02 65 uguale Venatu
+Cobalt Mineral,1976,72,75,29.665,40,30,47761,1446-2979,"AI 20: aggressive, change-target ",12332,10379,14345,9799,43035,29397,+16%,-6%,schg_dun01 15 uguale Cobalt Mineral
+Phendark,1202,73,75,22.729,52,36,40767,794-1056,"AI 13: aggressive, change-target ",6826,3443,12245,8364,36735,25092,+79%,+143%,gl_prison1 10 uguale Phendark
+Skeleton General,1290,73,75,17.402,25,25,24472,910-1089,"AI 21: aggressive, change-target ",8170,3370,7350,5021,22050,15063,-10%,+49%,gld_dun01 10 · pay_dun04 1 uguale Skeleton General
+Agav,1769,73,75,29.620,15,35,40024,103-1109,"AI 20: aggressive, change-target ",9780,6622,12022,8212,36066,24636,+23%,+24%,ra_san04 20 · ra_san05 80 (respawn 300 min) ra_san04 20 · ra_san05 80 Agav
+Heavy Metaling,1977,73,75,28.433,40,30,45777,1350-1700,"AI 20: aggressive, change-target ",9320,8831,13750,9392,41250,28176,+48%,+6%,schg_dun01 15 uguale Heavy Metaling
+Wanderer,1208,74,76,8.170,5,5,8793,450-1170,"AI 21: aggressive, change-target ",5786,4730,2641,1804,7923,5412,-54%,-62%,gl_cas02 41 (respawn 6 min) · gl_in01 1 · treasure02 1 (respawn 10 min) · tur_dun04 7 (respawn 5 min) gl_cas02 61 · gl_in01 21 · tur_dun04 17 Wanderer
+Archer Guardian,1285,74,76,28.634,35,60,50253,1120-1600,"AI 12: aggressive, change-target chase",1,1,15094,10311,45282,30933,+1509300%,+1031000%,
+Wraith Dead,1291,74,76,43.021,25,30,61843,1366-1626,"AI 21: aggressive, change-target ",10341,3618,18575,12689,55725,38067,+80%,+251%,gef_dun03 2 (respawn 1 min) · gld_dun04 20 uguale Wraith Dead
+Anubis,1098,75,77,38.000,25,31,54862,530-1697,"AI 21: aggressive, change-target ",28000,22000,16479,11257,49437,33771,-41%,-49%,in_sphinx4 15 · in_sphinx5 10 in_sphinx4 22 · in_sphinx5 17 Anubis
+Incubus,1374,75,77,17.281,58,46,33584,1408-1873,"AI 21: aggressive, change-target ",5254,4212,10087,6891,30261,20673,+92%,+64%,gefenia01 10 · gefenia02 10 · gefenia03 20 · gefenia04 10 (respawn 10 min) gefenia01 15 · gefenia02 15 · gefenia03 25 · gefenia04 15 Incubus
+Violy,1390,75,77,18.257,37,36,29514,738-982,"AI 05: aggressive, change-target chase",6353,3529,8865,6056,26595,18168,+40%,+72%,gefenia01 30 · gefenia02 40 · gefenia03 40 · gefenia04 30 gefenia01 45 · gefenia02 55 · gefenia03 55 · gefenia04 45 Violy
+Alicel,1735,75,77,37.520,30,30,56092,1800-2770,"AI 13: aggressive, change-target ",8890,5420,16848,11509,50544,34527,+90%,+112%,
+Aliot,1736,75,77,48.290,35,15,70081,950-2470,"AI 13: aggressive, change-target ",13020,4006,21050,14379,63150,43137,+62%,+259%,kh_dun01 3 (respawn 10 min) · kh_dun02 25 · kh_kiehl01 2 (respawn 3 min) kh_dun01 18 · kh_dun02 40 · kh_kiehl01 2 (respawn 3 min) Aliot
+Ragged Zombie,1865,75,77,25.000,25,35,36719,1200-1500,"AI 26: aggressive, change-target ",8500,5500,11029,7534,33087,22602,+30%,+37%,abbey01 33 · abbey02 70 · nameless_n 12 abbey01 53 · abbey02 90 · nameless_n 12 Ragged Zombie
+Nepenthes,1988,75,77,10.350,25,10,13584,415-565,"AI 10: aggressive, immobile",5175,2587,4080,2787,12240,8361,-21%,+8%,man_fild01 105 uguale Nepenthes
+Piranha,2070,75,77,15.882,7,12,18013,549-590,"AI 04: angry, change-target melee/chase",3877,2023,5411,3696,16233,11088,+40%,+83%,
+Acidus,1716,76,77,39.111,21,47,58446,1180-2000,"AI 09: aggressive, change-target ",14392,4203,17555,11992,52665,35976,+22%,+185%,
+Fire Imp,1837,76,77,46.430,27,50,73708,1059-1509,"AI 26: aggressive, change-target ",25200,11077,22139,15123,66417,45369,-12%,+37%,thor_v01 25 (respawn 30 min) · thor_v02 10 thor_v01 25 (respawn 30 min) · thor_v01_hc 75 (respawn 30 min) · thor_v02 10 · thor_v02_hc 30 Fire Imp
+Lava Golem,1366,77,78,24.324,65,50,50168,1541-2049,"AI 09: aggressive, change-target ",6470,3879,15069,10293,45207,30879,+133%,+165%,mag_dun01 20 (respawn 10 min) · moc_fild21 46 mag_dun01 30 · moc_fild21 46 Lava Golem
+Zombie Slaughter,1864,77,78,43.000,35,45,71111,1055-1655,"AI 21: aggressive, change-target ",12000,8500,21359,14590,64077,43770,+78%,+72%,abbey01 30 · abbey02 210 (respawn 2 min) · nameless_n 12 abbey01 50 · abbey02 230 · nameless_n 12 Zombie Slaughter
+Nightmare Terror,1379,78,78,22.605,37,37,36698,757-1007,"AI 04: angry, change-target melee/chase",6683,4359,11023,7530,33069,22590,+65%,+73%,mag_dun02 46 (respawn 5 min) mag_dun02 56 Nightmare Terror
+Medusa,1148,79,79,16.408,28,18,22892,827-1100,"AI 21: aggressive, change-target ",6876,4697,6876,4697,20628,14091,+0%,+0%,beach_dun 60 beach_dun 80 Medusa
+Abysmal Knight,1219,79,79,36.140,55,50,70021,1600-2150,"AI 21: aggressive, change-target ",8469,6268,21032,14367,63096,43101,+148%,+129%,gefenia01 10 · gefenia02 10 · gefenia03 10 · gefenia04 10 · gl_cas02 7 (respawn 30 min) · gl_knt01 10 · gl_knt02 6 (respawn 60 min) · glast_01 2 (respawn 10 min) gefenia01 13 · gefenia02 13 · gefenia03 13 · gefenia04 13 · gl_cas02 17 · gl_knt01 20 · gl_knt02 16 · glast_01 2 Abysmal Knight
+Archdam,1668,79,79,25.000,15,15,30906,1000-2000,"AI 21: aggressive, change-target ",8000,5000,9283,6341,27849,19023,+16%,+27%,jupe_core 40 uguale Archdam
+Dimik,1670,79,79,16.000,45,28,26448,1140-1980,"AI 04: angry, change-target melee/chase",6400,3500,7944,5427,23832,16281,+24%,+55%,jupe_core 40 · juperos_01 10 (respawn 7 min) uguale Dimik
+Iara,2069,79,79,18.952,0,76,26154,614-713,"AI 17: passive, cast sensor idle",5517,1500,7856,5366,23568,16098,+42%,+258%,
+Dead King,1875,80,80,43.000,25,30,61812,1366-1626,"AI 21: aggressive, change-target ",1,1,18566,12682,55698,38046,+1856500%,+1268100%,
+Pinguicula,1995,80,80,13.680,25,5,17528,600-720,"AI 13: aggressive, change-target ",6840,3420,5265,3596,15795,10788,-23%,+5%,spl_fild01 50 · spl_fild02 95 uguale Pinguicula
+Centipede Larva,1999,80,80,12.000,20,20,15840,948-1115,"AI 21: aggressive, change-target ",3600,4800,4758,3250,14274,9750,+32%,-32%,man_fild01 30 uguale Centipede Larva
+Headless Mule,2071,80,80,20.065,33,44,32557,903-960,"AI 04: angry, change-target melee/chase",6666,4111,9779,6680,29337,20040,+47%,+62%,
+Banshee,1867,81,81,35.111,30,55,58196,1666-2609,"AI 21: aggressive, change-target ",17000,12000,17480,11941,52440,35823,+3%,-0%,abbey01 93 · abbey03 30 · nameless_n 16 abbey01 113 · abbey03 50 · nameless_n 16 Banshee
+Bloody Knight,1268,82,82,57.870,60,50,115740,2150-3030,"AI 21: aggressive, change-target ",10120,6820,34764,23747,104292,71241,+244%,+248%,gefenia01 1 (respawn 60 min) · gefenia02 1 (respawn 60 min) · gefenia03 1 (respawn 60 min) · gefenia04 1 (respawn 60 min) · gl_knt02 1 (respawn 60 min) uguale Bloody Knight
+Cecil Damon,1638,82,82,58.900,25,15,79147,1226-1854,"AI 09: aggressive, change-target ",100000,118260,23773,16239,71319,48717,-76%,-86%,lhz_dun03 81 (respawn 10 min) uguale Cecil Damon
+Zakudam,1979,82,82,43.699,30,30,65330,2000-3227,"AI 21: aggressive, change-target ",27213,16300,19623,13404,58869,40212,-28%,-18%,schg_dun01 20 uguale Zakudam
+Woomawang,2008,82,82,4.000.000,40,40,6720000,8000-10000,"AI 21: aggressive, change-target ",100000,100000,2018427,1378789,6055281,4136367,+1918%,+1279%,
+Draco,2013,82,82,18.300,10,5,20633,410-710,"AI 03: passive, assist, change-target ",6100,4100,6197,4233,18591,12699,+2%,+3%,nyd_dun01 40 uguale Draco
+Howard Alt-Eisen,1636,83,83,78.690,59,10,131373,1890-2390,"AI 09: aggressive, change-target ",100000,112540,39459,26955,118377,80865,-61%,-76%,lhz_dun03 42 (respawn 10 min) uguale Howard Alt-Eisen
+Dark Pinguicula,2015,83,83,8.780,15,5,10349,600-1450,"AI 13: aggressive, change-target ",7740,5200,3109,2123,9327,6369,-60%,-59%,nyd_dun01 10 uguale Dark Pinguicula
+Aqua Elemental,2016,83,83,33.220,8,12,38030,400-1600,"AI 09: aggressive, change-target ",5430,15300,11423,7803,34269,23409,+110%,-49%,nyd_dun01 20 uguale Aqua Elemental
+Succubus,1370,85,85,16.955,54,48,32377,1268-1686,"AI 21: aggressive, change-target ",5357,4322,9725,6643,29175,19929,+82%,+54%,gefenia01 10 · gefenia02 20 · gefenia03 10 · gefenia04 10 (respawn 10 min) gefenia01 15 · gefenia02 25 · gefenia03 15 · gefenia04 15 Succubus
+The Immortal Koshei,1890,85,85,299.321,20,42,434614,1868-6124,"AI 20: aggressive, change-target ",1000,1000,130541,89173,391623,267519,+12954%,+8817%,
+Orc Sniper,1982,85,85,62.000,10,5,69905,1310-1390,"AI 09: aggressive, change-target ",1729,1787,20997,14343,62991,43029,+1114%,+703%,
+Rhyncho,2020,85,85,18.900,5,19,21730,350-2300,"AI 13: aggressive, change-target ",2040,6000,6527,4459,19581,13377,+220%,-26%,
+Phylla,2021,85,85,23.880,8,22,28627,350-2550,"AI 05: aggressive, change-target chase",3040,6600,8599,5874,25797,17622,+183%,-11%,
