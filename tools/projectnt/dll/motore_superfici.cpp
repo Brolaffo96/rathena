@@ -499,6 +499,7 @@ bool Superficie::usa_gpu()
 		r.right = (std::min)(r.right, static_cast<LONG>(larghezza));
 		r.bottom = (std::min)(r.bottom, static_cast<LONG>(altezza));
 		if (r.right > r.left && r.bottom > r.top) {
+			luci_prima_2d(this, r); // interfaccia: il mondo e' finito, prima le luci
 			D3D11_BOX box = { static_cast<UINT>(r.left), static_cast<UINT>(r.top), 0, static_cast<UINT>(r.right),
 				static_cast<UINT>(r.bottom), 1 };
 			if (formato == F_A8R8G8B8) {
@@ -715,6 +716,7 @@ HRESULT Superficie::copia_da(Superficie* src, RECT rs, RECT rd, const DDCOLORKEY
 		BloccoGpu b;
 		src->usa_gpu();
 		if (usa_gpu() && tex) {
+			luci_prima_2d(this, rd);
 			D3D11_BOX box = { static_cast<UINT>(rs.left), static_cast<UINT>(rs.top), 0, static_cast<UINT>(rs.right),
 				static_cast<UINT>(rs.bottom), 1 };
 			g.ctx->CopySubresourceRegion(tex, 0, rd.left, rd.top, 0, src->tex, 0, &box);

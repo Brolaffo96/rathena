@@ -501,6 +501,94 @@ ID3D11RenderTargetView* si2_per(Superficie* b)
 	return si2.rtv;
 }
 
+// Fase 2: la passata si fa appena finisce il mondo, al primo disegno dell'interfaccia (rhw fuori dal mondo) o al primo
+// pezzo 2D piccolo, cosi' le finestre e la chat restano come sono e sotto quelle trasparenti si vede il mondo gia'
+// illuminato (o notturno). Se il fotogramma non ha interfaccia, la passata resta alla presentazione (luci_passata).
+bool g_fatta = false;      // passata gia' fatta in questo fotogramma
+bool g_mondo_visto = false; // disegnato almeno un pezzo del mondo in questo fotogramma
+Mondo g_mondo;             // caricato in BeginScene
+unsigned g_diag_prima = 0, g_diag_dopo = 0; // passate prima dell'interfaccia; disegni del mondo arrivati dopo
+struct CopiaFotogramma {
+	ID3D11Texture2D* tex = nullptr;
+	ID3D11ShaderResourceView* srv = nullptr;
+	D3D11_TEXTURE2D_DESC d = {};
+} g_copia;
+
+// shader delle luci su tutto il bersaglio: legge "colore" (t3) e la seconda immagine (t4), poi la svuota
+void disegna_luci(ID3D11ShaderResourceView* colore, ID3D11RenderTargetView* rtv, UINT w, UINT h)
+{
+	++g.generazione; // il dispositivo dimentica gli stati: li rimette al prossimo disegno
+	g.ctx->OMSetRenderTargets(1, &rtv, nullptr);
+	D3D11_VIEWPORT v = { 0, 0, static_cast<float>(w), static_cast<float>(h), 0, 1 };
+	g.ctx->RSSetViewports(1, &v);
+	D3D11_RECT f = { 0, 0, static_cast<LONG>(w), static_cast<LONG>(h) };
+	g.ctx->RSSetScissorRects(1, &f);
+	g.ctx->RSSetState(stato_raster(D3DCULL_NONE, D3DFILL_SOLID));
+	float zero[4] = {};
+	g.ctx->OMSetBlendState(stato_blend(false, D3DBLEND_ONE, D3DBLEND_ZERO, D3D11_COLOR_WRITE_ENABLE_ALL), zero, 0xFFFFFFFF);
+	g.ctx->OMSetDepthStencilState(stato_zeta(false, false, D3DCMP_ALWAYS), 0);
+	g.ctx->IASetInputLayout(nullptr);
+	g.ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+	g.ctx->VSSetShader(r.vs_strato, nullptr, 0);
+	g.ctx->PSSetShader(r.ps_luci, nullptr, 0);
+	g.ctx->PSSetConstantBuffers(1, 1, &r.mondo);
+	ID3D11ShaderResourceView* srv[2] = { colore, si2.srv };
+	g.ctx->PSSetShaderResources(3, 2, srv);
+	g.ctx->Draw(3, 0);
+	ID3D11ShaderResourceView* niente[2] = {};
+	g.ctx->PSSetShaderResources(3, 2, niente);
+	g.ctx->OMSetRenderTargets(0, nullptr, nullptr);
+	g.ctx->ClearRenderTargetView(si2.rtv, zero);
+	si2.scritta = false;
+}
+
+// copia del fotogramma da leggere mentre lo shader scrive sul fotogramma stesso
+ID3D11ShaderResourceView* copia_di(Superficie* b)
+{
+	D3D11_TEXTURE2D_DESC d;
+	b->tex->GetDesc(&d);
+	if (g_copia.tex == nullptr || g_copia.d.Width != d.Width || g_copia.d.Height != d.Height ||
+		g_copia.d.Format != d.Format || g_copia.d.MipLevels != d.MipLevels) {
+		if (g_copia.srv) g_copia.srv->Release();
+		if (g_copia.tex) g_copia.tex->Release();
+		g_copia = CopiaFotogramma();
+		D3D11_TEXTURE2D_DESC c = d;
+		c.Usage = D3D11_USAGE_DEFAULT;
+		c.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+		c.CPUAccessFlags = 0;
+		c.MiscFlags = 0;
+		D3D11_SHADER_RESOURCE_VIEW_DESC sd;
+		b->srv->GetDesc(&sd);
+		if (FAILED(g.dev->CreateTexture2D(&c, nullptr, &g_copia.tex)) ||
+			FAILED(g.dev->CreateShaderResourceView(g_copia.tex, &sd, &g_copia.srv))) {
+			log_una_volta("copia_luci", "copia del fotogramma per le luci non creata");
+			if (g_copia.tex) g_copia.tex->Release();
+			g_copia = CopiaFotogramma();
+			return nullptr;
+		}
+		g_copia.d = d;
+	}
+	g.ctx->CopyResource(g_copia.tex, b->tex);
+	return g_copia.srv;
+}
+
+void luci_prima_interfaccia(Superficie* b)
+{
+	if (!g_passata || g_fatta || !g_mondo_visto || !si2.scritta || b == nullptr || b != si2.bersaglio || !b->tex ||
+		!b->rtv || !b->srv || !r.ps_luci || !si2.srv)
+		return;
+	ID3D11ShaderResourceView* srv = copia_di(b);
+	if (srv == nullptr)
+		return;
+	g_mondo.info[3] = 1; // qui non c'e' ancora interfaccia: la notte scurisce anche il cielo e i pixel senza tipo
+	g.ctx->UpdateSubresource(r.mondo, 0, nullptr, &g_mondo, 0, 0);
+	disegna_luci(srv, b->rtv, b->larghezza, b->altezza);
+	g_mondo.info[3] = 0;
+	g_fatta = true;
+	++g_diag_prima;
+	b->gpu_nuova = true;
+}
+
 class Direct3D : public IDirect3D7 {
 public:
 	explicit Direct3D(DirectDraw* dd_) : dd(dd_) {}
@@ -690,9 +778,9 @@ HRESULT Dispositivo::BeginScene()
 	// luci delle mappe (motore_luci.cpp): telecamera e luci vicine, una volta per fotogramma
 	// voce spenta: il buffer si svuota una volta (prima restava l'ultimo e le luci non si spegnevano)
 	static bool accese = false;
-	bool ora = motore_luci_attive();
+	bool ora = motore_luci_servono(); // luci accese o notte (fase 2)
 	if ((ora || accese) && r.mondo != nullptr) {
-		static Mondo m;
+		Mondo& m = g_mondo;
 		if (!ora || !luci_mondo_sicuro(m))
 			memset(&m, 0, sizeof(m));
 		g_passata = m.info[0] == 2;
@@ -739,12 +827,14 @@ HRESULT Dispositivo::GetRenderTarget(LPDIRECTDRAWSURFACE7* out)
 
 bool Dispositivo::prepara_bersaglio()
 {
-	if (generazione != g.generazione) { // lo strato (motore_strato.cpp) ha cambiato il contesto
+	// prima usa_gpu: caricando pezzi dalla memoria puo' far partire la passata delle luci (luci_prima_2d), che cambia
+	// il contesto
+	if (bersaglio == nullptr || !bersaglio->usa_gpu() || bersaglio->rtv == nullptr)
+		return false;
+	if (generazione != g.generazione) { // lo strato (motore_strato.cpp) o le luci hanno cambiato il contesto
 		dimentica();
 		generazione = g.generazione;
 	}
-	if (bersaglio == nullptr || !bersaglio->usa_gpu() || bersaglio->rtv == nullptr)
-		return false;
 	ID3D11DepthStencilView* dsv = nullptr;
 	Superficie* z = bersaglio->z;
 	if (z && z->larghezza >= bersaglio->larghezza && z->altezza >= bersaglio->altezza && z->usa_gpu())
@@ -758,7 +848,8 @@ bool Dispositivo::prepara_bersaglio()
 		fissi = true;
 	}
 	// seconda immagine delle luci: solo sul fotogramma del gioco (quello con lo z-buffer)
-	ID3D11RenderTargetView* rt1 = (g_passata && dsv != nullptr) ? si2_per(bersaglio) : nullptr;
+	// (dopo la passata prima dell'interfaccia non serve piu')
+	ID3D11RenderTargetView* rt1 = (g_passata && !g_fatta && dsv != nullptr) ? si2_per(bersaglio) : nullptr;
 	if (bersaglio->rtv != a_rtv || dsv != a_dsv || rt1 != a_rt1) {
 		// una texture che diventa bersaglio non puo' restare anche fra le texture lette
 		ID3D11ShaderResourceView* niente[2] = {};
@@ -924,6 +1015,17 @@ HRESULT Dispositivo::DrawPrimitive(D3DPRIMITIVETYPE tipo, DWORD fvf, LPVOID v, D
 	auto lay = layout_per(fvf);
 	fvf_ora = fvf;
 	tipo_ora = static_cast<DWORD>(tipo);
+	// mondo o interfaccia (rhw del primo vertice, come nello shader): finito il mondo, la passata delle luci
+	if (g_passata && (fvf & D3DFVF_POSITION_MASK) == D3DFVF_XYZRHW && bersaglio == si2.bersaglio) {
+		float rhw = *reinterpret_cast<const float*>(static_cast<const uint8_t*>(v) + 12);
+		bool mondo = rhw > 0.0f && rhw < 0.05f;
+		if (mondo) {
+			g_mondo_visto = true;
+			if (g_fatta)
+				++g_diag_dopo;
+		} else
+			luci_prima_interfaccia(bersaglio);
+	}
 	if (lay.first == nullptr || !prepara_disegno())
 		return D3D_OK;
 	UINT passo = lay.second;
@@ -1178,19 +1280,23 @@ namespace motore {
 // presenta_su (motore_superfici.cpp): il fotogramma src con le luci, disegnato in retro. false = da copiare com'e'
 bool luci_passata(Superficie* src, ID3D11Texture2D* retro)
 {
-	bool usa = g_passata && si2.scritta && si2.bersaglio == src && si2.srv && src->srv && r.ps_luci;
+	bool fatta = g_fatta; // gia' fatta prima dell'interfaccia (fase 2): qui solo la copia normale
+	g_fatta = false;
+	g_mondo_visto = false;
+	bool usa = !fatta && g_passata && si2.scritta && si2.bersaglio == src && si2.srv && src->srv && r.ps_luci;
 	g_diag_fot = 0;
 	static DWORD ultimo = 0;
 	static unsigned si = 0, no = 0;
 	++(usa ? si : no);
 	if (motore_luci_debug() && GetTickCount() - ultimo > 5000) { // diario ogni 5 s (solo con luci_debug)
 		ultimo = GetTickCount();
-		pnt_log("luci: passata %u, saltata %u (accese %d, scritta %d, stesso bersaglio %d, %ux%u -> %lux%lu); "
-			"disegni con la seconda immagine %u, pezzi 2D %u (%u kpx), clear %u", si, no,
-			g_passata ? 1 : 0, si2.scritta ? 1 : 0, si2.bersaglio == src ? 1 : 0, si2.w, si2.h, src->larghezza,
-			src->altezza, g_diag_disegni, g_diag_2d, g_diag_2d_px / 1000, g_diag_clear);
+		pnt_log("luci: passata prima dell'interfaccia %u, alla presentazione %u, nessuna %u (accese %d, stesso bersaglio %d, "
+			"%ux%u -> %lux%lu); disegni del mondo dopo la passata %u; disegni con la seconda immagine %u, pezzi 2D %u "
+			"(%u kpx), clear %u; notte %.2f", g_diag_prima, si, no - g_diag_prima, g_passata ? 1 : 0,
+			si2.bersaglio == src ? 1 : 0, si2.w, si2.h, src->larghezza, src->altezza, g_diag_dopo, g_diag_disegni,
+			g_diag_2d, g_diag_2d_px / 1000, g_diag_clear, g_mondo.regola[3]);
 		si = no = 0;
-		g_diag_2d = g_diag_2d_px = g_diag_disegni = g_diag_clear = 0;
+		g_diag_2d = g_diag_2d_px = g_diag_disegni = g_diag_clear = g_diag_prima = g_diag_dopo = 0;
 	}
 	if (!usa) {
 		if (si2.scritta && si2.rtv) {
@@ -1203,31 +1309,20 @@ bool luci_passata(Superficie* src, ID3D11Texture2D* retro)
 	ID3D11RenderTargetView* rtv = nullptr;
 	if (FAILED(g.dev->CreateRenderTargetView(retro, nullptr, &rtv)))
 		return false;
-	++g.generazione; // il dispositivo dimentica gli stati: li rimette al prossimo disegno
-	g.ctx->OMSetRenderTargets(1, &rtv, nullptr);
-	D3D11_VIEWPORT v = { 0, 0, static_cast<float>(src->larghezza), static_cast<float>(src->altezza), 0, 1 };
-	g.ctx->RSSetViewports(1, &v);
-	D3D11_RECT f = { 0, 0, static_cast<LONG>(src->larghezza), static_cast<LONG>(src->altezza) };
-	g.ctx->RSSetScissorRects(1, &f);
-	g.ctx->RSSetState(stato_raster(D3DCULL_NONE, D3DFILL_SOLID));
-	float zero[4] = {};
-	g.ctx->OMSetBlendState(stato_blend(false, D3DBLEND_ONE, D3DBLEND_ZERO, D3D11_COLOR_WRITE_ENABLE_ALL), zero, 0xFFFFFFFF);
-	g.ctx->OMSetDepthStencilState(stato_zeta(false, false, D3DCMP_ALWAYS), 0);
-	g.ctx->IASetInputLayout(nullptr);
-	g.ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-	g.ctx->VSSetShader(r.vs_strato, nullptr, 0);
-	g.ctx->PSSetShader(r.ps_luci, nullptr, 0);
-	g.ctx->PSSetConstantBuffers(1, 1, &r.mondo);
-	ID3D11ShaderResourceView* srv[2] = { src->srv, si2.srv };
-	g.ctx->PSSetShaderResources(3, 2, srv);
-	g.ctx->Draw(3, 0);
-	ID3D11ShaderResourceView* niente[2] = {};
-	g.ctx->PSSetShaderResources(3, 2, niente);
-	g.ctx->OMSetRenderTargets(0, nullptr, nullptr);
+	disegna_luci(src->srv, rtv, src->larghezza, src->altezza);
 	rtv->Release();
-	g.ctx->ClearRenderTargetView(si2.rtv, zero);
-	si2.scritta = false;
 	return true;
+}
+
+// pezzo 2D piccolo che sta per finire sul fotogramma (finestre copiate, scritte): e' interfaccia, il mondo e' finito
+void luci_prima_2d(Superficie* s, const RECT& rr)
+{
+	if (s == nullptr || s != si2.bersaglio || g_fatta || !g_passata)
+		return;
+	LONG area = (rr.right - rr.left) * (rr.bottom - rr.top);
+	if (area <= 0 || area >= static_cast<LONG>(si2.w * si2.h) * 9 / 10)
+		return;
+	luci_prima_interfaccia(s);
 }
 
 // pixel del fotogramma scritti senza Direct3D (copie fra superfici, memoria): niente luce li'

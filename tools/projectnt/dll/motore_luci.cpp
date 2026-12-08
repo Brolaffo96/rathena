@@ -30,12 +30,13 @@ const uintptr_t RENDERER = 0xee5be0;
 struct Luce {
 	float x, y, z, raggio;
 	float r, g, b;
-	float fuoco; // 0 = luce fissa; > 0 = fuoco che tremola (fase diversa per ognuno)
+	float fuoco; // 0 = luce fissa; > 0 = fuoco che tremola (fase diversa per ognuno); -1 = di Gravity (RSW)
+	bool notte = false; // lampione: acceso solo di notte (riga N di projectnt_luci.txt)
 };
 
 // Luci nostre (passo C), da projectnt_luci.txt nella cartella del client (tools/projectnt/client/luci_mappe.py):
 // - M: ogni modello con quel nome (lampioni, lanterne) accende una luce ad "altezza" sopra la sua base (per la scala
-//   y del modello nell'RSW);
+//   y del modello nell'RSW); N: lo stesso, ma solo di notte (lampioni delle citta', fase 2);
 // - E: ogni effetto dell'RSW con quell'id (fiamme 47 sui bracieri e sulle torce: le luci di Gravity sono a 20-50 unita'
 //   di distanza, servivano a "cuocere" la lightmap del terreno) accende una luce "altezza" sopra l'effetto;
 // - L: luci messe a mano in una mappa (coordinate del mondo).
@@ -43,6 +44,7 @@ struct Luce {
 struct Sorgente {
 	float altezza, r, g, b, raggio;
 	bool tremola;
+	bool notte = false;
 };
 std::map<std::string, Sorgente> g_modelli; // nome del modello in minuscolo (cp949, come nell'RSW)
 std::map<int, Sorgente> g_effetti;
@@ -74,9 +76,10 @@ void carica_tabella(const std::string& file)
 			riga[--n] = '\0';
 		Sorgente s{};
 		int tremola = 0, usati = 0;
-		if (riga[0] == 'M' && sscanf_s(riga, "M %f %f %f %f %f %d %n", &s.altezza, &s.r, &s.g, &s.b, &s.raggio,
-				&tremola, &usati) == 6 && usati > 0 && riga[usati] != '\0') {
+		if ((riga[0] == 'M' || riga[0] == 'N') && sscanf_s(riga, "%*c %f %f %f %f %f %d %n", &s.altezza, &s.r, &s.g,
+				&s.b, &s.raggio, &tremola, &usati) == 6 && usati > 0 && riga[usati] != '\0') {
 			s.tremola = tremola != 0;
+			s.notte = riga[0] == 'N';
 			g_modelli[minuscolo(riga + usati)] = s;
 			++m;
 		} else if (riga[0] == 'E') {
@@ -112,6 +115,7 @@ Luce da_sorgente(const Sorgente& s, float x, float y, float z, size_t indice)
 	l.g = s.g;
 	l.b = s.b;
 	l.fuoco = s.tremola ? 1.0f + static_cast<float>(indice % 17) * 0.37f : 0.0f;
+	l.notte = s.notte;
 	return l;
 }
 // luci mandate allo shader: le piu' vicine al punto guardato, entro DISTANZA_MAX (piu' lontane non si vedono)
@@ -127,6 +131,27 @@ char g_mappa[64] = "";
 const char* g_vista_vista = nullptr; // CView controllato l'ultima volta (VirtualQuery solo quando cambia)
 bool g_vista_ok = false;
 bool g_log_pos = false;
+
+// Notte (fase 2): il server la manda come stato EFST_SKE (pacchetti.cpp). Col motore New il pacchetto non arriva al
+// client (niente velo rosa di Gravity): la notte la fa la passata delle luci, che scurisce e raffredda la scena e
+// accende i lampioni. Il valore sfuma in SFUMA_MS.
+bool g_notte = false;
+float g_notte_val = 0.0f;
+ULONGLONG g_notte_tick = 0;
+const float SFUMA_MS = 3000.0f;
+
+float notte_valore()
+{
+	ULONGLONG ora = GetTickCount64();
+	float passo = g_notte_tick ? static_cast<float>(ora - g_notte_tick) / SFUMA_MS : 1.0f;
+	g_notte_tick = ora;
+	float meta = g_notte ? 1.0f : 0.0f;
+	if (g_notte_val < meta)
+		g_notte_val = (std::min)(meta, g_notte_val + passo);
+	else
+		g_notte_val = (std::max)(meta, g_notte_val - passo);
+	return g_notte_val;
+}
 
 bool leggibile(const void* p, size_t n)
 {
@@ -190,7 +215,7 @@ bool analizza(const uint8_t* d, size_t n, std::vector<Luce>& luci, int& oggetti)
 			// valori rotti in pochi RSW (raggi o colori enormi): scartati
 			bool ok = std::isfinite(l.x) && std::isfinite(l.y) && std::isfinite(l.z) && l.raggio > 1.0f &&
 				l.raggio < 2000.0f && l.r >= 0 && l.g >= 0 && l.b >= 0 && l.r <= 4 && l.g <= 4 && l.b <= 4;
-			l.fuoco = 0;
+			l.fuoco = -1.0f; // di Gravity: gia' nella lightmap del terreno
 			if (ok)
 				luci.push_back(l);
 		} else if (tipo == 4) {
@@ -258,6 +283,14 @@ void motore_luci_avvio(bool prova, const std::string& cartella)
 	v.unita = "%";
 	v.genitore = "luci_mappa";
 	pnt_voce(v);
+	v.chiave = "luci_colore";
+	v.titolo = "Light color";
+	v.aiuto = "Low: light brightens what it touches. High: it also paints it with the color of the flame.";
+	v.minimo = 0;
+	v.massimo = 100;
+	v.predefinito = 30;
+	pnt_voce(v);
+	v.aiuto = nullptr;
 	v.chiave = "luci_terreno";
 	v.titolo = "Light on the ground";
 	v.aiuto = "The ground already has the map's light painted on it: a little more is enough.";
@@ -281,6 +314,22 @@ bool motore_luci_debug()
 bool motore_luci_attive()
 {
 	return g_prova || pnt_impostazione("luci_mappa") != 0;
+}
+
+bool motore_luci_servono()
+{
+	return motore_luci_attive() || g_notte || g_notte_val > 0.0f;
+}
+
+bool motore_notte(bool notte)
+{
+	static int volte = 0;
+	if (volte < 20) {
+		++volte;
+		pnt_log("luci: il server manda %s", notte ? "la notte" : "il giorno");
+	}
+	g_notte = notte;
+	return motore_d3d11_acceso();
 }
 
 // gli RSW si leggono sempre (una volta per mappa, pochi microsecondi): cosi' la voce accesa vale subito
@@ -330,8 +379,10 @@ namespace motore {
 bool luci_mondo(Mondo& m)
 {
 	memset(&m, 0, sizeof(m));
-	if (!motore_luci_attive() || *reinterpret_cast<int*>(MODALITA + 0x58) != 1)
+	float notte = notte_valore();
+	if (!motore_luci_servono() || *reinterpret_cast<int*>(MODALITA + 0x58) != 1)
 		return false;
+	bool accese = motore_luci_attive(); // spente: solo la notte, senza luci
 	auto gioco = *reinterpret_cast<const char**>(MODALITA + 4);
 	if (!leggibile(gioco, 0xd4) || *reinterpret_cast<const uint32_t*>(gioco) != GIOCO_VTABLE)
 		return false;
@@ -371,6 +422,8 @@ bool luci_mondo(Mondo& m)
 	vicine.clear();
 	const float limite = g_prova ? 1e30f : (DISTANZA_MAX + 100.0f) * (DISTANZA_MAX + 100.0f);
 	for (const Luce& l : g_luci) {
+		if (!accese || (l.notte && notte <= 0.0f))
+			continue;
 		float d2 = (l.x - gx) * (l.x - gx) + (l.z - gz) * (l.z - gz);
 		if (d2 < limite)
 			vicine.push_back({ d2, &l });
@@ -384,9 +437,10 @@ bool luci_mondo(Mondo& m)
 		m.luci_pos[i][1] = l.y;
 		m.luci_pos[i][2] = l.z;
 		m.luci_pos[i][3] = l.raggio;
-		m.luci_col[i][0] = l.r;
-		m.luci_col[i][1] = l.g;
-		m.luci_col[i][2] = l.b;
+		float k = l.notte ? notte : 1.0f; // i lampioni si accendono e si spengono con la notte
+		m.luci_col[i][0] = l.r * k;
+		m.luci_col[i][1] = l.g * k;
+		m.luci_col[i][2] = l.b * k;
 		m.luci_col[i][3] = l.fuoco;
 	}
 	m.info[0] = g_prova ? 1 : 2; // 1 = prova A (griglia), 2 = luci vere (passata finale, motore_dispositivo.cpp)
@@ -395,6 +449,8 @@ bool luci_mondo(Mondo& m)
 	m.regola[0] = pnt_impostazione("luci_forza") / 100.0f;
 	m.regola[1] = pnt_impostazione("luci_terreno") / 100.0f;
 	m.regola[2] = static_cast<float>(GetTickCount64() % 100000) / 1000.0f; // secondi, per il tremolio dei fuochi
+	m.regola[3] = notte;
+	m.regola2[0] = pnt_impostazione("luci_colore") / 100.0f;
 	LeaveCriticalSection(&g_cs);
 	if (g_log_pos) { // una volta per mappa: per confrontare le coordinate del personaggio con quelle delle luci
 		g_log_pos = false;

@@ -30,6 +30,7 @@ const uint16_t PROTOCOLLO = 5; // 2: catalogo del mercato, 3: costo a distanza (
                                // 5: liste e voci del personaggio (BENVENUTO con il char_id)
 // ZC_ACCEPT_ENTER: con PACKETVER 20220406 rAthena manda 0x02EB (0x0A18 solo per i client 2014-2016, 0x0073 i vecchi)
 const uint16_t ZC_ACCEPT_ENTER[] = { 0x02EB, 0x0A18, 0x0073 };
+const uint16_t EFST_SKE = 160; // notte (src/map/status.hpp, enum efst_type)
 
 const uint16_t CZ_CIAO = 1, CZ_PONG = 2;
 const uint16_t ZC_BENVENUTO = 1, ZC_PING = 2, ZC_CELLE = 3, ZC_CELLE_VIA = 4;
@@ -180,8 +181,16 @@ bool __fastcall mio_recv(void* conn, void* /*edx*/, char* buf, int* len)
 			}
 			continue; // il gioco non deve vederlo: si prende il pacchetto dopo
 		}
+		// Notte (motore_luci.cpp, fase 2): stato EFST_SKE (160) mandato solo a se stessi, <id>.W <stato>.W <aid>.L
+		// <acceso>.B ... (ZC_MSG_STATE_CHANGE 0x0196 e le versioni coi tempi 0x043F / 0x0983). Col motore New la notte
+		// la disegna il motore: il client non deve vederla (velo rosa di Gravity).
+		if ((id == 0x0196 || id == 0x043F || id == 0x0983) && n >= 9 && leggi<uint16_t>(buf, 2) == EFST_SKE) {
+			if (motore_notte(buf[8] != 0))
+				continue;
+		}
 		for (uint16_t a : ZC_ACCEPT_ENTER)
 			if (id == a) {
+				motore_notte(false); // entrando in mappa il server rimanda la notte se c'e'
 				manda_ciao();
 				motore_d3d11_in_gioco(); // motore_superfici.cpp: l'avvio col motore nuovo si conferma da qui
 			}

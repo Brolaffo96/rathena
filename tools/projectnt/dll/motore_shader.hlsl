@@ -11,7 +11,7 @@ cbuffer Parametri : register(b0) {
 // Mondo (motore_luci.cpp, struct Mondo in motore_d3d11.hpp): telecamera e luci, una volta per fotogramma
 #define MAX_LUCI 64
 cbuffer Mondo : register(b1) {
-	float4 inv[3]; float4 trasl; float4 proiez; int4 info; float4 regola;
+	float4 inv[3]; float4 trasl; float4 proiez; int4 info; float4 regola; float4 regola2;
 	float4 luci_pos[MAX_LUCI]; float4 luci_col[MAX_LUCI];
 };
 Texture2D tx0 : register(t0);
@@ -115,8 +115,8 @@ float3 luci(float3 w, bool terreno) {
 		float3 dv = w - luci_pos[k].xyz;
 		float r = luci_pos[k].w;
 		float d2 = dot(dv, dv) / (r * r);
-		// sul terreno le luci di Gravity sono gia' nella lightmap: li' contano solo i fuochi nostri
-		if (d2 < 1.0 && (!terreno || luci_col[k].w > 0.0)) {
+		// sul terreno le luci di Gravity (fuoco < 0) sono gia' nella lightmap: li' contano solo le luci nostre
+		if (d2 < 1.0 && (!terreno || luci_col[k].w >= 0.0)) {
 			float a = 1.0 - d2;
 			a *= a;
 			float f = luci_col[k].w;
@@ -177,7 +177,10 @@ PO ps(PI i) {
 
 PO ps_piatto(PI i) { PO o; o.c = i.d; o.k = float4(0, 0, 0, 0); return o; }
 
-// Passata finale delle luci (motore_dispositivo.cpp, luci_passata): colore del fotogramma + seconda immagine
+// Passata delle luci (motore_dispositivo.cpp: prima dell'interfaccia, o alla presentazione): colore del fotogramma +
+// seconda immagine. Notte (fase 2, regola.w da 0 a 1): la scena si scurisce e si raffredda (NOTTE), le luci la
+// riaccendono a pozze. info.w = 1: passata prima dell'interfaccia, la notte vale anche per i pixel senza tipo (cielo).
+static const float3 NOTTE = float3(0.36, 0.40, 0.62);
 Texture2D fotogramma : register(t3);
 Texture2D seconda : register(t4);
 float4 ps_luci(float4 p : SV_Position) : SV_Target {
@@ -186,13 +189,22 @@ float4 ps_luci(float4 p : SV_Position) : SV_Target {
 	float2 k = seconda.Load(q).xy;
 	if (info.z == 1) // [motore] luci_debug = 1: terreno rosso, modelli e sprite verdi, il resto scuro
 		return k.y < 0.5 ? float4(c.rgb * 0.3, 1) : float4(k.y < 1.5 ? 1.0 : 0.0, k.y > 1.5 ? 1.0 : 0.0, frac(k.x / 100.0), 1);
-	if (k.y < 0.5 || k.x <= 0.0)
+	float3 base = lerp(float3(1, 1, 1), NOTTE, regola.w);
+	if (k.y < 0.5 || k.x <= 0.0) {
+		if (info.w == 1)
+			c.rgb *= base;
 		return c;
+	}
 	bool terreno = k.y < 1.5;
 	float3 w = nel_mondo(p.xy - 0.5, k.x); // centro del pixel di Direct3D 7 = intero
-	float3 l = luci(w, terreno) * 2.0 * regola.x * (terreno ? regola.y : 1.0);
-	// morbido: molte luci vicine si avvicinano al doppio del colore, mai oltre (niente "bruciato")
-	c.rgb = saturate(c.rgb * (2.0 - exp(-l)));
+	// di notte le pozze dei lampioni vanno anche per terra: la forza sul terreno sale fino al 100%
+	float3 l = luci(w, terreno) * 2.0 * regola.x * (terreno ? lerp(regola.y, 1.0, regola.w) : 1.0);
+	// la luce schiarisce piu' di quanto colora (Simone, 09/12/2026: vicino al fuoco si diventava arancioni): il colore
+	// della luce va verso il bianco della sua stessa intensita', ne resta solo regola2.x (voce "Light color")
+	float lum = dot(l, float3(0.299, 0.587, 0.114));
+	l = lerp(float3(lum, lum, lum), l, regola2.x);
+	// morbido: molte luci vicine si avvicinano al colore + 1 (di giorno il doppio), mai oltre (niente "bruciato")
+	c.rgb = saturate(c.rgb * (base + 1.0 - exp(-l)));
 	return c;
 }
 

@@ -4,7 +4,8 @@
 
 Scrive projectnt_luci.txt nella cartella del client: la DLL (motore_luci.cpp) lo legge all'avvio e, quando entra in
 una mappa, accende una luce
-- su ogni modello delle tabella MODELLI (lampioni, lanterne: le citta' classiche non hanno luci nell'RSW);
+- su ogni modello delle tabella MODELLI (lampioni, lanterne: le citta' classiche non hanno luci nell'RSW); i lampioni
+  delle citta' solo di notte;
 - su ogni effetto della tabella EFFETTI (fiamme di bracieri e torce);
 - nei punti di LUCI_A_MANO (mappa, cella x, cella y).
 L'altezza della luce sopra la base del modello si calcola qui dal modello (RSM nei GRF del client): frazione
@@ -25,17 +26,19 @@ CALDA = (0.85, 0.62, 0.35)      # lampioni a olio / candele
 FREDDA = (0.45, 0.70, 1.00)     # luci spettrali (Niflheim)
 ELETTRICA = (0.95, 0.85, 0.65)  # Einbroch, Rachel
 
-# modello: (frazione dell'altezza, colore, raggio, tremola)
+# modello: (frazione dell'altezza, colore, raggio, tremola, solo di notte)
+# solo di notte = lampioni delle citta' (riga N): il motore li accende quando il server manda la notte; gli altri
+# (lanterne, lampade delle miniere, luci spettrali) restano sempre accesi (riga M)
 MODELLI = {
-    "프론테라" + SB + "휘장가로등.rsm": (0.90, CALDA, 80, False),      # Prontera, Izlude: lampione con stendardo
-    "외부소품" + SB + "가로등01.rsm": (0.92, CALDA, 80, False),        # Geffen, Alberta, Aldebaran, ...
-    "글래스트" + SB + "글래스트_외부등.rsm": (0.50, CALDA, 70, True),  # Glast Heim: lanterne sui muri
-    "아인브로크" + SB + "가로등.rsm": (0.90, ELETTRICA, 85, False),    # Einbroch, Einbech
-    "니플헤임" + SB + "니플헤임-가로등.rsm": (0.90, FREDDA, 75, True), # Niflheim
-    "라헬" + SB + "가로등.rsm": (0.90, ELETTRICA, 80, False),          # Rachel
-    "해변마을" + SB + "해변가_등1.rsm": (0.60, CALDA, 60, True),       # Comodo, Amatsu: lanterne
-    "내부소품" + SB + "페이욘등.rsm": (0.60, CALDA, 60, True),         # lanterne di Payon (interni)
-    "외부소품" + SB + "광산_램프.rsm": (0.70, CALDA, 60, True),        # lampade delle miniere
+    "프론테라" + SB + "휘장가로등.rsm": (0.90, CALDA, 80, False, True),      # Prontera, Izlude: lampione con stendardo
+    "외부소품" + SB + "가로등01.rsm": (0.92, CALDA, 80, False, True),        # Geffen, Alberta, Aldebaran, ...
+    "글래스트" + SB + "글래스트_외부등.rsm": (0.50, CALDA, 70, True, False),  # Glast Heim: lanterne sui muri
+    "아인브로크" + SB + "가로등.rsm": (0.90, ELETTRICA, 85, False, True),    # Einbroch, Einbech
+    "니플헤임" + SB + "니플헤임-가로등.rsm": (0.90, FREDDA, 75, True, False), # Niflheim
+    "라헬" + SB + "가로등.rsm": (0.90, ELETTRICA, 80, False, True),          # Rachel
+    "해변마을" + SB + "해변가_등1.rsm": (0.60, CALDA, 60, True, False),       # Comodo, Amatsu: lanterne
+    "내부소품" + SB + "페이욘등.rsm": (0.60, CALDA, 60, True, False),         # lanterne di Payon (interni)
+    "외부소품" + SB + "광산_램프.rsm": (0.70, CALDA, 60, True, False),        # lampade delle miniere
 }
 
 # effetto dell'RSW: (altezza sopra l'effetto, colore, raggio, tremola)
@@ -113,16 +116,16 @@ def main():
             archivi.append((f, voci))
     righe = ["# Project NT: luci delle mappe per il motore New. Generato da tools/projectnt/client/luci_mappe.py:",
              "# non modificarlo a mano.",
-             "# M altezza r g b raggio tremola modello  |  E effetto altezza r g b raggio tremola  |",
+             "# M altezza r g b raggio tremola modello (N = solo di notte)  |  E effetto altezza r g b raggio tremola  |",
              "# L mappa x y z r g b raggio tremola (coordinate del mondo)"]
-    for nome, (frazione, c, raggio, tremola) in MODELLI.items():
+    for nome, (frazione, c, raggio, tremola, notte) in MODELLI.items():
         d = cerca(archivi, "data" + SB + "model" + SB + nome)
         h = altezza_rsm(d)
         if h is None:
             print("modello non trovato o non letto:", nome)
             continue
         print("%-34s altezza %5.1f -> luce a %5.1f" % (nome, h, h * frazione))
-        righe.append("M %.1f %s %d %d %s" % (h * frazione, colore(c), raggio, 1 if tremola else 0, nome))
+        righe.append("%s %.1f %s %d %d %s" % ("N" if notte else "M", h * frazione, colore(c), raggio, 1 if tremola else 0, nome))
     for eid, (altezza, c, raggio, tremola) in EFFETTI.items():
         righe.append("E %d %.1f %s %d %d" % (eid, altezza, colore(c), raggio, 1 if tremola else 0))
     for mappa, cx, cy, altezza, c, raggio, tremola in LUCI_A_MANO:

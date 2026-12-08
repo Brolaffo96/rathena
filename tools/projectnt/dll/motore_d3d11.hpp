@@ -242,13 +242,16 @@ struct Mondo {
 	float inv[3][4];   // inversa della parte 3x3 della vista (righe)
 	float trasl[4];    // traslazione della vista
 	float proiez[4];   // hpc, vpc, xoffset, yoffset
-	int info[4];       // [0] 0 spente, 1 prova A, 2 luci vere; [1] quante luci
-	float regola[4];   // forza, forza sul terreno, tempo in secondi
+	int info[4];       // [0] 0 spente, 1 prova A, 2 luci vere; [1] quante luci; [2] debug; [3] 1 = passata prima
+	                   // dell'interfaccia (la notte scurisce anche i pixel senza tipo, es. il cielo)
+	float regola[4];   // forza, forza sul terreno, tempo in secondi, notte (0 giorno - 1 notte, sfuma)
+	float regola2[4];  // [0] quanto colore resta alla luce (0 = bianca, 1 = colore pieno)
 	float luci_pos[MAX_LUCI][4]; // x, y, z, raggio
-	float luci_col[MAX_LUCI][4]; // r, g, b, fuoco (> 0 = tremola, fase)
+	float luci_col[MAX_LUCI][4]; // r, g, b, fuoco (> 0 = tremola, fase; 0 = fissa; < 0 = di Gravity, non sul terreno)
 };
 bool luci_mondo(Mondo& m);
 bool luci_passata(Superficie* src, ID3D11Texture2D* retro); // motore_dispositivo.cpp: passata finale delle luci
+void luci_prima_2d(Superficie* s, const RECT& r);  // pezzo 2D in arrivo: prima la passata delle luci (fase 2)
 void luci_segna_2d(Superficie* s, const RECT& r, int origine);            // pixel scritti senza Direct3D: niente luce
 
 // i GUID (ddraw.h e d3d.h li dichiarano soltanto: la definizione sta in dxguid.lib)
@@ -263,6 +266,7 @@ void motore_strato_avvio(bool acceso, bool tieni, bool misura);
 void motore_luci_avvio(bool prova, const std::string& cartella);
 bool motore_luci_debug(); // [motore] luci_debug in projectnt_diagnosi.ini: vista dei tipi e diario // motore_luci.cpp
 bool motore_luci_attive();
+bool motore_luci_servono(); // luci accese o notte in corso: serve la passata (motore_luci.cpp)
 bool motore_d3d11_acceso();
 HRESULT motore_d3d11_crea(void** dd);
 void motore_d3d11_avvio();

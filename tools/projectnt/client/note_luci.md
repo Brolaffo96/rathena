@@ -85,6 +85,18 @@ Come "Legends of Old Prontera" (video del diario #2, guardato fotogramma per fot
    da "Hide the night") e se la mappa e' un dungeon/interno (luce globale scura). Lampioni accesi solo di notte (con
    un'accensione graduale); torce e bracieri sempre. La notte la fa il nostro motore (scena piu' scura e fredda) al
    posto del velo rosa del client.
+   **Fatta il 09/12/2026 (provata da Simone a Prontera con @night/@day; pay_dun00 uguale a prima).** Come funziona:
+   - `pacchetti.cpp`: 0x0196 / 0x043F / 0x0983 con stato EFST_SKE (160) -> `motore_notte()`; col motore New il
+     pacchetto non arriva al client. Entrando in mappa la notte si azzera (il server la rimanda se c'e').
+   - `motore_luci.cpp`: valore della notte che sfuma in 3 s (regola.w); righe `N` di projectnt_luci.txt = lampioni
+     solo di notte (colore per il valore della notte); luci di Gravity con fuoco = -1 (non sul terreno), le nostre
+     anche sul terreno; di notte la forza sul terreno sale fino al 100%. Con Map lights spenta resta la notte, senza luci.
+   - `motore_dispositivo.cpp`: la passata si fa appena finisce il mondo (primo disegno con rhw fuori da 0-0,05 o
+     primo pezzo 2D piccolo, `luci_prima_interfaccia` con una copia del fotogramma); info.w = 1: la notte scurisce
+     anche i pixel senza tipo (cielo). Senza interfaccia resta alla presentazione. Con luci_debug il diario dice
+     quante passate prima dell'interfaccia e quanti disegni del mondo arrivano dopo (resterebbero chiari).
+   - shader: `c * (lerp(1, NOTTE, notte) + 1 - exp(-l))`, NOTTE = (0,36, 0,40, 0,62).
+   Limite: cambiando motore di notte il client riceve la notte solo al prossimo cambio giorno/notte.
 3. **Luce della mappa nostra.** Normali ricavate dalla posizione nel mondo (ogni triangolo di RO e' piatto: bastano
    le derivate dello shader); luce del sole dalla direzione dell'RSW. Sul terreno si separa la texture dalla lightmap
    di Gravity (sono due fasi diverse), cosi' la luce del terreno la decidiamo noi; la lightmap resta come ombra morbida
