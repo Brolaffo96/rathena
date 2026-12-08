@@ -145,7 +145,15 @@ PO ps(PI i) {
 		if (f1a.x != 1) {
 			float4 t1 = float4(1, 1, 1, 1);
 			if (f1b.w != 0) t1 = tx1.Sample(sm1, f1b.z == 0 ? i.t0 : i.t1);
-			c = fase(f1a, f1b, t1, i, c);
+			// Lightmap del terreno (fase 3a, diario del 09/12/2026): con /lightmap acceso il client mette la lightmap nella
+			// fase 1 con MODULATEALPHA_ADDCOLOR (18): colore = luce colorata (rgb) + ombra (alfa) * terreno. Con le luci
+			// nostre accese si decide noi quanto pesano le due parti (voci "Painted shadows" e "Painted glow").
+			if (f1a.x == 18 && (info.z == 2 || info.z == 3)) // luci_debug = 2: alfa della lightmap (ombre); 3: rgb x4; 9: solo diario
+				c.rgb = info.z == 2 ? t1.aaa : saturate(t1.rgb * 4.0);
+			else if (f1a.x == 18 && info.x == 2)
+				c.rgb = saturate(t1.rgb * regola2.z + lerp(1.0, t1.a, regola2.y) * c.rgb);
+			else
+				c = fase(f1a, f1b, t1, i, c);
 		}
 	}
 	if (varie.x != 0) c.rgb = saturate(c.rgb + i.s.rgb);

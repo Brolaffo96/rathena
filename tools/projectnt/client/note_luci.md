@@ -64,6 +64,16 @@ test acceso; **niente lightmap in una seconda fase** (diversamente da quanto pen
 - **sprite** (personaggi, mostri, ombre a disco): trasparenza 5/6 a strisce, quasi sempre senza scrivere la z;
 - **effetti**: 9/2 o 5/2 (si sommano), senza scrivere la z.
 
+**Lightmap del terreno (diario 3a, 09/12/2026, `[motore] luci_diario = 1`, Simone con /lightmap a Prontera e pay_dun00):**
+con /lightmap acceso il terreno (opaco a strisce, 256x256) ha nella **fase 1** una texture 256x256 (l'atlante della
+lightmap) con COLOROP **18 = MODULATEALPHA_ADDCOLOR**, arg1 = texture: `colore = lightmap.rgb + lightmap.a * terreno`.
+L'alfa sono le ombre (a Prontera le ombre degli edifici), l'rgb la luce colorata (i cerchi di pay_dun00). Con
+/lightmap spento la fase 1 e' spenta (op 1). Il buio dei dungeon sta nei colori dei vertici del terreno (pay_dun00:
+FF211616-FF676767; Prontera FFD2D2C8-FFFFFFFF). Il 9/2 a strisce su texture 128x128 di Prontera non e' la lightmap
+(c'e' anche con /lightmap spento): probabilmente l'acqua. Il terreno arriva **un quadrato per disegno** (4 vertici,
+~26.000 disegni al secondo): raggrupparli e' un guadagno di FPS sicuro (fase 5).
+Con le luci accese lo shader pesa le due parti con le voci Painted shadows (100%) e Painted glow (30%).
+
 ## 5. Il risultato che vogliamo (Simone, 08/12/2026)
 
 Come "Legends of Old Prontera" (video del diario #2, guardato fotogramma per fotogramma) o MyRO:

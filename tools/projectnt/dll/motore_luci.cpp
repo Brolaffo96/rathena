@@ -123,6 +123,7 @@ const int LUCI_SHADER = 32;
 const float DISTANZA_MAX = 450.0f;
 
 bool g_prova = false;
+int g_diario = 0; // [motore] luci_diario = 1: tipi di disegno del mondo nel log (motore_dispositivo.cpp)
 int g_debug = 0; // [motore] luci_debug = 1 in projectnt_diagnosi.ini: la passata finale mostra i tipi dei pixel
 CRITICAL_SECTION g_cs;
 bool g_cs_pronta = false;
@@ -262,6 +263,7 @@ void motore_luci_avvio(bool prova, const std::string& cartella)
 	g_prova = prova;
 	carica_tabella(cartella + "projectnt_luci.txt");
 	g_debug = GetPrivateProfileIntA("motore", "luci_debug", 0, (cartella + "projectnt_diagnosi.ini").c_str());
+	g_diario = GetPrivateProfileIntA("motore", "luci_diario", 0, (cartella + "projectnt_diagnosi.ini").c_str());
 	PntVoce v;
 	v.scheda = "Display";
 	v.gruppo = "Map lights";
@@ -291,6 +293,18 @@ void motore_luci_avvio(bool prova, const std::string& cartella)
 	v.predefinito = 30;
 	pnt_voce(v);
 	v.aiuto = nullptr;
+	// lightmap del terreno di Gravity (/lightmap acceso): ombre e luce colorata "dipinte" sul terreno
+	v.chiave = "luci_lm_ombre";
+	v.titolo = "Painted shadows";
+	v.aiuto = "With /lightmap on: how dark the shadows painted on the ground by the map are.";
+	v.predefinito = 100;
+	pnt_voce(v);
+	v.chiave = "luci_lm_luce";
+	v.titolo = "Painted glow";
+	v.aiuto = "With /lightmap on: the colored circles painted on the ground around the map's lights.";
+	v.predefinito = 0; // Simone, 09/12/2026: i cerchi colorati non piacciono in nessun dungeon
+	pnt_voce(v);
+	v.aiuto = nullptr;
 	v.chiave = "luci_terreno";
 	v.titolo = "Light on the ground";
 	v.aiuto = "The ground already has the map's light painted on it: a little more is enough.";
@@ -304,6 +318,11 @@ void motore_luci_avvio(bool prova, const std::string& cartella)
 	}
 	if (prova)
 		pnt_log("luci: prova A accesa (griglia del mondo e cerchi sulle luci dell'RSW)");
+}
+
+bool motore_luci_diario()
+{
+	return g_diario != 0;
 }
 
 bool motore_luci_debug()
@@ -451,6 +470,8 @@ bool luci_mondo(Mondo& m)
 	m.regola[2] = static_cast<float>(GetTickCount64() % 100000) / 1000.0f; // secondi, per il tremolio dei fuochi
 	m.regola[3] = notte;
 	m.regola2[0] = pnt_impostazione("luci_colore") / 100.0f;
+	m.regola2[1] = pnt_impostazione("luci_lm_ombre") / 100.0f;
+	m.regola2[2] = pnt_impostazione("luci_lm_luce") / 100.0f;
 	LeaveCriticalSection(&g_cs);
 	if (g_log_pos) { // una volta per mappa: per confrontare le coordinate del personaggio con quelle delle luci
 		g_log_pos = false;

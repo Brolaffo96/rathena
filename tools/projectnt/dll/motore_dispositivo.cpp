@@ -411,6 +411,7 @@ private:
 		fissi = false;
 	}
 	bool prepara_bersaglio();
+	void diario_mondo(const void* v, DWORD n, UINT passo); // fase 3a, solo con luci_diario
 	void forbice(const RECT& f);
 	bool prepara_disegno();
 	bool carica_vertici(const void* dati, UINT byte, UINT& offset);
@@ -1076,7 +1077,64 @@ HRESULT Dispositivo::DrawPrimitive(D3DPRIMITIVETYPE tipo, DWORD fvf, LPVOID v, D
 	}
 	g.ctx->Draw(quanti, 0);
 	bersaglio->gpu_nuova = true;
+	if (motore_luci_diario() && (fvf & D3DFVF_POSITION_MASK) == D3DFVF_XYZRHW && bersaglio == si2.bersaglio)
+		diario_mondo(v, n, passo);
 	return D3D_OK;
+}
+
+// Fase 3a (solo con [motore] luci_diario = 1): ogni 10 s il log elenca i tipi di disegno del mondo (blend, triangoli, z, misura
+// della texture, colori diffuse/specular dei vertici), per capire dove il client 2022 mette la lightmap del terreno.
+void Dispositivo::diario_mondo(const void* v, DWORD n, UINT passo)
+{
+	float rhw = *reinterpret_cast<const float*>(static_cast<const uint8_t*>(v) + 12);
+	if (!(rhw > 0.0f && rhw < 0.05f) || passo < 24)
+		return;
+	struct Voce { unsigned disegni = 0, vertici = 0; DWORD dmin = 0xFFFFFFFF, dmax = 0, smin = 0xFFFFFFFF, smax = 0;
+		unsigned con_tex1 = 0, t1w = 0, t1h = 0; };
+	static std::map<uint64_t, Voce> voci;
+	static DWORD inizio = GetTickCount();
+	static int volte = 0;
+	if (volte >= 20)
+		return;
+	Superficie* t = texture[0];
+	uint64_t chiave = (rs[D3DRENDERSTATE_ALPHABLENDENABLE] ? 1ull : 0ull) | (uint64_t(rs[D3DRENDERSTATE_SRCBLEND] & 15) << 1) |
+		(uint64_t(rs[D3DRENDERSTATE_DESTBLEND] & 15) << 5) | (uint64_t(tipo_ora & 7) << 9) |
+		(uint64_t(rs[D3DRENDERSTATE_ZWRITEENABLE] ? 1 : 0) << 12) | (uint64_t(rs[D3DRENDERSTATE_ZFUNC] & 15) << 13) |
+		(uint64_t(t ? t->larghezza & 0xFFF : 0) << 17) | (uint64_t(t ? t->altezza & 0xFFF : 0) << 29) |
+		(uint64_t(rs[D3DRENDERSTATE_SPECULARENABLE] ? 1 : 0) << 41) | (uint64_t(rs[D3DRENDERSTATE_ALPHATESTENABLE] ? 1 : 0) << 42) |
+		(uint64_t(tss[0][D3DTSS_COLOROP] & 31) << 43) | (uint64_t(tss[1][D3DTSS_COLOROP] & 31) << 48) |
+		(uint64_t(tss[1][D3DTSS_COLORARG1] & 63) << 53) | (uint64_t(tss[1][D3DTSS_ALPHAOP] & 31) << 59);
+	Voce& x = voci[chiave];
+	++x.disegni;
+	x.vertici += n;
+	if (texture[1]) {
+		++x.con_tex1;
+		x.t1w = texture[1]->larghezza;
+		x.t1h = texture[1]->altezza;
+	}
+	auto luma = [](DWORD c) { return ((c >> 16) & 255) * 3 + ((c >> 8) & 255) * 6 + (c & 255); }; // per min e max
+	for (DWORD i = 0; i < n; i += (n > 64 ? n / 64 : 1)) {
+		const uint8_t* q = static_cast<const uint8_t*>(v) + static_cast<size_t>(i) * passo;
+		DWORD d = *reinterpret_cast<const DWORD*>(q + 16), sp = *reinterpret_cast<const DWORD*>(q + 20);
+		if (x.dmin == 0xFFFFFFFF || luma(d) < luma(x.dmin)) x.dmin = d;
+		if (luma(d) > luma(x.dmax)) x.dmax = d;
+		if (x.smin == 0xFFFFFFFF || luma(sp) < luma(x.smin)) x.smin = sp;
+		if (luma(sp) > luma(x.smax)) x.smax = sp;
+	}
+	if (GetTickCount() - inizio < 10000)
+		return;
+	++volte;
+	pnt_log("luci 3a: tipi di disegno del mondo negli ultimi 10 s (%u), %s", volte,
+		volte == 1 ? "blend on src/dst, triangoli (4 lista, 5 strisce), zwrite, zfunc, texture, spec, atest, op fase 0, "
+		"op/arg1/alfa fase 1" : "");
+	for (auto& [k, x] : voci)
+		pnt_log("luci 3a:   blend %llu %llu/%llu tri %llu zw %llu zf %llu tex %llux%llu spec %llu atest %llu "
+			"op0 %llu op1 %llu/%llu/%llu: %u disegni, %u vertici, tex1 %u (%ux%u), diffuse %08lX-%08lX, specular %08lX-%08lX",
+			k & 1, (k >> 1) & 15, (k >> 5) & 15, (k >> 9) & 7, (k >> 12) & 1, (k >> 13) & 15, (k >> 17) & 0xFFF,
+			(k >> 29) & 0xFFF, (k >> 41) & 1, (k >> 42) & 1, (k >> 43) & 31, (k >> 48) & 31, (k >> 53) & 63, (k >> 59) & 31,
+			x.disegni, x.vertici, x.con_tex1, x.t1w, x.t1h, x.dmin, x.dmax, x.smin, x.smax);
+	voci.clear();
+	inizio = GetTickCount();
 }
 
 HRESULT Dispositivo::Clear(DWORD n, LPD3DRECT rett, DWORD flag, D3DCOLOR colore, D3DVALUE zv, DWORD)
@@ -1292,9 +1350,10 @@ bool luci_passata(Superficie* src, ID3D11Texture2D* retro)
 		ultimo = GetTickCount();
 		pnt_log("luci: passata prima dell'interfaccia %u, alla presentazione %u, nessuna %u (accese %d, stesso bersaglio %d, "
 			"%ux%u -> %lux%lu); disegni del mondo dopo la passata %u; disegni con la seconda immagine %u, pezzi 2D %u "
-			"(%u kpx), clear %u; notte %.2f", g_diag_prima, si, no - g_diag_prima, g_passata ? 1 : 0,
+			"(%u kpx), clear %u; notte %.2f; info %d %d, colore %.2f ombre %.2f cerchi %.2f", g_diag_prima, si, no - g_diag_prima, g_passata ? 1 : 0,
 			si2.bersaglio == src ? 1 : 0, si2.w, si2.h, src->larghezza, src->altezza, g_diag_dopo, g_diag_disegni,
-			g_diag_2d, g_diag_2d_px / 1000, g_diag_clear, g_mondo.regola[3]);
+			g_diag_2d, g_diag_2d_px / 1000, g_diag_clear, g_mondo.regola[3], g_mondo.info[0], g_mondo.info[2],
+			g_mondo.regola2[0], g_mondo.regola2[1], g_mondo.regola2[2]);
 		si = no = 0;
 		g_diag_2d = g_diag_2d_px = g_diag_disegni = g_diag_clear = g_diag_prima = g_diag_dopo = 0;
 	}
