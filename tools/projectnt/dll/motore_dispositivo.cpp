@@ -1067,6 +1067,8 @@ struct SpriteOmbra {
 	ID3D11ShaderResourceView* srv;
 	ID3D11SamplerState* camp;
 	int gruppo;
+	uintptr_t attore; // dal client (ombre_attori.cpp): l'attore che l'ha disegnato, 0 = nessuno
+	bool attore_noto; // la tabella del client c'era (agganci funzionanti)
 };
 std::vector<SpriteOmbra> g_sprite;
 // ombre a disco di Gravity (rettangoli stesi a terra sotto ogni personaggio): il loro centro e' il punto vero dei
@@ -1170,6 +1172,10 @@ bool ombre_sprite_registra(const uint8_t* dati, UINT passo, UINT off_tex, ID3D11
 	s.srv = srv;
 	s.camp = camp;
 	s.gruppo = -1;
+	{
+		const float* f0 = reinterpret_cast<const float*>(dati);
+		s.attore = ombre_attore_di(f0[0], f0[1], &s.attore_noto);
+	}
 	srv->AddRef();
 	g_sprite.push_back(s);
 	return false;
@@ -1212,6 +1218,7 @@ float g_sp_R[3];
 
 void ombre_sprite_svuota()
 {
+	ombre_attori_svuota();
 	g_sp_pronti = false;
 	g_dischi.clear();
 	for (auto& s : g_sprite)
@@ -1363,15 +1370,25 @@ UINT ombre_sprite_costruisci(VOmbra* out, UINT max, const float* luce)
 	// ogni pezzo va al personaggio della lista del client piu' vicino in orizzontale (il cartoncino il client lo mette
 	// qualche unita' verso la telecamera); i pezzi senza personaggio (fumo, effetti) restano dove sono
 	g_n_attori = leggi_attori_seh(g_attori, g_attori_ptr, ATTORI_MAX);
+	ombre_attori_classi(g_attori_ptr, g_n_attori);
 	const int ngr = g_n_attori;
 	// il cartoncino sta ~4,4 unita' verso la telecamera rispetto al personaggio: si confronta con quel punto
 	// (Simone, 09/12/2026: passando sopra un NPC i suoi pezzi andavano al personaggio davanti e la sua ombra spariva)
 	float occhio0[3];
 	for (int k = 0; k < 3; ++k)
 		occhio0[k] = -(m.trasl[0] * m.inv[0][k] + m.trasl[1] * m.inv[1][k] + m.trasl[2] * m.inv[2][k]);
+	unsigned dal_client = 0, senza = 0;
 	for (auto& s : g_sprite) {
 		float dmin = 10.0f * 10.0f;
 		s.gruppo = -1;
+		if (s.attore_noto) {
+			// il client ci ha detto chi l'ha disegnato: niente stime (Simone, 09/12/2026: passando sopra un altro
+			// personaggio le ali andavano a lui per qualche fotogramma)
+			for (int i = 0; i < ngr; ++i)
+				if (g_attori_ptr[i] == s.attore) { s.gruppo = i; break; }
+			if (s.gruppo >= 0) ++dal_client; else ++senza;
+			continue;
+		}
 		for (int i = 0; i < ngr; ++i) {
 			float vx = occhio0[0] - g_attori[i][0], vz = occhio0[2] - g_attori[i][2];
 			float lv = sqrtf(vx * vx + vz * vz);
@@ -1510,8 +1527,11 @@ UINT ombre_sprite_costruisci(VOmbra* out, UINT max, const float* luce)
 			pnt_log("ombre: texture %p a terra -> %s (%u fotogrammi si', %u no)", x.srv,
 				x.disco ? "ombra a disco, non si disegna" : "non e' un'ombra a disco", x.buoni, x.cattivi);
 	}
-	if (diario_ombre())
+	if (diario_ombre()) {
+		pnt_log("ombre: pezzi dal client %u, del client senza attore %u, a stima %u", dal_client, senza,
+			static_cast<unsigned>(g_sprite.size()) - dal_client - senza);
 		diario_gruppi(ngr, terra, piedi, alza, perno, S);
+	}
 	} // fine della preparazione dei gruppi
 	UINT n = 0;
 	for (auto& s : g_sprite) {

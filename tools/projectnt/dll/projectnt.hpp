@@ -83,6 +83,11 @@ void celle_ricevute(const char* dati, int n);
 void celle_via();
 
 // Chiamate a ogni fotogramma (dal thread del gioco, prima che il fotogramma vada sullo schermo)
+// ombre_attori.cpp: di quale attore e' ogni pezzo di sprite (Render degli attori + AddRP)
+void ombre_attori_classi(const uintptr_t* attori, int n);
+void ombre_attori_add_rp(void* rp);
+uintptr_t ombre_attore_di(float x, float y, bool* noto);
+void ombre_attori_svuota();
 void caccia_ogni_fotogramma(); // caccia.cpp: avanzamento delle quest di caccia sopra il personaggio
 
 // --- Oggetti del client (oggetti.cpp) ---

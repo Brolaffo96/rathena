@@ -795,6 +795,7 @@ void scala(void* rp, int flag)
 
 void __fastcall mio_add_rp(void* renderer, void*, void* rp, int flag)
 {
+	ombre_attori_add_rp(rp); // di quale attore e' questo pezzo (ombre dei personaggi, ombre_attori.cpp)
 	if (g_fattore < 100 && rp != nullptr) {
 		__try {
 			scala(rp, flag);
