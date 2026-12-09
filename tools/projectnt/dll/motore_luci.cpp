@@ -12,6 +12,7 @@
 // - Telecamera: [CGameMode + 0xd0] CView, matrice di vista 4x3 in +0x98 (c = p * M, traslazione nella quarta riga);
 //   renderer [0xee5be0]: hpc, vpc, xoffset, yoffset (stessi indirizzi di telecamera.cpp).
 #include "motore_d3d11.hpp"
+#include "ombre_modelli.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -186,9 +187,10 @@ template <typename T> T leggi(const uint8_t* d, size_t p)
 LuceMappa leggi_luce_mappa(const uint8_t* d, size_t n)
 {
 	LuceMappa x;
-	if (n < 230 || memcmp(d, "GRSW", 4) != 0 || d[4] != 2 || d[5] != 1)
+	RswStruttura rs;
+	if (!rsw_struttura(d, n, rs))
 		return x;
-	size_t p = 6 + 40 * 4 + 24; // nomi dei file, acqua
+	size_t p = rs.luce;
 	x.lon = leggi<int>(d, p);
 	x.lat = leggi<int>(d, p + 4);
 	bool ok = true;
@@ -204,13 +206,14 @@ LuceMappa leggi_luce_mappa(const uint8_t* d, size_t n)
 
 bool analizza(const uint8_t* d, size_t n, std::vector<Luce>& luci, int& oggetti)
 {
-	if (n < 250 || memcmp(d, "GRSW", 4) != 0)
-		return false;
-	if (d[4] != 2 || d[5] != 1) {
-		pnt_log("luci: RSW versione %d.%d non ancora gestita", d[4], d[5]);
+	RswStruttura rs;
+	if (!rsw_struttura(d, n, rs)) {
+		if (n >= 6 && memcmp(d, "GRSW", 4) == 0)
+			pnt_log("luci: RSW versione %d.%d non ancora gestita", d[4], d[5]);
 		return false;
 	}
-	size_t p = 6 + 40 * 4 + 24 + 36 + 16; // nomi dei file, acqua, luce globale, terreno
+	size_t p = rs.oggetti;
+	const size_t e = rs.extra_modello;
 	int quanti = leggi<int>(d, p);
 	p += 4;
 	if (quanti < 0 || quanti > 200000)
@@ -220,18 +223,18 @@ bool analizza(const uint8_t* d, size_t n, std::vector<Luce>& luci, int& oggetti)
 			return false;
 		int tipo = leggi<int>(d, p);
 		p += 4;
-		size_t dim = tipo == 1 ? 248 : tipo == 2 ? 108 : tipo == 3 ? 192 : tipo == 4 ? 116 : 0;
+		size_t dim = tipo == 1 ? 248 + e : tipo == 2 ? 108 : tipo == 3 ? 192 : tipo == 4 ? 116 : 0;
 		if (dim == 0 || p + dim > n)
 			return false;
 		if (tipo == 1 && !g_modelli.empty()) {
 			char nome[81];
-			memcpy(nome, d + p + 52, 80);
+			memcpy(nome, d + p + 52 + e, 80);
 			nome[80] = '\0';
 			auto it = g_modelli.find(minuscolo(nome));
 			if (it != g_modelli.end()) {
-				float x = leggi<float>(d, p + 212), y = leggi<float>(d, p + 216), z = leggi<float>(d, p + 220);
+				float x = leggi<float>(d, p + 212 + e), y = leggi<float>(d, p + 216 + e), z = leggi<float>(d, p + 220 + e);
 				Sorgente s = it->second;
-				s.altezza *= std::fabs(leggi<float>(d, p + 240)); // scala y del modello
+				s.altezza *= std::fabs(leggi<float>(d, p + 240 + e)); // scala y del modello
 				if (std::isfinite(x) && std::isfinite(y) && std::isfinite(z) && std::isfinite(s.altezza))
 					luci.push_back(da_sorgente(s, x, y, z, luci.size()));
 			}
@@ -458,7 +461,9 @@ void motore_luci_file(const char* nome, const void* dati, size_t n)
 	g_luci.swap(luci);
 	strncpy_s(g_mappa, breve, _TRUNCATE);
 	++g_mappa_n;
+	int mappa_n = g_mappa_n;
 	LeaveCriticalSection(&g_cs);
+	motore::motore_ombre_rsw(dati, n, mappa_n); // fase 4c: modelli della mappa per le ombre del sole
 	g_log_pos = true;
 	if (ok) {
 		pnt_log("luci: %s, %d oggetti, %u luci (fuochi compresi); sole %d/%d, diffusa %.2f %.2f %.2f, ambiente %.2f %.2f %.2f",

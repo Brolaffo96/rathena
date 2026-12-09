@@ -282,3 +282,8 @@ void motore_d3d11_avvio();
 void motore_d3d11_fotogramma(); // presenta_su: un fotogramma mostrato
 void motore_d3d11_fine();       // uscita normale dal gioco
 void motore_d3d11_in_gioco();   // pacchetti.cpp: il personaggio e' entrato in una mappa
+
+namespace motore {
+// motore_dispositivo.cpp: modelli della mappa per le ombre (fase 4c), all'apertura dell'RSW
+void motore_ombre_rsw(const void* dati, size_t n, int mappa);
+}

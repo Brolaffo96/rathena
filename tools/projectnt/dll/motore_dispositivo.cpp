@@ -11,6 +11,10 @@
 #include <algorithm>
 #include <unordered_set>
 #include <tuple>
+#include <mutex>
+#include <array>
+#include <unordered_map>
+#include "ombre_modelli.hpp"
 #include "motore_d3d11.hpp"
 
 #include <cfloat>
@@ -48,7 +52,7 @@ struct Risorse {
 	ID3D11PixelShader* ps_ombra = nullptr;
 	ID3D11InputLayout* lay_ombra = nullptr;
 	ID3D11Buffer* vb_ombra = nullptr;
-	UINT vb_ombra_dim = 4u << 20;
+	UINT vb_ombra_dim = 16u << 20; // modelli di tutta la mappa (fase 4c): Prontera ~185.000 vertici
 	ID3D11Buffer* cb_ombra = nullptr;
 	ID3D11Texture2D* tex_ombra = nullptr;
 	ID3D11DepthStencilView* dsv_ombra = nullptr;
@@ -628,7 +632,7 @@ int g_ombra_mappa = -1;
 unsigned g_ombra_fot = 0;     // fotogrammi (ogni 6 si raccoglie)
 bool g_ombra_raccogli = false; // si raccoglie in questo fotogramma
 unsigned g_diag_ombra_v = 0, g_diag_ombra_lotti = 0, g_diag_ombra_fot = 0;
-const size_t OMBRE_MAX_V = (4u << 20) / sizeof(VOmbra);
+const size_t OMBRE_MAX_V = (16u << 20) / sizeof(VOmbra);
 
 void ombre_dimentica()
 {
@@ -640,15 +644,146 @@ void ombre_dimentica()
 	g_ombra_sporco = true;
 }
 
+// [motore] luci_diario = 4: ogni 20 s i triangoli dei modelli raccolti in projectnt_ombre_visti.bin nel client
+// (float x, y, z, u, v per vertice), per confrontarli con i modelli letti dall'RSW (fase 4c, studio)
+void ombre_scarica()
+{
+	static DWORD ultimo = 0;
+	if (motore_luci_diario_livello() != 4 || GetTickCount() - ultimo < 20000)
+		return;
+	ultimo = GetTickCount();
+	FILE* f = nullptr;
+	if (fopen_s(&f, "projectnt_ombre_visti.bin", "wb") != 0 || !f)
+		return;
+	uint32_t n = 0;
+	for (auto& [k, gr] : g_ombra_gruppi)
+		n += static_cast<uint32_t>(gr.v.size());
+	fwrite(&n, 4, 1, f);
+	for (auto& [k, gr] : g_ombra_gruppi)
+		fwrite(gr.v.data(), sizeof(VOmbra), gr.v.size(), f);
+	fclose(f);
+	pnt_log("ombre: %u vertici dei modelli scritti in projectnt_ombre_visti.bin", n);
+}
+
+// Fase 4c: modelli di tutta la mappa letti dall'RSW e dai file .rsm (ombre_modelli.cpp) all'apertura della mappa.
+// Se la mappa non si legge (RSW non 2.1, modelli RSM 2.x) resta la raccolta dei modelli inquadrati (4a).
+std::mutex g_om_mutex;
+OmbreModelli g_om_nuovi;
+int g_om_nuovi_mappa = -1;
+bool g_om_pronti = false;
+bool g_ombra_rsw = false; // modelli di questa mappa dall'RSW: niente raccolta
+ID3D11SamplerState* g_om_camp = nullptr;
+
+// motore_luci.cpp, all'apertura dell'RSW (nel thread del gioco, durante il caricamento della mappa)
+void motore_ombre_rsw(const void* dati, size_t n, int mappa)
+{
+	OmbreModelli m;
+	DWORD t0 = GetTickCount();
+	bool ok = ombre_modelli_da_rsw_sicuro(static_cast<const uint8_t*>(dati), n, m);
+	size_t vert = m.opachi.size() / 5, trasp = 0;
+	for (auto& v : m.v)
+		trasp += v.size() / 5;
+	pnt_log("ombre: modelli dall'RSW %s: %d modelli (%d non letti), %d istanze, %u vertici (%u con trasparenza), "
+		"%u texture, %u ms", ok ? "letti" : "non letti", m.modelli, m.modelli_falliti, m.istanze,
+		static_cast<unsigned>(vert + trasp), static_cast<unsigned>(trasp), static_cast<unsigned>(m.tex.size()),
+		static_cast<unsigned>(GetTickCount() - t0));
+	std::lock_guard<std::mutex> l(g_om_mutex);
+	g_om_nuovi_mappa = mappa;
+	// modelli RSM 2.x (mappe piu' nuove) non ancora letti: quelli letti si usano lo stesso, gli altri si raccolgono
+	// quando si vedono (4a)
+	g_om_pronti = ok && m.istanze > 0;
+	if (g_om_pronti)
+		g_om_nuovi = std::move(m);
+	else
+		g_om_nuovi = OmbreModelli();
+}
+
+// gruppi delle ombre dai modelli letti (texture A8 con la sola trasparenza)
+void ombre_da_rsw(OmbreModelli& m)
+{
+	if (!g_om_camp) {
+		D3D11_SAMPLER_DESC sd = {};
+		sd.Filter = D3D11_FILTER_MIN_MAG_MIP_POINT;
+		sd.AddressU = sd.AddressV = sd.AddressW = D3D11_TEXTURE_ADDRESS_WRAP;
+		sd.MaxLOD = D3D11_FLOAT32_MAX;
+		g.dev->CreateSamplerState(&sd, &g_om_camp);
+	}
+	auto aggiungi = [&](ID3D11ShaderResourceView* srv, ID3D11SamplerState* camp, float rif, const std::vector<float>& v) {
+		size_t nv = (std::min)(v.size() / 5, (OMBRE_MAX_V - g_ombra_totale) / 3 * 3);
+		if (nv == 0) {
+			if (srv) srv->Release();
+			return;
+		}
+		auto& gr = g_ombra_gruppi[std::make_tuple(static_cast<void*>(srv), static_cast<void*>(camp), rif)];
+		gr.srv = srv; // il riferimento della creazione: lo rilascia ombre_dimentica
+		gr.camp = camp;
+		gr.rif = rif;
+		gr.v.resize(nv);
+		memcpy(gr.v.data(), v.data(), nv * sizeof(VOmbra));
+		g_ombra_totale += nv;
+	};
+	aggiungi(nullptr, nullptr, 0.0f, m.opachi);
+	for (size_t i = 0; i < m.tex.size(); ++i) {
+		const OmbreModelliTex& t = m.tex[i];
+		if (t.alfa.empty() || m.v[i].empty() || !g_om_camp)
+			continue;
+		D3D11_TEXTURE2D_DESC td = {};
+		td.Width = t.w;
+		td.Height = t.h;
+		td.MipLevels = td.ArraySize = 1;
+		td.Format = DXGI_FORMAT_A8_UNORM;
+		td.SampleDesc.Count = 1;
+		td.Usage = D3D11_USAGE_IMMUTABLE;
+		td.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+		D3D11_SUBRESOURCE_DATA sd = { t.alfa.data(), static_cast<UINT>(t.w), 0 };
+		ID3D11Texture2D* tex = nullptr;
+		ID3D11ShaderResourceView* srv = nullptr;
+		if (SUCCEEDED(g.dev->CreateTexture2D(&td, &sd, &tex))) {
+			g.dev->CreateShaderResourceView(tex, nullptr, &srv);
+			tex->Release();
+		}
+		if (srv)
+			aggiungi(srv, g_om_camp, 128.0f, m.v[i]);
+		else
+			aggiungi(nullptr, nullptr, 0.0f, m.v[i]);
+	}
+	g_ombra_sporco = true;
+	pnt_log("ombre: %u vertici dei modelli della mappa in %u gruppi", static_cast<unsigned>(g_ombra_totale),
+		static_cast<unsigned>(g_ombra_gruppi.size()));
+}
+
 // inizio di un fotogramma: si raccoglie? (cambio di mappa: si ricomincia da zero)
 void ombre_fotogramma()
 {
+	ombre_scarica();
 	int mappa = motore_luci_mappa();
 	if (mappa != g_ombra_mappa) {
 		g_ombra_mappa = mappa;
 		ombre_dimentica();
+		g_ombra_rsw = false;
 	}
-	g_ombra_raccogli = (g_ombra_fot++ % 6) == 0 && g_ombra_totale < OMBRE_MAX_V;
+	if (!g_ombra_rsw) {
+		OmbreModelli m;
+		bool prendi = false;
+		{
+			std::lock_guard<std::mutex> l(g_om_mutex);
+			if (g_om_pronti && g_om_nuovi_mappa == mappa) {
+				m = std::move(g_om_nuovi);
+				g_om_nuovi = OmbreModelli();
+				g_om_pronti = false;
+				prendi = true;
+			}
+		}
+		if (prendi) {
+			ombre_dimentica();
+			bool completi = m.modelli_falliti == 0;
+			ombre_da_rsw(m);
+			g_ombra_rsw = completi;
+			if (!completi) // la raccolta riparte senza buttare i modelli letti
+				g_ombra_mappa = mappa;
+		}
+	}
+	g_ombra_raccogli = !g_ombra_rsw && (g_ombra_fot++ % 6) == 0 && g_ombra_totale < OMBRE_MAX_V;
 }
 
 void ombre_registra(const uint8_t* dati, UINT quanti, UINT passo, UINT off_tex, ID3D11ShaderResourceView* srv,
@@ -845,6 +980,7 @@ void ombre_sprite_svuota()
 // personaggio. Posizione dei piedi nel mondo in [attore + 0x10/0x14/0x18], come per telecamera.cpp.
 const int ATTORI_MAX = 400;
 float g_attori[ATTORI_MAX][3];
+uintptr_t g_attori_ptr[ATTORI_MAX];
 int g_n_attori = 0;
 
 bool pagina_ok(uintptr_t p)
@@ -857,7 +993,7 @@ bool pagina_ok(uintptr_t p)
 	return (mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) == 0;
 }
 
-int leggi_attori_seh(float (*out)[3], int max)
+int leggi_attori_seh(float (*out)[3], uintptr_t* ptr, int max)
 {
 	int n = 0;
 	__try {
@@ -876,6 +1012,7 @@ int leggi_attori_seh(float (*out)[3], int max)
 			const float* f = reinterpret_cast<const float*>(a + 0x10);
 			if (f[0] == f[0] && f[1] == f[1] && f[2] == f[2] && fabsf(f[0]) < 1e5f && fabsf(f[2]) < 1e5f) {
 				out[n][0] = f[0]; out[n][1] = f[1]; out[n][2] = f[2];
+				ptr[n] = a;
 				++n;
 			}
 		};
@@ -951,7 +1088,7 @@ UINT ombre_sprite_costruisci(VOmbra* out, UINT max)
 	if (S[0] * R[0] + S[2] * R[2] < 0) { S[0] = -S[0]; S[2] = -S[2]; }
 	// ogni pezzo va al personaggio della lista del client piu' vicino in orizzontale (il cartoncino il client lo mette
 	// qualche unita' verso la telecamera); i pezzi senza personaggio (fumo, effetti) restano dove sono
-	g_n_attori = leggi_attori_seh(g_attori, ATTORI_MAX);
+	g_n_attori = leggi_attori_seh(g_attori, g_attori_ptr, ATTORI_MAX);
 	const int ngr = g_n_attori;
 	for (auto& s : g_sprite) {
 		float dmin = 10.0f * 10.0f;
@@ -1004,7 +1141,7 @@ UINT ombre_sprite_costruisci(VOmbra* out, UINT max)
 		const float* pv = &perno[gi * 3];
 		float dir[3], den = 0, num = 0;
 		for (int c = 0; c < 3; ++c) {
-			dir[c] = g_attori[gi][c] - occhio[c];
+			dir[c] = piedi[gi * 3 + c] - occhio[c];
 			den += dir[c] * nr[c];
 			num += (pv[c] - occhio[c]) * nr[c];
 		}
