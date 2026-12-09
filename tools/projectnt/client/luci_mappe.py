@@ -48,7 +48,16 @@ EFFETTI = {
     690: (8, FUOCO, 70, True),  # fiamma delle torce piu' nuove (torri, prigione di Prontera)
 }
 
-# (mappa, cella x, cella y, altezza sopra il terreno, colore, raggio, tremola): luci messe a mano
+# fiamma (effetto) che sta proprio sopra un modello (stessa x e z nell'RSW): la luce e' a "altezza" sopra l'effetto invece
+# che a quella di EFFETTI. modello: (effetto, altezza)
+EFFETTI_SU_MODELLI = {
+    # bracieri a gabbia delle fogne di Prontera (alti 20, la fiamma e' a 8 dalla base): con la luce a 8 sopra la fiamma
+    # stava dentro la gabbia e le sbarre facevano ombre lunghissime; sopra la gabbia l'ombra e' corta come nel video di
+    # Legends of Old Prontera; a 24 dalla base (16 sopra la fiamma), scelto da Simone il 09/12/2026 dopo la prova a 32
+    "내부소품" + SB + "지하등1.rsm": (47, 16),
+}
+
+# (mappa, cella x, cella y,altezza sopra il terreno, colore, raggio, tremola): luci messe a mano
 LUCI_A_MANO = [
 ]
 
@@ -117,6 +126,7 @@ def main():
     righe = ["# Project NT: luci delle mappe per il motore New. Generato da tools/projectnt/client/luci_mappe.py:",
              "# non modificarlo a mano.",
              "# M altezza r g b raggio tremola modello (N = solo di notte)  |  E effetto altezza r g b raggio tremola  |",
+             "# S effetto altezza modello (la fiamma sopra quel modello ha la luce a quell'altezza)  |",
              "# L mappa x y z r g b raggio tremola (coordinate del mondo)"]
     for nome, (frazione, c, raggio, tremola, notte) in MODELLI.items():
         d = cerca(archivi, "data" + SB + "model" + SB + nome)
@@ -128,6 +138,8 @@ def main():
         righe.append("%s %.1f %s %d %d %s" % ("N" if notte else "M", h * frazione, colore(c), raggio, 1 if tremola else 0, nome))
     for eid, (altezza, c, raggio, tremola) in EFFETTI.items():
         righe.append("E %d %.1f %s %d %d" % (eid, altezza, colore(c), raggio, 1 if tremola else 0))
+    for nome, (eid, altezza) in EFFETTI_SU_MODELLI.items():
+        righe.append("S %d %.1f %s" % (eid, altezza, nome))
     for mappa, cx, cy, altezza, c, raggio, tremola in LUCI_A_MANO:
         gnd = cerca(archivi, "data" + SB + mappa + ".gnd")
         if gnd is None:

@@ -639,11 +639,137 @@ bool ombre_modelli_da_rsw(const uint8_t* d, size_t n, OmbreModelli& out)
 	return true;
 }
 
-bool ombre_modelli_da_rsw_sicuro(const uint8_t* d, size_t n, OmbreModelli& out)
+// Terreno della mappa (GND, versioni 1.x) per le ombre dei fuochi (09/12/2026). Il terreno non e' fra i modelli: senza,
+// la luce di un fuoco passava attraverso pavimenti e muri (Simone: nelle fogne di Prontera l'acqua del piano di sotto
+// prendeva la luce del braciere di sopra, con l'ombra della gabbia). Come roBrowser: celle di "zoom" unita' (10),
+// altezze dei 4 angoli (x, z), (x+1, z), (x, z+1), (x+1, z+1); muro davanti (tile_front) fra il lato z+1 della cella e il
+// lato z della cella dopo, muro a destra (tile_right) fra il lato x+1 e il lato x della cella dopo; si disegna solo cio'
+// che ha una tile (il resto il client non lo disegna e non copre). Nel mondo dei modelli: x - larghezza * zoom / 2,
+// z - altezza * zoom / 2 (verificato il 09/12/2026: i modelli di prontera e pay_dun00 poggiano sul terreno, 1295/1304 e
+// 38/38). I pavimenti piani uguali vicini si uniscono in un solo rettangolo per riga.
+namespace {
+bool terreno_da_gnd(const std::vector<uint8_t>& dati, std::vector<float>& out, int& celle)
+{
+	Lettore l{ dati.data(), dati.size(), 0 };
+	if (dati.size() < 26 || memcmp(dati.data(), "GRGN", 4) != 0 || dati[4] != 1)
+		return false;
+	l.p = 6;
+	int w = l.i32(), h = l.i32();
+	float zoom = l.f32();
+	int nt = l.i32(), tl = l.i32();
+	if (!l.ok || w <= 0 || h <= 0 || w > 2000 || h > 2000 || !(zoom > 0.0f && zoom < 1000.0f) || nt < 0 || tl < 0 ||
+		tl > 1024)
+		return false;
+	l.salta(static_cast<size_t>(nt) * tl);
+	int nl = l.i32(), cx = l.i32(), cy = l.i32();
+	l.salta(4);
+	if (!l.ok || nl < 0 || cx < 0 || cy < 0 || cx > 64 || cy > 64)
+		return false;
+	l.salta(static_cast<size_t>(nl) * cx * cy * 4);
+	int ntile = l.i32();
+	if (!l.ok || ntile < 0)
+		return false;
+	l.salta(static_cast<size_t>(ntile) * 40);
+	struct Cella { float a[4]; int32_t su, davanti, destra; };
+	const size_t nc = static_cast<size_t>(w) * h;
+	if (!l.serve(nc * 28))
+		return false;
+	std::vector<Cella> c(nc);
+	for (size_t i = 0; i < nc; ++i)
+		memcpy(&c[i], dati.data() + l.p + i * 28, 28);
+	for (const Cella& k : c)
+		for (float a : k.a)
+			if (!std::isfinite(a))
+				return false;
+	const float mx = w * zoom * 0.5f, mz = h * zoom * 0.5f;
+	auto vertice = [&](float gx, float y, float gz) {
+		float v[5] = { gx * zoom - mx, y, gz * zoom - mz, 0.0f, 0.0f };
+		out.insert(out.end(), v, v + 5);
+	};
+	// rettangolo a, b, c, d (in giro): triangoli a b c, a c d
+	auto quad = [&](const float* a, const float* b, const float* cc, const float* d) {
+		vertice(a[0], a[1], a[2]); vertice(b[0], b[1], b[2]); vertice(cc[0], cc[1], cc[2]);
+		vertice(a[0], a[1], a[2]); vertice(cc[0], cc[1], cc[2]); vertice(d[0], d[1], d[2]);
+	};
+	auto piana = [](const Cella& k) { return k.a[0] == k.a[1] && k.a[0] == k.a[2] && k.a[0] == k.a[3]; };
+	for (int z = 0; z < h; ++z) {
+		for (int x = 0; x < w;) {
+			const Cella& k = c[static_cast<size_t>(z) * w + x];
+			if (k.su < 0) {
+				++x;
+				continue;
+			}
+			int x2 = x + 1;
+			if (piana(k))
+				while (x2 < w) {
+					const Cella& n = c[static_cast<size_t>(z) * w + x2];
+					if (n.su < 0 || !piana(n) || n.a[0] != k.a[0])
+						break;
+					++x2;
+				}
+			const Cella& u = c[static_cast<size_t>(z) * w + x2 - 1];
+			float a[3] = { float(x), k.a[0], float(z) }, b[3] = { float(x2), u.a[1], float(z) };
+			float d3[3] = { float(x2), u.a[3], float(z + 1) }, e[3] = { float(x), k.a[2], float(z + 1) };
+			quad(a, b, d3, e);
+			x = x2;
+		}
+	}
+	for (int z = 0; z < h; ++z)
+		for (int x = 0; x < w; ++x) {
+			const Cella& k = c[static_cast<size_t>(z) * w + x];
+			if (k.davanti >= 0 && z + 1 < h) {
+				const Cella& n = c[static_cast<size_t>(z + 1) * w + x];
+				float a[3] = { float(x), k.a[2], float(z + 1) }, b[3] = { float(x + 1), k.a[3], float(z + 1) };
+				float d3[3] = { float(x + 1), n.a[1], float(z + 1) }, e[3] = { float(x), n.a[0], float(z + 1) };
+				quad(a, b, d3, e);
+			}
+			if (k.destra >= 0 && x + 1 < w) {
+				const Cella& n = c[static_cast<size_t>(z) * w + x + 1];
+				float a[3] = { float(x + 1), k.a[1], float(z) }, b[3] = { float(x + 1), k.a[3], float(z + 1) };
+				float d3[3] = { float(x + 1), n.a[2], float(z + 1) }, e[3] = { float(x + 1), n.a[0], float(z) };
+				quad(a, b, d3, e);
+			}
+		}
+	celle = static_cast<int>(nc);
+	return true;
+}
+
+bool terreno_sicuro(const std::vector<uint8_t>& dati, std::vector<float>& out, int& celle)
+{
+	__try {
+		return terreno_da_gnd(dati, out, celle);
+	} __except (EXCEPTION_EXECUTE_HANDLER) {
+		out.clear();
+		celle = 0;
+		return false;
+	}
+}
+
+bool modelli_sicuro(const uint8_t* d, size_t n, OmbreModelli& out)
 {
 	__try {
 		return ombre_modelli_da_rsw(d, n, out);
 	} __except (EXCEPTION_EXECUTE_HANDLER) {
 		return false;
 	}
+}
+} // namespace
+
+bool ombre_modelli_da_rsw_sicuro(const uint8_t* d, size_t n, OmbreModelli& out)
+{
+	bool ok = modelli_sicuro(d, n, out);
+	if (!ok)
+		out = OmbreModelli();
+	out.modelli_ok = ok;
+	// terreno: dal nome del GND nell'intestazione dell'RSW (ini, gnd, gat, src: 40 byte ciascuno)
+	RswStruttura rs;
+	if (rsw_struttura(d, n, rs)) {
+		size_t p = 6 + (rs.versione >= 25 ? 5 : rs.versione >= 22 ? 1 : 0) + 40;
+		const char* c = reinterpret_cast<const char*>(d + p);
+		std::string gnd(c, strnlen(c, 40));
+		std::vector<uint8_t> dati;
+		if (!gnd.empty() && pnt_leggi_file(("data\\" + gnd).c_str(), dati))
+			terreno_sicuro(dati, out.terreno, out.celle);
+	}
+	return ok || !out.terreno.empty();
 }

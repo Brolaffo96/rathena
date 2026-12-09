@@ -115,13 +115,14 @@ float3 prova_luci(float3 c, float3 w) {
 // cubo (6 fette di un Texture2DArray per fuoco, come le facce di una cube map di Direct3D): profondita' prospettica
 // della faccia, da PUNTO_VICINO al raggio della luce. Fuochi ed edifici non si muovono: le mappe si rifanno solo se
 // cambia il fuoco del posto o i modelli (motore_dispositivo.cpp, ombre_punti).
-#define PUNTI_MAX 4
+#define PUNTI_MAX 8
 static const float PUNTO_VICINO = 1.0;
 static const float PUNTO_LATO = 512.0;
 cbuffer OmbrePunti : register(b4) {
 	int4 punto_slot[MAX_LUCI / 4]; // per ogni luce mandata (luci_pos): posto della sua mappa, -1 = senza ombra
 	float4 punto_pos[PUNTI_MAX];   // posto -> posizione del fuoco, raggio (lontano)
 	float4 punto_par;              // x = forza (voce "Fire shadows"), y = spostamento lungo la normale
+	float4 punto_forza[PUNTI_MAX / 4]; // posto -> quanto della sua ombra (compare piano: niente lampi)
 };
 Texture2DArray<float> mappe_punti : register(t7);  // modelli (fissi)
 Texture2DArray<float> mappe_punti2 : register(t8); // personaggi e mostri (a ogni fotogramma)
@@ -179,7 +180,7 @@ float ombra_punto(int k, float3 w, float3 n, bool sprite) {
 		if (ma > PUNTO_VICINO)
 			luce = min(luce, pcf_punti(mappe_punti2, uv, s * 6 + f, profondita_punto(ma * 0.999, punto_pos[s].w)));
 	}
-	return lerp(1.0, luce, punto_par.x);
+	return lerp(1.0, luce, punto_par.x * punto_forza[s >> 2][s & 3]);
 }
 
 // Passo B: luci vere. Somma delle luci vicine (y negativa verso l'alto); attenuazione morbida fino al raggio; i fuochi
@@ -196,10 +197,13 @@ float3 luci(float3 w, float3 n, bool terreno, bool sprite, out float buio) {
 		float r = luci_pos[k].w;
 		float d2 = dot(dv, dv) / (r * r);
 		float verso = saturate((dot(n, -dv * rsqrt(max(dot(dv, dv), 1e-4))) + AVVOLGE) / (1.0 + AVVOLGE));
-		// sul terreno le luci di Gravity (fuoco < 0) sono gia' nella lightmap: li' contano solo le luci nostre
-		if (d2 < 1.0 && (!terreno || luci_col[k].w >= 0.0)) {
+		// sul terreno le luci di Gravity (fuoco < 0) sono gia' nella lightmap, ma solo quanto la voce "Painted glow"
+		// (regola2.z): con il cerchio dipinto spento la loro luce sul terreno la mettiamo noi (Simone, 09/12/2026: nelle
+		// fogne di Prontera la luce era fioca, accendendo Painted glow andava meglio)
+		float gravita = (terreno && luci_col[k].w < 0.0) ? 1.0 - regola2.z : 1.0;
+		if (d2 < 1.0 && gravita > 0.0) {
 			float a = 1.0 - d2;
-			a *= a;
+			a *= a * gravita;
 			float f = luci_col[k].w;
 			if (f > 0.0) {
 				float t = regola.z * 6.0 + f * 7.0;
@@ -299,11 +303,10 @@ PIO vs_ombra_punto(VO i) {
 	o.d = length(d);
 	return o;
 }
-// il braciere stesso non fa ombra al suo fuoco (Simone, 09/12/2026: la conca del braciere faceva un esagono nero sotto
-// di se'; una fiamma vera e' grande e illumina anche li'). ombra_vuoto.x = 1: gruppo senza texture (niente alpha test)
-static const float PUNTO_SALTA = 7.0; // Simone, 09/12/2026: l'esagono della conca va bene (a 12 spariva)
+// tutto fa ombra, anche il braciere intorno alla sua fiamma (Simone, 09/12/2026: nelle fogne di Prontera mancava
+// l'ombra della gabbia di ferro intorno al fuoco; prima si saltava quello entro 7 unita'). ombra_vuoto.x = 1: gruppo
+// senza texture (niente alpha test)
 void ps_ombra_punto(PIO i) {
-	if (i.d < PUNTO_SALTA) discard;
 	if (ombra_vuoto.x < 0.5 && tx0.Sample(sm0, i.t).a * 255.0 < ombra_rif) discard;
 }
 // modelli con l'alpha test (foglie, inferriate): niente ombra dove la texture e' trasparente
@@ -384,11 +387,17 @@ PO ps(PI i) {
 		c.a *= (varie2.y - 1) / 100.0;
 	PO o;
 	o.c = c;
-	float pieno = varie.z != 0 ? step(0.5, c.a) : 1.0;
-	// sprite (tipo 3): al posto della normale (guarda sempre la telecamera) la posizione da sinistra a destra
-	float y = varie.z != 0 ? 3.0 * 65536.0 + round(saturate(lato) * 255.0) * 256.0
-	                       : impacchetta(varie.w != 0 ? 1.0 : 2.0, n);
-	if (i.w.w > 0.5)
+	// sprite (tipo 3) = rettangolo di 4 vertici con la trasparenza, rivolto alla telecamera (varie2.x); al posto della normale (guarda sempre la
+	// telecamera) la posizione da sinistra a destra. Le altre superfici trasparenti (l'acqua) sono superfici come i
+	// modelli, e coprono dove si vedono appena: prima erano "sprite" solo dove l'alfa superava 0,5 e l'acqua delle fogne
+	// di Prontera passava fra due luci diverse (Simone, 09/12/2026)
+	bool sprite = varie.z != 0 && varie2.x != 0;
+	float pieno = varie.z == 0 ? 1.0 : (sprite ? step(0.5, c.a) : step(0.1, c.a));
+	float y = sprite ? 3.0 * 65536.0 + round(saturate(lato) * 255.0) * 256.0
+	                 : impacchetta(varie.w != 0 ? 1.0 : 2.0, n);
+	if (varie2.z != 0) // effetto (fiamme, magie): luce propria, tipo 0 dove si vede (la passata delle luci non lo tocca)
+		o.k = float4(0, 0, 0, step(0.5, c.a));
+	else if (i.w.w > 0.5)
 		o.k = float4(i.cz, y, 0, varie.y != 0 ? pieno : 0.0);
 	else
 		o.k = float4(0, 0, 0, varie.y != 0 ? (varie.z != 0 ? step(0.1, c.a) : 1.0) : 0.0);
@@ -434,16 +443,27 @@ float4 ps_luci(float4 p : SV_Position) : SV_Target {
 	}
 	// di notte le pozze dei lampioni vanno anche per terra: la forza sul terreno sale fino al 100%
 	float buio;
-	float3 l = luci(w, normale_pixel(tipo, k.y, w), terreno, tipo > 2.5, buio) * 2.0 * regola.x * (terreno ? lerp(regola.y, 1.0, regola.w) : 1.0);
-	// la luce schiarisce piu' di quanto colora (Simone, 09/12/2026: vicino al fuoco si diventava arancioni): il colore
-	// della luce va verso il bianco della sua stessa intensita', ne resta solo regola2.x (voce "Light color")
-	float lum = dot(l, float3(0.299, 0.587, 0.114));
-	l = lerp(float3(lum, lum, lum), l, regola2.x);
-	// morbido: molte luci vicine si avvicinano al colore + 1 (di giorno il doppio), mai oltre (niente "bruciato")
+	// terreno: la lightmap ha gia' la luce dipinta quanto "Painted glow"; il resto lo aggiungiamo noi (con Painted glow a 0
+	// la luce dei fuochi sul terreno e' piena, come su modelli e personaggi; "Light on the ground" vale col cerchio acceso)
+	float sul_terreno = lerp(lerp(1.0, regola.y, regola2.z), 1.0, regola.w);
+	float3 l = luci(w, normale_pixel(tipo, k.y, w), terreno, tipo > 2.5, buio) * 2.0 * regola.x * (terreno ? sul_terreno : 1.0);
+	// personaggi e mostri: la luce schiarisce piu' di quanto colora (Simone, 09/12/2026: vicino al fuoco si diventava
+	// arancioni): il colore va verso il bianco della sua intensita', ne resta regola2.x (voce "Light color"). Terreno e
+	// modelli prendono il colore vero della fiamma (pavimento caldo come in Legends of Old Prontera)
+	if (tipo > 2.5) {
+		float lum = dot(l, float3(0.299, 0.587, 0.114));
+		l = lerp(float3(lum, lum, lum), l, regola2.x);
+	}
 	// sprite (fase 3d): prima la luce della mappa (nei dungeon scuri non brillano piu'), poi i fuochi
 	float3 amb = tipo > 2.5 ? ambiente.rgb : float3(1, 1, 1);
-	base *= 1.0 - buio * punto_par.z;
-	c.rgb = saturate(c.rgb * (base * amb + 1.0 - exp(-l)));
+	// le ombre dei fuochi tolgono la luce del fuoco e il cerchio dipinto da Gravity intorno al fuoco, quanto la voce
+	// Painted glow (buio cala con la distanza come la luce)
+	base *= 1.0 - saturate(buio * punto_par.z * regola2.z);
+	// luce vera (fase 5, 09/12/2026): la luce dei fuochi si somma senza tetto (prima al massimo +1 con 1 - exp(-l)) e
+	// solo alla fine si avvicina piano al bianco: dove non arriva luce il pixel resta identico, vicino al fuoco anche un
+	// pavimento scuro si scalda e si accende, e niente si brucia
+	float3 x0 = saturate(c.rgb * base * amb);
+	c.rgb = x0 + (1.0 - x0) * (1.0 - exp(-(c.rgb * l) / max(1.0 - x0, 1e-3)));
 	return c;
 }
 

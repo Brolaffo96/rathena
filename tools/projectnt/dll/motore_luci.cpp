@@ -33,6 +33,8 @@ struct Luce {
 	float r, g, b;
 	float fuoco; // 0 = luce fissa; > 0 = fuoco che tremola (fase diversa per ognuno); -1 = di Gravity (RSW)
 	bool notte = false; // lampione: acceso solo di notte (riga N di projectnt_luci.txt)
+	float peso = 0.0f;  // quanto e' accesa nello shader: entra ed esce dalle luci mandate in LUCE_COMPARE secondi
+	bool scelta = false;
 };
 
 // Luci nostre (passo C), da projectnt_luci.txt nella cartella del client (tools/projectnt/client/luci_mappe.py):
@@ -50,6 +52,13 @@ struct Sorgente {
 std::map<std::string, Sorgente> g_modelli; // nome del modello in minuscolo (cp949, come nell'RSW)
 std::map<int, Sorgente> g_effetti;
 std::multimap<std::string, Luce> g_a_mano; // nome della mappa in minuscolo (senza .rsw)
+// S: la fiamma (effetto) che sta proprio sopra quel modello ha la luce ad "altezza" sopra l'effetto (bracieri a gabbia
+// delle fogne: la luce sopra la gabbia, non dentro)
+struct SuModello {
+	int effetto;
+	float altezza;
+};
+std::map<std::string, SuModello> g_su_modelli; // nome del modello in minuscolo
 
 std::string minuscolo(std::string t)
 {
@@ -70,7 +79,7 @@ void carica_tabella(const std::string& file)
 		return;
 	}
 	char riga[512];
-	int m = 0, e = 0, l = 0;
+	int m = 0, e = 0, l = 0, s_n = 0;
 	while (fgets(riga, sizeof(riga), f)) {
 		size_t n = strlen(riga);
 		while (n > 0 && (riga[n - 1] == '\n' || riga[n - 1] == '\r'))
@@ -90,6 +99,13 @@ void carica_tabella(const std::string& file)
 				g_effetti[id] = s;
 				++e;
 			}
+		} else if (riga[0] == 'S') {
+			SuModello su{};
+			if (sscanf_s(riga, "S %d %f %n", &su.effetto, &su.altezza, &usati) == 2 && usati > 0 && riga[usati] != '\0' &&
+					std::isfinite(su.altezza)) {
+				g_su_modelli[minuscolo(riga + usati)] = su;
+				++s_n;
+			}
 		} else if (riga[0] == 'L') {
 			char mappa[64] = "";
 			Luce x{};
@@ -102,7 +118,7 @@ void carica_tabella(const std::string& file)
 		}
 	}
 	fclose(f);
-	pnt_log("luci: projectnt_luci.txt, %d modelli, %d effetti, %d luci a mano", m, e, l);
+	pnt_log("luci: projectnt_luci.txt, %d modelli, %d effetti, %d fiamme su modelli, %d luci a mano", m, e, s_n, l);
 }
 
 Luce da_sorgente(const Sorgente& s, float x, float y, float z, size_t indice)
@@ -121,6 +137,9 @@ Luce da_sorgente(const Sorgente& s, float x, float y, float z, size_t indice)
 }
 // luci mandate allo shader: le piu' vicine al punto guardato, entro DISTANZA_MAX (piu' lontane non si vedono)
 const int LUCI_SHADER = 32;
+// una luce che entra o esce dalle LUCI_SHADER (muovendo la telecamera) si accende e si spegne piano, invece di
+// comparire di colpo (Simone, 09/12/2026: lampi di luce nelle fogne di Prontera)
+const float LUCE_COMPARE = 0.5f;
 const float DISTANZA_MAX = 450.0f;
 
 bool g_prova = false;
@@ -230,6 +249,10 @@ bool analizza(const uint8_t* d, size_t n, std::vector<Luce>& luci, int& oggetti)
 	}
 	size_t p = rs.oggetti;
 	const size_t e = rs.extra_modello;
+	struct Base { float x, z; int effetto; float altezza; };
+	struct Fiamma { size_t indice; int effetto; float y; };
+	std::vector<Base> basi;
+	std::vector<Fiamma> fiamme;
 	int quanti = leggi<int>(d, p);
 	p += 4;
 	if (quanti < 0 || quanti > 200000)
@@ -242,11 +265,19 @@ bool analizza(const uint8_t* d, size_t n, std::vector<Luce>& luci, int& oggetti)
 		size_t dim = tipo == 1 ? 248 + e : tipo == 2 ? 108 : tipo == 3 ? 192 : tipo == 4 ? 116 : 0;
 		if (dim == 0 || p + dim > n)
 			return false;
-		if (tipo == 1 && !g_modelli.empty()) {
+		if (tipo == 1 && (!g_modelli.empty() || !g_su_modelli.empty())) {
 			char nome[81];
 			memcpy(nome, d + p + 52 + e, 80);
 			nome[80] = '\0';
-			auto it = g_modelli.find(minuscolo(nome));
+			std::string chiave = minuscolo(nome);
+			auto su = g_su_modelli.find(chiave);
+			if (su != g_su_modelli.end()) {
+				float x = leggi<float>(d, p + 212 + e), z = leggi<float>(d, p + 220 + e);
+				float sy = std::fabs(leggi<float>(d, p + 240 + e)); // scala y del modello
+				if (std::isfinite(x) && std::isfinite(z) && std::isfinite(sy))
+					basi.push_back({ x, z, su->second.effetto, su->second.altezza * sy });
+			}
+			auto it = g_modelli.find(chiave);
 			if (it != g_modelli.end()) {
 				float x = leggi<float>(d, p + 212 + e), y = leggi<float>(d, p + 216 + e), z = leggi<float>(d, p + 220 + e);
 				Sorgente s = it->second;
@@ -270,16 +301,31 @@ bool analizza(const uint8_t* d, size_t n, std::vector<Luce>& luci, int& oggetti)
 			if (ok)
 				luci.push_back(l);
 		} else if (tipo == 4) {
-			auto it = g_effetti.find(leggi<int>(d, p + 92));
+			int id = leggi<int>(d, p + 92);
+			auto it = g_effetti.find(id);
 			if (it != g_effetti.end()) {
 				float x = leggi<float>(d, p + 80), y = leggi<float>(d, p + 84), z = leggi<float>(d, p + 88);
-				if (std::isfinite(x) && std::isfinite(y) && std::isfinite(z))
+				if (std::isfinite(x) && std::isfinite(y) && std::isfinite(z)) {
+					fiamme.push_back({ luci.size(), id, y });
 					luci.push_back(da_sorgente(it->second, x, y, z, luci.size()));
+				}
 			}
 		}
 		p += dim;
 		++oggetti;
 	}
+	// fiamme sopra i modelli della riga S (nell'RSW modelli ed effetti possono venire in qualunque ordine: alla fine).
+	// "Sopra" = stessa x e z entro mezza unita' (nelle fogne di Prontera coincidono esatte)
+	int spostate = 0;
+	for (const Fiamma& f : fiamme)
+		for (const Base& b : basi)
+			if (b.effetto == f.effetto && std::fabs(luci[f.indice].x - b.x) <= 0.5f && std::fabs(luci[f.indice].z - b.z) <= 0.5f) {
+				luci[f.indice].y = f.y - b.altezza;
+				++spostate;
+				break;
+			}
+	if (spostate)
+		pnt_log("luci: %d fiamme con la luce all'altezza del loro modello (righe S)", spostate);
 	return true;
 }
 
@@ -339,9 +385,9 @@ void motore_luci_avvio(bool prova, const std::string& cartella)
 	v.titolo = "Light strength";
 	v.tipo = PntVoceTipo::Cursore;
 	v.minimo = 20;
-	v.massimo = 200;
+	v.massimo = 400; // 09/12/2026: con la luce senza tetto si puo' andare oltre il doppio
 	v.passo = 10;
-	v.predefinito = 100;
+	v.predefinito = 200; // Simone, 09/12/2026 (fogne di Prontera: 100 / 200 / 300, scelto 200)
 	v.unita = "%";
 	v.genitore = "luci_mappa";
 	pnt_voce(v);
@@ -379,7 +425,7 @@ void motore_luci_avvio(bool prova, const std::string& cartella)
 	v.chiave = "luci_ombre";
 	v.titolo = "Sun shadows";
 	v.aiuto = "Buildings and trees cast real shadows, from where the sun of the map is.";
-	v.predefinito = 80; // Simone, 09/12/2026
+	v.predefinito = 96; // Simone, 09/12/2026: 80, poi il 20% piu' scure (anche di giorno fuori dai dungeon)
 	pnt_voce(v);
 	v.aiuto = nullptr;
 	v.chiave = "luci_ombre_fuochi";
@@ -639,13 +685,49 @@ bool luci_mondo(Mondo& m)
 	size_t n = (std::min)(vicine.size(), static_cast<size_t>(g_prova ? MAX_LUCI : LUCI_SHADER));
 	std::partial_sort(vicine.begin(), vicine.begin() + n, vicine.end(),
 		[](const auto& a, const auto& b) { return a.first < b.first; });
+	// pesi: le scelte salgono verso 1, le altre scendono verso 0; appena caricata la mappa le scelte sono gia' accese
+	{
+		static ULONGLONG prima = 0;
+		static LONG mappa_vista = -1;
+		ULONGLONG adesso = GetTickCount64();
+		float dt = prima ? (std::min)(0.1f, (adesso - prima) / 1000.0f) : 0.0f;
+		prima = adesso;
+		bool nuova = mappa_vista != g_mappa_n;
+		mappa_vista = g_mappa_n;
+		for (Luce& l : g_luci)
+			l.scelta = false;
+		for (size_t i = 0; i < n; ++i)
+			const_cast<Luce*>(vicine[i].second)->scelta = true;
+		for (Luce& l : g_luci) {
+			if (l.scelta)
+				l.peso = nuova ? 1.0f : (std::min)(1.0f, l.peso + dt / LUCE_COMPARE);
+			else
+				l.peso = (std::max)(0.0f, l.peso - dt / LUCE_COMPARE);
+		}
+		// dopo le scelte (in ordine di distanza) quelle che si stanno spegnendo, finche' c'e' posto
+		size_t tot = n;
+		for (size_t i = n; i < vicine.size() && tot < MAX_LUCI; ++i)
+			if (vicine[i].second->peso > 0.0f)
+				std::swap(vicine[tot++], vicine[i]);
+		for (const Luce& l : g_luci) // anche quelle uscite dal limite di distanza o spente
+			if (!l.scelta && l.peso > 0.0f && tot < MAX_LUCI) {
+				bool gia = false;
+				for (size_t i = n; i < tot && !gia; ++i)
+					gia = vicine[i].second == &l;
+				if (!gia) {
+					if (tot < vicine.size()) vicine[tot] = { 0.0f, &l }; else vicine.push_back({ 0.0f, &l });
+					++tot;
+				}
+			}
+		n = tot;
+	}
 	for (size_t i = 0; i < n; ++i) {
 		const Luce& l = *vicine[i].second;
 		m.luci_pos[i][0] = l.x;
 		m.luci_pos[i][1] = l.y;
 		m.luci_pos[i][2] = l.z;
 		m.luci_pos[i][3] = l.raggio;
-		float k = l.notte ? notte : 1.0f; // i lampioni si accendono e si spengono con la notte
+		float k = (l.notte ? notte : 1.0f) * l.peso; // i lampioni si accendono e si spengono con la notte
 		m.luci_col[i][0] = l.r * k;
 		m.luci_col[i][1] = l.g * k;
 		m.luci_col[i][2] = l.b * k;

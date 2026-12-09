@@ -560,7 +560,8 @@ uint32_t __fastcall lanc_2(void* l, void*, uint32_t a1, uint32_t a2, uint32_t a3
 // Mentre un oggetto lavora o si disegna: g_fattore (disegno) e g_contesto (figli) = la sua opacita'
 struct Dentro {
 	uint8_t f, c;
-	explicit Dentro(uint8_t op) : f(g_fattore), c(g_contesto)
+	int ctx; // per il motore di luci: i pezzi disegnati qui dentro sono di un effetto (ombre_attori.cpp)
+	explicit Dentro(uint8_t op) : f(g_fattore), c(g_contesto), ctx(ombre_effetto_entra())
 	{
 		g_fattore = op;
 		g_contesto = op;
@@ -569,6 +570,7 @@ struct Dentro {
 	{
 		g_fattore = f;
 		g_contesto = c;
+		ombre_effetto_esce(ctx);
 	}
 };
 

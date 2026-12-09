@@ -69,11 +69,11 @@ struct Risorse {
 	ID3D11VertexShader* vs_ombra_punto = nullptr;
 	ID3D11PixelShader* ps_ombra_punto = nullptr;
 	ID3D11Texture2D* tex_punti = nullptr;
-	ID3D11DepthStencilView* dsv_punti[6 * 4] = {};
+	ID3D11DepthStencilView* dsv_punti[6 * 8] = {}; // 6 * PUNTI_MAX
 	ID3D11ShaderResourceView* srv_punti = nullptr;
 	// personaggi e mostri visti dai fuochi (passo 2): rifatte a ogni fotogramma
 	ID3D11Texture2D* tex_punti2 = nullptr;
-	ID3D11DepthStencilView* dsv_punti2[6 * 4] = {};
+	ID3D11DepthStencilView* dsv_punti2[6 * 8] = {};
 	ID3D11ShaderResourceView* srv_punti2 = nullptr;
 	ID3D11Buffer* vb_sprite_punti = nullptr;
 	ID3D11Buffer* cb_faccia = nullptr; // b3 del vertex shader
@@ -100,11 +100,14 @@ Risorse r;
 // Ombre del sole (fase 4, note_luci.md): risorse create una volta; se qualcosa manca le ombre restano spente
 const UINT OMBRE_LATO = 2048; // come in motore_luci.cpp
 // ombre dei fuochi (fase 4d): come PUNTI_MAX, PUNTO_LATO in motore_shader.hlsl
-const UINT PUNTI_MAX = 4, PUNTI_LATO = 512;
+// 8 fuochi con l'ombra (erano 4: nelle fogne di Prontera i bracieri vicini sono di piu' e uno che perdeva l'ombra
+// illuminava di colpo la sua zona, Simone 09/12/2026)
+const UINT PUNTI_MAX = 8, PUNTI_LATO = 512;
 struct PuntiCb {
 	int slot[MAX_LUCI];
 	float pos[PUNTI_MAX][4];
 	float par[4];
+	float forza[PUNTI_MAX]; // posto -> quanto della sua ombra (sale in 0,4 s quando il posto e' pronto: niente lampi)
 };
 void ombre_avvia()
 {
@@ -549,7 +552,9 @@ private:
 	ID3D11RenderTargetView* a_rt1 = nullptr;
 	DWORD tipo_ora = 0; // tipo di primitiva del disegno in corso
 	DWORD n_ora = 0;    // vertici del disegno in corso
-	int alone_ora = 0;  // alone dei fuochi di Gravity: 0 = no, altrimenti 1 + percentuale della voce "Fire halo"
+	int ritto_ora = 0;  // rettangolo rivolto alla telecamera (sprite): i 4 vertici alla stessa profondita'
+	int alone_ora = 0;
+	int luce_propria_ora = 0; // 1 = disegno di un effetto (fiamme, magie): non si illumina  // alone dei fuochi di Gravity: 0 = no, altrimenti 1 + percentuale della voce "Fire halo"
 	DWORD fvf_ora = 0; // formato dei vertici del disegno in corso (DrawPrimitive) // seconda immagine delle luci legata (o nullptr)
 	ID3D11DepthStencilView* a_dsv = nullptr;
 	ID3D11BlendState* a_blend = nullptr;
@@ -831,6 +836,7 @@ struct GruppoOmbra {
 	float rif = 0;
 	std::vector<VOmbra> v;
 	UINT inizio = 0; // nel buffer della GPU
+	bool solo_fuochi = false; // terreno: fa ombra solo alle luci dei fuochi (il sole lo scurisce gia' Gravity)
 };
 std::map<std::tuple<void*, void*, float>, GruppoOmbra> g_ombra_gruppi;
 std::unordered_set<uint64_t> g_ombra_visti;
@@ -892,14 +898,15 @@ void motore_ombre_rsw(const void* dati, size_t n, int mappa)
 	for (auto& v : m.v)
 		trasp += v.size() / 5;
 	pnt_log("ombre: modelli dall'RSW %s: %d modelli (%d non letti), %d istanze, %u vertici (%u con trasparenza), "
-		"%u texture, %u ms", ok ? "letti" : "non letti", m.modelli, m.modelli_falliti, m.istanze,
-		static_cast<unsigned>(vert + trasp), static_cast<unsigned>(trasp), static_cast<unsigned>(m.tex.size()),
+		"%u texture; terreno %d celle, %u vertici; %u ms", m.modelli_ok ? "letti" : "non letti", m.modelli,
+		m.modelli_falliti, m.istanze, static_cast<unsigned>(vert + trasp), static_cast<unsigned>(trasp),
+		static_cast<unsigned>(m.tex.size()), m.celle, static_cast<unsigned>(m.terreno.size() / 5),
 		static_cast<unsigned>(GetTickCount() - t0));
 	std::lock_guard<std::mutex> l(g_om_mutex);
 	g_om_nuovi_mappa = mappa;
 	// modelli RSM 2.x (mappe piu' nuove) non ancora letti: quelli letti si usano lo stesso, gli altri si raccolgono
 	// quando si vedono (4a)
-	g_om_pronti = ok && m.istanze > 0;
+	g_om_pronti = ok && (m.istanze > 0 || !m.terreno.empty());
 	if (g_om_pronti)
 		g_om_nuovi = std::move(m);
 	else
@@ -931,6 +938,13 @@ void ombre_da_rsw(OmbreModelli& m)
 		g_ombra_totale += nv;
 	};
 	aggiungi(nullptr, nullptr, 0.0f, m.opachi);
+	// terreno: gruppo a parte (chiave con rif -1, nessuna texture), solo per i fuochi
+	if (!m.terreno.empty()) {
+		aggiungi(nullptr, nullptr, -1.0f, m.terreno);
+		auto it = g_ombra_gruppi.find(std::make_tuple(static_cast<void*>(nullptr), static_cast<void*>(nullptr), -1.0f));
+		if (it != g_ombra_gruppi.end())
+			it->second.solo_fuochi = true;
+	}
 	for (size_t i = 0; i < m.tex.size(); ++i) {
 		const OmbreModelliTex& t = m.tex[i];
 		if (t.alfa.empty() || m.v[i].empty() || !g_om_camp)
@@ -984,7 +998,7 @@ void ombre_fotogramma()
 		}
 		if (prendi) {
 			ombre_dimentica();
-			bool completi = m.modelli_falliti == 0;
+			bool completi = m.modelli_ok && m.modelli_falliti == 0;
 			ombre_da_rsw(m);
 			g_ombra_rsw = completi;
 			if (!completi) // la raccolta riparte senza buttare i modelli letti
@@ -1067,7 +1081,7 @@ struct SpriteOmbra {
 	ID3D11ShaderResourceView* srv;
 	ID3D11SamplerState* camp;
 	int gruppo;
-	uintptr_t attore; // dal client (ombre_attori.cpp): l'attore che l'ha disegnato, 0 = nessuno
+	uintptr_t attore; // dal client (ombre_attori.cpp): l'attore che l'ha disegnato, 0 = nessuno (anche gli effetti)
 	bool attore_noto; // la tabella del client c'era (agganci funzionanti)
 };
 std::vector<SpriteOmbra> g_sprite;
@@ -1097,6 +1111,7 @@ bool e_disco(ID3D11ShaderResourceView* srv)
 	StatDisco* x = stat_disco(srv, false);
 	return x && x->disco;
 }
+unsigned g_diag_disco_attore = 0, g_diag_disco_altro = 0; // rettangoli stesi: di un personaggio / di altro
 unsigned g_diag_sprite = 0, g_diag_sp_cand = 0, g_diag_sp_rhw = 0, g_diag_sp_tex = 0, g_diag_sp_strip = 0;
 
 void mondo_cpu(const Mondo& m, float x, float y, float rhw, float* w)
@@ -1107,6 +1122,30 @@ void mondo_cpu(const Mondo& m, float x, float y, float rhw, float* w)
 	float c2 = cz - m.trasl[2];
 	for (int k = 0; k < 3; ++k)
 		w[k] = c0 * m.inv[0][k] + c1 * m.inv[1][k] + c2 * m.inv[2][k];
+}
+
+// Rettangolo (4 vertici a strisce, XYZRHW) ritto nel mondo: il lato da sotto a sopra sullo schermo va verso l'alto nel
+// mondo per piu' di meta' della sua lunghezza (y verso il basso). Gli sprite si'; l'acqua (una cella per disegno), gli
+// aloni e le ombre a disco sono stesi a terra e no.
+bool rettangolo_ritto(const Mondo& m, const uint8_t* dati, UINT passo)
+{
+	if (m.proiez[0] == 0.0f || m.proiez[1] == 0.0f)
+		return true; // vista non ancora nota: come prima
+	float p[4][3], sy[4];
+	for (int k = 0; k < 4; ++k) {
+		const float* f = reinterpret_cast<const float*>(dati + k * passo);
+		if (!(f[3] > 0.0f && f[3] < 0.05f))
+			return true; // non e' il mondo (interfaccia): non conta
+		mondo_cpu(m, f[0], f[1], f[3], p[k]);
+		sy[k] = f[1];
+	}
+	int ord[4] = { 0, 1, 2, 3 };
+	std::sort(ord, ord + 4, [&](int a, int b) { return sy[a] > sy[b]; });
+	float su[3];
+	for (int c = 0; c < 3; ++c)
+		su[c] = (p[ord[2]][c] + p[ord[3]][c] - p[ord[0]][c] - p[ord[1]][c]) * 0.5f;
+	float l = sqrtf(su[0] * su[0] + su[1] * su[1] + su[2] * su[2]);
+	return l >= 1e-3f && su[1] <= -0.5f * l;
 }
 
 // Nel client 2022 gli sprite sono rettangoli ritti nel mondo (i 4 angoli hanno distanze diverse dalla telecamera:
@@ -1154,6 +1193,17 @@ bool ombre_sprite_registra(const uint8_t* dati, UINT passo, UINT off_tex, ID3D11
 					d.w[c] += s.p[k][c] * 0.25f;
 			d.srv = srv;
 			g_dischi.push_back(d);
+			// di chi e' (ombre_attori.cpp): steso a terra e disegnato dal Render di un personaggio = il suo dischetto.
+			// Il cursore verde e le celle delle skill non sono di un personaggio (le skill sono effetti). La statistica
+			// sulla texture (e_disco) resta solo se gli agganci del client non ci sono: da sola cambiava idea ogni
+			// tanto e il dischetto tornava (Simone, 09/12/2026)
+			const float* f0 = reinterpret_cast<const float*>(dati);
+			bool noto = false;
+			uintptr_t chi = ombre_attore_di(f0[0], f0[1], &noto);
+			if (noto) {
+				++(chi != 0 && chi != PNT_PEZZO_EFFETTO ? g_diag_disco_attore : g_diag_disco_altro);
+				return chi != 0 && chi != PNT_PEZZO_EFFETTO;
+			}
 			return e_disco(srv);
 		}
 		return false;
@@ -1175,6 +1225,8 @@ bool ombre_sprite_registra(const uint8_t* dati, UINT passo, UINT off_tex, ID3D11
 	{
 		const float* f0 = reinterpret_cast<const float*>(dati);
 		s.attore = ombre_attore_di(f0[0], f0[1], &s.attore_noto);
+		if (s.attore == PNT_PEZZO_EFFETTO)
+			s.attore = 0;
 	}
 	srv->AddRef();
 	g_sprite.push_back(s);
@@ -1516,6 +1568,17 @@ UINT ombre_sprite_costruisci(VOmbra* out, UINT max, const float* luce)
 		++x->ora;
 		if (sotto) ++x->ora_sotto;
 	}
+	{
+		static DWORD t = GetTickCount();
+		static int righe = 0;
+		if (righe < 20 && GetTickCount() - t > 10000 && (g_diag_disco_attore || g_diag_disco_altro)) {
+			t = GetTickCount();
+			++righe;
+			pnt_log("ombre: rettangoli stesi negli ultimi 10 s: %u di un personaggio (dischetti, non disegnati), %u di altro",
+				g_diag_disco_attore, g_diag_disco_altro);
+			g_diag_disco_attore = g_diag_disco_altro = 0;
+		}
+	}
 	for (auto& x : g_srv_disco) {
 		if (x.ora < 2)
 			continue; // un solo rettangolo (il cursore sotto i piedi, o un personaggio da solo): non dice niente
@@ -1636,7 +1699,7 @@ void ombre_disegna_modelli(float& rif_ora, bool punto = false)
 	UINT passo = sizeof(VOmbra), zero = 0;
 	g.ctx->IASetVertexBuffers(0, 1, &r.vb_ombra, &passo, &zero);
 	for (auto& [k, l] : g_ombra_gruppi) {
-		if (l.v.empty())
+		if (l.v.empty() || (l.solo_fuochi && !punto))
 			continue;
 		if (punto) { // fuochi: sempre il pixel shader (salta i pezzi vicini al fuoco); senza texture niente alpha test
 			float rif = l.srv ? l.rif : -1.0f;
@@ -1676,9 +1739,10 @@ struct PostoPunto {
 	bool pronto = false;  // mappe disegnate
 	unsigned versione = 0;
 	ULONGLONG usato = 0;
+	float forza = 0.0f;   // ombra che compare piano (0 -> 1 in OMBRA_COMPARE secondi) da quando e' pronta
 };
+const float OMBRA_COMPARE = 0.4f;
 PostoPunto g_posti[PUNTI_MAX];
-const float FUOCO_OMBRA_ALZA = 8.0f; // unita' sopra il punto della luce dei fuochi
 bool g_punti_ora = false; // nell'ultimo fotogramma c'erano fuochi con l'ombra (servono gli sprite anche senza sole)
 unsigned g_punti_disegnati = 0; // per il diario
 
@@ -1789,11 +1853,9 @@ bool ombre_punti()
 			const float* c = g_mondo.luci_col[k];
 			if (c[3] < 0.0f || c[0] + c[1] + c[2] < 0.05f || g_mondo.luci_pos[k][3] < 4.0f)
 				continue; // luci di Gravity (gia' nella lightmap), lampioni spenti, luci minuscole
-			// i fuochi fanno ombra dal centro della fiamma, piu' in alto del punto della luce (Simone, 09/12/2026: dai
-			// bracieri di pay_dun00, bassi, le ombre dei personaggi erano strisce infinite delle gambe)
+			// l'ombra parte dal punto della luce: per i fuochi il centro della fiamma (projectnt_luci.txt: E 47 = 8 unita'
+			// sopra l'effetto). Prima era 8 unita' piu' in alto ancora, per le ombre dei personaggi rotte di allora
 			memcpy(origine[ns], g_mondo.luci_pos[k], sizeof(origine[ns]));
-			if (c[3] > 0.0f)
-				origine[ns][1] -= FUOCO_OMBRA_ALZA;
 			posto[ns] = -1;
 			scelti[ns++] = k;
 		}
@@ -1823,9 +1885,13 @@ bool ombre_punti()
 			memcpy(P.p, origine[i], sizeof(P.p));
 			P.valido = true;
 			P.pronto = false;
+			P.forza = 0.0f;
 		}
 		int disegnati = 0;
 		ULONGLONG ora = GetTickCount64();
+		static ULONGLONG prima = 0;
+		float dt = prima ? (std::min)(0.1f, (ora - prima) / 1000.0f) : 0.0f;
+		prima = ora;
 		for (int i = 0; i < ns; ++i) {
 			if (posto[i] < 0)
 				continue;
@@ -1839,6 +1905,8 @@ bool ombre_punti()
 				P.versione = g_ombra_versione;
 			}
 			P.usato = ora;
+			P.forza = (std::min)(1.0f, P.forza + dt / OMBRA_COMPARE);
+			cb.forza[posto[i]] = P.forza;
 			cb.slot[scelti[i]] = posto[i];
 			memcpy(cb.pos[posto[i]], P.p, sizeof(P.p));
 			attivi[usati++] = posto[i];
@@ -1849,7 +1917,8 @@ bool ombre_punti()
 	g_punti_ora = usati > 0;
 	cb.par[0] = forza;
 	cb.par[1] = 0.5f; // spostamento lungo la normale (unita' del mondo)
-	cb.par[2] = 0.5f; // quanto le ombre dei fuochi scuriscono anche la luce della mappa vicino al fuoco
+	cb.par[2] = 0.7f; // quanto le ombre dei fuochi scuriscono anche la luce della mappa vicino al fuoco (0,5 -> 0,7:
+	                  // Simone, 09/12/2026, ombre piu' scure come in Legends of Old Prontera)
 	g.ctx->UpdateSubresource(r.cb_punti, 0, nullptr, &cb, 0, 0);
 	return usati > 0;
 }
@@ -2409,8 +2478,9 @@ bool Dispositivo::prepara_disegno()
 	p.varie[3] = (!rs[D3DRENDERSTATE_ALPHABLENDENABLE] && tipo_ora == D3DPT_TRIANGLESTRIP) ? 1 : 0;
 	// sprite: un rettangolo (4 vertici a strisce) con la trasparenza; i vertici pari stanno da una parte, i dispari
 	// dall'altra (fase 3c: lo sprite si illumina come un cilindro)
-	p.varie2[0] = (rs[D3DRENDERSTATE_ALPHABLENDENABLE] && tipo_ora == D3DPT_TRIANGLESTRIP && n_ora == 4) ? 1 : 0;
+	p.varie2[0] = (rs[D3DRENDERSTATE_ALPHABLENDENABLE] && tipo_ora == D3DPT_TRIANGLESTRIP && n_ora == 4 && ritto_ora) ? 1 : 0;
 	p.varie2[1] = alone_ora;
+	p.varie2[2] = luce_propria_ora;
 	if (!par_valido || memcmp(&p, &a_par, sizeof(p)) != 0) {
 		g.ctx->UpdateSubresource(r.cb, 0, nullptr, &p, 0, 0);
 		a_par = p;
@@ -2451,6 +2521,21 @@ HRESULT Dispositivo::DrawPrimitive(D3DPRIMITIVETYPE tipo, DWORD fvf, LPVOID v, D
 	tipo_ora = static_cast<DWORD>(tipo);
 	n_ora = n;
 	alone_ora = 0;
+	// disegno di un effetto (fiamme, magie): luce propria, la passata delle luci non lo tocca (ombre_attori.cpp)
+	luce_propria_ora = 0;
+	if ((fvf & D3DFVF_POSITION_MASK) == D3DFVF_XYZRHW && n >= 3) {
+		const float* f0 = static_cast<const float*>(v);
+		bool noto;
+		luce_propria_ora = ombre_attore_di(f0[0], f0[1], &noto) == PNT_PEZZO_EFFETTO ? 1 : 0;
+	}
+	// sprite (personaggi, mostri, oggetti a terra) = rettangolo ritto nel mondo. Un rettangolo steso (l'acqua, una cella
+	// per disegno) e' una superficie: prima contava come sprite e l'acqua delle fogne prendeva la luce "a cilindro" cella
+	// per cella, a strisce (Simone, 09/12/2026). Non con la profondita' uguale dei 4 angoli: gli sprite del client 2022
+	// non sono girati verso la telecamera (provato: personaggi gialli e con il bordo bianco vicino ai fuochi)
+	ritto_ora = 1;
+	if (n == 4 && tipo == D3DPT_TRIANGLESTRIP && (fvf & D3DFVF_POSITION_MASK) == D3DFVF_XYZRHW && lay.first != nullptr &&
+			rs[D3DRENDERSTATE_ALPHABLENDENABLE])
+		ritto_ora = rettangolo_ritto(g_mondo, static_cast<const uint8_t*>(v), lay.second) ? 1 : 0;
 	// alone giallo dei fuochi (pay_dun00, diario del 09/12/2026): rettangolo trasparente steso sul terreno, texture
 	// 64x64, colore FFF34D con alfa bassa che tremola (1E-23). Lo attenua la voce Display > Map lights > Fire halo.
 	if (n == 4 && rs[D3DRENDERSTATE_ALPHABLENDENABLE] && rs[D3DRENDERSTATE_SRCBLEND] == D3DBLEND_SRCALPHA &&
@@ -2463,13 +2548,47 @@ HRESULT Dispositivo::DrawPrimitive(D3DPRIMITIVETYPE tipo, DWORD fvf, LPVOID v, D
 	// mondo o interfaccia (rhw del primo vertice, come nello shader): finito il mondo, la passata delle luci
 	if (g_passata && (fvf & D3DFVF_POSITION_MASK) == D3DFVF_XYZRHW && bersaglio == si2.bersaglio) {
 		float rhw = *reinterpret_cast<const float*>(static_cast<const uint8_t*>(v) + 12);
-		bool mondo = rhw > 0.0f && rhw < 0.05f;
+		// interfaccia = rhw fuori dal mondo (fisso 0,1) E z spento. Solo con l'rhw, un pezzo del mondo schiacciato da
+		// Gravity contro il limite vicino alla telecamera (rhw 0,0999, z acceso, texture 256x256) faceva partire la passata
+		// a meta' scena: l'acqua delle fogne disegnata dopo restava senza luci e le ali dei cappelli fuori dalle ombre
+		// (lampi visti da Simone il 09/12/2026, trovati col diario qui sotto)
+		bool mondo = (rhw > 0.0f && rhw < 0.05f) || rs[D3DRENDERSTATE_ZENABLE] != D3DZB_FALSE;
+		// diario (Simone, 09/12/2026: a tratti l'acqua delle fogne perde la luce e le ali spariscono dall'ombra = passata
+		// partita prima della fine del mondo?): cosa l'ha fatta partire e il primo disegno del mondo arrivato dopo
+		struct Disegno { float rhw, x, y; DWORD fvf, n, tipo, ab, src, dst, zen, w, h; };
+		static Disegno innesco{};
+		static bool scritto = true; // gia' scritto per questa passata
+		static int righe = 0;
+		auto descrivi = [&](Disegno& d) {
+			const float* f = static_cast<const float*>(v);
+			d = { rhw, f[0], f[1], fvf, n, static_cast<DWORD>(tipo), rs[D3DRENDERSTATE_ALPHABLENDENABLE],
+				rs[D3DRENDERSTATE_SRCBLEND], rs[D3DRENDERSTATE_DESTBLEND], rs[D3DRENDERSTATE_ZENABLE],
+				texture[0] ? texture[0]->larghezza : 0, texture[0] ? texture[0]->altezza : 0 };
+		};
 		if (mondo) {
 			g_mondo_visto = true;
-			if (g_fatta)
+			if (g_fatta) {
 				++g_diag_dopo;
-		} else
+				if (righe < 30 && !scritto) {
+					scritto = true;
+					++righe;
+					Disegno d;
+					descrivi(d);
+					pnt_log("luci: passata partita presto. Innesco: rhw %g xy %.0f,%.0f fvf %lX n %lu tipo %lu blend %lu %lu/%lu "
+						"z %lu tex %lux%lu. Primo disegno del mondo dopo: rhw %g xy %.0f,%.0f fvf %lX n %lu tipo %lu blend %lu "
+						"%lu/%lu z %lu tex %lux%lu", innesco.rhw, innesco.x, innesco.y, innesco.fvf, innesco.n, innesco.tipo,
+						innesco.ab, innesco.src, innesco.dst, innesco.zen, innesco.w, innesco.h, d.rhw, d.x, d.y, d.fvf, d.n,
+						d.tipo, d.ab, d.src, d.dst, d.zen, d.w, d.h);
+				}
+			}
+		} else {
+			bool prima = g_fatta;
 			luci_prima_interfaccia(bersaglio);
+			if (!prima && g_fatta) {
+				descrivi(innesco);
+				scritto = false;
+			}
+		}
 	}
 	if (lay.first == nullptr || !prepara_disegno())
 		return D3D_OK;

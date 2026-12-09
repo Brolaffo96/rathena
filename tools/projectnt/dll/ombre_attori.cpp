@@ -35,6 +35,11 @@ uintptr_t g_scartate[CLASSI_MAX]; // vtable che non si e' potuto agganciare (una
 int g_n_scartate = 0;
 
 void* g_attore_ora = nullptr; // l'attore il cui Render e' in corso
+// effetti (fiamme dei bracieri, magie): disegnati dentro CRagEffect / CEffectPrim / CEffect / CSkill::Render
+// (effetti_opacita.cpp, struttura Dentro). Hanno la luce gia' nel disegno: il motore non li illumina ne' li scurisce
+// (Simone, 09/12/2026: la fiamma dei bracieri delle fogne usciva verdastra, arancione per la luce blu della fogna).
+// Il piu' interno vince: un effetto disegnato dentro un attore e' un effetto, e viceversa.
+int g_contesto = 0; // 0 = niente, 1 = attore, 2 = effetto
 std::unordered_map<uint64_t, uintptr_t> g_pezzi; // primo vertice -> attore (svuotata a ogni fotogramma)
 unsigned g_segnati = 0;
 
@@ -61,9 +66,12 @@ int __fastcall render_attore(void* self, void*, void* arg)
 	if (vera == nullptr) // non dovrebbe succedere: la voce e' nostra solo nelle vtable della tabella
 		return 0;
 	void* prima = g_attore_ora;
+	int ctx = g_contesto;
 	g_attore_ora = self;
+	g_contesto = 1;
 	int r = vera(self, arg);
 	g_attore_ora = prima;
+	g_contesto = ctx;
 	return r;
 }
 
@@ -120,13 +128,13 @@ void ombre_attori_classi(const uintptr_t* attori, int n)
 // da CRenderer::AddRP (effetti_opacita.cpp): rp+0 vertici (0x20 byte: x, y, z, 1/w, ...), rp+4 quanti
 void ombre_attori_add_rp(void* rp)
 {
-	if (g_attore_ora == nullptr || rp == nullptr)
+	if (g_contesto == 0 || rp == nullptr || (g_contesto == 1 && g_attore_ora == nullptr))
 		return;
 	__try {
 		const float* v = *static_cast<const float* const*>(rp);
 		int n = static_cast<const int*>(rp)[1];
 		if (v != nullptr && n >= 3 && g_pezzi.size() < 8000) {
-			g_pezzi[chiave(v[0], v[1])] = reinterpret_cast<uintptr_t>(g_attore_ora);
+			g_pezzi[chiave(v[0], v[1])] = g_contesto == 2 ? PNT_PEZZO_EFFETTO : reinterpret_cast<uintptr_t>(g_attore_ora);
 			++g_segnati;
 		}
 	} __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -140,6 +148,18 @@ uintptr_t ombre_attore_di(float x, float y, bool* noto)
 	*noto = !g_pezzi.empty();
 	auto it = g_pezzi.find(chiave(x, y));
 	return it == g_pezzi.end() ? 0 : it->second;
+}
+
+// dentro / fuori dal disegno di un effetto (effetti_opacita.cpp); restituisce il contesto di prima
+int ombre_effetto_entra()
+{
+	int prima = g_contesto;
+	g_contesto = 2;
+	return prima;
+}
+void ombre_effetto_esce(int prima)
+{
+	g_contesto = prima;
 }
 
 // fine del fotogramma

@@ -15,7 +15,10 @@ struct OmbreModelli {
 	std::vector<OmbreModelliTex> tex;
 	std::vector<std::vector<float>> v; // per texture con trasparenza (stesso indice di tex; vuoti per quelle opache)
 	std::vector<float> opachi;         // tutti i triangoli con texture opache
+	std::vector<float> terreno;        // terreno dal GND (pavimenti e muri): solo per le ombre dei fuochi
 	int modelli = 0, modelli_falliti = 0, istanze = 0;
+	bool modelli_ok = false;           // modelli dell'RSW letti (altrimenti si raccolgono quelli inquadrati)
+	int celle = 0;                     // celle del terreno lette (0 = GND non letto)
 };
 
 // Struttura di un RSW 2.x (2.1 fino a 2.6, come roBrowser): dove stanno la luce globale e gli oggetti

@@ -88,6 +88,9 @@ void ombre_attori_classi(const uintptr_t* attori, int n);
 void ombre_attori_add_rp(void* rp);
 uintptr_t ombre_attore_di(float x, float y, bool* noto);
 void ombre_attori_svuota();
+const uintptr_t PNT_PEZZO_EFFETTO = 1; // ombre_attore_di: il pezzo e' di un effetto (luce propria)
+int ombre_effetto_entra();
+void ombre_effetto_esce(int prima);
 void caccia_ogni_fotogramma(); // caccia.cpp: avanzamento delle quest di caccia sopra il personaggio
 
 // --- Oggetti del client (oggetti.cpp) ---
