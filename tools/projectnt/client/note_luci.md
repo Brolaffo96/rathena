@@ -134,6 +134,20 @@ Come "Legends of Old Prontera" (video del diario #2, guardato fotogramma per fot
    I modelli (opachi, liste di triangoli) si **ricordano nel mondo** per tutta la mappa (ogni 6 fotogrammi, chiave =
    vertici a mezza unita'), perche' il client manda solo quelli inquadrati. Scorciatoia: da sostituire (4c) con i
    modelli letti dall'RSW + file .rsm all'ingresso nella mappa. 4b: ombre di personaggi e mostri.
+   **4b fatto (09/12/2026, provato da Simone):** gli sprite del client 2022 sono rettangoli ritti nel mondo; ogni pezzo
+   va al personaggio piu' vicino della lista del client (CWorld + 0x10, std::list: nodo [+0] successivo, [+8] attore;
+   piedi in [attore + 0x10/0x14/0x18]) e diventa un cartoncino girato verso il sole e imperniato sui piedi (altezza dei
+   piedi nell'immagine: dove il raggio telecamera -> piedi attraversa lo sprite), in una seconda mappa che gli sprite
+   non leggono. Fumo ed effetti senza personaggio fanno ombra da dove sono. Ombre a disco di Gravity tolte (una texture
+   stesa a terra sotto almeno due personaggi nello stesso fotogramma). Camminando il piede alzato lascia un piccolo
+   spazio (giusto); provato a ricavare i piedi dallo sprite per chi cammina: l'ombra "galleggiava", tolto.
+   **4c fatto (09/12/2026, provato da Simone a Prontera, prt_fild08, prt_fild07):** `tools/projectnt/dll/ombre_modelli.cpp`
+   legge all'apertura dell'RSW tutti i modelli (letti con CFile) e li porta nel mondo. Verificato coi triangoli del
+   client (`luci_diario = 4` -> `projectnt_ombre_visti.bin`, confronto in Python): RSM 1.x come roBrowser (95,6%
+   uguali, il resto insegne animate: qui la prima posa); RSM 2.2/2.3 = S(1, -1, 1) * catena (T(pos) * mat3) * v,
+   senza centratura (100%). Istanza = T(pos) * Rz * Rx * Ry * S. RSW 2.2-2.6: build (1 byte, dalla 2.5 4 + 1), acqua
+   nel GND dalla 2.6, un byte in piu' nei modelli dalla 2.6 build 186. Texture: solo la trasparenza (A8). Se un modello
+   non si legge resta anche la raccolta di quelli inquadrati.
    Prima idea: Ogni fotogramma i triangoli del mondo (gia' riportati nel mondo dallo shader) si ridisegnano
    visti dal sole in una mappa delle ombre; la passata finale scurisce i pixel in ombra. Gli sprite (personaggi,
    mostri, alberi a sprite) fanno ombra come rettangoli ritti. E' la parte piu' difficile e piu' importante per il giorno.
