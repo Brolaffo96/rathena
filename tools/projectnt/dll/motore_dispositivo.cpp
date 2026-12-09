@@ -729,13 +729,13 @@ std::vector<SpriteOmbra> g_sprite;
 // ombre a disco di Gravity (rettangoli stesi a terra sotto ogni personaggio): il loro centro e' il punto vero dei
 // piedi. Il cartoncino dello sprite il client lo mette un po' verso la telecamera (Simone, 09/12/2026: l'ombra partiva
 // sotto i piedi e girando la telecamera si spostava).
-struct DiscoOmbra { float w[3]; float sx, sy, raggio; ID3D11ShaderResourceView* srv; bool usato; };
+struct DiscoOmbra { float w[3]; ID3D11ShaderResourceView* srv; };
 std::vector<DiscoOmbra> g_dischi;
-// texture delle ombre a disco (riconosciute perche' trovate sotto un personaggio): con le ombre del sole accese i
-// dischi non si disegnano piu' (Simone, 09/12/2026: "danno fastidio")
-// Una texture e' "disco" solo se si trova sotto un personaggio quasi ogni volta che e' disegnata (il cursore verde a
-// terra ci capitava ogni tanto ed era sparito: Simone, 09/12/2026).
-struct StatDisco { ID3D11ShaderResourceView* srv; unsigned visti, sotto; bool disco; };
+// texture delle ombre a disco: con le ombre del sole accese i dischi non si disegnano piu' (Simone, 09/12/2026:
+// "danno fastidio"). Una texture e' "disco" se in uno stesso fotogramma compare stesa a terra sotto almeno due
+// personaggi della lista del client e (quasi) mai altrove: il cursore verde (uno solo) e le celle delle skill ad area
+// (molte, quasi tutte lontane dai personaggi) non lo diventano.
+struct StatDisco { ID3D11ShaderResourceView* srv; unsigned buoni, cattivi, ora, ora_sotto; bool disco; };
 std::vector<StatDisco> g_srv_disco;
 StatDisco* stat_disco(ID3D11ShaderResourceView* srv, bool crea)
 {
@@ -744,7 +744,7 @@ StatDisco* stat_disco(ID3D11ShaderResourceView* srv, bool crea)
 	if (!crea || g_srv_disco.size() >= 64)
 		return nullptr;
 	srv->AddRef(); // tenuta finche' vive la DLL: il puntatore non puo' passare a un'altra texture
-	g_srv_disco.push_back({ srv, 0, 0, false });
+	g_srv_disco.push_back({ srv, 0, 0, 0, 0, false });
 	return &g_srv_disco.back();
 }
 bool e_disco(ID3D11ShaderResourceView* srv)
@@ -804,15 +804,10 @@ bool ombre_sprite_registra(const uint8_t* dati, UINT passo, UINT off_tex, ID3D11
 		}
 		if (ymax - ymin < 1.0f && g_dischi.size() < 2000) {
 			DiscoOmbra d = {};
-			for (int k = 0; k < 4; ++k) {
+			for (int k = 0; k < 4; ++k)
 				for (int c = 0; c < 3; ++c)
 					d.w[c] += s.p[k][c] * 0.25f;
-				d.sy += sy[k] * 0.25f;
-			}
-			d.sx = (s.x0 + s.x1) * 0.5f;
-			d.raggio = (s.x1 - s.x0) * 0.5f;
 			d.srv = srv;
-			d.usato = false;
 			g_dischi.push_back(d);
 			return e_disco(srv);
 		}
@@ -845,6 +840,60 @@ void ombre_sprite_svuota()
 	g_sprite.clear();
 }
 
+// Personaggi, mostri e NPC del client: CGameMode ([0xe8e300 + 4] se [+0x58] == 1) -> [+0xcc] CWorld -> lista
+// (std::list) a [+0x10]: nodo [+0] successivo, [+8] attore (vedi CWorld::GetActor 0x65c580); [+0x2c] il proprio
+// personaggio. Posizione dei piedi nel mondo in [attore + 0x10/0x14/0x18], come per telecamera.cpp.
+const int ATTORI_MAX = 400;
+float g_attori[ATTORI_MAX][3];
+int g_n_attori = 0;
+
+bool pagina_ok(uintptr_t p)
+{
+	if (p < 0x10000)
+		return false;
+	MEMORY_BASIC_INFORMATION mbi;
+	if (VirtualQuery(reinterpret_cast<void*>(p), &mbi, sizeof(mbi)) == 0 || mbi.State != MEM_COMMIT)
+		return false;
+	return (mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) == 0;
+}
+
+int leggi_attori_seh(float (*out)[3], int max)
+{
+	int n = 0;
+	__try {
+		const uintptr_t MODALITA = 0xe8e300;
+		if (*reinterpret_cast<int*>(MODALITA + 0x58) != 1)
+			return 0;
+		uintptr_t gioco = *reinterpret_cast<uintptr_t*>(MODALITA + 4);
+		if (!pagina_ok(gioco) || *reinterpret_cast<uint32_t*>(gioco) != 0xd3246c) // CGameMode
+			return 0;
+		uintptr_t mondo = *reinterpret_cast<uintptr_t*>(gioco + 0xcc);
+		if (!pagina_ok(mondo) || *reinterpret_cast<uint32_t*>(mondo) != 0xd29a04) // CWorld
+			return 0;
+		auto metti = [&](uintptr_t a) {
+			if (n >= max || a < 0x10000)
+				return;
+			const float* f = reinterpret_cast<const float*>(a + 0x10);
+			if (f[0] == f[0] && f[1] == f[1] && f[2] == f[2] && fabsf(f[0]) < 1e5f && fabsf(f[2]) < 1e5f) {
+				out[n][0] = f[0]; out[n][1] = f[1]; out[n][2] = f[2];
+				++n;
+			}
+		};
+		metti(*reinterpret_cast<uintptr_t*>(mondo + 0x2c));
+		uintptr_t testa = *reinterpret_cast<uintptr_t*>(mondo + 0x10);
+		if (!pagina_ok(testa))
+			return n;
+		uintptr_t nodo = *reinterpret_cast<uintptr_t*>(testa);
+		for (int i = 0; i < 1000 && nodo != testa && nodo >= 0x10000; ++i) {
+			metti(*reinterpret_cast<uintptr_t*>(nodo + 8));
+			nodo = *reinterpret_cast<uintptr_t*>(nodo);
+		}
+	} __except (EXCEPTION_EXECUTE_HANDLER) {
+		// lista che cambia proprio ora: si tiene quello letto
+	}
+	return n;
+}
+
 // [motore] luci_diario = 3: ogni 5 s i personaggi sullo schermo e la loro ombra (piedi, disco, alzata)
 bool diario_ombre()
 {
@@ -866,7 +915,7 @@ void diario_gruppi(int ngr, const std::vector<float>& terra, const std::vector<f
 {
 	pnt_log("ombre: %d personaggi/sprite, %u sprite, %u rettangoli a terra; destra del cartoncino (%.2f, %.2f)", ngr,
 		static_cast<unsigned>(g_sprite.size()), static_cast<unsigned>(g_dischi.size()), S[0], S[2]);
-	for (int gi = 0; gi < ngr && gi < 12; ++gi) {
+	for (int gi = 0; gi < ngr && gi < 60; ++gi) {
 		float x0 = 1e9f, x1 = -1e9f, fondo = -1e9f, cima = 1e9f;
 		int ns = 0;
 		for (auto& s : g_sprite) {
@@ -875,6 +924,8 @@ void diario_gruppi(int ngr, const std::vector<float>& terra, const std::vector<f
 			x0 = (std::min)(x0, s.x0); x1 = (std::max)(x1, s.x1); fondo = (std::max)(fondo, s.fondo);
 			for (int k = 0; k < 4; ++k) cima = (std::min)(cima, s.sy[k]);
 		}
+		if (ns == 0)
+			continue;
 		pnt_log("ombre:   %d: %d pezzi, schermo x %.0f-%.0f y %.0f-%.0f; fondo nel mondo y %.1f, perno (%.1f, %.1f, %.1f), "
 			"piedi (%.1f, %.1f, %.1f), alzata %.1f", gi, ns, x0, x1, cima, fondo, terra[gi], perno[gi * 3], perno[gi * 3 + 1],
 			perno[gi * 3 + 2], piedi[gi * 3], piedi[gi * 3 + 1], piedi[gi * 3 + 2], alza[gi]);
@@ -898,122 +949,97 @@ UINT ombre_sprite_costruisci(VOmbra* out, UINT max)
 	if (lsun < 1e-6f) { S[0] = R[0]; S[2] = R[2]; lsun = 1; }
 	S[0] /= lsun; S[2] /= lsun;
 	if (S[0] * R[0] + S[2] * R[2] < 0) { S[0] = -S[0]; S[2] = -S[2]; }
-	// gruppi: vicini nel mondo in orizzontale (entro 12 unita') e sovrapposti sullo schermo
-	int ngr = 0;
-	for (size_t i = 0; i < g_sprite.size(); ++i) {
-		if (g_sprite[i].gruppo >= 0)
-			continue;
-		g_sprite[i].gruppo = ngr;
-		for (size_t j = i + 1; j < g_sprite.size(); ++j) {
-			SpriteOmbra& b = g_sprite[j];
-			float dx = b.cx - g_sprite[i].cx, dz = b.cz - g_sprite[i].cz;
-			if (b.gruppo < 0 && dx * dx + dz * dz < 144.0f && b.x0 < g_sprite[i].x1 && b.x1 > g_sprite[i].x0)
-				b.gruppo = ngr;
+	// ogni pezzo va al personaggio della lista del client piu' vicino in orizzontale (il cartoncino il client lo mette
+	// qualche unita' verso la telecamera); i pezzi senza personaggio (fumo, effetti) restano dove sono
+	g_n_attori = leggi_attori_seh(g_attori, ATTORI_MAX);
+	const int ngr = g_n_attori;
+	for (auto& s : g_sprite) {
+		float dmin = 10.0f * 10.0f;
+		s.gruppo = -1;
+		for (int i = 0; i < ngr; ++i) {
+			float dx = s.cx - g_attori[i][0], dz = s.cz - g_attori[i][2];
+			float d = dx * dx + dz * dz;
+			if (d < dmin) { dmin = d; s.gruppo = i; }
 		}
-		++ngr;
 	}
 	UINT n = 0;
 	std::vector<float> terra(ngr, -1e30f);
 	std::vector<float> perno(static_cast<size_t>(ngr) * 3, 0.0f);
 	std::vector<int> conta(ngr, 0);
 	for (auto& s : g_sprite)
-		for (int k = 0; k < 4; ++k)
-			terra[s.gruppo] = (std::max)(terra[s.gruppo], s.p[k][1]); // y verso il basso: il punto piu' basso
+		if (s.gruppo >= 0)
+			for (int k = 0; k < 4; ++k)
+				terra[s.gruppo] = (std::max)(terra[s.gruppo], s.p[k][1]); // y verso il basso: il punto piu' basso
 	// perno: media dei punti riportati a terra lungo l'asse "su"
 	for (auto& s : g_sprite)
-		for (int k = 0; k < 4; ++k) {
-			float b = (s.p[k][1] - terra[s.gruppo]) / s.su[1];
-			for (int c = 0; c < 3; ++c)
-				perno[s.gruppo * 3 + c] += s.p[k][c] - b * s.su[c];
-			++conta[s.gruppo];
-		}
+		if (s.gruppo >= 0)
+			for (int k = 0; k < 4; ++k) {
+				float b = (s.p[k][1] - terra[s.gruppo]) / s.su[1];
+				for (int c = 0; c < 3; ++c)
+					perno[s.gruppo * 3 + c] += s.p[k][c] - b * s.su[c];
+				++conta[s.gruppo];
+			}
 	for (int gi = 0; gi < ngr; ++gi)
 		for (int c = 0; c < 3; ++c)
 			perno[gi * 3 + c] /= (std::max)(1, conta[gi]);
-	// piedi veri: l'ombra a disco piu' vicina al fondo del personaggio sullo schermo
+	// piedi = posizione del personaggio; alzata = a che altezza del cartoncino si vedono i piedi (pixel trasparenti
+	// sotto): dove il raggio dalla telecamera ai piedi attraversa il cartoncino
 	std::vector<float> piedi(static_cast<size_t>(ngr) * 3);
 	std::vector<float> alza(ngr, 0.0f);
-	std::vector<char> con_disco(ngr, 0); // personaggio con l'ombra a disco: cartoncino girato verso il sole // altezza dei piedi sopra il fondo dell'immagine (pixel trasparenti sotto)
-	std::vector<float> gx0(ngr, 1e9f), gx1(ngr, -1e9f), gfondo(ngr, -1e9f);
-	for (auto& s : g_sprite) {
-		gx0[s.gruppo] = (std::min)(gx0[s.gruppo], s.x0);
-		gx1[s.gruppo] = (std::max)(gx1[s.gruppo], s.x1);
-		gfondo[s.gruppo] = (std::max)(gfondo[s.gruppo], s.fondo);
-	}
+	float occhio[3];
+	for (int k = 0; k < 3; ++k)
+		occhio[k] = -(m.trasl[0] * m.inv[0][k] + m.trasl[1] * m.inv[1][k] + m.trasl[2] * m.inv[2][k]);
 	for (int gi = 0; gi < ngr; ++gi) {
-		float cx = (gx0[gi] + gx1[gi]) * 0.5f, lim = (std::max)(20.0f, (gx1[gi] - gx0[gi]) * 0.6f);
-		const DiscoOmbra* meglio = nullptr;
-		float dmin = 1e30f;
-		// centro del gruppo nel mondo (in orizzontale)
-		float wx = 0, wz = 0;
-		int nw = 0;
-		for (auto& s : g_sprite)
-			if (s.gruppo == gi) { wx += s.cx; wz += s.cz; ++nw; }
-		wx /= (std::max)(1, nw);
-		wz /= (std::max)(1, nw);
-		for (DiscoOmbra& d : g_dischi) {
-			float dx = d.sx - cx, dy = d.sy - gfondo[gi];
-			// anche nel mondo: il disco sta sotto lo sprite (il fumo in cima a un tetto non prende i piedi di chi passa)
-			float mx = d.w[0] - wx, mz = d.w[2] - wz;
-			if (mx * mx + mz * mz > 30.0f * 30.0f || fabsf(d.w[1] - terra[gi]) > 20.0f)
-				continue;
-			if (dx * dx + dy * dy < lim * lim && d.raggio < (gx1[gi] - gx0[gi]) * 2.0f + 20.0f) {
-				d.usato = true; // candidato: conta per le statistiche anche se ne vince un altro
-				// vince un disco gia' riconosciuto (il cursore verde sotto i piedi non ruba il posto)
-				float dd = dx * dx + dy * dy - (e_disco(d.srv) ? 1e7f : 0.0f);
-				if (dd < dmin) {
-					dmin = dd;
-					meglio = &d;
-				}
-			}
-		}
-		con_disco[gi] = meglio != nullptr;
 		for (int c = 0; c < 3; ++c)
-			piedi[gi * 3 + c] = meglio ? meglio->w[c] : (c == 1 ? terra[gi] : perno[gi * 3 + c]);
-		if (meglio) {
-			// sprite piu' alto del gruppo (il corpo): altezza lungo lo sprite in funzione della y sullo schermo,
-			// poi l'altezza alla y del disco = dove stanno i piedi nell'immagine
-			const SpriteOmbra* alto = nullptr;
-			float hmax = 0;
-			for (auto& s : g_sprite) {
-				if (s.gruppo != gi)
-					continue;
-				float h = 0;
-				for (int k = 0; k < 4; ++k)
-					h = (std::max)(h, s.fondo - s.sy[k]);
-				if (h > hmax) { hmax = h; alto = &s; }
-			}
-			if (alto && hmax > 1.0f) {
-				float y0 = alto->fondo, y1 = alto->fondo - hmax, b0 = 0, b1 = 0;
-				for (int k = 0; k < 4; ++k) {
-					float b = (alto->p[k][1] - terra[gi]) / alto->su[1];
-					if (fabsf(alto->sy[k] - y0) < 0.5f) b0 = (std::max)(b0, b);
-					if (fabsf(alto->sy[k] - y1) < 0.5f) b1 = (std::max)(b1, b);
-				}
-				float t = (y0 - meglio->sy) / (y0 - y1);
-				if (t > 0.0f && t < 0.5f)
-					alza[gi] = b0 + (b1 - b0) * t;
-			}
+			piedi[gi * 3 + c] = g_attori[gi][c];
+		if (conta[gi] == 0)
+			continue;
+		++g_diag_sp_tex; // (contatore riusato: personaggi con sprite)
+		const SpriteOmbra* uno = nullptr;
+		for (auto& s : g_sprite)
+			if (s.gruppo == gi) { uno = &s; break; }
+		// normale del cartoncino = su x destra della telecamera
+		float nr[3] = { uno->su[1] * R[2] - uno->su[2] * R[1], uno->su[2] * R[0] - uno->su[0] * R[2],
+			uno->su[0] * R[1] - uno->su[1] * R[0] };
+		const float* pv = &perno[gi * 3];
+		float dir[3], den = 0, num = 0;
+		for (int c = 0; c < 3; ++c) {
+			dir[c] = g_attori[gi][c] - occhio[c];
+			den += dir[c] * nr[c];
+			num += (pv[c] - occhio[c]) * nr[c];
 		}
-		if (meglio) {
-			++g_diag_sp_tex; // (contatore riusato: gruppi con l'ombra a disco trovata)
-
+		if (fabsf(den) > 1e-6f) {
+			float t = num / den, py = occhio[1] + t * dir[1];
+			float b = (py - terra[gi]) / uno->su[1];
+			if (b > 0.0f && b < 15.0f)
+				alza[gi] = b;
 		}
 	}
-	// statistiche dei dischi: visti e trovati sotto un personaggio
+	// ombre a disco: stese a terra entro 3 unita' da un personaggio
+	for (auto& x : g_srv_disco)
+		x.ora = x.ora_sotto = 0;
 	for (auto& d : g_dischi) {
-		StatDisco* x = stat_disco(d.srv, d.usato);
+		bool sotto = false;
+		for (int i = 0; i < ngr && !sotto; ++i) {
+			float dx = d.w[0] - g_attori[i][0], dz = d.w[2] - g_attori[i][2];
+			sotto = dx * dx + dz * dz < 9.0f && fabsf(d.w[1] - g_attori[i][1]) < 5.0f;
+		}
+		StatDisco* x = stat_disco(d.srv, sotto);
 		if (!x)
 			continue;
-		++x->visti;
-		if (d.usato) ++x->sotto;
-		if (x->visti >= 200) {
-			x->disco = x->sotto * 10 >= x->visti * 9; // almeno il 90%
-			if (diario_ombre())
-				pnt_log("ombre: texture %p a terra, sotto un personaggio %u volte su %u -> %s", x->srv, x->sotto,
-					x->visti, x->disco ? "disco (non si disegna)" : "non e' un disco");
-			x->visti = x->sotto = 0;
-		}
+		++x->ora;
+		if (sotto) ++x->ora_sotto;
+	}
+	for (auto& x : g_srv_disco) {
+		if (x.ora < 2)
+			continue; // un solo rettangolo (il cursore sotto i piedi, o un personaggio da solo): non dice niente
+		bool prima = x.disco;
+		if (x.ora_sotto * 10 >= x.ora * 9 && x.ora_sotto >= 2) ++x.buoni; else ++x.cattivi;
+		if (x.buoni + x.cattivi > 1000) { x.buoni /= 2; x.cattivi /= 2; }
+		x.disco = x.buoni >= 5 && x.buoni >= x.cattivi * 9;
+		if (x.disco != prima)
+			pnt_log("ombre: texture %p a terra -> %s (%u fotogrammi si', %u no)", x.srv,
+				x.disco ? "ombra a disco, non si disegna" : "non e' un'ombra a disco", x.buoni, x.cattivi);
 	}
 	if (diario_ombre())
 		diario_gruppi(ngr, terra, piedi, alza, perno, S);
@@ -1021,7 +1047,7 @@ UINT ombre_sprite_costruisci(VOmbra* out, UINT max)
 		if (n + 6 > max)
 			break;
 		VOmbra q[4];
-		if (!con_disco[s.gruppo]) {
+		if (s.gruppo < 0) {
 			// senza disco (fumo, effetti in aria): il rettangolo resta dov'e' nel mondo (Simone, 09/12/2026: l'ombra
 			// del fumo saltava, i pezzi venivano raggruppati e girati intorno a un perno)
 			for (int k = 0; k < 4; ++k)
