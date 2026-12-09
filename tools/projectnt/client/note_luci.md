@@ -101,8 +101,8 @@ Come "Legends of Old Prontera" (video del diario #2, guardato fotogramma per fot
    - `motore_luci.cpp`: valore della notte che sfuma in 3 s (regola.w); righe `N` di projectnt_luci.txt = lampioni
      solo di notte (colore per il valore della notte); luci di Gravity con fuoco = -1 (non sul terreno), le nostre
      anche sul terreno; di notte la forza sul terreno sale fino al 100%. Con Map lights spenta resta la notte, senza luci.
-   - `motore_dispositivo.cpp`: la passata si fa appena finisce il mondo (primo disegno con rhw fuori da 0-0,05 o
-     primo pezzo 2D piccolo, `luci_prima_interfaccia` con una copia del fotogramma); info.w = 1: la notte scurisce
+   - `motore_dispositivo.cpp`: la passata si fa appena finisce il mondo (primo disegno con rhw fuori da 0-0,05 **e z
+     spento**, dal 09/12/2026, vedi fase 5; `luci_prima_interfaccia` con una copia del fotogramma); info.w = 1: la notte scurisce
      anche i pixel senza tipo (cielo). Senza interfaccia resta alla presentazione. Con luci_debug il diario dice
      quante passate prima dell'interfaccia e quanti disegni del mondo arrivano dopo (resterebbero chiari).
    - shader: `c * (lerp(1, NOTTE, notte) + 1 - exp(-l))`, NOTTE = (0,36, 0,40, 0,62).
@@ -138,8 +138,8 @@ Come "Legends of Old Prontera" (video del diario #2, guardato fotogramma per fot
    va al personaggio piu' vicino della lista del client (CWorld + 0x10, std::list: nodo [+0] successivo, [+8] attore;
    piedi in [attore + 0x10/0x14/0x18]) e diventa un cartoncino girato verso il sole e imperniato sui piedi (altezza dei
    piedi nell'immagine: dove il raggio telecamera -> piedi attraversa lo sprite), in una seconda mappa che gli sprite
-   non leggono. Fumo ed effetti senza personaggio fanno ombra da dove sono. Ombre a disco di Gravity tolte (una texture
-   stesa a terra sotto almeno due personaggi nello stesso fotogramma). Camminando il piede alzato lascia un piccolo
+   non leggono. Fumo ed effetti senza personaggio fanno ombra da dove sono. Ombre a disco di Gravity tolte (prima: una
+   texture stesa a terra sotto almeno due personaggi nello stesso fotogramma; dalla fase 5 lo dice il client, vedi sotto). Camminando il piede alzato lascia un piccolo
    spazio (giusto); provato a ricavare i piedi dallo sprite per chi cammina: l'ombra "galleggiava", tolto.
    **4c fatto (09/12/2026, provato da Simone a Prontera, prt_fild08, prt_fild07):** `tools/projectnt/dll/ombre_modelli.cpp`
    legge all'apertura dell'RSW tutti i modelli (letti con CFile) e li porta nel mondo. Verificato coi triangoli del
@@ -148,12 +148,70 @@ Come "Legends of Old Prontera" (video del diario #2, guardato fotogramma per fot
    senza centratura (100%). Istanza = T(pos) * Rz * Rx * Ry * S. RSW 2.2-2.6: build (1 byte, dalla 2.5 4 + 1), acqua
    nel GND dalla 2.6, un byte in piu' nei modelli dalla 2.6 build 186. Texture: solo la trasparenza (A8). Se un modello
    non si legge resta anche la raccolta di quelli inquadrati.
+   **4d fatto (09/12/2026, commit 8bcca517d e 8e035956d, provato da Simone):**
+   - Ombre dei fuochi (bracieri, torce, lampioni): mappe a cubo per i fuochi piu' vicini (8 posti), da modelli e
+     personaggi; voce Display > Map lights > Fire shadows. Niente sole nei dungeon e negli interni (`al_chiuso`, dal
+     nome della mappa: l'RSW ha una direzione del sole anche li').
+   - Pezzi dei personaggi misurati sullo schermo rispetto ai piedi veri e con la grandezza vera in pixel (lo zoom non
+     allunga le ombre, le ali restano attaccate alla testa).
+   - **Di chi e' ogni pezzo lo dice il client** (`ombre_attori.cpp`): il Render (vtable[3]) di ogni classe di attore
+     e' sostituito nella vtable (CPc/CPlayer 0x832df0, CNpc 0x82b4e0, CGameActor 0x74f920, CSkill 0x8a0490, CItem
+     0x8179d0); durante il Render ogni gruppo che passa da CRenderer::AddRP (0x4e60c0) segna "primo vertice -> attore".
+     Il motore riconosce il pezzo dal primo vertice (DrawScene manda gli stessi float). Prima si stimava dal
+     personaggio piu' vicino e due personaggi sulla stessa cella si scambiavano le ali.
+   - `ProjectNT.exe` Large Address Aware (`crea_eseguibile.py`): oltre i 2 GB il driver NVIDIA si chiudeva con
+     0xc0000005 (misurati 2268 MB); diario della memoria nel log ogni 60 s. Lightmap forzata col motore nuovo.
    Prima idea: Ogni fotogramma i triangoli del mondo (gia' riportati nel mondo dallo shader) si ridisegnano
    visti dal sole in una mappa delle ombre; la passata finale scurisce i pixel in ombra. Gli sprite (personaggi,
    mostri, alberi a sprite) fanno ombra come rettangoli ritti. E' la parte piu' difficile e piu' importante per il giorno.
 5. **Pozze di luce e rifiniture.** Luci sul terreno anche di notte (pozze), tabella completa di torce, candele e
    lampade dei dungeon, luci a mano dove serve, nebbia regolabile, qualita' delle ombre (voce), misura degli FPS con
    l'obiettivo di MyRO (~160 FPS).
+   **Prima parte fatta (09/12/2026, commit 8d3b00c4c, provata da Simone in prt_sewb1, pay_dun00, Prontera):**
+   - **Effetti con la loro luce.** Tutto quello che il client disegna dentro il Render di CRagEffect / CEffectPrim /
+     CEffect / CSkill (struttura `Dentro` in `effetti_opacita.cpp`) e' segnato come effetto (`g_contesto = 2` in
+     `ombre_attori.cpp`, attore `PNT_PEZZO_EFFETTO`; il piu' interno vince). Il disegno manda `varie2.z` e lo shader
+     scrive tipo 0 nella seconda immagine: la passata delle luci non tocca le fiamme (prima la fiamma dei bracieri
+     delle fogne usciva verdastra, presa dalla luce blu della mappa).
+   - **Luce vera.** I fuochi si sommano senza tetto e solo alla fine si va piano verso il bianco:
+     `x0 = saturate(c * base * amb); c = x0 + (1 - x0) * (1 - exp(-(c * l) / max(1 - x0, 1e-3)))`. Dove non arriva
+     luce il pixel resta identico. Light strength predefinita 200% (scelta di Simone), massimo 400%. La voce Light
+     color (colore verso il bianco) vale solo per gli sprite: terreno e modelli prendono il colore vero della fiamma.
+   - **Ombre dei fuochi:** tolto il salto dei pezzi vicini al fuoco (ora fanno ombra tutto il braciere e la gabbia);
+     l'origine dell'ombra e' il punto della luce.
+   - **Terreno come ostacolo per le ombre dei fuochi** (`ombre_modelli.cpp`, `terreno_da_gnd`): il nome del GND sta
+     nell'intestazione dell'RSW (offset 6 + (v >= 2.5 ? 5 : v >= 2.2 ? 1 : 0) + 40). GND GRGN 1.x: w, h, zoom,
+     texture, lightmap, tessere (40 byte), celle da 28 byte (4 altezze, tessera sopra, davanti, destra). Mondo:
+     x = gx * zoom - w * zoom / 2, z = gz * zoom - h * zoom / 2 (verificato in Python: 1295 modelli su 1304 di
+     Prontera e 38 su 38 di pay_dun00 poggiano sul terreno). Pavimenti piatti uniti per riga, muri solo se hanno la
+     tessera; al massimo ~190.000 vertici (moc_fild12). Gruppo a parte `solo_fuochi`: il sole lo salta (il terreno
+     lo ombreggia gia' Gravity). Senza, la luce del braciere passava attraverso il pavimento fino all'acqua di sotto.
+   - **Righe S di projectnt_luci.txt** (`EFFETTI_SU_MODELLI` in `luci_mappe.py`): la fiamma che sta esattamente sopra
+     un modello (stessa x e z nell'RSW, entro mezza unita') ha la luce a un'altezza sua. Bracieri a gabbia delle
+     fogne (`내부소품\지하등1.rsm`, alti 20, fiamma a 8 dalla base): con la luce a 8 sopra la fiamma (16) stava dentro la
+     gabbia e le sbarre facevano ombre lunghissime; a 24 dalla base (scelto da Simone dopo la prova a 32). Effetti 47
+     per modello: prt_sewb1/4 gabbia, pay_dun00/01 `페이욘\화로.rsm` (14), gl_cas01 `오크화로.rsm` (131),
+     moc_pryd01 `피라밋횃불.rsm` (5).
+   - **Ombre del sole** predefinite 96% (80% + 20%, Simone). Le ombre dei fuochi non si scuriscono in piu' (provato un
+     +20% sulla luce della mappa vicino ai fuochi e una voce "Dungeon darkness": scartati da Simone).
+   - **Sprite = rettangolo trasparente di 4 vertici ritto nel mondo** (`rettangolo_ritto`, stesso controllo delle
+     ombre dei personaggi). L'acqua arriva una cella per disegno (4 vertici, texture 128x128, blend 5/6): contava come
+     sprite e prendeva la luce "a cilindro" cella per cella, a strisce. NON con "4 angoli alla stessa profondita'":
+     gli sprite del client 2022 non sono girati verso la telecamera (provato: personaggi gialli vicino al fuoco e
+     bordo bianco, perche' i pixel semitrasparenti del contorno diventavano superficie). Superfici trasparenti:
+     pieno con alfa >= 0,1; sprite con alfa >= 0,5.
+   - **Passata partita a meta' scena** (lampi dell'acqua delle fogne; indizio di Simone: nel lampo le Flapping Angel
+     Wings sparivano dall'ombra). Il diario (`luci: passata partita presto`, al massimo 30 righe) ha trovato
+     l'innesco: un rettangolo del mondo schiacciato da Gravity contro il limite vicino alla telecamera (rhw 0,0999,
+     z acceso, texture 256x256), preso per interfaccia (rhw fisso 0,1); acqua e ali disegnate dopo restavano fuori.
+     Ora interfaccia = rhw fuori dal mondo **e** z spento.
+   - **Dischetto di Gravity** riconosciuto dal personaggio che lo disegna: rettangolo steso a terra (dislivello < 1)
+     disegnato dentro il Render di un attore (non effetto) = suo dischetto, non si disegna. La statistica sulla texture
+     (`e_disco`) resta solo senza agganci: da sola cambiava idea ogni tanto (4 volte in pochi minuti nel log). Diario
+     ogni 10 s (20 righe): migliaia di dischetti di personaggi, "altro" fino a ~40.000 al secondo vicino all'acqua.
+     Il dischetto si toglie solo dove ci sono le nostre ombre (sole o fuochi vicini): da decidere se sempre.
+   Da fare: pay_dun00 con luci_debug per le ombre doppie; luci senza posto per l'ombra (oltre gli 8 piu' vicini)
+   illuminano attraverso i muri.
 6. **Dopo:** RSW piu' nuovi (2.2+), luci che si muovono (skill, Fire Wall), e il resto del loro elenco (movimento
    interpolato sopra i 60 Hz, sprite caricati in un thread a parte) come progetti a parte.
 
