@@ -209,9 +209,19 @@ Come "Legends of Old Prontera" (video del diario #2, guardato fotogramma per fot
      disegnato dentro il Render di un attore (non effetto) = suo dischetto, non si disegna. La statistica sulla texture
      (`e_disco`) resta solo senza agganci: da sola cambiava idea ogni tanto (4 volte in pochi minuti nel log). Diario
      ogni 10 s (20 righe): migliaia di dischetti di personaggi, "altro" fino a ~40.000 al secondo vicino all'acqua.
-     Il dischetto si toglie solo dove ci sono le nostre ombre (sole o fuochi vicini): da decidere se sempre.
-   Da fare: pay_dun00 con luci_debug per le ombre doppie; luci senza posto per l'ombra (oltre gli 8 piu' vicini)
-   illuminano attraverso i muri.
+     Col motore nuovo il dischetto non si disegna **mai**, neanche al buio (Simone: al buio e' giusto che non ci sia
+     niente). Provata un'ombra di contatto morbida al suo posto (macchia grande quanto il dischetto, solo sulla luce
+     della mappa, voce Contact shadow): "sembra sporcizia sotto il personaggio", tolta.
+   - **Fuochi senza ombra spenti** (commit 4ce2bd17c): un fuoco nostro illumina solo con la sua ombra pronta (slot -2
+     nello shader = non illumina). Prima i fuochi oltre gli 8 piu' vicini, e per qualche fotogramma ogni fuoco che
+     riceveva un posto nuovo, passavano i muri. La comparsa di 0,4 s e' della luce, non dell'ombra; un posto passa a
+     un altro fuoco solo quando la luce del suo e' spenta. Con piu' di 8 fuochi vicini i piu' lontani dal punto
+     guardato restano spenti (se si nota: 12 posti, ~50 MB di memoria video in piu').
+   - **Bracieri di Payon** (`페이욘\화로.rsm`): conca larga 5,6 col bordo a 8,7 da terra, punto della fiamma 4 SOTTO
+     il terreno; la luce a 4 da terra stava sotto il bordo e i raggi d'ombra arrivavano al raggio della luce. Riga S
+     38,7 (x scala 0,62 = 24 sopra la fiamma = 20 da terra, scelto da Simone). A pay_dun00 3 bracieri su 13 non hanno
+     la fiamma nemmeno in Gravity.
+   Da fare: pay_dun00 con luci_debug per le ombre doppie.
 6. **Dopo:** RSW piu' nuovi (2.2+), luci che si muovono (skill, Fire Wall), e il resto del loro elenco (movimento
    interpolato sopra i 60 Hz, sprite caricati in un thread a parte) come progetti a parte.
 
