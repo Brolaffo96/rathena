@@ -256,6 +256,8 @@ struct Mondo {
 };
 bool luci_mondo(Mondo& m);
 bool luci_passata(Superficie* src, ID3D11Texture2D* retro); // motore_dispositivo.cpp: passata finale delle luci
+void misura_presenta(); // motore_dispositivo.cpp: misura dei tempi (luci_diario = 5), subito prima di Present
+void misura_punto(int k); // 0 = inizio di presenta_su, 1 = dopo Present
 void luci_prima_2d(Superficie* s, const RECT& r);  // pezzo 2D in arrivo: prima la passata delle luci (fase 2)
 void luci_segna_2d(Superficie* s, const RECT& r, int origine);            // pixel scritti senza Direct3D: niente luce
 

@@ -55,11 +55,15 @@ bool leggi_nome(uintptr_t vt, char* b)
 }
 
 constexpr uintptr_t CAMPIONE_NOSTRE = 1; // g_campiona durante il ridisegno delle finestre nostre
+constexpr uintptr_t CAMPIONE_TUTTO = 2;  // profilo = 2 (09/12/2026): campioni su tutto il fotogramma, per gli FPS
+bool g_tutto = false;
 
 std::string nome_classe(uintptr_t vt)
 {
 	if (vt == CAMPIONE_NOSTRE)
 		return "finestre nostre (catalogo/conferma)";
+	if (vt == CAMPIONE_TUTTO)
+		return "tutto il resto del fotogramma";
 	char b[64];
 	if (!leggi_nome(vt, b))
 		wsprintfA(b, "%08X", static_cast<unsigned>(vt));
@@ -134,13 +138,15 @@ DWORD WINAPI campionatore(void*)
 	for (;;) {
 		Sleep(1);
 		uintptr_t vt = g_campiona;
+		if (vt == 0 && g_tutto)
+			vt = CAMPIONE_TUTTO;
 		if (vt == 0 || g_principale == nullptr)
 			continue;
 		if (SuspendThread(g_principale) == static_cast<DWORD>(-1))
 			continue;
 		CONTEXT c = {};
 		c.ContextFlags = CONTEXT_CONTROL;
-		bool ok = GetThreadContext(g_principale, &c) != 0 && g_campiona == vt;
+		bool ok = GetThreadContext(g_principale, &c) != 0 && (g_campiona == vt || (vt == CAMPIONE_TUTTO && g_campiona == 0));
 		size_t n = ok ? copia_stack(c.Esp, pila, 4096) : 0;
 		ResumeThread(g_principale);
 		if (!ok || n == 0)
@@ -268,7 +274,7 @@ void scrivi_campioni()
 			if (k.first == vt)
 				v.push_back({ n, k.second });
 		std::sort(v.rbegin(), v.rend());
-		for (size_t i = 0; i < v.size() && i < 30; ++i)
+		for (size_t i = 0; i < v.size() && i < (vt == CAMPIONE_TUTTO ? 60u : 30u); ++i)
 			if (v[i].second >= g_dll_da && v[i].second < g_dll_a)
 				pnt_log("profilo:     dentro la chiamata che torna a dll+0x%05X %5.1f%%", static_cast<unsigned>(v[i].second - g_dll_base), v[i].first * 100.0 / tot);
 			else
@@ -278,7 +284,7 @@ void scrivi_campioni()
 			if (k.first == vt)
 				v.push_back({ n, k.second });
 		std::sort(v.rbegin(), v.rend());
-		for (size_t i = 0; i < v.size() && i < 10; ++i)
+		for (size_t i = 0; i < v.size() && i < (vt == CAMPIONE_TUTTO ? 30u : 10u); ++i)
 			if (v[i].second >= g_dll_da && v[i].second < g_dll_a)
 				pnt_log("profilo:     istruzioni a dll+0x%05X %5.1f%%", static_cast<unsigned>(v[i].second - g_dll_base), v[i].first * 100.0 / tot);
 			else
@@ -396,8 +402,10 @@ void profilo_avvio()
 	while (n > 0 && percorso[n - 1] != '\\' && percorso[n - 1] != '/')
 		--n;
 	lstrcpyA(percorso + n, "projectnt_diagnosi.ini"); // file solo locale: il patcher non lo distribuisce
-	if (GetPrivateProfileIntA("diagnosi", "profilo", 0, percorso) == 0)
+	int modo = GetPrivateProfileIntA("diagnosi", "profilo", 0, percorso);
+	if (modo == 0)
 		return;
+	g_tutto = modo == 2;
 	LARGE_INTEGER f;
 	QueryPerformanceFrequency(&f);
 	g_freq = f.QuadPart;

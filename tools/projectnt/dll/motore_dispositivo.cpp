@@ -514,6 +514,147 @@ private:
 	bool carica_vertici(const void* dati, UINT byte, UINT& offset);
 };
 
+// --- Misura dei tempi ([motore] luci_diario = 5 in projectnt_diagnosi.ini) ------------------------------------------------
+// Ogni 5 s nel log: CPU (fotogramma, dentro DrawPrimitive, ombre, passata delle luci) e GPU (scena del client, mappe
+// delle ombre, passata delle luci + strato), con le query di D3D11 (4 fotogrammi di ritardo, niente attese).
+struct Misura {
+	bool attiva = false;
+	double freq = 0;
+	double draw = 0, ombre = 0, luci = 0, fot = 0, t_prima = 0;
+	double componi = 0, present = 0, t0 = 0, t1 = 0; // presenta_su: dall'inizio a Present, dentro Present
+	unsigned n_fot = 0, n_draw = 0;
+	static const int N = 4;
+	ID3D11Query* disj[N] = {};
+	ID3D11Query* ts[N][4] = {}; // 0 inizio fotogramma, 1 prima delle ombre, 2 dopo le ombre, 3 prima di Present
+	bool usata[N] = {}, segnato[N][4] = {};
+	int cur = 0;
+	double g_scena = 0, g_ombre = 0, g_luci = 0, g_fot = 0;
+	unsigned g_n = 0;
+	DWORD log = 0;
+} g_mis;
+
+double ora_s()
+{
+	LARGE_INTEGER t;
+	QueryPerformanceCounter(&t);
+	return static_cast<double>(t.QuadPart) / g_mis.freq;
+}
+
+struct Cronometro {
+	double* acc;
+	double t0;
+	explicit Cronometro(double* a) : acc(g_mis.attiva ? a : nullptr), t0(acc ? ora_s() : 0) {}
+	~Cronometro() { if (acc) *acc += ora_s() - t0; }
+};
+
+void mis_ts(int k)
+{
+	if (g_mis.attiva && g_mis.ts[g_mis.cur][k]) {
+		g.ctx->End(g_mis.ts[g_mis.cur][k]);
+		g_mis.segnato[g_mis.cur][k] = true;
+	}
+}
+
+void misura_punto(int k)
+{
+	if (!g_mis.attiva)
+		return;
+	double t = ora_s();
+	if (k == 0)
+		g_mis.t0 = t;
+	else if (g_mis.t1 > 0) {
+		g_mis.present += t - g_mis.t1;
+		g_mis.t1 = 0;
+	}
+}
+
+void misura_presenta()
+{
+	Misura& m = g_mis;
+	bool vuole = motore_luci_diario_livello() == 5;
+	if (vuole && !m.attiva) {
+		LARGE_INTEGER f;
+		QueryPerformanceFrequency(&f);
+		m = Misura();
+		m.freq = static_cast<double>(f.QuadPart);
+		D3D11_QUERY_DESC qd = { D3D11_QUERY_TIMESTAMP_DISJOINT, 0 };
+		bool ok = true;
+		for (int i = 0; i < Misura::N; ++i) {
+			ok = ok && SUCCEEDED(g.dev->CreateQuery(&qd, &m.disj[i]));
+			D3D11_QUERY_DESC qt = { D3D11_QUERY_TIMESTAMP, 0 };
+			for (int k = 0; k < 4; ++k)
+				ok = ok && SUCCEEDED(g.dev->CreateQuery(&qt, &m.ts[i][k]));
+		}
+		m.attiva = true;
+		m.t_prima = ora_s();
+		m.log = GetTickCount();
+		g.ctx->Begin(m.disj[0]);
+		mis_ts(0);
+		pnt_log("misura: accesa (query %s)", ok ? "ok" : "non create");
+		return;
+	}
+	if (!m.attiva)
+		return;
+	if (!vuole) {
+		for (int i = 0; i < Misura::N; ++i) {
+			if (m.disj[i]) m.disj[i]->Release();
+			for (int k = 0; k < 4; ++k)
+				if (m.ts[i][k]) m.ts[i][k]->Release();
+		}
+		m = Misura();
+		pnt_log("misura: spenta");
+		return;
+	}
+	mis_ts(3);
+	m.t1 = ora_s();
+	if (m.t0 > 0) m.componi += m.t1 - m.t0;
+	g.ctx->End(m.disj[m.cur]);
+	m.usata[m.cur] = true;
+	double t = ora_s();
+	m.fot += t - m.t_prima;
+	m.t_prima = t;
+	++m.n_fot;
+	// risultati del fotogramma piu' vecchio
+	int vecchio = (m.cur + 1) % Misura::N;
+	if (m.usata[vecchio]) {
+		D3D11_QUERY_DATA_TIMESTAMP_DISJOINT dj;
+		UINT64 v[4];
+		bool pronti = g.ctx->GetData(m.disj[vecchio], &dj, sizeof(dj), D3D11_ASYNC_GETDATA_DONOTFLUSH) == S_OK;
+		for (int k = 0; k < 4 && pronti; ++k)
+			pronti = m.segnato[vecchio][k] &&
+				g.ctx->GetData(m.ts[vecchio][k], &v[k], sizeof(UINT64), D3D11_ASYNC_GETDATA_DONOTFLUSH) == S_OK;
+		if (pronti && !dj.Disjoint && dj.Frequency) {
+			double f = 1000.0 / static_cast<double>(dj.Frequency);
+			m.g_scena += (v[1] - v[0]) * f;
+			m.g_ombre += (v[2] - v[1]) * f;
+			m.g_luci += (v[3] - v[2]) * f;
+			m.g_fot += (v[3] - v[0]) * f;
+			++m.g_n;
+		}
+		m.usata[vecchio] = false;
+	}
+	m.cur = vecchio;
+	for (int k = 0; k < 4; ++k)
+		m.segnato[m.cur][k] = false;
+	g.ctx->Begin(m.disj[m.cur]);
+	mis_ts(0);
+	if (GetTickCount() - m.log >= 5000 && m.n_fot) {
+		double n = m.n_fot, gn = m.g_n ? m.g_n : 1;
+		pnt_log("misura: %.0f FPS | CPU ms per fotogramma: totale %.2f, DrawPrimitive %.2f (%u disegni), ombre %.2f, "
+			"luci %.2f, composizione %.2f, dentro Present %.2f, resto (client) %.2f | GPU ms: scena %.2f, ombre %.2f, "
+			"luci e strato %.2f, totale %.2f (vsync %d)",
+			n / m.fot, m.fot * 1000 / n, m.draw * 1000 / n, static_cast<unsigned>(m.n_draw / n), m.ombre * 1000 / n,
+			m.luci * 1000 / n, m.componi * 1000 / n, m.present * 1000 / n,
+			(m.fot - m.draw - m.componi - m.present) * 1000 / n, m.g_scena / gn, m.g_ombre / gn, m.g_luci / gn,
+			m.g_fot / gn, g.vsync);
+		m.draw = m.ombre = m.luci = m.fot = m.componi = m.present = 0;
+		m.n_fot = m.n_draw = 0;
+		m.g_scena = m.g_ombre = m.g_luci = m.g_fot = 0;
+		m.g_n = 0;
+		m.log = GetTickCount();
+	}
+}
+
 // Lo strato delle cose nostre sopra il fotogramma, nella catena di presentazione (motore_strato.cpp)
 void disegna_strato(ID3D11RenderTargetView* rtv, UINT w, UINT h, ID3D11ShaderResourceView* srv, const RECT& forbice)
 {
@@ -1316,7 +1457,14 @@ int ombre_disegna()
 void disegna_luci(ID3D11ShaderResourceView* colore, ID3D11RenderTargetView* rtv, UINT w, UINT h)
 {
 	++g.generazione; // il dispositivo dimentica gli stati: li rimette al prossimo disegno
-	int ombre = ombre_disegna();
+	Cronometro cl(&g_mis.luci);
+	mis_ts(1);
+	int ombre;
+	{
+		Cronometro co(&g_mis.ombre);
+		ombre = ombre_disegna();
+	}
+	mis_ts(2);
 	g_mondo.sole[3][3] = static_cast<float>(ombre);
 	g.ctx->UpdateSubresource(r.mondo, 0, nullptr, &g_mondo, 0, 0);
 	g.ctx->OMSetRenderTargets(1, &rtv, nullptr);
@@ -1818,6 +1966,8 @@ HRESULT Dispositivo::DrawPrimitive(D3DPRIMITIVETYPE tipo, DWORD fvf, LPVOID v, D
 {
 	if (v == nullptr || n == 0)
 		return D3D_OK;
+	Cronometro cd(&g_mis.draw);
+	++g_mis.n_draw;
 	BloccoGpu b;
 	auto lay = layout_per(fvf);
 	fvf_ora = fvf;

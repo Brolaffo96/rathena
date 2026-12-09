@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <algorithm>
 #include <cstring>
+#include <intrin.h>
 #include <set>
 #include <string>
 
@@ -296,6 +297,7 @@ bool crea_swap(HWND w, UINT larghezza, UINT altezza)
 void presenta_su(Superficie* src, HWND w)
 {
 	BloccoGpu b;
+	misura_punto(0);
 	if (src == nullptr || !src->usa_gpu() || src->tex == nullptr || w == nullptr)
 		return;
 	if (!crea_swap(w, src->larghezza, src->altezza))
@@ -307,7 +309,9 @@ void presenta_su(Superficie* src, HWND w)
 		strato_componi(retro, src->larghezza, src->altezza); // scritta e finestre nostre (motore_strato.cpp)
 		retro->Release();
 	}
+	misura_presenta();
 	HRESULT hr = g.swap->Present(g.vsync ? 1 : 0, 0);
+	misura_punto(1);
 	if (hr == DXGI_ERROR_DEVICE_REMOVED || hr == DXGI_ERROR_DEVICE_RESET) {
 		// scheda video persa (driver riavviato, scheda tolta): il gioco non mostrerebbe piu' niente
 		pnt_log("motore: scheda video persa (0x%08lX, motivo 0x%08lX): chiudo il gioco", hr, g.dev->GetDeviceRemovedReason());
@@ -928,6 +932,20 @@ HRESULT Superficie::Lock(LPRECT r, LPDDSURFACEDESC2 d, DWORD f, HANDLE)
 		return DDERR_INVALIDPARAMS;
 	if (genere == G_PRIMARIA || e_z(formato))
 		NON_FATTO("Lock sulla primaria o sullo z-buffer", DDERR_UNSUPPORTED);
+	// FPS (misura del 09/12/2026, profilo = 2): a ogni fotogramma il client (0x4e8326, prima della presentazione) fa
+	// Lock + Unlock del back buffer [0xe8963c] solo per leggere indirizzo, passo e bit per pixel (li copia nel suo oggetto,
+	// non tocca i pixel). Rileggere dalla GPU e rimandare tutta l'immagine costava ~6 ms per fotogramma (58% del tempo):
+	// per quella chiamata si da' solo la descrizione, senza copie.
+	bool solo_descrizione = reinterpret_cast<uintptr_t>(_ReturnAddress()) == 0x4e8329 && pixel != nullptr;
+	if (solo_descrizione) {
+		EnterCriticalSection(&cs);
+		lock_rett = tutta();
+		lock_scrittura = false;
+		descrivi(*d);
+		d->dwFlags |= DDSD_LPSURFACE;
+		d->lpSurface = pixel;
+		return DD_OK;
+	}
 	if (gpu_nuova || (genere == G_BERSAGLIO && pixel == nullptr)) {
 		BloccoGpu b;
 		leggi_gpu();
