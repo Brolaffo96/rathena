@@ -24,6 +24,8 @@ SHADER = [
     ("vs_strato", "vs_4_0", "SHADER_VS_STRATO"),
     ("ps_strato", "ps_4_0", "SHADER_PS_STRATO"),
     ("ps_luci", "ps_4_0", "SHADER_PS_LUCI"),
+    ("vs_ombra", "vs_4_0", "SHADER_VS_OMBRA"),
+    ("ps_ombra", "ps_4_0", "SHADER_PS_OMBRA"),
 ]
 
 

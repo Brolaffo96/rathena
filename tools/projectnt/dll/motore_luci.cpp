@@ -123,7 +123,9 @@ const int LUCI_SHADER = 32;
 const float DISTANZA_MAX = 450.0f;
 
 bool g_prova = false;
-int g_diario = 0; // [motore] luci_diario = 1: tipi di disegno del mondo nel log (motore_dispositivo.cpp)
+std::string g_ini_diagnosi; // projectnt_diagnosi.ini (riletto ogni 2 s per sole_giro, solo prove)
+int g_diario = 0;
+volatile LONG g_mappa_n = 0; // cresce a ogni mappa caricata: le ombre dimenticano i modelli della mappa prima // [motore] luci_diario = 1: tipi di disegno del mondo nel log (motore_dispositivo.cpp)
 int g_debug = 0; // [motore] luci_debug = 1 in projectnt_diagnosi.ini: la passata finale mostra i tipi dei pixel
 CRITICAL_SECTION g_cs;
 bool g_cs_pronta = false;
@@ -302,6 +304,7 @@ void motore_luci_avvio(bool prova, const std::string& cartella)
 	carica_tabella(cartella + "projectnt_luci.txt");
 	g_debug = GetPrivateProfileIntA("motore", "luci_debug", 0, (cartella + "projectnt_diagnosi.ini").c_str());
 	g_diario = GetPrivateProfileIntA("motore", "luci_diario", 0, (cartella + "projectnt_diagnosi.ini").c_str());
+	g_ini_diagnosi = cartella + "projectnt_diagnosi.ini";
 	PntVoce v;
 	v.scheda = "Display";
 	v.gruppo = "Map lights";
@@ -354,6 +357,12 @@ void motore_luci_avvio(bool prova, const std::string& cartella)
 	v.predefinito = 30;
 	pnt_voce(v);
 	v.aiuto = nullptr;
+	v.chiave = "luci_ombre";
+	v.titolo = "Sun shadows";
+	v.aiuto = "Buildings and trees cast real shadows, from where the sun of the map is.";
+	v.predefinito = 60;
+	pnt_voce(v);
+	v.aiuto = nullptr;
 	v.chiave = "luci_terreno";
 	v.titolo = "Light on the ground";
 	v.aiuto = "The ground already has the map's light painted on it: a little more is enough.";
@@ -367,6 +376,11 @@ void motore_luci_avvio(bool prova, const std::string& cartella)
 	}
 	if (prova)
 		pnt_log("luci: prova A accesa (griglia del mondo e cerchi sulle luci dell'RSW)");
+}
+
+int motore_luci_mappa()
+{
+	return g_mappa_n;
 }
 
 int motore_alone_fuochi()
@@ -443,6 +457,7 @@ void motore_luci_file(const char* nome, const void* dati, size_t n)
 	g_luce_mappa = lm;
 	g_luci.swap(luci);
 	strncpy_s(g_mappa, breve, _TRUNCATE);
+	++g_mappa_n;
 	LeaveCriticalSection(&g_cs);
 	g_log_pos = true;
 	if (ok) {
@@ -459,6 +474,88 @@ void motore_luci_file(const char* nome, const void* dati, size_t n)
 namespace motore {
 
 // Una volta per fotogramma (Dispositivo::BeginScene): telecamera e luci vicine per lo shader. false = niente mondo
+// Ombre del sole (fase 4): proiezione ortografica dal sole, centrata sul punto guardato dalla telecamera, larga
+// quanto il terreno visibile (2 * meta'). La direzione viene da longitudine e latitudine dell'RSW (lat = angolo dalla
+// verticale, come roBrowser); [motore] sole_giro (0-7, solo prove) la gira di 90 gradi alla volta e la specchia.
+const int OMBRE_LATO = 2048; // texel della mappa delle ombre (motore_dispositivo.cpp)
+void sole_mondo(Mondo& m, const char* vista, float notte)
+{
+	memset(m.sole, 0, sizeof(m.sole));
+	float forza = pnt_impostazione("luci_ombre") / 100.0f * (1.0f - notte);
+	if (forza <= 0.0f || !g_luce_mappa.valida)
+		return;
+	static DWORD letto = 0;
+	static int giro = 0;
+	if (GetTickCount() - letto > 2000 && !g_ini_diagnosi.empty()) {
+		letto = GetTickCount();
+		giro = GetPrivateProfileIntA("motore", "sole_giro", 0, g_ini_diagnosi.c_str()) & 7;
+	}
+	const float PI = 3.14159265f;
+	// + 180 gradi: verificato da Simone a Prontera il 09/12/2026 (ombre come quelle dipinte da Gravity)
+	float lon = g_luce_mappa.lon * PI / 180.0f + PI + (giro & 3) * PI * 0.5f;
+	float lat = g_luce_mappa.lat * PI / 180.0f;
+	if (lat < 0.05f) lat = 0.05f;
+	if (lat > 1.4f) lat = 1.4f; // sole troppo basso: ombre infinite
+	float L[3] = { cosf(lon) * sinf(lat), -cosf(lat), sinf(lon) * sinf(lat) };
+	if (giro & 4) L[0] = -L[0];
+	// forza: dove la mappa ha poca luce diretta (diffusa) rispetto all'ambiente le ombre sono piu' leggere
+	float diff = (g_luce_mappa.diff[0] + g_luce_mappa.diff[1] + g_luce_mappa.diff[2]) / 3.0f;
+	float amb = (g_luce_mappa.amb[0] + g_luce_mappa.amb[1] + g_luce_mappa.amb[2]) / 3.0f;
+	if (diff + amb <= 0.01f)
+		return;
+	forza *= diff / (diff + amb);
+	// telecamera e punto guardato
+	const float* g = reinterpret_cast<const float*>(vista + 0x20);
+	float cam[3];
+	for (int k = 0; k < 3; ++k)
+		cam[k] = -(m.trasl[0] * m.inv[0][k] + m.trasl[1] * m.inv[1][k] + m.trasl[2] * m.inv[2][k]);
+	float dist = sqrtf((cam[0] - g[0]) * (cam[0] - g[0]) + (cam[1] - g[1]) * (cam[1] - g[1]) + (cam[2] - g[2]) * (cam[2] - g[2]));
+	// meta' larghezza: il punto del terreno (piano del punto guardato) piu' lontano fra gli angoli dello schermo
+	float meta = 0.0f;
+	for (int a = 0; a < 4; ++a) {
+		float sx = (a & 1) ? 1.0f : -1.0f, sy = (a & 2) ? 1.0f : -1.0f;
+		float c[3] = { sx * m.proiez[2] / m.proiez[0], sy * m.proiez[3] / m.proiez[1], 1.0f };
+		float A[3];
+		for (int k = 0; k < 3; ++k)
+			A[k] = c[0] * m.inv[0][k] + c[1] * m.inv[1][k] + c[2] * m.inv[2][k];
+		float t = A[1] != 0.0f ? (g[1] - cam[1]) / A[1] : -1.0f;
+		float d;
+		if (t <= 0.0f || t > dist * 4.0f)
+			d = dist * 3.0f;
+		else {
+			float px = cam[0] + A[0] * t - g[0], pz = cam[2] + A[2] * t - g[2];
+			d = sqrtf(px * px + pz * pz);
+		}
+		meta = (std::max)(meta, d);
+	}
+	meta = ceilf((meta + 40.0f) / 32.0f) * 32.0f; // a gradini: con la telecamera che gira la mappa non trema
+	// assi: U orizzontale perpendicolare al sole, V = L x U
+	float U[3] = { -L[2], 0.0f, L[0] };
+	float lu = sqrtf(U[0] * U[0] + U[2] * U[2]);
+	if (lu < 1e-4f) { U[0] = 1; U[2] = 0; lu = 1; }
+	U[0] /= lu; U[2] /= lu;
+	float V[3] = { L[1] * U[2] - L[2] * U[1], L[2] * U[0] - L[0] * U[2], L[0] * U[1] - L[1] * U[0] };
+	float texel = 2.0f * meta / OMBRE_LATO;
+	// centro agganciato ai texel: muovendosi le ombre non tremolano
+	float cu = floorf((g[0] * U[0] + g[1] * U[1] + g[2] * U[2]) / texel) * texel;
+	float cv = floorf((g[0] * V[0] + g[1] * V[1] + g[2] * V[2]) / texel) * texel;
+	float cl = g[0] * L[0] + g[1] * L[1] + g[2] * L[2];
+	const float PROF = 2000.0f; // +-2000 unita' lungo il sole
+	for (int k = 0; k < 3; ++k) {
+		m.sole[0][k] = U[k] / (2.0f * meta);
+		m.sole[1][k] = -V[k] / (2.0f * meta);
+		m.sole[2][k] = -L[k] / (2.0f * PROF);
+		m.sole[4][k] = L[k];
+	}
+	m.sole[0][3] = 0.5f - cu / (2.0f * meta);
+	m.sole[1][3] = 0.5f + cv / (2.0f * meta);
+	m.sole[2][3] = 0.5f + cl / (2.0f * PROF);
+	m.sole[3][0] = forza;
+	m.sole[3][1] = texel * 1.5f; // spostamento lungo la normale contro l'"acne" delle ombre
+	m.sole[3][2] = 1.0f / OMBRE_LATO;
+	m.sole[3][3] = 0.0f; // la mette a 1 il motore quando ha disegnato la mappa
+}
+
 bool luci_mondo(Mondo& m)
 {
 	memset(&m, 0, sizeof(m));
@@ -550,6 +647,7 @@ bool luci_mondo(Mondo& m)
 		m.ambiente[3] = peso;
 	}
 	LeaveCriticalSection(&g_cs);
+	sole_mondo(m, vista, notte);
 	if (g_log_pos) { // una volta per mappa: per confrontare le coordinate del personaggio con quelle delle luci
 		g_log_pos = false;
 		pnt_log("luci: telecamera guarda (%.1f, %.1f, %.1f), %u luci mandate allo shader", gx, guardato[1], gz,

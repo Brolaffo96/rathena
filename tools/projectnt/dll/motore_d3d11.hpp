@@ -248,6 +248,9 @@ struct Mondo {
 	float regola2[4];  // [0] quanto colore resta alla luce (0 = bianca, 1 = colore pieno); lightmap del terreno di
 	                   // Gravity: [1] peso delle ombre, [2] peso della luce colorata
 	float ambiente[4]; // luce della mappa sugli sprite (rgb, 1 = come Gravity), [3] peso della voce
+	float sole[5][4];  // ombre del sole (fase 4): righe 0-2 dal mondo alla mappa delle ombre (u, v, profondita');
+	                   // [3] forza, spostamento lungo la normale, texel, 1 = mappa pronta in questo fotogramma;
+	                   // [4] direzione verso il sole
 	float luci_pos[MAX_LUCI][4]; // x, y, z, raggio
 	float luci_col[MAX_LUCI][4]; // r, g, b, fuoco (> 0 = tremola, fase; 0 = fissa; < 0 = di Gravity, non sul terreno)
 };
@@ -268,6 +271,7 @@ void motore_strato_avvio(bool acceso, bool tieni, bool misura);
 void motore_luci_avvio(bool prova, const std::string& cartella);
 bool motore_luci_debug(); // [motore] luci_debug in projectnt_diagnosi.ini: vista dei tipi e diario // motore_luci.cpp
 bool motore_luci_attive();
+int motore_luci_mappa(); // numero della mappa caricata (cambia a ogni cambio di mappa)
 int motore_alone_fuochi(); // voce Fire halo, 0-100
 int motore_luci_diario_livello(); // 2 = disegni stesi sul terreno (aloni, ombre a disco)
 bool motore_luci_diario(); // [motore] luci_diario = 1: tipi di disegno del mondo nel log (fase 3a)

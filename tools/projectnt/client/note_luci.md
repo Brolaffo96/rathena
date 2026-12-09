@@ -126,7 +126,15 @@ Come "Legends of Old Prontera" (video del diario #2, guardato fotogramma per fot
    - Alone giallo-rosso dei bracieri (fatto 09/12/2026, provato da Simone): disegno di Gravity steso sul terreno,
      4 vertici, texture 64x64, diffuse FFF34D con alfa 1E-23 che tremola (diario `luci_diario = 2`, `diario_stesi`).
      Riconosciuto in DrawPrimitive (`alone_ora` -> `varie2.y`), alfa scalata dalla voce Fire halo (predefinito 30%).
-4. **Ombre del sole.** Ogni fotogramma i triangoli del mondo (gia' riportati nel mondo dallo shader) si ridisegnano
+4. **Ombre del sole.** **4a fatto (09/12/2026, provato da Simone: -3 FPS al 60%):** mappa delle ombre 2048x2048 (D32),
+   proiezione ortografica dal sole centrata sul punto guardato, larga quanto il terreno visibile (a gradini di 32,
+   centro agganciato ai texel). Direzione: verso il sole = (cos lon sin lat, -cos lat, sin lon sin lat) con lon + 180
+   gradi (verificato a Prontera contro le ombre dipinte; `[motore] sole_giro` 0-7 per le prove). Forza = voce Sun
+   shadows * diffusa / (diffusa + ambiente) * (1 - notte), solo sulle facce rivolte al sole; vista `luci_debug = 5`.
+   I modelli (opachi, liste di triangoli) si **ricordano nel mondo** per tutta la mappa (ogni 6 fotogrammi, chiave =
+   vertici a mezza unita'), perche' il client manda solo quelli inquadrati. Scorciatoia: da sostituire (4c) con i
+   modelli letti dall'RSW + file .rsm all'ingresso nella mappa. 4b: ombre di personaggi e mostri.
+   Prima idea: Ogni fotogramma i triangoli del mondo (gia' riportati nel mondo dallo shader) si ridisegnano
    visti dal sole in una mappa delle ombre; la passata finale scurisce i pixel in ombra. Gli sprite (personaggi,
    mostri, alberi a sprite) fanno ombra come rettangoli ritti. E' la parte piu' difficile e piu' importante per il giorno.
 5. **Pozze di luce e rifiniture.** Luci sul terreno anche di notte (pozze), tabella completa di torce, candele e

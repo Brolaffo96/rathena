@@ -12,6 +12,7 @@ cbuffer Parametri : register(b0) {
 #define MAX_LUCI 64
 cbuffer Mondo : register(b1) {
 	float4 inv[3]; float4 trasl; float4 proiez; int4 info; float4 regola; float4 regola2; float4 ambiente;
+	float4 sole[5];
 	float4 luci_pos[MAX_LUCI]; float4 luci_col[MAX_LUCI];
 };
 Texture2D tx0 : register(t0);
@@ -185,6 +186,41 @@ float3 normale_sprite(float y, float3 w) {
 }
 float3 normale_pixel(float tipo, float y, float3 w) { return tipo > 2.5 ? normale_sprite(y, w) : normale_di(y); }
 
+// --- Ombre del sole (fase 4) ---------------------------------------------------------------------------------------
+// I modelli (edifici, alberi) del fotogramma, raccolti dal motore, si ridisegnano visti dal sole (proiezione
+// ortografica, motore_luci.cpp) in una mappa delle profondita'; ps_luci la confronta con ogni pixel.
+float3 sole_ls(float3 w) {
+	return float3(dot(sole[0].xyz, w) + sole[0].w, dot(sole[1].xyz, w) + sole[1].w, dot(sole[2].xyz, w) + sole[2].w);
+}
+cbuffer Ombra : register(b2) { float ombra_rif; float3 ombra_vuoto; };
+struct VO { float3 p : POSITION; float2 t : TEXCOORD0; };
+struct PIO { float4 p : SV_Position; float2 t : TEXCOORD0; };
+// i vertici arrivano gia' nel mondo: il motore ricorda i modelli visti nella mappa (anche fuori dallo schermo)
+PIO vs_ombra(VO i) {
+	PIO o;
+	float3 s = sole_ls(i.p);
+	o.p = float4(s.x * 2.0 - 1.0, 1.0 - s.y * 2.0, s.z, 1.0);
+	o.t = i.t;
+	return o;
+}
+// modelli con l'alpha test (foglie, inferriate): niente ombra dove la texture e' trasparente
+void ps_ombra(PIO i) {
+	if (tx0.Sample(sm0, i.t).a * 255.0 < ombra_rif) discard;
+}
+Texture2D<float> mappa_ombre : register(t5);
+SamplerComparisonState sm_ombre : register(s2);
+// 1 = al sole, 0 = in ombra (3x3 campioni con il confronto: bordi morbidi)
+float luce_sole(float3 w, float3 n) {
+	if (sole[3].w < 0.5) return 1.0;
+	float3 s = sole_ls(w + n * sole[3].y);
+	if (s.x <= 0.0 || s.x >= 1.0 || s.y <= 0.0 || s.y >= 1.0) return 1.0;
+	float somma = 0.0;
+	[unroll] for (int a = -1; a <= 1; ++a)
+		[unroll] for (int b = -1; b <= 1; ++b)
+			somma += mappa_ombre.SampleCmpLevelZero(sm_ombre, s.xy + float2(a, b) * sole[3].z, s.z - 0.0006);
+	return somma / 9.0;
+}
+
 PO ps(PI i) {
 	// normale (fase 3b): le derivate vanno prese fuori dai rami e prima del discard
 	float3 n = cross(ddx(i.w.xyz), ddy(i.w.xyz));
@@ -272,6 +308,16 @@ float4 ps_luci(float4 p : SV_Position) : SV_Target {
 	}
 	bool terreno = tipo < 1.5;
 	float3 w = nel_mondo(p.xy - 0.5, k.x); // centro del pixel di Direct3D 7 = intero
+	// ombre del sole (fase 4): solo sulle facce rivolte al sole (le altre le scurisce gia' Gravity)
+	{
+		float3 nn = normale_pixel(tipo, k.y, w);
+		float verso = saturate(dot(nn, sole[4].xyz) * 4.0);
+		if (tipo > 2.5) verso = 1.0;
+		float o = (1.0 - luce_sole(w, nn)) * sole[3].x * verso;
+		base *= 1.0 - o;
+		if (info.z == 5) // luci_debug = 5: ombre del sole in rosso
+			return float4(lerp(c.rgb * 0.5, float3(1, 0, 0), o), 1);
+	}
 	// di notte le pozze dei lampioni vanno anche per terra: la forza sul terreno sale fino al 100%
 	float3 l = luci(w, normale_pixel(tipo, k.y, w), terreno) * 2.0 * regola.x * (terreno ? lerp(regola.y, 1.0, regola.w) : 1.0);
 	// la luce schiarisce piu' di quanto colora (Simone, 09/12/2026: vicino al fuoco si diventava arancioni): il colore

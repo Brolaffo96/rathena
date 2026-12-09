@@ -8,6 +8,8 @@
 //   impostazioni da un buffer di costanti: un solo shader per tutte le combinazioni;
 // - alpha test, specular e nebbia dei vertici nello shader; blend, z e cull con gli oggetti di stato di Direct3D 11,
 //   creati una volta per combinazione e ricordati.
+#include <unordered_set>
+#include <tuple>
 #include "motore_d3d11.hpp"
 
 #include <cfloat>
@@ -40,6 +42,18 @@ struct Risorse {
 	ID3D11VertexShader* vs_strato = nullptr;
 	ID3D11PixelShader* ps_strato = nullptr;
 	ID3D11PixelShader* ps_luci = nullptr; // passata finale delle luci (fase 1, motore_luci.cpp)
+	// ombre del sole (fase 4)
+	ID3D11VertexShader* vs_ombra = nullptr;
+	ID3D11PixelShader* ps_ombra = nullptr;
+	ID3D11InputLayout* lay_ombra = nullptr;
+	ID3D11Buffer* vb_ombra = nullptr;
+	UINT vb_ombra_dim = 4u << 20;
+	ID3D11Buffer* cb_ombra = nullptr;
+	ID3D11Texture2D* tex_ombra = nullptr;
+	ID3D11DepthStencilView* dsv_ombra = nullptr;
+	ID3D11ShaderResourceView* srv_ombra = nullptr;
+	ID3D11SamplerState* cmp_ombra = nullptr;
+	ID3D11RasterizerState* raster_ombra = nullptr;
 	std::string vs_codice;
 	ID3D11Buffer* vb = nullptr;
 	UINT vb_dim = 8u << 20;
@@ -58,6 +72,67 @@ Risorse r;
 
 } // namespace
 
+// Ombre del sole (fase 4, note_luci.md): risorse create una volta; se qualcosa manca le ombre restano spente
+const UINT OMBRE_LATO = 2048; // come in motore_luci.cpp
+void ombre_avvia()
+{
+	g.dev->CreateVertexShader(SHADER_VS_OMBRA, sizeof(SHADER_VS_OMBRA), nullptr, &r.vs_ombra);
+	g.dev->CreatePixelShader(SHADER_PS_OMBRA, sizeof(SHADER_PS_OMBRA), nullptr, &r.ps_ombra);
+	D3D11_INPUT_ELEMENT_DESC el[2] = {
+		{ "POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0 },
+		{ "TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, 12, D3D11_INPUT_PER_VERTEX_DATA, 0 },
+	};
+	g.dev->CreateInputLayout(el, 2, SHADER_VS_OMBRA, sizeof(SHADER_VS_OMBRA), &r.lay_ombra);
+	D3D11_BUFFER_DESC d = {};
+	d.ByteWidth = r.vb_ombra_dim;
+	d.Usage = D3D11_USAGE_DYNAMIC;
+	d.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+	d.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+	g.dev->CreateBuffer(&d, nullptr, &r.vb_ombra);
+	D3D11_BUFFER_DESC dc = {};
+	dc.ByteWidth = 16;
+	dc.Usage = D3D11_USAGE_DEFAULT;
+	dc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+	g.dev->CreateBuffer(&dc, nullptr, &r.cb_ombra);
+	D3D11_TEXTURE2D_DESC t = {};
+	t.Width = t.Height = OMBRE_LATO;
+	t.MipLevels = t.ArraySize = 1;
+	t.Format = DXGI_FORMAT_R32_TYPELESS;
+	t.SampleDesc.Count = 1;
+	t.Usage = D3D11_USAGE_DEFAULT;
+	t.BindFlags = D3D11_BIND_DEPTH_STENCIL | D3D11_BIND_SHADER_RESOURCE;
+	if (SUCCEEDED(g.dev->CreateTexture2D(&t, nullptr, &r.tex_ombra))) {
+		D3D11_DEPTH_STENCIL_VIEW_DESC dv = {};
+		dv.Format = DXGI_FORMAT_D32_FLOAT;
+		dv.ViewDimension = D3D11_DSV_DIMENSION_TEXTURE2D;
+		g.dev->CreateDepthStencilView(r.tex_ombra, &dv, &r.dsv_ombra);
+		D3D11_SHADER_RESOURCE_VIEW_DESC sv = {};
+		sv.Format = DXGI_FORMAT_R32_FLOAT;
+		sv.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
+		sv.Texture2D.MipLevels = 1;
+		g.dev->CreateShaderResourceView(r.tex_ombra, &sv, &r.srv_ombra);
+	}
+	D3D11_SAMPLER_DESC s = {};
+	s.Filter = D3D11_FILTER_COMPARISON_MIN_MAG_LINEAR_MIP_POINT;
+	s.AddressU = s.AddressV = s.AddressW = D3D11_TEXTURE_ADDRESS_BORDER;
+	s.BorderColor[0] = s.BorderColor[1] = s.BorderColor[2] = s.BorderColor[3] = 1.0f;
+	s.ComparisonFunc = D3D11_COMPARISON_LESS_EQUAL;
+	s.MaxLOD = D3D11_FLOAT32_MAX;
+	g.dev->CreateSamplerState(&s, &r.cmp_ombra);
+	D3D11_RASTERIZER_DESC rd = {};
+	rd.FillMode = D3D11_FILL_SOLID;
+	rd.CullMode = D3D11_CULL_NONE;
+	rd.DepthClipEnable = TRUE;
+	rd.DepthBias = 0;
+	rd.SlopeScaledDepthBias = 1.5f;
+	g.dev->CreateRasterizerState(&rd, &r.raster_ombra);
+	bool ok = r.vs_ombra && r.ps_ombra && r.lay_ombra && r.vb_ombra && r.cb_ombra && r.dsv_ombra && r.srv_ombra &&
+		r.cmp_ombra && r.raster_ombra;
+	pnt_log("luci: ombre del sole %s", ok ? "pronte" : "NON disponibili (risorse non create)");
+	if (!ok)
+		r.vs_ombra = nullptr;
+}
+
 bool risorse_avvia()
 {
 	g.dev->CreateVertexShader(SHADER_VS_STRATO, sizeof(SHADER_VS_STRATO), nullptr, &r.vs_strato);
@@ -66,6 +141,7 @@ bool risorse_avvia()
 	g.dev->CreatePixelShader(SHADER_PS, sizeof(SHADER_PS), nullptr, &r.ps);
 	g.dev->CreatePixelShader(SHADER_PS_PIATTO, sizeof(SHADER_PS_PIATTO), nullptr, &r.ps_piatto);
 	g.dev->CreatePixelShader(SHADER_PS_LUCI, sizeof(SHADER_PS_LUCI), nullptr, &r.ps_luci);
+	ombre_avvia();
 	r.vs_codice.assign(reinterpret_cast<const char*>(SHADER_VS), sizeof(SHADER_VS));
 
 	D3D11_BUFFER_DESC d = {};
@@ -519,10 +595,172 @@ struct CopiaFotogramma {
 	D3D11_TEXTURE2D_DESC d = {};
 } g_copia;
 
+// Ombre del sole: i modelli del mondo (opachi, liste di triangoli) si ricordano nel mondo per tutta la mappa. Il client
+// disegna solo quelli inquadrati: un edificio appena fuori dallo schermo deve far ombra lo stesso (Simone, 09/12/2026:
+// le ombre sparivano girando la telecamera). Ogni 6 fotogrammi i triangoli dei modelli si riportano nel mondo (CPU) e
+// quelli nuovi (chiave = vertici arrotondati a mezza unita') si aggiungono, divisi per texture (alpha test).
+struct VOmbra { float x, y, z, u, v; };
+struct GruppoOmbra {
+	ID3D11ShaderResourceView* srv = nullptr;
+	ID3D11SamplerState* camp = nullptr;
+	float rif = 0;
+	std::vector<VOmbra> v;
+	UINT inizio = 0; // nel buffer della GPU
+};
+std::map<std::tuple<void*, void*, float>, GruppoOmbra> g_ombra_gruppi;
+std::unordered_set<uint64_t> g_ombra_visti;
+size_t g_ombra_totale = 0;
+bool g_ombra_sporco = false;
+int g_ombra_mappa = -1;
+unsigned g_ombra_fot = 0;     // fotogrammi (ogni 6 si raccoglie)
+bool g_ombra_raccogli = false; // si raccoglie in questo fotogramma
+unsigned g_diag_ombra_v = 0, g_diag_ombra_lotti = 0, g_diag_ombra_fot = 0;
+const size_t OMBRE_MAX_V = (4u << 20) / sizeof(VOmbra);
+
+void ombre_dimentica()
+{
+	for (auto& [k, gr] : g_ombra_gruppi)
+		if (gr.srv) gr.srv->Release();
+	g_ombra_gruppi.clear();
+	g_ombra_visti.clear();
+	g_ombra_totale = 0;
+	g_ombra_sporco = true;
+}
+
+// inizio di un fotogramma: si raccoglie? (cambio di mappa: si ricomincia da zero)
+void ombre_fotogramma()
+{
+	int mappa = motore_luci_mappa();
+	if (mappa != g_ombra_mappa) {
+		g_ombra_mappa = mappa;
+		ombre_dimentica();
+	}
+	g_ombra_raccogli = (g_ombra_fot++ % 6) == 0 && g_ombra_totale < OMBRE_MAX_V;
+}
+
+void ombre_registra(const uint8_t* dati, UINT quanti, UINT passo, UINT off_tex, ID3D11ShaderResourceView* srv,
+	ID3D11SamplerState* camp, float rif)
+{
+	const Mondo& m = g_mondo;
+	GruppoOmbra* gr = nullptr;
+	for (UINT i = 0; i + 3 <= quanti; i += 3) {
+		VOmbra t[3];
+		int32_t q[9];
+		bool ok = true;
+		for (int k = 0; k < 3; ++k) {
+			const uint8_t* d = dati + (i + k) * passo;
+			const float* f = reinterpret_cast<const float*>(d);
+			if (!(f[3] > 0.0f && f[3] < 0.05f)) { ok = false; break; }
+			float cz = 1.0f / f[3];
+			float c0 = (f[0] - m.proiez[2]) * cz / m.proiez[0] - m.trasl[0];
+			float c1 = (f[1] - m.proiez[3]) * cz / m.proiez[1] - m.trasl[1];
+			float c2 = cz - m.trasl[2];
+			t[k].x = c0 * m.inv[0][0] + c1 * m.inv[1][0] + c2 * m.inv[2][0];
+			t[k].y = c0 * m.inv[0][1] + c1 * m.inv[1][1] + c2 * m.inv[2][1];
+			t[k].z = c0 * m.inv[0][2] + c1 * m.inv[1][2] + c2 * m.inv[2][2];
+			if (off_tex) {
+				const float* tc = reinterpret_cast<const float*>(d + off_tex);
+				t[k].u = tc[0];
+				t[k].v = tc[1];
+			} else
+				t[k].u = t[k].v = 0;
+			q[k * 3] = static_cast<int32_t>(floorf(t[k].x * 2.0f));
+			q[k * 3 + 1] = static_cast<int32_t>(floorf(t[k].y * 2.0f));
+			q[k * 3 + 2] = static_cast<int32_t>(floorf(t[k].z * 2.0f));
+		}
+		if (!ok)
+			continue;
+		uint64_t h = 1469598103934665603ull;
+		for (int k = 0; k < 9; ++k)
+			h = (h ^ static_cast<uint32_t>(q[k])) * 1099511628211ull;
+		if (!g_ombra_visti.insert(h).second)
+			continue;
+		if (g_ombra_totale + 3 > OMBRE_MAX_V)
+			return;
+		if (gr == nullptr) {
+			auto chiave = std::make_tuple(static_cast<void*>(srv), static_cast<void*>(camp), rif);
+			auto it = g_ombra_gruppi.find(chiave);
+			if (it == g_ombra_gruppi.end()) {
+				it = g_ombra_gruppi.emplace(chiave, GruppoOmbra()).first;
+				it->second.srv = srv;
+				it->second.camp = camp;
+				it->second.rif = rif;
+				if (srv) srv->AddRef();
+			}
+			gr = &it->second;
+		}
+		gr->v.insert(gr->v.end(), t, t + 3);
+		g_ombra_totale += 3;
+		g_ombra_sporco = true;
+	}
+}
+
+// mappa delle ombre (dal sole) con i modelli raccolti; false = niente ombre in questo fotogramma
+bool ombre_disegna()
+{
+	if (!r.vs_ombra || g_mondo.sole[3][0] <= 0.0f || g_ombra_totale == 0)
+		return false;
+	if (g_ombra_sporco) { // modelli nuovi: si ricarica tutto il buffer (succede solo quando se ne vedono di nuovi)
+		D3D11_MAPPED_SUBRESOURCE m;
+		if (FAILED(g.ctx->Map(r.vb_ombra, 0, D3D11_MAP_WRITE_DISCARD, 0, &m)))
+			return false;
+		UINT pos = 0;
+		for (auto& [k, gr] : g_ombra_gruppi) {
+			gr.inizio = pos;
+			memcpy(static_cast<VOmbra*>(m.pData) + pos, gr.v.data(), gr.v.size() * sizeof(VOmbra));
+			pos += static_cast<UINT>(gr.v.size());
+		}
+		g.ctx->Unmap(r.vb_ombra, 0);
+		g_ombra_sporco = false;
+	}
+	++g.generazione;
+	ID3D11ShaderResourceView* niente = nullptr;
+	g.ctx->PSSetShaderResources(5, 1, &niente);
+	g.ctx->OMSetRenderTargets(0, nullptr, r.dsv_ombra);
+	g.ctx->ClearDepthStencilView(r.dsv_ombra, D3D11_CLEAR_DEPTH, 1.0f, 0);
+	D3D11_VIEWPORT v = { 0, 0, static_cast<float>(OMBRE_LATO), static_cast<float>(OMBRE_LATO), 0, 1 };
+	g.ctx->RSSetViewports(1, &v);
+	g.ctx->RSSetState(r.raster_ombra);
+	g.ctx->OMSetDepthStencilState(stato_zeta(true, true, D3DCMP_LESS), 0);
+	g.ctx->IASetInputLayout(r.lay_ombra);
+	g.ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+	UINT passo = sizeof(VOmbra), zero = 0;
+	g.ctx->IASetVertexBuffers(0, 1, &r.vb_ombra, &passo, &zero);
+	g.ctx->VSSetShader(r.vs_ombra, nullptr, 0);
+	g.ctx->VSSetConstantBuffers(1, 1, &r.mondo);
+	g.ctx->PSSetConstantBuffers(2, 1, &r.cb_ombra);
+	g.ctx->UpdateSubresource(r.mondo, 0, nullptr, &g_mondo, 0, 0);
+	float rif_ora = -1.0f;
+	for (auto& [k, l] : g_ombra_gruppi) {
+		if (l.v.empty())
+			continue;
+		if (l.srv) {
+			if (l.rif != rif_ora) {
+				float c[4] = { l.rif, 0, 0, 0 };
+				g.ctx->UpdateSubresource(r.cb_ombra, 0, nullptr, c, 0, 0);
+				rif_ora = l.rif;
+			}
+			g.ctx->PSSetShader(r.ps_ombra, nullptr, 0);
+			g.ctx->PSSetShaderResources(0, 1, &l.srv);
+			g.ctx->PSSetSamplers(0, 1, &l.camp);
+		} else
+			g.ctx->PSSetShader(nullptr, nullptr, 0);
+		g.ctx->Draw(static_cast<UINT>(l.v.size()), l.inizio);
+	}
+	g.ctx->OMSetRenderTargets(0, nullptr, nullptr);
+	g.ctx->PSSetShaderResources(0, 1, &niente);
+	g_diag_ombra_v += static_cast<unsigned>(g_ombra_totale);
+	g_diag_ombra_lotti += static_cast<unsigned>(g_ombra_gruppi.size());
+	++g_diag_ombra_fot;
+	return true;
+}
+
 // shader delle luci su tutto il bersaglio: legge "colore" (t3) e la seconda immagine (t4), poi la svuota
 void disegna_luci(ID3D11ShaderResourceView* colore, ID3D11RenderTargetView* rtv, UINT w, UINT h)
 {
 	++g.generazione; // il dispositivo dimentica gli stati: li rimette al prossimo disegno
+	g_mondo.sole[3][3] = ombre_disegna() ? 1.0f : 0.0f;
+	g.ctx->UpdateSubresource(r.mondo, 0, nullptr, &g_mondo, 0, 0);
 	g.ctx->OMSetRenderTargets(1, &rtv, nullptr);
 	D3D11_VIEWPORT v = { 0, 0, static_cast<float>(w), static_cast<float>(h), 0, 1 };
 	g.ctx->RSSetViewports(1, &v);
@@ -537,11 +775,12 @@ void disegna_luci(ID3D11ShaderResourceView* colore, ID3D11RenderTargetView* rtv,
 	g.ctx->VSSetShader(r.vs_strato, nullptr, 0);
 	g.ctx->PSSetShader(r.ps_luci, nullptr, 0);
 	g.ctx->PSSetConstantBuffers(1, 1, &r.mondo);
-	ID3D11ShaderResourceView* srv[2] = { colore, si2.srv };
-	g.ctx->PSSetShaderResources(3, 2, srv);
+	ID3D11ShaderResourceView* srv[3] = { colore, si2.srv, g_mondo.sole[3][3] > 0.5f ? r.srv_ombra : nullptr };
+	g.ctx->PSSetShaderResources(3, 3, srv);
+	g.ctx->PSSetSamplers(2, 1, &r.cmp_ombra);
 	g.ctx->Draw(3, 0);
-	ID3D11ShaderResourceView* niente[2] = {};
-	g.ctx->PSSetShaderResources(3, 2, niente);
+	ID3D11ShaderResourceView* niente[3] = {};
+	g.ctx->PSSetShaderResources(3, 3, niente);
 	g.ctx->OMSetRenderTargets(0, nullptr, nullptr);
 	g.ctx->ClearRenderTargetView(si2.rtv, zero);
 	si2.scritta = false;
@@ -1079,6 +1318,20 @@ HRESULT Dispositivo::DrawPrimitive(D3DPRIMITIVETYPE tipo, DWORD fvf, LPVOID v, D
 	default:
 		return D3D_OK;
 	}
+	// ombre del sole (fase 4): i modelli (opachi, liste di triangoli) si ricordano per la mappa delle ombre
+	if (g_ombra_raccogli && g_passata && !g_fatta && g_mondo.sole[3][0] > 0.0f && topo == D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST &&
+		!rs[D3DRENDERSTATE_ALPHABLENDENABLE] && (fvf & D3DFVF_POSITION_MASK) == D3DFVF_XYZRHW &&
+		bersaglio == si2.bersaglio) {
+		float rhw = *reinterpret_cast<const float*>(static_cast<const uint8_t*>(dati) + 12);
+		if (rhw > 0.0f && rhw < 0.05f) {
+			UINT off_tex = 0;
+			if ((fvf & D3DFVF_TEXCOUNT_MASK) >> D3DFVF_TEXCOUNT_SHIFT)
+				off_tex = 16 + ((fvf & D3DFVF_DIFFUSE) ? 4 : 0) + ((fvf & D3DFVF_SPECULAR) ? 4 : 0);
+			bool alfa = rs[D3DRENDERSTATE_ALPHATESTENABLE] && a_srv[0] != nullptr && off_tex;
+			ombre_registra(static_cast<const uint8_t*>(dati), quanti, passo, off_tex, alfa ? a_srv[0] : nullptr,
+				alfa ? a_camp[0] : nullptr, alfa ? static_cast<float>(rs[D3DRENDERSTATE_ALPHAREF] & 0xFF) : 0.0f);
+		}
+	}
 	UINT offset = 0;
 	if (!carica_vertici(dati, quanti * passo, offset))
 		return D3D_OK;
@@ -1411,6 +1664,7 @@ bool luci_passata(Superficie* src, ID3D11Texture2D* retro)
 {
 	bool fatta = g_fatta; // gia' fatta prima dell'interfaccia (fase 2): qui solo la copia normale
 	g_fatta = false;
+	ombre_fotogramma(); // il prossimo fotogramma raccoglie i modelli? (ogni 6)
 	g_mondo_visto = false;
 	bool usa = !fatta && g_passata && si2.scritta && si2.bersaglio == src && si2.srv && src->srv && r.ps_luci;
 	g_diag_fot = 0;
@@ -1421,10 +1675,13 @@ bool luci_passata(Superficie* src, ID3D11Texture2D* retro)
 		ultimo = GetTickCount();
 		pnt_log("luci: passata prima dell'interfaccia %u, alla presentazione %u, nessuna %u (accese %d, stesso bersaglio %d, "
 			"%ux%u -> %lux%lu); disegni del mondo dopo la passata %u; disegni con la seconda immagine %u, pezzi 2D %u "
-			"(%u kpx), clear %u; notte %.2f; info %d %d, colore %.2f ombre %.2f cerchi %.2f", g_diag_prima, si, no - g_diag_prima, g_passata ? 1 : 0,
+			"(%u kpx), clear %u; notte %.2f; info %d %d, colore %.2f ombre %.2f cerchi %.2f; sole: forza %.2f, "
+			"mappe %u, vertici %u, lotti %u", g_diag_prima, si, no - g_diag_prima, g_passata ? 1 : 0,
 			si2.bersaglio == src ? 1 : 0, si2.w, si2.h, src->larghezza, src->altezza, g_diag_dopo, g_diag_disegni,
 			g_diag_2d, g_diag_2d_px / 1000, g_diag_clear, g_mondo.regola[3], g_mondo.info[0], g_mondo.info[2],
-			g_mondo.regola2[0], g_mondo.regola2[1], g_mondo.regola2[2]);
+			g_mondo.regola2[0], g_mondo.regola2[1], g_mondo.regola2[2], g_mondo.sole[3][0], g_diag_ombra_fot,
+			g_diag_ombra_fot ? g_diag_ombra_v / g_diag_ombra_fot : 0, g_diag_ombra_fot ? g_diag_ombra_lotti / g_diag_ombra_fot : 0);
+		g_diag_ombra_v = g_diag_ombra_lotti = g_diag_ombra_fot = 0;
 		si = no = 0;
 		g_diag_2d = g_diag_2d_px = g_diag_disegni = g_diag_clear = g_diag_prima = g_diag_dopo = 0;
 	}
