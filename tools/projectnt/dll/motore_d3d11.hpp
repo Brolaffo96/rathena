@@ -268,6 +268,8 @@ void motore_strato_avvio(bool acceso, bool tieni, bool misura);
 void motore_luci_avvio(bool prova, const std::string& cartella);
 bool motore_luci_debug(); // [motore] luci_debug in projectnt_diagnosi.ini: vista dei tipi e diario // motore_luci.cpp
 bool motore_luci_attive();
+int motore_alone_fuochi(); // voce Fire halo, 0-100
+int motore_luci_diario_livello(); // 2 = disegni stesi sul terreno (aloni, ombre a disco)
 bool motore_luci_diario(); // [motore] luci_diario = 1: tipi di disegno del mondo nel log (fase 3a)
 bool motore_luci_servono(); // luci accese o notte in corso: serve la passata (motore_luci.cpp)
 bool motore_d3d11_acceso();

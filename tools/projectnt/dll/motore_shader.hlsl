@@ -230,6 +230,8 @@ PO ps(PI i) {
 	// seconda immagine: i punti del mondo (non gli effetti che si sommano) dove il pixel e' pieno; tipo 1 = terreno
 	// (opaco a strisce di triangoli), 2 = modelli (opachi), 3 = sprite (con la trasparenza), piu' la normale.
 	// Interfaccia piena: tipo 0 (niente luce sotto).
+	if (varie2.y != 0) // alone giallo dei fuochi di Gravity: voce Fire halo
+		c.a *= (varie2.y - 1) / 100.0;
 	PO o;
 	o.c = c;
 	float pieno = varie.z != 0 ? step(0.5, c.a) : 1.0;

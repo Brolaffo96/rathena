@@ -348,6 +348,12 @@ void motore_luci_avvio(bool prova, const std::string& cartella)
 	v.predefinito = 0; // Simone, 09/12/2026: i cerchi colorati non piacciono in nessun dungeon
 	pnt_voce(v);
 	v.aiuto = nullptr;
+	v.chiave = "luci_aloni";
+	v.titolo = "Fire halo";
+	v.aiuto = "The big yellow halo the map paints on the ground around braziers and torches.";
+	v.predefinito = 30;
+	pnt_voce(v);
+	v.aiuto = nullptr;
 	v.chiave = "luci_terreno";
 	v.titolo = "Light on the ground";
 	v.aiuto = "The ground already has the map's light painted on it: a little more is enough.";
@@ -361,6 +367,17 @@ void motore_luci_avvio(bool prova, const std::string& cartella)
 	}
 	if (prova)
 		pnt_log("luci: prova A accesa (griglia del mondo e cerchi sulle luci dell'RSW)");
+}
+
+int motore_alone_fuochi()
+{
+	int x = pnt_impostazione("luci_aloni");
+	return x < 0 ? 0 : (x > 100 ? 100 : x);
+}
+
+int motore_luci_diario_livello()
+{
+	return g_diario;
 }
 
 bool motore_luci_diario()

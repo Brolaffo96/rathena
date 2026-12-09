@@ -389,6 +389,7 @@ private:
 	ID3D11RenderTargetView* a_rt1 = nullptr;
 	DWORD tipo_ora = 0; // tipo di primitiva del disegno in corso
 	DWORD n_ora = 0;    // vertici del disegno in corso
+	int alone_ora = 0;  // alone dei fuochi di Gravity: 0 = no, altrimenti 1 + percentuale della voce "Fire halo"
 	DWORD fvf_ora = 0; // formato dei vertici del disegno in corso (DrawPrimitive) // seconda immagine delle luci legata (o nullptr)
 	ID3D11DepthStencilView* a_dsv = nullptr;
 	ID3D11BlendState* a_blend = nullptr;
@@ -414,6 +415,7 @@ private:
 	}
 	bool prepara_bersaglio();
 	void diario_mondo(const void* v, DWORD n, UINT passo); // fase 3a, solo con luci_diario
+	void diario_stesi(const void* v, DWORD n, UINT passo); // luci_diario = 2
 	void forbice(const RECT& f);
 	bool prepara_disegno();
 	bool carica_vertici(const void* dati, UINT byte, UINT& offset);
@@ -985,6 +987,7 @@ bool Dispositivo::prepara_disegno()
 	// sprite: un rettangolo (4 vertici a strisce) con la trasparenza; i vertici pari stanno da una parte, i dispari
 	// dall'altra (fase 3c: lo sprite si illumina come un cilindro)
 	p.varie2[0] = (rs[D3DRENDERSTATE_ALPHABLENDENABLE] && tipo_ora == D3DPT_TRIANGLESTRIP && n_ora == 4) ? 1 : 0;
+	p.varie2[1] = alone_ora;
 	if (!par_valido || memcmp(&p, &a_par, sizeof(p)) != 0) {
 		g.ctx->UpdateSubresource(r.cb, 0, nullptr, &p, 0, 0);
 		a_par = p;
@@ -1022,6 +1025,16 @@ HRESULT Dispositivo::DrawPrimitive(D3DPRIMITIVETYPE tipo, DWORD fvf, LPVOID v, D
 	fvf_ora = fvf;
 	tipo_ora = static_cast<DWORD>(tipo);
 	n_ora = n;
+	alone_ora = 0;
+	// alone giallo dei fuochi (pay_dun00, diario del 09/12/2026): rettangolo trasparente steso sul terreno, texture
+	// 64x64, colore FFF34D con alfa bassa che tremola (1E-23). Lo attenua la voce Display > Map lights > Fire halo.
+	if (n == 4 && rs[D3DRENDERSTATE_ALPHABLENDENABLE] && rs[D3DRENDERSTATE_SRCBLEND] == D3DBLEND_SRCALPHA &&
+		rs[D3DRENDERSTATE_DESTBLEND] == D3DBLEND_INVSRCALPHA && (fvf & D3DFVF_POSITION_MASK) == D3DFVF_XYZRHW &&
+		(fvf & D3DFVF_DIFFUSE) && texture[0] && texture[0]->larghezza == 64 && texture[0]->altezza == 64) {
+		DWORD d = *reinterpret_cast<const DWORD*>(static_cast<const uint8_t*>(v) + 16);
+		if ((d & 0xFFFFFF) == 0xFFF34D && (d >> 24) < 0x40)
+			alone_ora = 1 + motore_alone_fuochi();
+	}
 	// mondo o interfaccia (rhw del primo vertice, come nello shader): finito il mondo, la passata delle luci
 	if (g_passata && (fvf & D3DFVF_POSITION_MASK) == D3DFVF_XYZRHW && bersaglio == si2.bersaglio) {
 		float rhw = *reinterpret_cast<const float*>(static_cast<const uint8_t*>(v) + 12);
@@ -1088,6 +1101,54 @@ HRESULT Dispositivo::DrawPrimitive(D3DPRIMITIVETYPE tipo, DWORD fvf, LPVOID v, D
 	return D3D_OK;
 }
 
+// luci_diario = 2: rettangoli trasparenti stesi sul terreno (i 4 vertici a distanze diverse dalla telecamera, mentre
+// gli sprite le hanno uguali): aloni dei fuochi, ombre a disco, effetti a terra. Uno per texture, ogni 10 s.
+void Dispositivo::diario_stesi(const void* v, DWORD n, UINT passo)
+{
+	if (n != 4 || !rs[D3DRENDERSTATE_ALPHABLENDENABLE])
+		return;
+	const uint8_t* b = static_cast<const uint8_t*>(v);
+	float r[4], x[4], y[4];
+	DWORD d[4];
+	for (int k = 0; k < 4; ++k) {
+		x[k] = *reinterpret_cast<const float*>(b + k * passo);
+		y[k] = *reinterpret_cast<const float*>(b + k * passo + 4);
+		r[k] = *reinterpret_cast<const float*>(b + k * passo + 12);
+		d[k] = *reinterpret_cast<const DWORD*>(b + k * passo + 16);
+	}
+	float rmin = (std::min)((std::min)(r[0], r[1]), (std::min)(r[2], r[3]));
+	float rmax = (std::max)((std::max)(r[0], r[1]), (std::max)(r[2], r[3]));
+	if (rmax <= rmin * 1.002f)
+		return; // rivolto alla telecamera: sprite
+	struct Voce { unsigned volte = 0; DWORD src, dst, zw, w, h; DWORD d[4]; float larg, alt; };
+	static std::map<const void*, Voce> voci;
+	static DWORD inizio = GetTickCount();
+	static int giri = 0;
+	if (giri >= 8)
+		return;
+	Superficie* t = texture[0];
+	Voce& e = voci[t];
+	if (e.volte++ == 0) {
+		e.src = rs[D3DRENDERSTATE_SRCBLEND];
+		e.dst = rs[D3DRENDERSTATE_DESTBLEND];
+		e.zw = rs[D3DRENDERSTATE_ZWRITEENABLE];
+		e.w = t ? t->larghezza : 0;
+		e.h = t ? t->altezza : 0;
+		memcpy(e.d, d, sizeof(d));
+		e.larg = (std::max)((std::max)(x[0], x[1]), (std::max)(x[2], x[3])) - (std::min)((std::min)(x[0], x[1]), (std::min)(x[2], x[3]));
+		e.alt = (std::max)((std::max)(y[0], y[1]), (std::max)(y[2], y[3])) - (std::min)((std::min)(y[0], y[1]), (std::min)(y[2], y[3]));
+	}
+	if (GetTickCount() - inizio < 10000)
+		return;
+	++giri;
+	pnt_log("luci stesi: rettangoli trasparenti stesi sul terreno negli ultimi 10 s (%d)", giri);
+	for (auto& [k, e] : voci)
+		pnt_log("luci stesi:   texture %p %lux%lu blend %lu/%lu zw %lu: %u disegni, diffuse %08lX %08lX %08lX %08lX, "
+			"%.0fx%.0f pixel", k, e.w, e.h, e.src, e.dst, e.zw, e.volte, e.d[0], e.d[1], e.d[2], e.d[3], e.larg, e.alt);
+	voci.clear();
+	inizio = GetTickCount();
+}
+
 // Fase 3a (solo con [motore] luci_diario = 1): ogni 10 s il log elenca i tipi di disegno del mondo (blend, triangoli, z, misura
 // della texture, colori diffuse/specular dei vertici), per capire dove il client 2022 mette la lightmap del terreno.
 void Dispositivo::diario_mondo(const void* v, DWORD n, UINT passo)
@@ -1095,6 +1156,10 @@ void Dispositivo::diario_mondo(const void* v, DWORD n, UINT passo)
 	float rhw = *reinterpret_cast<const float*>(static_cast<const uint8_t*>(v) + 12);
 	if (!(rhw > 0.0f && rhw < 0.05f) || passo < 24)
 		return;
+	if (motore_luci_diario_livello() == 2) {
+		diario_stesi(v, n, passo);
+		return;
+	}
 	struct Voce { unsigned disegni = 0, vertici = 0; DWORD dmin = 0xFFFFFFFF, dmax = 0, smin = 0xFFFFFFFF, smax = 0;
 		unsigned con_tex1 = 0, t1w = 0, t1h = 0; };
 	static std::map<uint64_t, Voce> voci;

@@ -123,8 +123,9 @@ Come "Legends of Old Prontera" (video del diario #2, guardato fotogramma per fot
      prendono ambiente + 60% della diffusa (Gravity li disegna sempre a piena luce: nei dungeon "brillavano"). Voce
      Characters in map light. Lon/lat pronte per le ombre del sole (fase 4).
    - Le cime nere dei pilastri di pay_dun00 sono cosi' anche in Gravity (verificato da Simone).
-   - Da fare: l'alone giallo-rosso dei bracieri e' un disegno di Gravity (trasparente, diffuse FFFF2961, 256x256, solo
-     in pay_dun00), non la lightmap: si puo' riconoscere e attenuare con una voce.
+   - Alone giallo-rosso dei bracieri (fatto 09/12/2026, provato da Simone): disegno di Gravity steso sul terreno,
+     4 vertici, texture 64x64, diffuse FFF34D con alfa 1E-23 che tremola (diario `luci_diario = 2`, `diario_stesi`).
+     Riconosciuto in DrawPrimitive (`alone_ora` -> `varie2.y`), alfa scalata dalla voce Fire halo (predefinito 30%).
 4. **Ombre del sole.** Ogni fotogramma i triangoli del mondo (gia' riportati nel mondo dallo shader) si ridisegnano
    visti dal sole in una mappa delle ombre; la passata finale scurisce i pixel in ombra. Gli sprite (personaggi,
    mostri, alberi a sprite) fanno ombra come rettangoli ritti. E' la parte piu' difficile e piu' importante per il giorno.
