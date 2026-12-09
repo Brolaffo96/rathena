@@ -32,14 +32,18 @@ struct Luce {
 	float x, y, z, raggio;
 	float r, g, b;
 	float fuoco; // 0 = luce fissa; > 0 = fuoco che tremola (fase diversa per ognuno); -1 = di Gravity (RSW)
-	bool notte = false; // lampione: acceso solo di notte (riga N di projectnt_luci.txt)
+	bool notte = false; // lampione: acceso solo di notte (opzione 2 delle righe P di projectnt_luci.txt)
+	bool ombra = true;  // false = luce piccola (candele): illumina sempre, senza ombra (opzione 4 delle righe P)
+	int oggetto = -1;   // righe P: indice dell'oggetto dell'RSW (il modello della lampada), che non fa ombra alla luce
 	float peso = 0.0f;  // quanto e' accesa nello shader: entra ed esce dalle luci mandate in LUCE_COMPARE secondi
 	bool scelta = false;
 };
 
 // Luci nostre (passo C), da projectnt_luci.txt nella cartella del client (tools/projectnt/client/luci_mappe.py):
-// - M: ogni modello con quel nome (lampioni, lanterne) accende una luce ad "altezza" sopra la sua base (per la scala
-//   y del modello nell'RSW); N: lo stesso, ma solo di notte (lampioni delle citta', fase 2);
+// - P: ogni modello con quel nome (lampioni, lanterne, lampadari, candele, bracieri) accende una luce nel punto della
+//   sua lampada (dx, dy, dz nelle unita' del modello dal centro della base, y verso il basso), girato e scalato come il
+//   modello nell'RSW; opzioni 1 tremola, 2 solo di notte (lampioni delle citta', fase 2), 4 senza ombra (candele).
+//   Piu' righe P per lo stesso modello = piu' luci;
 // - E: ogni effetto dell'RSW con quell'id (fiamme 47 sui bracieri e sulle torce: le luci di Gravity sono a 20-50 unita'
 //   di distanza, servivano a "cuocere" la lightmap del terreno) accende una luce "altezza" sopra l'effetto;
 // - L: luci messe a mano in una mappa (coordinate del mondo).
@@ -49,16 +53,24 @@ struct Sorgente {
 	bool tremola;
 	bool notte = false;
 };
-std::map<std::string, Sorgente> g_modelli; // nome del modello in minuscolo (cp949, come nell'RSW)
+struct PuntoModello {
+	float dx, dy, dz, r, g, b, raggio;
+	int opzioni; // 1 tremola, 2 solo di notte, 4 senza ombra
+};
+std::multimap<std::string, PuntoModello> g_punti_modello; // nome del modello in minuscolo (cp949, come nell'RSW)
 std::map<int, Sorgente> g_effetti;
 std::multimap<std::string, Luce> g_a_mano; // nome della mappa in minuscolo (senza .rsw)
-// S: la fiamma (effetto) che sta proprio sopra quel modello ha la luce ad "altezza" sopra l'effetto (bracieri a gabbia
-// delle fogne: la luce sopra la gabbia, non dentro)
+// S: la fiamma (effetto) che sta proprio sopra quel modello ha la luce ad "altezza" (unita' del modello, per la sua
+// scala y) sopra la BASE del modello (bracieri a gabbia delle fogne: la luce sopra la gabbia, non dentro). Dalla base e
+// non dalla fiamma (09/12/2026): lo stesso braciere in mappe diverse ha la fiamma a quote diverse (fogne 8 dalla base,
+// Clock Tower 2 con scala 0,74) e la luce finiva dentro la gabbia
 struct SuModello {
 	int effetto;
 	float altezza;
 };
-std::map<std::string, SuModello> g_su_modelli; // nome del modello in minuscolo
+std::map<std::string, SuModello> g_su_modelli; // nome del modello in minuscolo; "mappa|modello" = solo in quella mappa
+// (righe "S mappa|altezza": lo stesso braciere in mappe diverse puo' volere la luce a un'altezza diversa)
+std::string g_mappa_analisi; // mappa dell'RSW che analizza() sta leggendo (minuscolo, senza .rsw)
 
 std::string minuscolo(std::string t)
 {
@@ -86,11 +98,11 @@ void carica_tabella(const std::string& file)
 			riga[--n] = '\0';
 		Sorgente s{};
 		int tremola = 0, usati = 0;
-		if ((riga[0] == 'M' || riga[0] == 'N') && sscanf_s(riga, "%*c %f %f %f %f %f %d %n", &s.altezza, &s.r, &s.g,
-				&s.b, &s.raggio, &tremola, &usati) == 6 && usati > 0 && riga[usati] != '\0') {
-			s.tremola = tremola != 0;
-			s.notte = riga[0] == 'N';
-			g_modelli[minuscolo(riga + usati)] = s;
+		PuntoModello pm{};
+		if (riga[0] == 'P' && sscanf_s(riga, "P %d %f %f %f %f %f %f %f %n", &pm.opzioni, &pm.dx, &pm.dy, &pm.dz, &pm.r,
+				&pm.g, &pm.b, &pm.raggio, &usati) == 8 && usati > 0 && riga[usati] != '\0' && std::isfinite(pm.dx) &&
+				std::isfinite(pm.dy) && std::isfinite(pm.dz) && pm.raggio > 0.0f) {
+			g_punti_modello.insert({ minuscolo(riga + usati), pm });
 			++m;
 		} else if (riga[0] == 'E') {
 			int id = 0;
@@ -101,9 +113,15 @@ void carica_tabella(const std::string& file)
 			}
 		} else if (riga[0] == 'S') {
 			SuModello su{};
+			char mappa[64] = "";
 			if (sscanf_s(riga, "S %d %f %n", &su.effetto, &su.altezza, &usati) == 2 && usati > 0 && riga[usati] != '\0' &&
 					std::isfinite(su.altezza)) {
 				g_su_modelli[minuscolo(riga + usati)] = su;
+				++s_n;
+			} else if (sscanf_s(riga, "SM %63s %d %f %n", mappa, static_cast<unsigned>(sizeof(mappa)), &su.effetto,
+					&su.altezza, &usati) == 3 && usati > 0 && riga[usati] != '\0' && std::isfinite(su.altezza)) {
+				// SM mappa effetto altezza modello: come S, ma solo in quella mappa
+				g_su_modelli[minuscolo(mappa) + "|" + minuscolo(riga + usati)] = su;
 				++s_n;
 			}
 		} else if (riga[0] == 'L') {
@@ -118,7 +136,7 @@ void carica_tabella(const std::string& file)
 		}
 	}
 	fclose(f);
-	pnt_log("luci: projectnt_luci.txt, %d modelli, %d effetti, %d fiamme su modelli, %d luci a mano", m, e, s_n, l);
+	pnt_log("luci: projectnt_luci.txt, %d punti su modelli, %d effetti, %d fiamme su modelli, %d luci a mano", m, e, s_n, l);
 }
 
 Luce da_sorgente(const Sorgente& s, float x, float y, float z, size_t indice)
@@ -163,7 +181,21 @@ struct LuceMappa {
 	int lon = 45, lat = 45;
 	float diff[3] = { 1, 1, 1 }, amb[3] = { 1, 1, 1 };
 	bool chiuso = false; // dungeon o interno: niente ombre del sole (fase 4d)
+	bool notte = false;  // mappa che Gravity ha fatto di notte: niente sole, lampioni sempre accesi
 } g_luce_mappa;
+
+// Mappe fatte di notte da Gravity (luce dell'RSW viola o fioca, citta' piene di lanterne): col sole c'era l'ombra del
+// personaggio dappertutto anche dove la scena e' notturna (Simone, 09/12/2026, Comodo). Niente sole e i lampioni
+// (righe P "solo di notte") sempre accesi; la scena non si scurisce piu' di come l'ha fatta Gravity (lo fa solo la
+// notte del server). Luce dell'RSW: comodo 0,60 0,20 0,30; niflheim 0,60 0,40 0,70; xmas 0,77 0,70 0,84.
+bool notte_di_gravity(const std::string& m)
+{
+	static const char* const mappe[] = { "comodo", "niflheim", "nif_fild01", "nif_fild02", "xmas" };
+	for (const char* x : mappe)
+		if (m == x)
+			return true;
+	return false;
+}
 
 // Dungeon e interni dal nome della mappa (Simone, 09/12/2026: a pay_dun00 c'era l'ombra del sole sotto terra).
 // L'RSW ha una direzione della luce anche li', non serve a capirlo.
@@ -239,6 +271,29 @@ LuceMappa leggi_luce_mappa(const uint8_t* d, size_t n)
 	return x;
 }
 
+// Punto della lampada di un modello nel mondo, rispetto alla posizione del modello nell'RSW. Come il client (e BrowEdit,
+// roBrowser): nel sistema dell'RSW (y verso il basso) il modello si scala, poi si gira attorno a y, poi a x, poi a z,
+// con gli angoli in gradi dell'RSW e le rotazioni destrorse standard. Lo zero del modello e' il centro della base (centro
+// del riquadro in x e z, punto piu' basso), lo stesso dei punti di luci_mappe.py.
+void punto_del_modello(const PuntoModello& pm, const float rot[3], const float sc[3], float out[3])
+{
+	const float g = 3.14159265f / 180.0f;
+	float x = pm.dx * sc[0], y = pm.dy * sc[1], z = pm.dz * sc[2];
+	float c = std::cos(rot[1] * g), s = std::sin(rot[1] * g); // y
+	float x2 = x * c + z * s, z2 = -x * s + z * c;
+	x = x2; z = z2;
+	c = std::cos(rot[0] * g); s = std::sin(rot[0] * g);       // x
+	float y2 = y * c - z * s;
+	z2 = y * s + z * c;
+	y = y2; z = z2;
+	c = std::cos(rot[2] * g); s = std::sin(rot[2] * g);       // z
+	x2 = x * c - y * s;
+	y2 = x * s + y * c;
+	out[0] = x2;
+	out[1] = y2;
+	out[2] = z;
+}
+
 bool analizza(const uint8_t* d, size_t n, std::vector<Luce>& luci, int& oggetti)
 {
 	RswStruttura rs;
@@ -249,7 +304,7 @@ bool analizza(const uint8_t* d, size_t n, std::vector<Luce>& luci, int& oggetti)
 	}
 	size_t p = rs.oggetti;
 	const size_t e = rs.extra_modello;
-	struct Base { float x, z; int effetto; float altezza; };
+	struct Base { float x, z; int effetto; float altezza; }; // altezza: y della luce nel mondo (in giu')
 	struct Fiamma { size_t indice; int effetto; float y; };
 	std::vector<Base> basi;
 	std::vector<Fiamma> fiamme;
@@ -265,25 +320,50 @@ bool analizza(const uint8_t* d, size_t n, std::vector<Luce>& luci, int& oggetti)
 		size_t dim = tipo == 1 ? 248 + e : tipo == 2 ? 108 : tipo == 3 ? 192 : tipo == 4 ? 116 : 0;
 		if (dim == 0 || p + dim > n)
 			return false;
-		if (tipo == 1 && (!g_modelli.empty() || !g_su_modelli.empty())) {
+		if (tipo == 1 && (!g_punti_modello.empty() || !g_su_modelli.empty())) {
 			char nome[81];
 			memcpy(nome, d + p + 52 + e, 80);
 			nome[80] = '\0';
 			std::string chiave = minuscolo(nome);
-			auto su = g_su_modelli.find(chiave);
+			auto su = g_su_modelli.find(g_mappa_analisi + "|" + chiave);
+			if (su == g_su_modelli.end())
+				su = g_su_modelli.find(chiave);
 			if (su != g_su_modelli.end()) {
-				float x = leggi<float>(d, p + 212 + e), z = leggi<float>(d, p + 220 + e);
-				float sy = std::fabs(leggi<float>(d, p + 240 + e)); // scala y del modello
-				if (std::isfinite(x) && std::isfinite(z) && std::isfinite(sy))
-					basi.push_back({ x, z, su->second.effetto, su->second.altezza * sy });
-			}
-			auto it = g_modelli.find(chiave);
-			if (it != g_modelli.end()) {
 				float x = leggi<float>(d, p + 212 + e), y = leggi<float>(d, p + 216 + e), z = leggi<float>(d, p + 220 + e);
-				Sorgente s = it->second;
-				s.altezza *= std::fabs(leggi<float>(d, p + 240 + e)); // scala y del modello
-				if (std::isfinite(x) && std::isfinite(y) && std::isfinite(z) && std::isfinite(s.altezza))
-					luci.push_back(da_sorgente(s, x, y, z, luci.size()));
+				float sy = std::fabs(leggi<float>(d, p + 240 + e)); // scala y del modello
+				if (std::isfinite(x) && std::isfinite(y) && std::isfinite(z) && std::isfinite(sy))
+					basi.push_back({ x, z, su->second.effetto, y - su->second.altezza * sy }); // y in giu'
+
+			}
+			auto da = g_punti_modello.equal_range(chiave);
+			if (da.first != da.second) {
+				float pos[3], rot[3], sc[3];
+				bool ok = true;
+				for (int k = 0; k < 3; ++k) {
+					pos[k] = leggi<float>(d, p + 212 + e + 4 * k);
+					rot[k] = leggi<float>(d, p + 224 + e + 4 * k);
+					sc[k] = leggi<float>(d, p + 236 + e + 4 * k);
+					ok = ok && std::isfinite(pos[k]) && std::isfinite(rot[k]) && std::isfinite(sc[k]);
+				}
+				for (auto it = da.first; ok && it != da.second; ++it) {
+					float w[3];
+					punto_del_modello(it->second, rot, sc, w);
+					const PuntoModello& pm = it->second;
+					Luce l;
+					l.x = pos[0] + w[0];
+					l.y = pos[1] + w[1];
+					l.z = pos[2] + w[2];
+					l.raggio = pm.raggio;
+					l.r = pm.r;
+					l.g = pm.g;
+					l.b = pm.b;
+					l.fuoco = (pm.opzioni & 1) ? 1.0f + static_cast<float>(luci.size() % 17) * 0.37f : 0.0f;
+					l.notte = (pm.opzioni & 2) != 0;
+					l.ombra = (pm.opzioni & 4) == 0;
+					l.oggetto = i;
+					if (std::isfinite(l.x) && std::isfinite(l.y) && std::isfinite(l.z))
+						luci.push_back(l);
+				}
 			}
 		} else if (tipo == 2) {
 			Luce l;
@@ -315,12 +395,13 @@ bool analizza(const uint8_t* d, size_t n, std::vector<Luce>& luci, int& oggetti)
 		++oggetti;
 	}
 	// fiamme sopra i modelli della riga S (nell'RSW modelli ed effetti possono venire in qualunque ordine: alla fine).
-	// "Sopra" = stessa x e z entro mezza unita' (nelle fogne di Prontera coincidono esatte)
+	// "Sopra" = stessa x e z entro un'unita' (nelle fogne di Prontera coincidono esatte, a Comodo la fiamma della
+	// torcia e' a mezza unita' dal centro del treppiede)
 	int spostate = 0;
 	for (const Fiamma& f : fiamme)
 		for (const Base& b : basi)
-			if (b.effetto == f.effetto && std::fabs(luci[f.indice].x - b.x) <= 0.5f && std::fabs(luci[f.indice].z - b.z) <= 0.5f) {
-				luci[f.indice].y = f.y - b.altezza;
+			if (b.effetto == f.effetto && std::fabs(luci[f.indice].x - b.x) <= 1.0f && std::fabs(luci[f.indice].z - b.z) <= 1.0f) {
+				luci[f.indice].y = b.altezza;
 				++spostate;
 				break;
 			}
@@ -512,10 +593,11 @@ void motore_luci_file(const char* nome, const void* dati, size_t n)
 		return;
 	std::vector<Luce> luci;
 	int oggetti = 0;
-	bool ok = analizza_sicuro(static_cast<const uint8_t*>(dati), n, luci, oggetti);
 	const char* breve = strrchr(nome, '\\');
 	breve = breve ? breve + 1 : nome;
 	std::string chiave = minuscolo(std::string(breve, strlen(breve) - 4));
+	g_mappa_analisi = chiave;
+	bool ok = analizza_sicuro(static_cast<const uint8_t*>(dati), n, luci, oggetti);
 	auto mano = g_a_mano.equal_range(chiave);
 	for (auto it = mano.first; it != mano.second; ++it) {
 		Luce x = it->second;
@@ -525,6 +607,7 @@ void motore_luci_file(const char* nome, const void* dati, size_t n)
 	}
 	LuceMappa lm = leggi_luce_mappa_sicuro(static_cast<const uint8_t*>(dati), n);
 	lm.chiuso = al_chiuso(chiave);
+	lm.notte = notte_di_gravity(chiave);
 	EnterCriticalSection(&g_cs);
 	g_luce_mappa = lm;
 	g_luci.swap(luci);
@@ -546,6 +629,8 @@ void motore_luci_file(const char* nome, const void* dati, size_t n)
 }
 
 namespace motore {
+bool g_luci_senza_ombra[MAX_LUCI] = {};
+int g_luci_oggetto[MAX_LUCI] = {};
 
 // Una volta per fotogramma (Dispositivo::BeginScene): telecamera e luci vicine per lo shader. false = niente mondo
 // Ombre del sole (fase 4): proiezione ortografica dal sole, centrata sul punto guardato dalla telecamera, larga
@@ -556,7 +641,7 @@ void sole_mondo(Mondo& m, const char* vista, float notte)
 {
 	memset(m.sole, 0, sizeof(m.sole));
 	float forza = pnt_impostazione("luci_ombre") / 100.0f * (1.0f - notte);
-	if (forza <= 0.0f || !g_luce_mappa.valida || g_luce_mappa.chiuso)
+	if (forza <= 0.0f || !g_luce_mappa.valida || g_luce_mappa.chiuso || g_luce_mappa.notte)
 		return;
 	static DWORD letto = 0;
 	static int giro = 0;
@@ -676,7 +761,7 @@ bool luci_mondo(Mondo& m)
 	vicine.clear();
 	const float limite = g_prova ? 1e30f : (DISTANZA_MAX + 100.0f) * (DISTANZA_MAX + 100.0f);
 	for (const Luce& l : g_luci) {
-		if (!accese || (l.notte && notte <= 0.0f))
+		if (!accese || (l.notte && notte <= 0.0f && !g_luce_mappa.notte))
 			continue;
 		float d2 = (l.x - gx) * (l.x - gx) + (l.z - gz) * (l.z - gz);
 		if (d2 < limite)
@@ -723,11 +808,14 @@ bool luci_mondo(Mondo& m)
 	}
 	for (size_t i = 0; i < n; ++i) {
 		const Luce& l = *vicine[i].second;
+		g_luci_senza_ombra[i] = !l.ombra;
+		g_luci_oggetto[i] = l.oggetto;
 		m.luci_pos[i][0] = l.x;
 		m.luci_pos[i][1] = l.y;
 		m.luci_pos[i][2] = l.z;
 		m.luci_pos[i][3] = l.raggio;
-		float k = (l.notte ? notte : 1.0f) * l.peso; // i lampioni si accendono e si spengono con la notte
+		// i lampioni si accendono e si spengono con la notte (sempre accesi nelle mappe notturne di Gravity)
+		float k = (l.notte && !g_luce_mappa.notte ? notte : 1.0f) * l.peso;
 		m.luci_col[i][0] = l.r * k;
 		m.luci_col[i][1] = l.g * k;
 		m.luci_col[i][2] = l.b * k;

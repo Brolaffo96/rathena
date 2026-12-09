@@ -113,11 +113,12 @@ void ombre_avvia()
 {
 	g.dev->CreateVertexShader(SHADER_VS_OMBRA, sizeof(SHADER_VS_OMBRA), nullptr, &r.vs_ombra);
 	g.dev->CreatePixelShader(SHADER_PS_OMBRA, sizeof(SHADER_PS_OMBRA), nullptr, &r.ps_ombra);
-	D3D11_INPUT_ELEMENT_DESC el[2] = {
+	D3D11_INPUT_ELEMENT_DESC el[3] = {
 		{ "POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0 },
 		{ "TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, 12, D3D11_INPUT_PER_VERTEX_DATA, 0 },
+		{ "TEXCOORD", 1, DXGI_FORMAT_R32_FLOAT, 0, 20, D3D11_INPUT_PER_VERTEX_DATA, 0 },
 	};
-	g.dev->CreateInputLayout(el, 2, SHADER_VS_OMBRA, sizeof(SHADER_VS_OMBRA), &r.lay_ombra);
+	g.dev->CreateInputLayout(el, 3, SHADER_VS_OMBRA, sizeof(SHADER_VS_OMBRA), &r.lay_ombra);
 	D3D11_BUFFER_DESC d = {};
 	d.ByteWidth = r.vb_ombra_dim;
 	d.Usage = D3D11_USAGE_DYNAMIC;
@@ -829,7 +830,8 @@ struct CopiaFotogramma {
 // disegna solo quelli inquadrati: un edificio appena fuori dallo schermo deve far ombra lo stesso (Simone, 09/12/2026:
 // le ombre sparivano girando la telecamera). Ogni 6 fotogrammi i triangoli dei modelli si riportano nel mondo (CPU) e
 // quelli nuovi (chiave = vertici arrotondati a mezza unita') si aggiungono, divisi per texture (alpha test).
-struct VOmbra { float x, y, z, u, v; };
+struct VOmbra { float x, y, z, u, v; float o = -1.0f; }; // o: oggetto dell'RSW (ombre_modelli.hpp), -1 = altro
+static_assert(sizeof(VOmbra) == OMBRE_FLOAT * sizeof(float), "VOmbra come i vertici di ombre_modelli");
 struct GruppoOmbra {
 	ID3D11ShaderResourceView* srv = nullptr;
 	ID3D11SamplerState* camp = nullptr;
@@ -894,13 +896,13 @@ void motore_ombre_rsw(const void* dati, size_t n, int mappa)
 	OmbreModelli m;
 	DWORD t0 = GetTickCount();
 	bool ok = ombre_modelli_da_rsw_sicuro(static_cast<const uint8_t*>(dati), n, m);
-	size_t vert = m.opachi.size() / 5, trasp = 0;
+	size_t vert = m.opachi.size() / OMBRE_FLOAT, trasp = 0;
 	for (auto& v : m.v)
-		trasp += v.size() / 5;
+		trasp += v.size() / OMBRE_FLOAT;
 	pnt_log("ombre: modelli dall'RSW %s: %d modelli (%d non letti), %d istanze, %u vertici (%u con trasparenza), "
 		"%u texture; terreno %d celle, %u vertici; %u ms", m.modelli_ok ? "letti" : "non letti", m.modelli,
 		m.modelli_falliti, m.istanze, static_cast<unsigned>(vert + trasp), static_cast<unsigned>(trasp),
-		static_cast<unsigned>(m.tex.size()), m.celle, static_cast<unsigned>(m.terreno.size() / 5),
+		static_cast<unsigned>(m.tex.size()), m.celle, static_cast<unsigned>(m.terreno.size() / OMBRE_FLOAT),
 		static_cast<unsigned>(GetTickCount() - t0));
 	std::lock_guard<std::mutex> l(g_om_mutex);
 	g_om_nuovi_mappa = mappa;
@@ -924,7 +926,7 @@ void ombre_da_rsw(OmbreModelli& m)
 		g.dev->CreateSamplerState(&sd, &g_om_camp);
 	}
 	auto aggiungi = [&](ID3D11ShaderResourceView* srv, ID3D11SamplerState* camp, float rif, const std::vector<float>& v) {
-		size_t nv = (std::min)(v.size() / 5, (OMBRE_MAX_V - g_ombra_totale) / 3 * 3);
+		size_t nv = (std::min)(v.size() / OMBRE_FLOAT, (OMBRE_MAX_V - g_ombra_totale) / 3 * 3);
 		if (nv == 0) {
 			if (srv) srv->Release();
 			return;
@@ -1085,6 +1087,8 @@ struct SpriteOmbra {
 	bool attore_noto; // la tabella del client c'era (agganci funzionanti)
 };
 std::vector<SpriteOmbra> g_sprite;
+// particelle (neve, scintille): sprite con il lato piu' lungo sotto questo (le celle sono di 5). Niente ombra, luce propria
+const float PARTICELLA = 3.0f;
 // ombre a disco di Gravity (rettangoli stesi a terra sotto ogni personaggio): il loro centro e' il punto vero dei
 // piedi. Il cartoncino dello sprite il client lo mette un po' verso la telecamera (Simone, 09/12/2026: l'ombra partiva
 // sotto i piedi e girando la telecamera si spostava).
@@ -1617,7 +1621,19 @@ UINT ombre_sprite_costruisci(VOmbra* out, UINT max, const float* luce)
 				float dx = s.cx - g_mondo.luci_pos[k][0], dz = s.cz - g_mondo.luci_pos[k][2];
 				fiamma = dx * dx + dz * dz < 8.0f * 8.0f;
 			}
-			if (fiamma) { // 6 vertici uguali: niente triangoli, ma l'ordine resta quello di g_sprite
+			// particelle piccole in aria (fiocchi di neve, scintille): la loro ombra vera e' tutta penombra e non si vede;
+			// come ombre piene diventavano dischi scuri sul terreno illuminato dai lampioni (Simone, 09/12/2026, Lutie:
+			// "la neve risulta blu scuro"). Piccola = lato piu' lungo sotto PARTICELLA (le celle sono di 5)
+			if (!fiamma) {
+				float lato = 0.0f;
+				for (int a = 0; a < 4; ++a)
+					for (int b = a + 1; b < 4; ++b) {
+						float dx = s.p[a][0] - s.p[b][0], dy = s.p[a][1] - s.p[b][1], dz = s.p[a][2] - s.p[b][2];
+						lato = (std::max)(lato, dx * dx + dy * dy + dz * dz);
+					}
+				fiamma = lato < PARTICELLA * PARTICELLA;
+			}
+			if (fiamma) { // (anche le particelle) // 6 vertici uguali: niente triangoli, ma l'ordine resta quello di g_sprite
 				for (int k = 0; k < 6; ++k)
 					out[n++] = { s.p[0][0], s.p[0][1], s.p[0][2], 0.0f, 0.0f };
 				continue;
@@ -1746,6 +1762,7 @@ struct PostoPunto {
 	unsigned versione = 0;
 	ULONGLONG usato = 0;
 	float forza = 0.0f;   // luce del fuoco che compare (0 -> 1 in OMBRA_COMPARE secondi da quando l'ombra e' pronta) o sparisce
+	int oggetto = -1;     // modello della lampada (oggetto dell'RSW): non fa ombra con la sua luce
 };
 const float OMBRA_COMPARE = 0.4f;
 PostoPunto g_posti[PUNTI_MAX];
@@ -1768,7 +1785,7 @@ void disegna_posto(UINT p)
 	g.ctx->PSSetConstantBuffers(2, 1, &r.cb_ombra);
 	float rif_ora = -2.0f; // -1 = gruppo senza texture
 	for (int f = 0; f < 6; ++f) {
-		struct { float luce[4]; int faccia[4]; } c = { { P.p[0], P.p[1], P.p[2], P.p[3] }, { f, 0, 0, 0 } };
+		struct { float luce[4]; int faccia[4]; } c = { { P.p[0], P.p[1], P.p[2], P.p[3] }, { f, P.oggetto, 0, 0 } };
 		g.ctx->UpdateSubresource(r.cb_faccia, 0, nullptr, &c, 0, 0);
 		ID3D11DepthStencilView* dsv = r.dsv_punti[p * 6 + f];
 		g.ctx->OMSetRenderTargets(0, nullptr, dsv);
@@ -1815,7 +1832,7 @@ void disegna_sprite_punti(const int* posti, int n)
 	for (int i = 0; i < n; ++i) {
 		const PostoPunto& P = g_posti[posti[i]];
 		for (int f = 0; f < 6; ++f) {
-			struct { float luce[4]; int faccia[4]; } cf = { { P.p[0], P.p[1], P.p[2], P.p[3] }, { f, 0, 0, 0 } };
+			struct { float luce[4]; int faccia[4]; } cf = { { P.p[0], P.p[1], P.p[2], P.p[3] }, { f, -1, 0, 0 } };
 			g.ctx->UpdateSubresource(r.cb_faccia, 0, nullptr, &cf, 0, 0);
 			ID3D11DepthStencilView* dsv = r.dsv_punti2[posti[i] * 6 + f];
 			g.ctx->OMSetRenderTargets(0, nullptr, dsv);
@@ -1866,8 +1883,8 @@ bool ombre_punti()
 		bool dei_fuochi[PUNTI_MAX] = {}; // il posto appartiene a un fuoco ancora mandato allo shader
 		for (int k = 0; k < n; ++k) {
 			const float* c = g_mondo.luci_col[k];
-			if (c[3] < 0.0f || c[0] + c[1] + c[2] < 0.05f || g_mondo.luci_pos[k][3] < 4.0f)
-				continue; // luci di Gravity (gia' nella lightmap), lampioni spenti, luci minuscole: come prima
+			if (c[3] < 0.0f || c[0] + c[1] + c[2] < 0.05f || g_mondo.luci_pos[k][3] < 4.0f || g_luci_senza_ombra[k])
+				continue; // luci di Gravity (gia' nella lightmap), lampioni spenti, luci minuscole, candele: senza ombra
 			// l'ombra parte dal punto della luce: per i fuochi il centro della fiamma (projectnt_luci.txt)
 			posto_di[nf] = -1;
 			for (UINT p = 0; p < PUNTI_MAX; ++p)
@@ -1905,6 +1922,7 @@ bool ombre_punti()
 			posto_di[i] = libero;
 			PostoPunto& P = g_posti[libero];
 			memcpy(P.p, g_mondo.luci_pos[fuochi[i]], sizeof(P.p));
+			P.oggetto = g_luci_oggetto[fuochi[i]];
 			P.valido = true;
 			P.pronto = false;
 			P.forza = 0.0f;
@@ -2551,7 +2569,29 @@ HRESULT Dispositivo::DrawPrimitive(D3DPRIMITIVETYPE tipo, DWORD fvf, LPVOID v, D
 	if ((fvf & D3DFVF_POSITION_MASK) == D3DFVF_XYZRHW && n >= 3) {
 		const float* f0 = static_cast<const float*>(v);
 		bool noto;
-		luce_propria_ora = ombre_attore_di(f0[0], f0[1], &noto) == PNT_PEZZO_EFFETTO ? 1 : 0;
+		uintptr_t chi = ombre_attore_di(f0[0], f0[1], &noto);
+		luce_propria_ora = chi == PNT_PEZZO_EFFETTO ? 1 : 0;
+		// particelle del meteo (fiocchi di neve di Lutie): non sono effetti ne' pezzi di un personaggio, ma piccole
+		// (lato sotto PARTICELLA) e in aria. Come gli effetti hanno luce propria: la notte le scuriva in dischi blu scuri
+		// sul terreno illuminato dai lampioni (Simone, 09/12/2026: di giorno bianche, di notte blu)
+		if (!luce_propria_ora && chi == 0 && tipo == D3DPT_TRIANGLESTRIP && n == 4) {
+			float w[4][3];
+			bool ok = true;
+			for (int k = 0; k < 4 && ok; ++k) {
+				const float* f = reinterpret_cast<const float*>(static_cast<const uint8_t*>(v) + k * lay.second);
+				ok = f[3] > 0.0f && f[3] < 0.05f;
+				if (ok)
+					mondo_cpu(g_mondo, f[0], f[1], f[3], w[k]);
+			}
+			float lato = 0.0f;
+			for (int a2 = 0; ok && a2 < 4; ++a2)
+				for (int b2 = a2 + 1; b2 < 4; ++b2) {
+					float dx = w[a2][0] - w[b2][0], dy = w[a2][1] - w[b2][1], dz = w[a2][2] - w[b2][2];
+					lato = (std::max)(lato, dx * dx + dy * dy + dz * dz);
+				}
+			if (ok && lato < PARTICELLA * PARTICELLA)
+				luce_propria_ora = 1;
+		}
 	}
 	// sprite (personaggi, mostri, oggetti a terra) = rettangolo ritto nel mondo. Un rettangolo steso (l'acqua, una cella
 	// per disegno) e' una superficie: prima contava come sprite e l'acqua delle fogne prendeva la luce "a cilindro" cella

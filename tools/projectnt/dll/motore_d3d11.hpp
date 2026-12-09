@@ -255,6 +255,12 @@ struct Mondo {
 	float luci_col[MAX_LUCI][4]; // r, g, b, fuoco (> 0 = tremola, fase; 0 = fissa; < 0 = di Gravity, non sul terreno)
 };
 bool luci_mondo(Mondo& m);
+// per ogni luce di Mondo (stesso ordine): true = luce piccola senza ombra (candele, riga P con l'opzione 4), illumina
+// sempre come quelle di Gravity; la scrive luci_mondo, la legge ombre_punti (motore_dispositivo.cpp)
+extern bool g_luci_senza_ombra[MAX_LUCI];
+// per ogni luce di Mondo: oggetto dell'RSW della sua lampada (righe P), -1 = nessuno. Nell'ombra di quella luce la
+// lampada non c'e': la luce sta dentro la lampada (vetro, telaio, palo), che altrimenti farebbe ombre enormi a raggiera
+extern int g_luci_oggetto[MAX_LUCI];
 bool luci_passata(Superficie* src, ID3D11Texture2D* retro); // motore_dispositivo.cpp: passata finale delle luci
 void misura_presenta(); // motore_dispositivo.cpp: misura dei tempi (luci_diario = 5), subito prima di Present
 void misura_punto(int k); // 0 = inizio di presenta_su, 1 = dopo Present

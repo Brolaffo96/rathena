@@ -222,6 +222,37 @@ Come "Legends of Old Prontera" (video del diario #2, guardato fotogramma per fot
      38,7 (x scala 0,62 = 24 sopra la fiamma = 20 da terra, scelto da Simone). A pay_dun00 3 bracieri su 13 non hanno
      la fiamma nemmeno in Gravity.
    Ombre doppie a pay_dun00: controllate da Simone il 09/12/2026, a posto.
+   - **Tabella completa delle luci (09/12/2026, provata da Simone mappa per mappa):** `luci_mappe.py` ->
+     `projectnt_luci.txt` nel client (cp949). Righe:
+     - `P opzioni dx dy dz r g b raggio modello`: punto di luce su un modello, in unita' del modello dal centro della
+       base (centro x/z, y piu' bassa), y in giu'; la DLL applica scala, poi rotazioni Y, X, Z come BrowEdit (Juno a
+       posto). Opzioni: 1 tremola, 2 solo di notte, 4 senza ombra. Piu' righe P per lo stesso modello = piu' luci.
+       In `luci_mappe.py`: `TIPI` (colore, raggio, opzioni) e `MODELLI` (tipo + punti: "auto" = centro delle facce
+       chiare e calde della texture, frazione dell'altezza, o (dx, altezza, dz)).
+     - `E effetto altezza r g b raggio tremola`: luce degli effetti (47 fiamma, 690 torce nuove).
+     - `S effetto altezza modello`: la fiamma sopra quel modello ha la luce ad "altezza" (unita' del modello, per la
+       scala y) sopra la BASE del modello. Dalla base e non dalla fiamma: lo stesso braciere ha la fiamma a quote
+       diverse nelle varie mappe. `SM mappa effetto altezza modello` = solo in quella mappa (vince su S).
+     - `L mappa x y z r g b raggio tremola`: luci a mano. (Le vecchie righe M/N non esistono piu'.)
+   - **Luci senza ombra** (opzione 4: candele, lampadine, lanterne fitte come le 200 di Comodo o le 79 di Amatsu):
+     illuminano sempre, senza posto d'ombra (`g_luci_senza_ombra`). Le altre con raggio >= 4 vogliono uno degli 8
+     posti e restano spente senza.
+   - **La lampada non fa ombra alla sua luce:** ogni vertice delle ombre porta l'indice dell'oggetto dell'RSW
+     (`OMBRE_FLOAT` = 6 float, -1 = terreno); nell'ombra di una riga P il modello stesso sparisce (vs_ombra_punto).
+     Prima: "eliche" girevoli di Juno proiettate enormi, rombo scuro sotto i lampioni di Rachel, strisce dal paralume
+     a Lighthalzen. I bracieri a gabbia (righe S) invece fanno ombra (scelta di Simone, fogne di Prontera).
+   - **Mappe notturne di Gravity** (`notte_di_gravity`: comodo, niflheim, nif_fild01/02, xmas): niente sole, luci
+     "solo di notte" sempre accese.
+   - **Tetto morbido delle luci sovrapposte** (`ps_luci`, `LUCE_TETTO = 1.4`): la luce piu' forte resta intera, le
+     altre si aggiungono sempre meno fino al tetto (file di lampioni di Lighthalzen e Rachel: strada bianca). Con il
+     tetto su tutta la somma l'ombra della gabbia nelle fogne si schiariva (luce del fuoco vicino compressa).
+   - **Particelle** (lato < `PARTICELLA` = 3, non di un personaggio: neve di Lutie): niente ombra e luce propria come
+     gli effetti (di notte diventavano dischi blu scuri).
+   - Valori scelti da Simone: lampioni elettrici di Rachel e Lighthalzen al 60% (`lampione_el_tenue`), Rachel 10 sopra
+     i globi, Einbroch +5, Lutie +4, Niflheim +8, lampadari di Glast Heim x1,25 raggio 95, candele piu' forti, torce
+     di Comodo a 27 dalla base, bracieri di gl_cas01 a 22, Clock Tower (SM c_tower1) 32 x 0,74, torce di c_tower4 a
+     26, bracieri cinesi di lou_dun03 +22 sopra le braci. Comandi @warp per le prove: si ricavano da cella =
+     pos / 5 + meta' della mappa (x e z dell'RSW, verificato sul GAT).
 6. **Dopo:** RSW piu' nuovi (2.2+), luci che si muovono (skill, Fire Wall), e il resto del loro elenco (movimento
    interpolato sopra i 60 Hz, sprite caricati in un thread a parte) come progetti a parte.
 

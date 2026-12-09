@@ -628,6 +628,7 @@ bool ombre_modelli_da_rsw(const uint8_t* d, size_t n, OmbreModelli& out)
 						dst->insert(dst->end(), w, w + 3);
 						dst->push_back(s[3]);
 						dst->push_back(s[4]);
+						dst->push_back(static_cast<float>(i));
 					}
 				}
 				++out.istanze;
@@ -683,8 +684,8 @@ bool terreno_da_gnd(const std::vector<uint8_t>& dati, std::vector<float>& out, i
 				return false;
 	const float mx = w * zoom * 0.5f, mz = h * zoom * 0.5f;
 	auto vertice = [&](float gx, float y, float gz) {
-		float v[5] = { gx * zoom - mx, y, gz * zoom - mz, 0.0f, 0.0f };
-		out.insert(out.end(), v, v + 5);
+		float v[OMBRE_FLOAT] = { gx * zoom - mx, y, gz * zoom - mz, 0.0f, 0.0f, -1.0f };
+		out.insert(out.end(), v, v + OMBRE_FLOAT);
 	};
 	// rettangolo a, b, c, d (in giro): triangoli a b c, a c d
 	auto quad = [&](const float* a, const float* b, const float* cc, const float* d) {

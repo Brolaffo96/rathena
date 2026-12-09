@@ -10,7 +10,10 @@ struct OmbreModelliTex {
 	std::vector<uint8_t> alfa; // vuota = texture opaca
 };
 
-// vertici nel mondo, 5 float ciascuno (x, y, z, u, v), 3 per triangolo
+// vertici nel mondo, OMBRE_FLOAT float ciascuno (x, y, z, u, v, oggetto), 3 per triangolo. oggetto = indice
+// dell'oggetto nell'RSW (fra tutti gli oggetti, come in analizza di motore_luci.cpp), -1 = terreno: la luce di una
+// lampada non fa ombra con la lampada stessa (motore_dispositivo.cpp, ombre dei fuochi)
+const int OMBRE_FLOAT = 6;
 struct OmbreModelli {
 	std::vector<OmbreModelliTex> tex;
 	std::vector<std::vector<float>> v; // per texture con trasparenza (stesso indice di tex; vuoti per quelle opache)

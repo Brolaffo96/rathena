@@ -198,9 +198,11 @@ float accesa_punto(int k) {
 // dall'altra parte resta scura. AVVOLGE ammorbidisce il passaggio (un po' di luce gira anche oltre il bordo).
 static const float AVVOLGE = 0.35;
 // buio (fase 4d): quanto le ombre dei fuochi tolgono anche alla luce della mappa (0-1), vicino al fuoco
-float3 luci(float3 w, float3 n, bool terreno, bool sprite, out float buio) {
+// forte: la luce della lampada piu' forte da sola (per il tetto delle luci sovrapposte in ps_luci)
+float3 luci(float3 w, float3 n, bool terreno, bool sprite, out float buio, out float3 forte) {
 	float3 somma = float3(0, 0, 0);
 	buio = 0.0;
+	forte = float3(0, 0, 0);
 	for (int k = 0; k < info.y; ++k) {
 		float3 dv = w - luci_pos[k].xyz;
 		float r = luci_pos[k].w;
@@ -221,7 +223,10 @@ float3 luci(float3 w, float3 n, bool terreno, bool sprite, out float buio) {
 			}
 			float o = ombra_punto(k, w, n, sprite);
 			buio = max(buio, (1.0 - o) * a);
-			somma += luci_col[k].rgb * a * verso * o;
+			float3 questa = luci_col[k].rgb * a * verso * o;
+			somma += questa;
+			if (dot(questa, float3(0.299, 0.587, 0.114)) > dot(forte, float3(0.299, 0.587, 0.114)))
+				forte = questa;
 		}
 	}
 	return somma;
@@ -283,7 +288,7 @@ float3 sole_ls(float3 w) {
 	return float3(dot(sole[0].xyz, w) + sole[0].w, dot(sole[1].xyz, w) + sole[1].w, dot(sole[2].xyz, w) + sole[2].w);
 }
 cbuffer Ombra : register(b2) { float ombra_rif; float3 ombra_vuoto; };
-struct VO { float3 p : POSITION; float2 t : TEXCOORD0; };
+struct VO { float3 p : POSITION; float2 t : TEXCOORD0; float o : TEXCOORD1; }; // o: oggetto dell'RSW, -1 = altro
 struct PIO { float4 p : SV_Position; float2 t : TEXCOORD0; float d : TEXCOORD1; }; // d: distanza dal fuoco (4d)
 // i vertici arrivano gia' nel mondo: il motore ricorda i modelli visti nella mappa (anche fuori dallo schermo)
 PIO vs_ombra(VO i) {
@@ -295,9 +300,16 @@ PIO vs_ombra(VO i) {
 	return o;
 }
 // ombre dei fuochi (fase 4d): stessi vertici, visti dal fuoco in una faccia del cubo
-cbuffer Faccia : register(b3) { float4 faccia_luce; int4 faccia_n; }; // posizione del fuoco, raggio; faccia 0-5
+cbuffer Faccia : register(b3) { float4 faccia_luce; int4 faccia_n; }; // posizione del fuoco, raggio; faccia 0-5,
+// faccia_n.y = oggetto della lampada (-1 = nessuno): la lampada non fa ombra con la sua luce (la luce e' dentro il vetro)
 PIO vs_ombra_punto(VO i) {
 	PIO o;
+	if (faccia_n.y >= 0 && abs(i.o - (float)faccia_n.y) < 0.5) { // fuori dallo spazio visto: il triangolo sparisce
+		o.p = float4(0, 0, -2, 1);
+		o.t = i.t;
+		o.d = 0.0;
+		return o;
+	}
 	float3 d = i.p - faccia_luce.xyz;
 	float ma, sc, tc;
 	int f = faccia_n.x;
@@ -422,6 +434,7 @@ PO ps_piatto(PI i) { PO o; o.c = i.d; o.k = float4(0, 0, 0, 0); return o; }
 static const float3 NOTTE = float3(0.36, 0.40, 0.62);
 Texture2D fotogramma : register(t3);
 Texture2D seconda : register(t4);
+static const float LUCE_TETTO = 1.4; // tetto morbido delle luci sovrapposte (luminosita')
 float4 ps_luci(float4 p : SV_Position) : SV_Target {
 	int3 q = int3(p.xy, 0);
 	float4 c = fotogramma.Load(q);
@@ -456,13 +469,30 @@ float4 ps_luci(float4 p : SV_Position) : SV_Target {
 	// terreno: la lightmap ha gia' la luce dipinta quanto "Painted glow"; il resto lo aggiungiamo noi (con Painted glow a 0
 	// la luce dei fuochi sul terreno e' piena, come su modelli e personaggi; "Light on the ground" vale col cerchio acceso)
 	float sul_terreno = lerp(lerp(1.0, regola.y, regola2.z), 1.0, regola.w);
-	float3 l = luci(w, normale_pixel(tipo, k.y, w), terreno, tipo > 2.5, buio) * 2.0 * regola.x * (terreno ? sul_terreno : 1.0);
+	float3 forte;
+	float scala_l = 2.0 * regola.x * (terreno ? sul_terreno : 1.0);
+	float3 l = luci(w, normale_pixel(tipo, k.y, w), terreno, tipo > 2.5, buio, forte) * scala_l;
+	forte *= scala_l;
 	// personaggi e mostri: la luce schiarisce piu' di quanto colora (Simone, 09/12/2026: vicino al fuoco si diventava
 	// arancioni): il colore va verso il bianco della sua intensita', ne resta regola2.x (voce "Light color"). Terreno e
 	// modelli prendono il colore vero della fiamma (pavimento caldo come in Legends of Old Prontera)
 	if (tipo > 2.5) {
 		float lum = dot(l, float3(0.299, 0.587, 0.114));
 		l = lerp(float3(lum, lum, lum), l, regola2.x);
+	}
+	// piu' luci sovrapposte (Lighthalzen, Rachel: file di lampioni a 3-4 celle) non si sommano all'infinito: la lampada
+	// piu' forte resta intera (anche un fuoco vicinissimo: Simone, 09/12/2026, con il tetto su tutta la somma l'ombra
+	// della gabbia delle fogne si era schiarita), le altre si aggiungono sempre meno, fino a LUCE_TETTO in tutto (oltre
+	// la piu' forte). Si misura la luminosita' e si scala il colore, cosi' la tinta non cambia
+	{
+		float lf = dot(forte, float3(0.299, 0.587, 0.114));
+		float lum = dot(l, float3(0.299, 0.587, 0.114));
+		float extra = lum - lf;
+		float spazio = max(LUCE_TETTO - lf, 0.0);
+		if (extra > 1e-4) {
+			float nuova = spazio > 1e-4 ? spazio * (1.0 - exp(-extra / spazio)) : 0.0;
+			l = forte + (l - forte) * (nuova / extra);
+		}
 	}
 	// sprite (fase 3d): prima la luce della mappa (nei dungeon scuri non brillano piu'), poi i fuochi
 	float3 amb = tipo > 2.5 ? ambiente.rgb : float3(1, 1, 1);
