@@ -26,6 +26,8 @@ SHADER = [
     ("ps_luci", "ps_4_0", "SHADER_PS_LUCI"),
     ("vs_ombra", "vs_4_0", "SHADER_VS_OMBRA"),
     ("ps_ombra", "ps_4_0", "SHADER_PS_OMBRA"),
+    ("vs_ombra_punto", "vs_4_0", "SHADER_VS_OMBRA_PUNTO"),
+    ("ps_ombra_punto", "ps_4_0", "SHADER_PS_OMBRA_PUNTO"),
 ]
 
 

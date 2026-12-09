@@ -110,13 +110,87 @@ float3 prova_luci(float3 c, float3 w) {
 	return c;
 }
 
+// --- Ombre dei fuochi (fase 4d, 09/12/2026) ---------------------------------------------------------------------------
+// Per i fuochi piu' vicini (al massimo PUNTI_MAX) i modelli della mappa si disegnano visti dal fuoco nelle 6 facce di un
+// cubo (6 fette di un Texture2DArray per fuoco, come le facce di una cube map di Direct3D): profondita' prospettica
+// della faccia, da PUNTO_VICINO al raggio della luce. Fuochi ed edifici non si muovono: le mappe si rifanno solo se
+// cambia il fuoco del posto o i modelli (motore_dispositivo.cpp, ombre_punti).
+#define PUNTI_MAX 4
+static const float PUNTO_VICINO = 1.0;
+static const float PUNTO_LATO = 512.0;
+cbuffer OmbrePunti : register(b4) {
+	int4 punto_slot[MAX_LUCI / 4]; // per ogni luce mandata (luci_pos): posto della sua mappa, -1 = senza ombra
+	float4 punto_pos[PUNTI_MAX];   // posto -> posizione del fuoco, raggio (lontano)
+	float4 punto_par;              // x = forza (voce "Fire shadows"), y = spostamento lungo la normale
+};
+Texture2DArray<float> mappe_punti : register(t7);  // modelli (fissi)
+Texture2DArray<float> mappe_punti2 : register(t8); // personaggi e mostri (a ogni fotogramma)
+// faccia del cubo e coordinate per una direzione (stessa tabella delle cube map di Direct3D)
+void faccia_cubo(float3 d, out int f, out float ma, out float2 uv) {
+	float3 a = abs(d);
+	float sc, tc;
+	if (a.x >= a.y && a.x >= a.z) {
+		if (d.x > 0) { f = 0; ma = d.x; sc = -d.z; tc = -d.y; } else { f = 1; ma = -d.x; sc = d.z; tc = -d.y; }
+	} else if (a.y >= a.z) {
+		if (d.y > 0) { f = 2; ma = d.y; sc = d.x; tc = d.z; } else { f = 3; ma = -d.y; sc = d.x; tc = -d.z; }
+	} else {
+		if (d.z > 0) { f = 4; ma = d.z; sc = d.x; tc = -d.y; } else { f = 5; ma = -d.z; sc = -d.x; tc = -d.y; }
+	}
+	uv = float2(sc, tc) / ma * 0.5 + 0.5;
+}
+float profondita_punto(float ma, float lontano) {
+	float a = lontano / (lontano - PUNTO_VICINO);
+	return a - a * PUNTO_VICINO / ma;
+}
+// 3x3 confronti (ps_4_0 non ha il confronto sugli array: 4 texel letti a mano con i pesi bilineari, bordi morbidi)
+float pcf_punti(Texture2DArray<float> t, float2 uv, int fetta, float rif) {
+	float2 p = uv * PUNTO_LATO - 0.5;
+	int2 p0 = int2(floor(p));
+	float2 fr = p - floor(p);
+	float somma = 0.0;
+	[unroll] for (int a = -1; a <= 1; ++a)
+		[unroll] for (int b = -1; b <= 1; ++b) {
+			int2 q = clamp(p0 + int2(a, b), 0, (int)PUNTO_LATO - 2);
+			float4 l;
+			l.x = t.Load(int4(q, fetta, 0)) >= rif ? 1.0 : 0.0;
+			l.y = t.Load(int4(q + int2(1, 0), fetta, 0)) >= rif ? 1.0 : 0.0;
+			l.z = t.Load(int4(q + int2(0, 1), fetta, 0)) >= rif ? 1.0 : 0.0;
+			l.w = t.Load(int4(q + int2(1, 1), fetta, 0)) >= rif ? 1.0 : 0.0;
+			somma += lerp(lerp(l.x, l.y, fr.x), lerp(l.z, l.w, fr.x), fr.y);
+		}
+	return somma / 9.0;
+}
+// 1 = illuminato dal fuoco k, 0 = in ombra. sprite = il pixel e' di un personaggio: solo l'ombra dei modelli (uno
+// sprite non fa ombra su se stesso), come per il sole
+float ombra_punto(int k, float3 w, float3 n, bool sprite) {
+	int s = punto_slot[k >> 2][k & 3];
+	if (s < 0 || punto_par.x <= 0.0) return 1.0;
+	int f;
+	float ma;
+	float2 uv;
+	faccia_cubo(w + n * punto_par.y - punto_pos[s].xyz, f, ma, uv);
+	if (ma <= PUNTO_VICINO) return 1.0;
+	// modelli: un po' verso il fuoco (niente "acne")
+	float luce = pcf_punti(mappe_punti, uv, s * 6 + f, profondita_punto(ma * 0.985, punto_pos[s].w));
+	if (!sprite) {
+		// personaggi e mostri (passo 2): nella loro mappa non c'e' il terreno, quindi senza spostamenti (l'ombra parte
+		// dai piedi)
+		faccia_cubo(w - punto_pos[s].xyz, f, ma, uv);
+		if (ma > PUNTO_VICINO)
+			luce = min(luce, pcf_punti(mappe_punti2, uv, s * 6 + f, profondita_punto(ma * 0.999, punto_pos[s].w)));
+	}
+	return lerp(1.0, luce, punto_par.x);
+}
+
 // Passo B: luci vere. Somma delle luci vicine (y negativa verso l'alto); attenuazione morbida fino al raggio; i fuochi
 // tremolano. Restituisce quanto aggiungere, in proporzione al colore del pixel (una luce non accende il nero).
 // Fase 3c: conta anche da che parte e' girata la superficie (n): una faccia rivolta alla luce si accende, una girata
 // dall'altra parte resta scura. AVVOLGE ammorbidisce il passaggio (un po' di luce gira anche oltre il bordo).
 static const float AVVOLGE = 0.35;
-float3 luci(float3 w, float3 n, bool terreno) {
+// buio (fase 4d): quanto le ombre dei fuochi tolgono anche alla luce della mappa (0-1), vicino al fuoco
+float3 luci(float3 w, float3 n, bool terreno, bool sprite, out float buio) {
 	float3 somma = float3(0, 0, 0);
+	buio = 0.0;
 	for (int k = 0; k < info.y; ++k) {
 		float3 dv = w - luci_pos[k].xyz;
 		float r = luci_pos[k].w;
@@ -131,7 +205,9 @@ float3 luci(float3 w, float3 n, bool terreno) {
 				float t = regola.z * 6.0 + f * 7.0;
 				a *= 0.85 + 0.09 * sin(t) + 0.06 * sin(t * 2.3 + f);
 			}
-			somma += luci_col[k].rgb * a * verso;
+			float o = ombra_punto(k, w, n, sprite);
+			buio = max(buio, (1.0 - o) * a);
+			somma += luci_col[k].rgb * a * verso * o;
 		}
 	}
 	return somma;
@@ -194,14 +270,41 @@ float3 sole_ls(float3 w) {
 }
 cbuffer Ombra : register(b2) { float ombra_rif; float3 ombra_vuoto; };
 struct VO { float3 p : POSITION; float2 t : TEXCOORD0; };
-struct PIO { float4 p : SV_Position; float2 t : TEXCOORD0; };
+struct PIO { float4 p : SV_Position; float2 t : TEXCOORD0; float d : TEXCOORD1; }; // d: distanza dal fuoco (4d)
 // i vertici arrivano gia' nel mondo: il motore ricorda i modelli visti nella mappa (anche fuori dallo schermo)
 PIO vs_ombra(VO i) {
 	PIO o;
 	float3 s = sole_ls(i.p);
 	o.p = float4(s.x * 2.0 - 1.0, 1.0 - s.y * 2.0, s.z, 1.0);
 	o.t = i.t;
+	o.d = 1000.0;
 	return o;
+}
+// ombre dei fuochi (fase 4d): stessi vertici, visti dal fuoco in una faccia del cubo
+cbuffer Faccia : register(b3) { float4 faccia_luce; int4 faccia_n; }; // posizione del fuoco, raggio; faccia 0-5
+PIO vs_ombra_punto(VO i) {
+	PIO o;
+	float3 d = i.p - faccia_luce.xyz;
+	float ma, sc, tc;
+	int f = faccia_n.x;
+	if (f == 0) { ma = d.x; sc = -d.z; tc = -d.y; }
+	else if (f == 1) { ma = -d.x; sc = d.z; tc = -d.y; }
+	else if (f == 2) { ma = d.y; sc = d.x; tc = d.z; }
+	else if (f == 3) { ma = -d.y; sc = d.x; tc = -d.z; }
+	else if (f == 4) { ma = d.z; sc = d.x; tc = -d.y; }
+	else { ma = -d.z; sc = -d.x; tc = -d.y; }
+	float a = faccia_luce.w / (faccia_luce.w - PUNTO_VICINO);
+	o.p = float4(sc, -tc, a * ma - a * PUNTO_VICINO, ma);
+	o.t = i.t;
+	o.d = length(d);
+	return o;
+}
+// il braciere stesso non fa ombra al suo fuoco (Simone, 09/12/2026: la conca del braciere faceva un esagono nero sotto
+// di se'; una fiamma vera e' grande e illumina anche li'). ombra_vuoto.x = 1: gruppo senza texture (niente alpha test)
+static const float PUNTO_SALTA = 7.0; // Simone, 09/12/2026: l'esagono della conca va bene (a 12 spariva)
+void ps_ombra_punto(PIO i) {
+	if (i.d < PUNTO_SALTA) discard;
+	if (ombra_vuoto.x < 0.5 && tx0.Sample(sm0, i.t).a * 255.0 < ombra_rif) discard;
 }
 // modelli con l'alpha test (foglie, inferriate): niente ombra dove la texture e' trasparente
 void ps_ombra(PIO i) {
@@ -330,7 +433,8 @@ float4 ps_luci(float4 p : SV_Position) : SV_Target {
 			return float4(lerp(c.rgb * 0.5, float3(1, 0, 0), o), 1);
 	}
 	// di notte le pozze dei lampioni vanno anche per terra: la forza sul terreno sale fino al 100%
-	float3 l = luci(w, normale_pixel(tipo, k.y, w), terreno) * 2.0 * regola.x * (terreno ? lerp(regola.y, 1.0, regola.w) : 1.0);
+	float buio;
+	float3 l = luci(w, normale_pixel(tipo, k.y, w), terreno, tipo > 2.5, buio) * 2.0 * regola.x * (terreno ? lerp(regola.y, 1.0, regola.w) : 1.0);
 	// la luce schiarisce piu' di quanto colora (Simone, 09/12/2026: vicino al fuoco si diventava arancioni): il colore
 	// della luce va verso il bianco della sua stessa intensita', ne resta solo regola2.x (voce "Light color")
 	float lum = dot(l, float3(0.299, 0.587, 0.114));
@@ -338,6 +442,7 @@ float4 ps_luci(float4 p : SV_Position) : SV_Target {
 	// morbido: molte luci vicine si avvicinano al colore + 1 (di giorno il doppio), mai oltre (niente "bruciato")
 	// sprite (fase 3d): prima la luce della mappa (nei dungeon scuri non brillano piu'), poi i fuochi
 	float3 amb = tipo > 2.5 ? ambiente.rgb : float3(1, 1, 1);
+	base *= 1.0 - buio * punto_par.z;
 	c.rgb = saturate(c.rgb * (base * amb + 1.0 - exp(-l)));
 	return c;
 }

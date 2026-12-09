@@ -94,6 +94,24 @@ void* pnt_aggancia(uintptr_t indirizzo, const uint8_t* attesi, size_t n, void* n
 	return tramp;
 }
 
+// Chiusura del gioco (09/12/2026): con Alt+F4 il gioco si chiudeva con un errore dentro NvMemMapStorage.dll (driver
+// NVIDIA), mentre Windows scaricava le DLL dopo exit(); poi anche dentro nvwgf2um.dll (driver), mentre exit() chiamava
+// i distruttori del client. Il client ha gia' salvato tutto prima di exit(): all'inizio di exit() (atexit registrato
+// dopo l'avvio del client, al primo fotogramma, quindi il primo a partire) si chiude il processo subito.
+bool g_chiuso = false;
+void __cdecl chiusura_veloce()
+{
+	if (g_chiuso)
+		return;
+	g_chiuso = true;
+	motore_d3d11_fine();
+	pnt_log("Chiusura");
+	if (g_log != nullptr)
+		fclose(g_log);
+	g_log = nullptr;
+	TerminateProcess(GetCurrentProcess(), 0);
+}
+
 namespace {
 
 HFONT g_font = nullptr;
@@ -209,8 +227,46 @@ void disegna_sopra(IDirectDrawSurface7* superficie)
 
 // Lavori da fare a ogni fotogramma (moduli). Il fotogramma appena disegnato sta per andare sullo schermo: quello
 // che si cambia qui si vede dal fotogramma dopo.
+// Memoria del processo (09/12/2026): il gioco e' a 32 bit; il driver NVIDIA (NvMemMapStorage.dll, cache degli shader)
+// mappa file da 512 MB e si chiudeva con 0xc0000005 se non trovava un blocco libero abbastanza grande. Ogni 60 s nel log:
+// memoria usata dal processo, libera e il blocco libero piu' grande.
+void diario_memoria()
+{
+	static DWORD ultimo = 0;
+	DWORD ora = GetTickCount();
+	if (ultimo != 0 && ora - ultimo < 60000)
+		return;
+	ultimo = ora;
+	SYSTEM_INFO si;
+	GetSystemInfo(&si);
+	uintptr_t p = reinterpret_cast<uintptr_t>(si.lpMinimumApplicationAddress);
+	uintptr_t fine = reinterpret_cast<uintptr_t>(si.lpMaximumApplicationAddress);
+	unsigned long long libera = 0, usata = 0, blocco = 0;
+	MEMORY_BASIC_INFORMATION mbi;
+	while (p < fine && VirtualQuery(reinterpret_cast<void*>(p), &mbi, sizeof(mbi)) == sizeof(mbi)) {
+		if (mbi.State == MEM_FREE) {
+			libera += mbi.RegionSize;
+			if (mbi.RegionSize > blocco) blocco = mbi.RegionSize;
+		} else
+			usata += mbi.RegionSize;
+		p = reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
+	}
+	pnt_log("memoria: spazio %llu MB, usata %llu MB, libera %llu MB, blocco libero piu' grande %llu MB",
+		(static_cast<unsigned long long>(fine) + 1) >> 20, usata >> 20, libera >> 20, blocco >> 20);
+}
+
 void ogni_fotogramma()
 {
+	diario_memoria();
+	static bool registrata = false;
+	if (!registrata) {
+		registrata = true;
+		using atexit_t = int(__cdecl*)(void(__cdecl*)());
+		HMODULE u = GetModuleHandleA("ucrtbase.dll");
+		auto f = u ? reinterpret_cast<atexit_t>(GetProcAddress(u, "_crt_atexit")) : nullptr;
+		if (f == nullptr || f(&chiusura_veloce) != 0)
+			pnt_log("chiusura veloce non registrata");
+	}
 	caccia_ogni_fotogramma();
 }
 
@@ -432,7 +488,7 @@ BOOL APIENTRY DllMain(HMODULE modulo, DWORD motivo, LPVOID)
 		conferma_avvio();
 		ridisegno_avvio();
 		profilo_avvio();
-	} else if (motivo == DLL_PROCESS_DETACH) {
+	} else if (motivo == DLL_PROCESS_DETACH && !g_chiuso) {
 		motore_d3d11_fine(); // motore_superfici.cpp: l'avvio col motore nuovo e' andato bene
 		pnt_log("Chiusura");
 		if (g_log != nullptr)

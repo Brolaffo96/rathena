@@ -135,6 +135,17 @@ def crea(uscita, font=None, altezza=0, dll=False):
         Path(uscita).write_bytes(bytes(dati))
         print("Import automatico nella modifica del negozio applicato")
 
+    # Large Address Aware (09/12/2026): il gioco e' a 32 bit e senza questo bit ha solo 2 GB di indirizzi. Col motore
+    # nuovo il driver NVIDIA (NvMemMapStorage.dll) mappa file di cache da 512 MB e, senza spazio, si chiudeva con
+    # 0xc0000005. Con il bit, su Windows a 64 bit, gli indirizzi diventano 4 GB.
+    import struct
+    dati = bytearray(Path(uscita).read_bytes())
+    pe = struct.unpack_from("<I", dati, 0x3c)[0]
+    car = struct.unpack_from("<H", dati, pe + 22)[0]
+    struct.pack_into("<H", dati, pe + 22, car | 0x20)
+    Path(uscita).write_bytes(bytes(dati))
+    print("Large Address Aware (4 GB di indirizzi) applicato")
+
 
     if dll:
         shutil.copy2(DLL_FILE, CLIENT / DLL_FILE.name)

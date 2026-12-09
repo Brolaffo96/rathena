@@ -143,7 +143,23 @@ struct LuceMappa {
 	bool valida = false;
 	int lon = 45, lat = 45;
 	float diff[3] = { 1, 1, 1 }, amb[3] = { 1, 1, 1 };
+	bool chiuso = false; // dungeon o interno: niente ombre del sole (fase 4d)
 } g_luce_mappa;
+
+// Dungeon e interni dal nome della mappa (Simone, 09/12/2026: a pay_dun00 c'era l'ombra del sole sotto terra).
+// L'RSW ha una direzione della luce anche li', non serve a capirlo.
+bool al_chiuso(const std::string& m)
+{
+	static const char* const parti[] = { "dun", "_in", "pryd", "sphinx", "anthell", "tower", "maze", "cave", "sew",
+		"_cas", "church", "knight", "prison", "lab", "_tomb", "nyd_", "juperos", "thor_v", "abbey", "ein_d", "kh_",
+		"lhz_d", "ra_san", "ice_d", "tha_t", "odin_tem", "mag_dun", "dic_dun", "moc_fild22" };
+	if (m.rfind("in_", 0) == 0)
+		return true;
+	for (const char* p : parti)
+		if (m.find(p) != std::string::npos)
+			return true;
+	return false;
+}
 
 
 // Notte (fase 2): il server la manda come stato EFST_SKE (pacchetti.cpp). Col motore New il pacchetto non arriva al
@@ -366,6 +382,12 @@ void motore_luci_avvio(bool prova, const std::string& cartella)
 	v.predefinito = 80; // Simone, 09/12/2026
 	pnt_voce(v);
 	v.aiuto = nullptr;
+	v.chiave = "luci_ombre_fuochi";
+	v.titolo = "Fire shadows";
+	v.aiuto = "Braziers, torches and street lamps cast shadows of buildings and objects around them.";
+	v.predefinito = 100; // fase 4d, 09/12/2026
+	pnt_voce(v);
+	v.aiuto = nullptr;
 	v.chiave = "luci_terreno";
 	v.titolo = "Light on the ground";
 	v.aiuto = "The ground already has the map's light painted on it: a little more is enough.";
@@ -456,6 +478,7 @@ void motore_luci_file(const char* nome, const void* dati, size_t n)
 		luci.push_back(x);
 	}
 	LuceMappa lm = leggi_luce_mappa_sicuro(static_cast<const uint8_t*>(dati), n);
+	lm.chiuso = al_chiuso(chiave);
 	EnterCriticalSection(&g_cs);
 	g_luce_mappa = lm;
 	g_luci.swap(luci);
@@ -487,7 +510,7 @@ void sole_mondo(Mondo& m, const char* vista, float notte)
 {
 	memset(m.sole, 0, sizeof(m.sole));
 	float forza = pnt_impostazione("luci_ombre") / 100.0f * (1.0f - notte);
-	if (forza <= 0.0f || !g_luce_mappa.valida)
+	if (forza <= 0.0f || !g_luce_mappa.valida || g_luce_mappa.chiuso)
 		return;
 	static DWORD letto = 0;
 	static int giro = 0;
