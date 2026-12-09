@@ -221,7 +221,7 @@ Come "Legends of Old Prontera" (video del diario #2, guardato fotogramma per fot
      il terreno; la luce a 4 da terra stava sotto il bordo e i raggi d'ombra arrivavano al raggio della luce. Riga S
      38,7 (x scala 0,62 = 24 sopra la fiamma = 20 da terra, scelto da Simone). A pay_dun00 3 bracieri su 13 non hanno
      la fiamma nemmeno in Gravity.
-   Da fare: pay_dun00 con luci_debug per le ombre doppie.
+   Ombre doppie a pay_dun00: controllate da Simone il 09/12/2026, a posto.
 6. **Dopo:** RSW piu' nuovi (2.2+), luci che si muovono (skill, Fire Wall), e il resto del loro elenco (movimento
    interpolato sopra i 60 Hz, sprite caricati in un thread a parte) come progetti a parte.
 
