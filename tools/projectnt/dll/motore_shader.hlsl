@@ -207,18 +207,29 @@ PIO vs_ombra(VO i) {
 void ps_ombra(PIO i) {
 	if (tx0.Sample(sm0, i.t).a * 255.0 < ombra_rif) discard;
 }
-Texture2D<float> mappa_ombre : register(t5);
+Texture2D<float> mappa_ombre : register(t5);  // modelli
+Texture2D<float> mappa_ombre2 : register(t6); // personaggi e mostri
 SamplerComparisonState sm_ombre : register(s2);
 // 1 = al sole, 0 = in ombra (3x3 campioni con il confronto: bordi morbidi)
-float luce_sole(float3 w, float3 n) {
-	if (sole[3].w < 0.5) return 1.0;
-	float3 s = sole_ls(w + n * sole[3].y);
-	if (s.x <= 0.0 || s.x >= 1.0 || s.y <= 0.0 || s.y >= 1.0) return 1.0;
+float campiona_ombra(Texture2D<float> t, float3 s, float scarto) {
 	float somma = 0.0;
 	[unroll] for (int a = -1; a <= 1; ++a)
 		[unroll] for (int b = -1; b <= 1; ++b)
-			somma += mappa_ombre.SampleCmpLevelZero(sm_ombre, s.xy + float2(a, b) * sole[3].z, s.z - 0.0006);
+			somma += t.SampleCmpLevelZero(sm_ombre, s.xy + float2(a, b) * sole[3].z, s.z - scarto);
 	return somma / 9.0;
+}
+// sprite = true: solo l'ombra dei modelli (uno sprite non fa ombra su se stesso)
+float luce_sole(float3 w, float3 n, bool sprite) {
+	int mappe = (int)(sole[3].w + 0.5);
+	if (mappe == 0) return 1.0;
+	float3 s = sole_ls(w + n * sole[3].y);
+	if (s.x <= 0.0 || s.x >= 1.0 || s.y <= 0.0 || s.y >= 1.0) return 1.0;
+	float luce = 1.0;
+	if (mappe & 1) luce = campiona_ombra(mappa_ombre, s, 0.0006);
+	// personaggi: nella loro mappa non c'e' il terreno (niente "acne"), quindi senza spostamenti: l'ombra parte dai
+	// piedi (con lo scarto dei modelli partiva qualche unita' piu' in la')
+	if ((mappe & 2) && !sprite) luce = min(luce, campiona_ombra(mappa_ombre2, sole_ls(w), 0.00002));
+	return luce;
 }
 
 PO ps(PI i) {
@@ -313,7 +324,7 @@ float4 ps_luci(float4 p : SV_Position) : SV_Target {
 		float3 nn = normale_pixel(tipo, k.y, w);
 		float verso = saturate(dot(nn, sole[4].xyz) * 4.0);
 		if (tipo > 2.5) verso = 1.0;
-		float o = (1.0 - luce_sole(w, nn)) * sole[3].x * verso;
+		float o = (1.0 - luce_sole(w, nn, tipo > 2.5)) * sole[3].x * verso;
 		base *= 1.0 - o;
 		if (info.z == 5) // luci_debug = 5: ombre del sole in rosso
 			return float4(lerp(c.rgb * 0.5, float3(1, 0, 0), o), 1);

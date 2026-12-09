@@ -8,6 +8,7 @@
 //   impostazioni da un buffer di costanti: un solo shader per tutte le combinazioni;
 // - alpha test, specular e nebbia dei vertici nello shader; blend, z e cull con gli oggetti di stato di Direct3D 11,
 //   creati una volta per combinazione e ricordati.
+#include <algorithm>
 #include <unordered_set>
 #include <tuple>
 #include "motore_d3d11.hpp"
@@ -52,6 +53,12 @@ struct Risorse {
 	ID3D11Texture2D* tex_ombra = nullptr;
 	ID3D11DepthStencilView* dsv_ombra = nullptr;
 	ID3D11ShaderResourceView* srv_ombra = nullptr;
+	// seconda mappa: solo personaggi e mostri (cosi' uno sprite non fa ombra su se stesso)
+	ID3D11Texture2D* tex_ombra2 = nullptr;
+	ID3D11DepthStencilView* dsv_ombra2 = nullptr;
+	ID3D11ShaderResourceView* srv_ombra2 = nullptr;
+	ID3D11Buffer* vb_sprite = nullptr;
+	UINT vb_sprite_dim = 1u << 20;
 	ID3D11SamplerState* cmp_ombra = nullptr;
 	ID3D11RasterizerState* raster_ombra = nullptr;
 	std::string vs_codice;
@@ -94,24 +101,30 @@ void ombre_avvia()
 	dc.Usage = D3D11_USAGE_DEFAULT;
 	dc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
 	g.dev->CreateBuffer(&dc, nullptr, &r.cb_ombra);
-	D3D11_TEXTURE2D_DESC t = {};
-	t.Width = t.Height = OMBRE_LATO;
-	t.MipLevels = t.ArraySize = 1;
-	t.Format = DXGI_FORMAT_R32_TYPELESS;
-	t.SampleDesc.Count = 1;
-	t.Usage = D3D11_USAGE_DEFAULT;
-	t.BindFlags = D3D11_BIND_DEPTH_STENCIL | D3D11_BIND_SHADER_RESOURCE;
-	if (SUCCEEDED(g.dev->CreateTexture2D(&t, nullptr, &r.tex_ombra))) {
-		D3D11_DEPTH_STENCIL_VIEW_DESC dv = {};
-		dv.Format = DXGI_FORMAT_D32_FLOAT;
-		dv.ViewDimension = D3D11_DSV_DIMENSION_TEXTURE2D;
-		g.dev->CreateDepthStencilView(r.tex_ombra, &dv, &r.dsv_ombra);
-		D3D11_SHADER_RESOURCE_VIEW_DESC sv = {};
-		sv.Format = DXGI_FORMAT_R32_FLOAT;
-		sv.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
-		sv.Texture2D.MipLevels = 1;
-		g.dev->CreateShaderResourceView(r.tex_ombra, &sv, &r.srv_ombra);
-	}
+	auto mappa = [](ID3D11Texture2D*& tex, ID3D11DepthStencilView*& dsv, ID3D11ShaderResourceView*& srv) {
+		D3D11_TEXTURE2D_DESC t = {};
+		t.Width = t.Height = OMBRE_LATO;
+		t.MipLevels = t.ArraySize = 1;
+		t.Format = DXGI_FORMAT_R32_TYPELESS;
+		t.SampleDesc.Count = 1;
+		t.Usage = D3D11_USAGE_DEFAULT;
+		t.BindFlags = D3D11_BIND_DEPTH_STENCIL | D3D11_BIND_SHADER_RESOURCE;
+		if (SUCCEEDED(g.dev->CreateTexture2D(&t, nullptr, &tex))) {
+			D3D11_DEPTH_STENCIL_VIEW_DESC dv = {};
+			dv.Format = DXGI_FORMAT_D32_FLOAT;
+			dv.ViewDimension = D3D11_DSV_DIMENSION_TEXTURE2D;
+			g.dev->CreateDepthStencilView(tex, &dv, &dsv);
+			D3D11_SHADER_RESOURCE_VIEW_DESC sv = {};
+			sv.Format = DXGI_FORMAT_R32_FLOAT;
+			sv.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
+			sv.Texture2D.MipLevels = 1;
+			g.dev->CreateShaderResourceView(tex, &sv, &srv);
+		}
+	};
+	mappa(r.tex_ombra, r.dsv_ombra, r.srv_ombra);
+	mappa(r.tex_ombra2, r.dsv_ombra2, r.srv_ombra2);
+	d.ByteWidth = r.vb_sprite_dim;
+	g.dev->CreateBuffer(&d, nullptr, &r.vb_sprite);
 	D3D11_SAMPLER_DESC s = {};
 	s.Filter = D3D11_FILTER_COMPARISON_MIN_MAG_LINEAR_MIP_POINT;
 	s.AddressU = s.AddressV = s.AddressW = D3D11_TEXTURE_ADDRESS_BORDER;
@@ -127,7 +140,7 @@ void ombre_avvia()
 	rd.SlopeScaledDepthBias = 1.5f;
 	g.dev->CreateRasterizerState(&rd, &r.raster_ombra);
 	bool ok = r.vs_ombra && r.ps_ombra && r.lay_ombra && r.vb_ombra && r.cb_ombra && r.dsv_ombra && r.srv_ombra &&
-		r.cmp_ombra && r.raster_ombra;
+		r.cmp_ombra && r.raster_ombra && r.dsv_ombra2 && r.srv_ombra2 && r.vb_sprite;
 	pnt_log("luci: ombre del sole %s", ok ? "pronte" : "NON disponibili (risorse non create)");
 	if (!ok)
 		r.vs_ombra = nullptr;
@@ -696,28 +709,379 @@ void ombre_registra(const uint8_t* dati, UINT quanti, UINT passo, UINT off_tex, 
 }
 
 // mappa delle ombre (dal sole) con i modelli raccolti; false = niente ombre in questo fotogramma
-bool ombre_disegna()
+// Ombre di personaggi e mostri (fase 4b): ogni sprite (corpo, testa, cappello, arma: rettangoli con la trasparenza
+// rivolti alla telecamera) si raccoglie a ogni fotogramma e diventa un cartoncino in piedi, girato verso il sole e
+// imperniato sui piedi: i pezzi alla stessa distanza e sovrapposti sullo schermo sono lo stesso personaggio, i piedi
+// sono il punto piu' basso del gruppo. Vanno in una seconda mappa, che gli sprite non leggono.
+struct SpriteOmbra {
+	float p[4][3];  // angoli nel mondo
+	float uv[4][2];
+	float su[3];      // verso l'alto lungo lo sprite (nel mondo)
+	float cx, cz;     // centro in orizzontale nel mondo
+	float x0, x1;     // x sullo schermo
+	float fondo;      // y piu' in basso sullo schermo
+	float sy[4];      // y degli angoli sullo schermo
+	ID3D11ShaderResourceView* srv;
+	ID3D11SamplerState* camp;
+	int gruppo;
+};
+std::vector<SpriteOmbra> g_sprite;
+// ombre a disco di Gravity (rettangoli stesi a terra sotto ogni personaggio): il loro centro e' il punto vero dei
+// piedi. Il cartoncino dello sprite il client lo mette un po' verso la telecamera (Simone, 09/12/2026: l'ombra partiva
+// sotto i piedi e girando la telecamera si spostava).
+struct DiscoOmbra { float w[3]; float sx, sy, raggio; ID3D11ShaderResourceView* srv; bool usato; };
+std::vector<DiscoOmbra> g_dischi;
+// texture delle ombre a disco (riconosciute perche' trovate sotto un personaggio): con le ombre del sole accese i
+// dischi non si disegnano piu' (Simone, 09/12/2026: "danno fastidio")
+// Una texture e' "disco" solo se si trova sotto un personaggio quasi ogni volta che e' disegnata (il cursore verde a
+// terra ci capitava ogni tanto ed era sparito: Simone, 09/12/2026).
+struct StatDisco { ID3D11ShaderResourceView* srv; unsigned visti, sotto; bool disco; };
+std::vector<StatDisco> g_srv_disco;
+StatDisco* stat_disco(ID3D11ShaderResourceView* srv, bool crea)
 {
-	if (!r.vs_ombra || g_mondo.sole[3][0] <= 0.0f || g_ombra_totale == 0)
+	for (auto& x : g_srv_disco)
+		if (x.srv == srv) return &x;
+	if (!crea || g_srv_disco.size() >= 64)
+		return nullptr;
+	srv->AddRef(); // tenuta finche' vive la DLL: il puntatore non puo' passare a un'altra texture
+	g_srv_disco.push_back({ srv, 0, 0, false });
+	return &g_srv_disco.back();
+}
+bool e_disco(ID3D11ShaderResourceView* srv)
+{
+	StatDisco* x = stat_disco(srv, false);
+	return x && x->disco;
+}
+unsigned g_diag_sprite = 0, g_diag_sp_cand = 0, g_diag_sp_rhw = 0, g_diag_sp_tex = 0, g_diag_sp_strip = 0;
+
+void mondo_cpu(const Mondo& m, float x, float y, float rhw, float* w)
+{
+	float cz = 1.0f / rhw;
+	float c0 = (x - m.proiez[2]) * cz / m.proiez[0] - m.trasl[0];
+	float c1 = (y - m.proiez[3]) * cz / m.proiez[1] - m.trasl[1];
+	float c2 = cz - m.trasl[2];
+	for (int k = 0; k < 3; ++k)
+		w[k] = c0 * m.inv[0][k] + c1 * m.inv[1][k] + c2 * m.inv[2][k];
+}
+
+// Nel client 2022 gli sprite sono rettangoli ritti nel mondo (i 4 angoli hanno distanze diverse dalla telecamera:
+// diario del 09/12/2026); quelli stesi a terra (ombre a disco, celle, effetti) si scartano guardando la forma nel mondo.
+// true = e' un'ombra a disco di Gravity (da non disegnare)
+bool ombre_sprite_registra(const uint8_t* dati, UINT passo, UINT off_tex, ID3D11ShaderResourceView* srv,
+	ID3D11SamplerState* camp)
+{
+	if (g_sprite.size() >= 2000)
 		return false;
-	if (g_ombra_sporco) { // modelli nuovi: si ricarica tutto il buffer (succede solo quando se ne vedono di nuovi)
-		D3D11_MAPPED_SUBRESOURCE m;
-		if (FAILED(g.ctx->Map(r.vb_ombra, 0, D3D11_MAP_WRITE_DISCARD, 0, &m)))
+	SpriteOmbra s;
+	float sy[4];
+	s.x0 = 1e9f; s.x1 = -1e9f;
+	for (int k = 0; k < 4; ++k) {
+		const float* f = reinterpret_cast<const float*>(dati + k * passo);
+		if (!(f[3] > 0.0f && f[3] < 0.05f))
 			return false;
-		UINT pos = 0;
-		for (auto& [k, gr] : g_ombra_gruppi) {
-			gr.inizio = pos;
-			memcpy(static_cast<VOmbra*>(m.pData) + pos, gr.v.data(), gr.v.size() * sizeof(VOmbra));
-			pos += static_cast<UINT>(gr.v.size());
+		mondo_cpu(g_mondo, f[0], f[1], f[3], s.p[k]);
+		const float* t = reinterpret_cast<const float*>(dati + k * passo + off_tex);
+		s.uv[k][0] = t[0];
+		s.uv[k][1] = t[1];
+		sy[k] = f[1];
+		s.x0 = (std::min)(s.x0, f[0]);
+		s.x1 = (std::max)(s.x1, f[0]);
+	}
+	// i due angoli piu' in basso sullo schermo sono il fondo
+	int ord[4] = { 0, 1, 2, 3 };
+	std::sort(ord, ord + 4, [&](int a, int b) { return sy[a] > sy[b]; });
+	float su[3], cx = 0, cz = 0;
+	for (int c = 0; c < 3; ++c)
+		su[c] = (s.p[ord[2]][c] + s.p[ord[3]][c] - s.p[ord[0]][c] - s.p[ord[1]][c]) * 0.5f;
+	float l = sqrtf(su[0] * su[0] + su[1] * su[1] + su[2] * su[2]);
+	if (l < 1e-3f || su[1] > -0.5f * l) { // non ritto (y verso il basso: "su" ha la y negativa)
+		++g_diag_sp_rhw;
+		// steso a terra e piccolo: forse l'ombra a disco di un personaggio
+		float ymin = s.p[0][1], ymax = s.p[0][1];
+		for (int k = 1; k < 4; ++k) {
+			ymin = (std::min)(ymin, s.p[k][1]);
+			ymax = (std::max)(ymax, s.p[k][1]);
 		}
-		g.ctx->Unmap(r.vb_ombra, 0);
-		g_ombra_sporco = false;
+		if (ymax - ymin < 1.0f && g_dischi.size() < 2000) {
+			DiscoOmbra d = {};
+			for (int k = 0; k < 4; ++k) {
+				for (int c = 0; c < 3; ++c)
+					d.w[c] += s.p[k][c] * 0.25f;
+				d.sy += sy[k] * 0.25f;
+			}
+			d.sx = (s.x0 + s.x1) * 0.5f;
+			d.raggio = (s.x1 - s.x0) * 0.5f;
+			d.srv = srv;
+			d.usato = false;
+			g_dischi.push_back(d);
+			return e_disco(srv);
+		}
+		return false;
+	}
+	s.fondo = sy[ord[0]];
+	for (int k = 0; k < 4; ++k)
+		s.sy[k] = sy[k];
+	for (int c = 0; c < 3; ++c)
+		s.su[c] = su[c] / l;
+	for (int k = 0; k < 4; ++k) {
+		cx += s.p[k][0] * 0.25f;
+		cz += s.p[k][2] * 0.25f;
+	}
+	s.cx = cx;
+	s.cz = cz;
+	s.srv = srv;
+	s.camp = camp;
+	s.gruppo = -1;
+	srv->AddRef();
+	g_sprite.push_back(s);
+	return false;
+}
+
+void ombre_sprite_svuota()
+{
+	g_dischi.clear();
+	for (auto& s : g_sprite)
+		s.srv->Release();
+	g_sprite.clear();
+}
+
+// [motore] luci_diario = 3: ogni 5 s i personaggi sullo schermo e la loro ombra (piedi, disco, alzata)
+bool diario_ombre()
+{
+	static DWORD ultimo = 0;
+	static bool ora = false;
+	static unsigned fot = 0;
+	if (motore_luci_diario_livello() != 3)
+		return false;
+	if (fot++ % 30 == 0) {
+		ora = GetTickCount() - ultimo > 5000;
+		if (ora) ultimo = GetTickCount();
+	} else
+		ora = false;
+	return ora;
+}
+
+void diario_gruppi(int ngr, const std::vector<float>& terra, const std::vector<float>& piedi,
+	const std::vector<float>& alza, const std::vector<float>& perno, const float* S)
+{
+	pnt_log("ombre: %d personaggi/sprite, %u sprite, %u rettangoli a terra; destra del cartoncino (%.2f, %.2f)", ngr,
+		static_cast<unsigned>(g_sprite.size()), static_cast<unsigned>(g_dischi.size()), S[0], S[2]);
+	for (int gi = 0; gi < ngr && gi < 12; ++gi) {
+		float x0 = 1e9f, x1 = -1e9f, fondo = -1e9f, cima = 1e9f;
+		int ns = 0;
+		for (auto& s : g_sprite) {
+			if (s.gruppo != gi) continue;
+			++ns;
+			x0 = (std::min)(x0, s.x0); x1 = (std::max)(x1, s.x1); fondo = (std::max)(fondo, s.fondo);
+			for (int k = 0; k < 4; ++k) cima = (std::min)(cima, s.sy[k]);
+		}
+		pnt_log("ombre:   %d: %d pezzi, schermo x %.0f-%.0f y %.0f-%.0f; fondo nel mondo y %.1f, perno (%.1f, %.1f, %.1f), "
+			"piedi (%.1f, %.1f, %.1f), alzata %.1f", gi, ns, x0, x1, cima, fondo, terra[gi], perno[gi * 3], perno[gi * 3 + 1],
+			perno[gi * 3 + 2], piedi[gi * 3], piedi[gi * 3 + 1], piedi[gi * 3 + 2], alza[gi]);
+	}
+}
+
+// cartoncini in piedi (2 triangoli per sprite) nel buffer; quanti vertici
+UINT ombre_sprite_costruisci(VOmbra* out, UINT max)
+{
+	const Mondo& m = g_mondo;
+	// destra della telecamera in orizzontale
+	float R[3] = { m.inv[0][0], 0.0f, m.inv[0][2] };
+	float lr = sqrtf(R[0] * R[0] + R[2] * R[2]);
+	if (lr < 1e-6f)
+		return 0;
+	R[0] /= lr; R[2] /= lr;
+	// destra del cartoncino: orizzontale, perpendicolare al sole, dalla stessa parte della destra della telecamera
+	const float* L = m.sole[4];
+	float S[3] = { -L[2], 0.0f, L[0] };
+	float lsun = sqrtf(S[0] * S[0] + S[2] * S[2]);
+	if (lsun < 1e-6f) { S[0] = R[0]; S[2] = R[2]; lsun = 1; }
+	S[0] /= lsun; S[2] /= lsun;
+	if (S[0] * R[0] + S[2] * R[2] < 0) { S[0] = -S[0]; S[2] = -S[2]; }
+	// gruppi: vicini nel mondo in orizzontale (entro 12 unita') e sovrapposti sullo schermo
+	int ngr = 0;
+	for (size_t i = 0; i < g_sprite.size(); ++i) {
+		if (g_sprite[i].gruppo >= 0)
+			continue;
+		g_sprite[i].gruppo = ngr;
+		for (size_t j = i + 1; j < g_sprite.size(); ++j) {
+			SpriteOmbra& b = g_sprite[j];
+			float dx = b.cx - g_sprite[i].cx, dz = b.cz - g_sprite[i].cz;
+			if (b.gruppo < 0 && dx * dx + dz * dz < 144.0f && b.x0 < g_sprite[i].x1 && b.x1 > g_sprite[i].x0)
+				b.gruppo = ngr;
+		}
+		++ngr;
+	}
+	UINT n = 0;
+	std::vector<float> terra(ngr, -1e30f);
+	std::vector<float> perno(static_cast<size_t>(ngr) * 3, 0.0f);
+	std::vector<int> conta(ngr, 0);
+	for (auto& s : g_sprite)
+		for (int k = 0; k < 4; ++k)
+			terra[s.gruppo] = (std::max)(terra[s.gruppo], s.p[k][1]); // y verso il basso: il punto piu' basso
+	// perno: media dei punti riportati a terra lungo l'asse "su"
+	for (auto& s : g_sprite)
+		for (int k = 0; k < 4; ++k) {
+			float b = (s.p[k][1] - terra[s.gruppo]) / s.su[1];
+			for (int c = 0; c < 3; ++c)
+				perno[s.gruppo * 3 + c] += s.p[k][c] - b * s.su[c];
+			++conta[s.gruppo];
+		}
+	for (int gi = 0; gi < ngr; ++gi)
+		for (int c = 0; c < 3; ++c)
+			perno[gi * 3 + c] /= (std::max)(1, conta[gi]);
+	// piedi veri: l'ombra a disco piu' vicina al fondo del personaggio sullo schermo
+	std::vector<float> piedi(static_cast<size_t>(ngr) * 3);
+	std::vector<float> alza(ngr, 0.0f);
+	std::vector<char> con_disco(ngr, 0); // personaggio con l'ombra a disco: cartoncino girato verso il sole // altezza dei piedi sopra il fondo dell'immagine (pixel trasparenti sotto)
+	std::vector<float> gx0(ngr, 1e9f), gx1(ngr, -1e9f), gfondo(ngr, -1e9f);
+	for (auto& s : g_sprite) {
+		gx0[s.gruppo] = (std::min)(gx0[s.gruppo], s.x0);
+		gx1[s.gruppo] = (std::max)(gx1[s.gruppo], s.x1);
+		gfondo[s.gruppo] = (std::max)(gfondo[s.gruppo], s.fondo);
+	}
+	for (int gi = 0; gi < ngr; ++gi) {
+		float cx = (gx0[gi] + gx1[gi]) * 0.5f, lim = (std::max)(20.0f, (gx1[gi] - gx0[gi]) * 0.6f);
+		const DiscoOmbra* meglio = nullptr;
+		float dmin = 1e30f;
+		// centro del gruppo nel mondo (in orizzontale)
+		float wx = 0, wz = 0;
+		int nw = 0;
+		for (auto& s : g_sprite)
+			if (s.gruppo == gi) { wx += s.cx; wz += s.cz; ++nw; }
+		wx /= (std::max)(1, nw);
+		wz /= (std::max)(1, nw);
+		for (DiscoOmbra& d : g_dischi) {
+			float dx = d.sx - cx, dy = d.sy - gfondo[gi];
+			// anche nel mondo: il disco sta sotto lo sprite (il fumo in cima a un tetto non prende i piedi di chi passa)
+			float mx = d.w[0] - wx, mz = d.w[2] - wz;
+			if (mx * mx + mz * mz > 30.0f * 30.0f || fabsf(d.w[1] - terra[gi]) > 20.0f)
+				continue;
+			if (dx * dx + dy * dy < lim * lim && d.raggio < (gx1[gi] - gx0[gi]) * 2.0f + 20.0f) {
+				d.usato = true; // candidato: conta per le statistiche anche se ne vince un altro
+				// vince un disco gia' riconosciuto (il cursore verde sotto i piedi non ruba il posto)
+				float dd = dx * dx + dy * dy - (e_disco(d.srv) ? 1e7f : 0.0f);
+				if (dd < dmin) {
+					dmin = dd;
+					meglio = &d;
+				}
+			}
+		}
+		con_disco[gi] = meglio != nullptr;
+		for (int c = 0; c < 3; ++c)
+			piedi[gi * 3 + c] = meglio ? meglio->w[c] : (c == 1 ? terra[gi] : perno[gi * 3 + c]);
+		if (meglio) {
+			// sprite piu' alto del gruppo (il corpo): altezza lungo lo sprite in funzione della y sullo schermo,
+			// poi l'altezza alla y del disco = dove stanno i piedi nell'immagine
+			const SpriteOmbra* alto = nullptr;
+			float hmax = 0;
+			for (auto& s : g_sprite) {
+				if (s.gruppo != gi)
+					continue;
+				float h = 0;
+				for (int k = 0; k < 4; ++k)
+					h = (std::max)(h, s.fondo - s.sy[k]);
+				if (h > hmax) { hmax = h; alto = &s; }
+			}
+			if (alto && hmax > 1.0f) {
+				float y0 = alto->fondo, y1 = alto->fondo - hmax, b0 = 0, b1 = 0;
+				for (int k = 0; k < 4; ++k) {
+					float b = (alto->p[k][1] - terra[gi]) / alto->su[1];
+					if (fabsf(alto->sy[k] - y0) < 0.5f) b0 = (std::max)(b0, b);
+					if (fabsf(alto->sy[k] - y1) < 0.5f) b1 = (std::max)(b1, b);
+				}
+				float t = (y0 - meglio->sy) / (y0 - y1);
+				if (t > 0.0f && t < 0.5f)
+					alza[gi] = b0 + (b1 - b0) * t;
+			}
+		}
+		if (meglio) {
+			++g_diag_sp_tex; // (contatore riusato: gruppi con l'ombra a disco trovata)
+
+		}
+	}
+	// statistiche dei dischi: visti e trovati sotto un personaggio
+	for (auto& d : g_dischi) {
+		StatDisco* x = stat_disco(d.srv, d.usato);
+		if (!x)
+			continue;
+		++x->visti;
+		if (d.usato) ++x->sotto;
+		if (x->visti >= 200) {
+			x->disco = x->sotto * 10 >= x->visti * 9; // almeno il 90%
+			if (diario_ombre())
+				pnt_log("ombre: texture %p a terra, sotto un personaggio %u volte su %u -> %s", x->srv, x->sotto,
+					x->visti, x->disco ? "disco (non si disegna)" : "non e' un disco");
+			x->visti = x->sotto = 0;
+		}
+	}
+	if (diario_ombre())
+		diario_gruppi(ngr, terra, piedi, alza, perno, S);
+	for (auto& s : g_sprite) {
+		if (n + 6 > max)
+			break;
+		VOmbra q[4];
+		if (!con_disco[s.gruppo]) {
+			// senza disco (fumo, effetti in aria): il rettangolo resta dov'e' nel mondo (Simone, 09/12/2026: l'ombra
+			// del fumo saltava, i pezzi venivano raggruppati e girati intorno a un perno)
+			for (int k = 0; k < 4; ++k)
+				q[k] = { s.p[k][0], s.p[k][1], s.p[k][2], s.uv[k][0], s.uv[k][1] };
+			out[n++] = q[0]; out[n++] = q[1]; out[n++] = q[2];
+			out[n++] = q[2]; out[n++] = q[1]; out[n++] = q[3];
+			continue;
+		}
+		const float* pv = &perno[s.gruppo * 3];
+		const float* pd = &piedi[s.gruppo * 3];
+		for (int k = 0; k < 4; ++k) {
+			float b = (s.p[k][1] - terra[s.gruppo]) / s.su[1] - alza[s.gruppo]; // altezza sopra i piedi
+			float g0[3];
+			for (int c = 0; c < 3; ++c)
+				g0[c] = s.p[k][c] - b * s.su[c] - pv[c];
+			float a = g0[0] * R[0] + g0[2] * R[2]; // di lato rispetto al perno
+			q[k].x = pd[0] + a * S[0];
+			q[k].y = pd[1] - b;
+			q[k].z = pd[2] + a * S[2];
+			q[k].u = s.uv[k][0];
+			q[k].v = s.uv[k][1];
+		}
+		out[n++] = q[0]; out[n++] = q[1]; out[n++] = q[2];
+		out[n++] = q[2]; out[n++] = q[1]; out[n++] = q[3];
+	}
+	return n;
+}
+
+// mappe delle ombre (dal sole): bit 1 = modelli, bit 2 = personaggi e mostri
+int ombre_disegna()
+{
+	if (!r.vs_ombra || g_mondo.sole[3][0] <= 0.0f) {
+		ombre_sprite_svuota();
+		return 0;
+	}
+	int fatte = 0;
+	if (g_ombra_sporco && g_ombra_totale) { // modelli nuovi: si ricarica il buffer (solo quando se ne vedono di nuovi)
+		D3D11_MAPPED_SUBRESOURCE m;
+		if (SUCCEEDED(g.ctx->Map(r.vb_ombra, 0, D3D11_MAP_WRITE_DISCARD, 0, &m))) {
+			UINT pos = 0;
+			for (auto& [k, gr] : g_ombra_gruppi) {
+				gr.inizio = pos;
+				memcpy(static_cast<VOmbra*>(m.pData) + pos, gr.v.data(), gr.v.size() * sizeof(VOmbra));
+				pos += static_cast<UINT>(gr.v.size());
+			}
+			g.ctx->Unmap(r.vb_ombra, 0);
+			g_ombra_sporco = false;
+		}
+	}
+	UINT n_sprite = 0;
+	if (!g_sprite.empty()) {
+		D3D11_MAPPED_SUBRESOURCE m;
+		if (SUCCEEDED(g.ctx->Map(r.vb_sprite, 0, D3D11_MAP_WRITE_DISCARD, 0, &m))) {
+			n_sprite = ombre_sprite_costruisci(static_cast<VOmbra*>(m.pData), r.vb_sprite_dim / sizeof(VOmbra));
+			g.ctx->Unmap(r.vb_sprite, 0);
+		}
 	}
 	++g.generazione;
-	ID3D11ShaderResourceView* niente = nullptr;
-	g.ctx->PSSetShaderResources(5, 1, &niente);
-	g.ctx->OMSetRenderTargets(0, nullptr, r.dsv_ombra);
-	g.ctx->ClearDepthStencilView(r.dsv_ombra, D3D11_CLEAR_DEPTH, 1.0f, 0);
+	ID3D11ShaderResourceView* niente[2] = {};
+	g.ctx->PSSetShaderResources(5, 2, niente);
 	D3D11_VIEWPORT v = { 0, 0, static_cast<float>(OMBRE_LATO), static_cast<float>(OMBRE_LATO), 0, 1 };
 	g.ctx->RSSetViewports(1, &v);
 	g.ctx->RSSetState(r.raster_ombra);
@@ -725,41 +1089,72 @@ bool ombre_disegna()
 	g.ctx->IASetInputLayout(r.lay_ombra);
 	g.ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 	UINT passo = sizeof(VOmbra), zero = 0;
-	g.ctx->IASetVertexBuffers(0, 1, &r.vb_ombra, &passo, &zero);
 	g.ctx->VSSetShader(r.vs_ombra, nullptr, 0);
 	g.ctx->VSSetConstantBuffers(1, 1, &r.mondo);
 	g.ctx->PSSetConstantBuffers(2, 1, &r.cb_ombra);
 	g.ctx->UpdateSubresource(r.mondo, 0, nullptr, &g_mondo, 0, 0);
 	float rif_ora = -1.0f;
-	for (auto& [k, l] : g_ombra_gruppi) {
-		if (l.v.empty())
-			continue;
-		if (l.srv) {
-			if (l.rif != rif_ora) {
-				float c[4] = { l.rif, 0, 0, 0 };
-				g.ctx->UpdateSubresource(r.cb_ombra, 0, nullptr, c, 0, 0);
-				rif_ora = l.rif;
-			}
-			g.ctx->PSSetShader(r.ps_ombra, nullptr, 0);
-			g.ctx->PSSetShaderResources(0, 1, &l.srv);
-			g.ctx->PSSetSamplers(0, 1, &l.camp);
-		} else
-			g.ctx->PSSetShader(nullptr, nullptr, 0);
-		g.ctx->Draw(static_cast<UINT>(l.v.size()), l.inizio);
+	auto rif = [&](float x) {
+		if (x != rif_ora) {
+			float c[4] = { x, 0, 0, 0 };
+			g.ctx->UpdateSubresource(r.cb_ombra, 0, nullptr, c, 0, 0);
+			rif_ora = x;
+		}
+	};
+	if (g_ombra_totale) {
+		g.ctx->OMSetRenderTargets(0, nullptr, r.dsv_ombra);
+		g.ctx->ClearDepthStencilView(r.dsv_ombra, D3D11_CLEAR_DEPTH, 1.0f, 0);
+		g.ctx->IASetVertexBuffers(0, 1, &r.vb_ombra, &passo, &zero);
+		for (auto& [k, l] : g_ombra_gruppi) {
+			if (l.v.empty())
+				continue;
+			if (l.srv) {
+				rif(l.rif);
+				g.ctx->PSSetShader(r.ps_ombra, nullptr, 0);
+				g.ctx->PSSetShaderResources(0, 1, &l.srv);
+				g.ctx->PSSetSamplers(0, 1, &l.camp);
+			} else
+				g.ctx->PSSetShader(nullptr, nullptr, 0);
+			g.ctx->Draw(static_cast<UINT>(l.v.size()), l.inizio);
+		}
+		fatte |= 1;
+	}
+	if (n_sprite) {
+		g.ctx->OMSetRenderTargets(0, nullptr, r.dsv_ombra2);
+		g.ctx->ClearDepthStencilView(r.dsv_ombra2, D3D11_CLEAR_DEPTH, 1.0f, 0);
+		g.ctx->IASetVertexBuffers(0, 1, &r.vb_sprite, &passo, &zero);
+		g.ctx->PSSetShader(r.ps_ombra, nullptr, 0);
+		rif(100.0f); // sprite: ombra dove il disegno e' abbastanza pieno
+		UINT i = 0;
+		while (i < n_sprite) { // un disegno per texture (sprite di fila con la stessa texture insieme)
+			size_t si = i / 6;
+			UINT j = i + 6;
+			while (j < n_sprite && g_sprite[j / 6].srv == g_sprite[si].srv && g_sprite[j / 6].camp == g_sprite[si].camp)
+				j += 6;
+			g.ctx->PSSetShaderResources(0, 1, &g_sprite[si].srv);
+			g.ctx->PSSetSamplers(0, 1, &g_sprite[si].camp);
+			g.ctx->Draw(j - i, i);
+			i = j;
+		}
+		fatte |= 2;
 	}
 	g.ctx->OMSetRenderTargets(0, nullptr, nullptr);
-	g.ctx->PSSetShaderResources(0, 1, &niente);
+	ID3D11ShaderResourceView* n0 = nullptr;
+	g.ctx->PSSetShaderResources(0, 1, &n0);
 	g_diag_ombra_v += static_cast<unsigned>(g_ombra_totale);
 	g_diag_ombra_lotti += static_cast<unsigned>(g_ombra_gruppi.size());
+	g_diag_sprite += static_cast<unsigned>(g_sprite.size());
 	++g_diag_ombra_fot;
-	return true;
+	ombre_sprite_svuota();
+	return fatte;
 }
 
 // shader delle luci su tutto il bersaglio: legge "colore" (t3) e la seconda immagine (t4), poi la svuota
 void disegna_luci(ID3D11ShaderResourceView* colore, ID3D11RenderTargetView* rtv, UINT w, UINT h)
 {
 	++g.generazione; // il dispositivo dimentica gli stati: li rimette al prossimo disegno
-	g_mondo.sole[3][3] = ombre_disegna() ? 1.0f : 0.0f;
+	int ombre = ombre_disegna();
+	g_mondo.sole[3][3] = static_cast<float>(ombre);
 	g.ctx->UpdateSubresource(r.mondo, 0, nullptr, &g_mondo, 0, 0);
 	g.ctx->OMSetRenderTargets(1, &rtv, nullptr);
 	D3D11_VIEWPORT v = { 0, 0, static_cast<float>(w), static_cast<float>(h), 0, 1 };
@@ -775,12 +1170,13 @@ void disegna_luci(ID3D11ShaderResourceView* colore, ID3D11RenderTargetView* rtv,
 	g.ctx->VSSetShader(r.vs_strato, nullptr, 0);
 	g.ctx->PSSetShader(r.ps_luci, nullptr, 0);
 	g.ctx->PSSetConstantBuffers(1, 1, &r.mondo);
-	ID3D11ShaderResourceView* srv[3] = { colore, si2.srv, g_mondo.sole[3][3] > 0.5f ? r.srv_ombra : nullptr };
-	g.ctx->PSSetShaderResources(3, 3, srv);
+	ID3D11ShaderResourceView* srv[4] = { colore, si2.srv, (ombre & 1) ? r.srv_ombra : nullptr,
+		(ombre & 2) ? r.srv_ombra2 : nullptr };
+	g.ctx->PSSetShaderResources(3, 4, srv);
 	g.ctx->PSSetSamplers(2, 1, &r.cmp_ombra);
 	g.ctx->Draw(3, 0);
-	ID3D11ShaderResourceView* niente[3] = {};
-	g.ctx->PSSetShaderResources(3, 3, niente);
+	ID3D11ShaderResourceView* niente[4] = {};
+	g.ctx->PSSetShaderResources(3, 4, niente);
 	g.ctx->OMSetRenderTargets(0, nullptr, nullptr);
 	g.ctx->ClearRenderTargetView(si2.rtv, zero);
 	si2.scritta = false;
@@ -1332,6 +1728,22 @@ HRESULT Dispositivo::DrawPrimitive(D3DPRIMITIVETYPE tipo, DWORD fvf, LPVOID v, D
 				alfa ? a_camp[0] : nullptr, alfa ? static_cast<float>(rs[D3DRENDERSTATE_ALPHAREF] & 0xFF) : 0.0f);
 		}
 	}
+	// ombre di personaggi e mostri (fase 4b): sprite = 4 vertici a strisce con la trasparenza solita e una texture
+	if (g_passata && !g_fatta && tipo == D3DPT_TRIANGLESTRIP && n == 4 && rs[D3DRENDERSTATE_ALPHABLENDENABLE]) {
+		++g_diag_sp_strip;
+		if (rs[D3DRENDERSTATE_SRCBLEND] == D3DBLEND_SRCALPHA && rs[D3DRENDERSTATE_DESTBLEND] == D3DBLEND_INVSRCALPHA) {
+			++g_diag_sp_cand;
+		}
+	}
+	if (g_passata && !g_fatta && g_mondo.sole[3][0] > 0.0f && tipo == D3DPT_TRIANGLESTRIP && n == 4 && !alone_ora &&
+		rs[D3DRENDERSTATE_ALPHABLENDENABLE] && rs[D3DRENDERSTATE_SRCBLEND] == D3DBLEND_SRCALPHA &&
+		rs[D3DRENDERSTATE_DESTBLEND] == D3DBLEND_INVSRCALPHA && (fvf & D3DFVF_POSITION_MASK) == D3DFVF_XYZRHW &&
+		((fvf & D3DFVF_TEXCOUNT_MASK) >> D3DFVF_TEXCOUNT_SHIFT) && a_srv[0] != nullptr && bersaglio == si2.bersaglio) {
+		float rhw = *reinterpret_cast<const float*>(static_cast<const uint8_t*>(dati) + 12);
+		if (rhw > 0.0f && rhw < 0.05f && ombre_sprite_registra(static_cast<const uint8_t*>(dati), passo,
+			16 + ((fvf & D3DFVF_DIFFUSE) ? 4 : 0) + ((fvf & D3DFVF_SPECULAR) ? 4 : 0), a_srv[0], a_camp[0]))
+			return D3D_OK; // ombra a disco di Gravity: con le ombre del sole non serve
+	}
 	UINT offset = 0;
 	if (!carica_vertici(dati, quanti * passo, offset))
 		return D3D_OK;
@@ -1676,16 +2088,19 @@ bool luci_passata(Superficie* src, ID3D11Texture2D* retro)
 		pnt_log("luci: passata prima dell'interfaccia %u, alla presentazione %u, nessuna %u (accese %d, stesso bersaglio %d, "
 			"%ux%u -> %lux%lu); disegni del mondo dopo la passata %u; disegni con la seconda immagine %u, pezzi 2D %u "
 			"(%u kpx), clear %u; notte %.2f; info %d %d, colore %.2f ombre %.2f cerchi %.2f; sole: forza %.2f, "
-			"mappe %u, vertici %u, lotti %u", g_diag_prima, si, no - g_diag_prima, g_passata ? 1 : 0,
+			"mappe %u, vertici %u, lotti %u, sprite %u (strisce %u, 5/6 %u, gruppi coi piedi %u, non ritti %u)", g_diag_prima, si, no - g_diag_prima, g_passata ? 1 : 0,
 			si2.bersaglio == src ? 1 : 0, si2.w, si2.h, src->larghezza, src->altezza, g_diag_dopo, g_diag_disegni,
 			g_diag_2d, g_diag_2d_px / 1000, g_diag_clear, g_mondo.regola[3], g_mondo.info[0], g_mondo.info[2],
 			g_mondo.regola2[0], g_mondo.regola2[1], g_mondo.regola2[2], g_mondo.sole[3][0], g_diag_ombra_fot,
-			g_diag_ombra_fot ? g_diag_ombra_v / g_diag_ombra_fot : 0, g_diag_ombra_fot ? g_diag_ombra_lotti / g_diag_ombra_fot : 0);
-		g_diag_ombra_v = g_diag_ombra_lotti = g_diag_ombra_fot = 0;
+			g_diag_ombra_fot ? g_diag_ombra_v / g_diag_ombra_fot : 0, g_diag_ombra_fot ? g_diag_ombra_lotti / g_diag_ombra_fot : 0,
+			g_diag_ombra_fot ? g_diag_sprite / g_diag_ombra_fot : 0, g_diag_sp_strip, g_diag_sp_cand, g_diag_sp_tex, g_diag_sp_rhw);
+		g_diag_sp_strip = g_diag_sp_cand = g_diag_sp_tex = g_diag_sp_rhw = 0;
+		g_diag_ombra_v = g_diag_ombra_lotti = g_diag_ombra_fot = g_diag_sprite = 0;
 		si = no = 0;
 		g_diag_2d = g_diag_2d_px = g_diag_disegni = g_diag_clear = g_diag_prima = g_diag_dopo = 0;
 	}
 	if (!usa) {
+		ombre_sprite_svuota();
 		if (si2.scritta && si2.rtv) {
 			float zero[4] = {};
 			g.ctx->ClearRenderTargetView(si2.rtv, zero);
