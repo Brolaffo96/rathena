@@ -30,6 +30,7 @@ struct Parametri {
 	float fattore[4];
 	float nebbia[4];
 	int varie[4];
+	int varie2[4]; // [0] sprite (strisce di 4 vertici con la trasparenza): lato sinistro/destro per la luce (fase 3c)
 };
 
 struct Risorse {
@@ -387,6 +388,7 @@ private:
 	ID3D11RenderTargetView* a_rtv = nullptr;
 	ID3D11RenderTargetView* a_rt1 = nullptr;
 	DWORD tipo_ora = 0; // tipo di primitiva del disegno in corso
+	DWORD n_ora = 0;    // vertici del disegno in corso
 	DWORD fvf_ora = 0; // formato dei vertici del disegno in corso (DrawPrimitive) // seconda immagine delle luci legata (o nullptr)
 	ID3D11DepthStencilView* a_dsv = nullptr;
 	ID3D11BlendState* a_blend = nullptr;
@@ -980,6 +982,9 @@ bool Dispositivo::prepara_disegno()
 	// terreno: nel client 2022 e' l'unico disegno del mondo opaco a strisce di triangoli (i modelli sono liste di
 	// triangoli, gli sprite strisce con la trasparenza; diario del 08/12/2026 in note_luci.md)
 	p.varie[3] = (!rs[D3DRENDERSTATE_ALPHABLENDENABLE] && tipo_ora == D3DPT_TRIANGLESTRIP) ? 1 : 0;
+	// sprite: un rettangolo (4 vertici a strisce) con la trasparenza; i vertici pari stanno da una parte, i dispari
+	// dall'altra (fase 3c: lo sprite si illumina come un cilindro)
+	p.varie2[0] = (rs[D3DRENDERSTATE_ALPHABLENDENABLE] && tipo_ora == D3DPT_TRIANGLESTRIP && n_ora == 4) ? 1 : 0;
 	if (!par_valido || memcmp(&p, &a_par, sizeof(p)) != 0) {
 		g.ctx->UpdateSubresource(r.cb, 0, nullptr, &p, 0, 0);
 		a_par = p;
@@ -1016,6 +1021,7 @@ HRESULT Dispositivo::DrawPrimitive(D3DPRIMITIVETYPE tipo, DWORD fvf, LPVOID v, D
 	auto lay = layout_per(fvf);
 	fvf_ora = fvf;
 	tipo_ora = static_cast<DWORD>(tipo);
+	n_ora = n;
 	// mondo o interfaccia (rhw del primo vertice, come nello shader): finito il mondo, la passata delle luci
 	if (g_passata && (fvf & D3DFVF_POSITION_MASK) == D3DFVF_XYZRHW && bersaglio == si2.bersaglio) {
 		float rhw = *reinterpret_cast<const float*>(static_cast<const uint8_t*>(v) + 12);

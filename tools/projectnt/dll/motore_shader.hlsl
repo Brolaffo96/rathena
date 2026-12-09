@@ -6,12 +6,12 @@
 cbuffer Parametri : register(b0) {
 	float2 scala; float alfa_rif; int alfa_test;
 	int4 f0a; int4 f0b; int4 f1a; int4 f1b;
-	float4 fattore; float4 nebbia; int4 varie;
+	float4 fattore; float4 nebbia; int4 varie; int4 varie2;
 };
 // Mondo (motore_luci.cpp, struct Mondo in motore_d3d11.hpp): telecamera e luci, una volta per fotogramma
 #define MAX_LUCI 64
 cbuffer Mondo : register(b1) {
-	float4 inv[3]; float4 trasl; float4 proiez; int4 info; float4 regola; float4 regola2;
+	float4 inv[3]; float4 trasl; float4 proiez; int4 info; float4 regola; float4 regola2; float4 ambiente;
 	float4 luci_pos[MAX_LUCI]; float4 luci_col[MAX_LUCI];
 };
 Texture2D tx0 : register(t0);
@@ -22,11 +22,13 @@ SamplerState sm1 : register(s1);
 struct VI { float4 p : POSITION; float4 d : COLOR0; float4 s : COLOR1; float2 t0 : TEXCOORD0; float2 t1 : TEXCOORD1; };
 struct PI { float4 p : SV_Position; float4 d : COLOR0; float4 s : COLOR1; float2 t0 : TEXCOORD0; float2 t1 : TEXCOORD1;
 	float4 w : TEXCOORD2;    // w.xyz = posizione nel mondo (solo con info.x != 0), w.w = 1 se e' un punto del mondo
-	float cz : TEXCOORD3; }; // distanza dalla telecamera (1 / rhw) per la seconda immagine delle luci
+	float cz : TEXCOORD3;    // distanza dalla telecamera (1 / rhw) per la seconda immagine delle luci
+	float lato : TEXCOORD4; };  // sprite: 0 da una parte, 1 dall'altra (luce a cilindro, fase 3c)
 struct PO { float4 c : SV_Target0; float4 k : SV_Target1; }; // k: seconda immagine (profondita', tipo, -, sovrascrivi)
 
-PI vs(VI i) {
+PI vs(VI i, uint id : SV_VertexID) {
 	PI o;
+	o.lato = varie2.x != 0 ? float(id & 1) : 0.5;
 	float w = i.p.w > 0.0 ? 1.0 / i.p.w : 1.0;
 	// Direct3D 7: centro del pixel (0,0) in 0.0; Direct3D 11: in 0.5
 	float x = (i.p.x + 0.5) * scala.x - 1.0;
@@ -109,12 +111,16 @@ float3 prova_luci(float3 c, float3 w) {
 
 // Passo B: luci vere. Somma delle luci vicine (y negativa verso l'alto); attenuazione morbida fino al raggio; i fuochi
 // tremolano. Restituisce quanto aggiungere, in proporzione al colore del pixel (una luce non accende il nero).
-float3 luci(float3 w, bool terreno) {
+// Fase 3c: conta anche da che parte e' girata la superficie (n): una faccia rivolta alla luce si accende, una girata
+// dall'altra parte resta scura. AVVOLGE ammorbidisce il passaggio (un po' di luce gira anche oltre il bordo).
+static const float AVVOLGE = 0.35;
+float3 luci(float3 w, float3 n, bool terreno) {
 	float3 somma = float3(0, 0, 0);
 	for (int k = 0; k < info.y; ++k) {
 		float3 dv = w - luci_pos[k].xyz;
 		float r = luci_pos[k].w;
 		float d2 = dot(dv, dv) / (r * r);
+		float verso = saturate((dot(n, -dv * rsqrt(max(dot(dv, dv), 1e-4))) + AVVOLGE) / (1.0 + AVVOLGE));
 		// sul terreno le luci di Gravity (fuoco < 0) sono gia' nella lightmap: li' contano solo le luci nostre
 		if (d2 < 1.0 && (!terreno || luci_col[k].w >= 0.0)) {
 			float a = 1.0 - d2;
@@ -124,10 +130,38 @@ float3 luci(float3 w, bool terreno) {
 				float t = regola.z * 6.0 + f * 7.0;
 				a *= 0.85 + 0.09 * sin(t) + 0.06 * sin(t * 2.3 + f);
 			}
-			somma += luci_col[k].rgb * a;
+			somma += luci_col[k].rgb * a * verso;
 		}
 	}
 	return somma;
+}
+
+// Fase 3b: normali. Ogni triangolo di RO e' piatto: la normale e' il prodotto delle derivate della posizione nel mondo
+// fra pixel vicini, girata verso la telecamera. Va nella seconda immagine insieme al tipo, impacchettata in un solo
+// float (y = tipo * 65536 + nx * 256 + ny, normale in ottaedro a 8 bit per lato: valori interi, esatti in un float).
+float3 telecamera() { return -(trasl.x * inv[0].xyz + trasl.y * inv[1].xyz + trasl.z * inv[2].xyz); }
+float2 ottaedro(float3 n) {
+	n /= abs(n.x) + abs(n.y) + abs(n.z) + 1e-6;
+	float2 e = n.xy;
+	if (n.z < 0.0) e = (1.0 - abs(n.yx)) * float2(n.x >= 0.0 ? 1.0 : -1.0, n.y >= 0.0 ? 1.0 : -1.0);
+	return e * 0.5 + 0.5;
+}
+float3 da_ottaedro(float2 e) {
+	e = e * 2.0 - 1.0;
+	float3 n = float3(e.x, e.y, 1.0 - abs(e.x) - abs(e.y));
+	if (n.z < 0.0) n.xy = (1.0 - abs(n.yx)) * float2(n.x >= 0.0 ? 1.0 : -1.0, n.y >= 0.0 ? 1.0 : -1.0);
+	return normalize(n);
+}
+float impacchetta(float tipo, float3 n) {
+	float2 e = round(saturate(ottaedro(n)) * 255.0);
+	return tipo * 65536.0 + e.x * 256.0 + e.y;
+}
+// y della seconda immagine -> tipo (0 niente, 1 terreno, 2 modello, 3 sprite) e normale
+float tipo_di(float y) { return floor(y / 65536.0 + 1e-4); }
+float3 normale_di(float y) {
+	float r = y - tipo_di(y) * 65536.0;
+	float ex = floor(r / 256.0 + 1e-4);
+	return da_ottaedro(float2(ex, r - ex * 256.0) / 255.0);
 }
 
 // posizione nel mondo del pixel (x, y del bersaglio come le coordinate del client, cz = distanza dalla telecamera)
@@ -136,7 +170,29 @@ float3 nel_mondo(float2 xy, float cz) {
 	return c.x * inv[0].xyz + c.y * inv[1].xyz + c.z * inv[2].xyz;
 }
 
+// sprite come un cilindro ritto: s = 0..1 da un lato all'altro; al centro guarda la telecamera, ai lati di fianco
+// (destra dello schermo = inv[0]), un po' verso l'alto (y negativa)
+float3 normale_sprite(float y, float3 w) {
+	float s = floor((y - 3.0 * 65536.0) / 256.0 + 1e-4) / 255.0;
+	float3 verso_cam = telecamera() - w;
+	verso_cam.y = 0;
+	verso_cam = normalize(verso_cam + float3(1e-4, 0, 0));
+	float3 destra = inv[0].xyz;
+	destra.y = 0;
+	destra = normalize(destra + float3(0, 0, 1e-4));
+	float t = (s - 0.5) * 2.6; // circa +-75 gradi
+	return normalize(cos(t) * verso_cam + sin(t) * destra + float3(0, -0.35, 0));
+}
+float3 normale_pixel(float tipo, float y, float3 w) { return tipo > 2.5 ? normale_sprite(y, w) : normale_di(y); }
+
 PO ps(PI i) {
+	// normale (fase 3b): le derivate vanno prese fuori dai rami e prima del discard
+	float3 n = cross(ddx(i.w.xyz), ddy(i.w.xyz));
+	n = dot(n, n) > 1e-12 ? normalize(n) : float3(0, -1, 0);
+	if (dot(n, telecamera() - i.w.xyz) < 0.0) n = -n;
+	// sprite girati allo specchio: i vertici arrivano in ordine inverso; con la derivata si vede verso dove cresce
+	// "lato" sullo schermo e lo si rigira, cosi' 0 e' sempre a sinistra
+	float lato = ddx(i.lato) < 0.0 ? 1.0 - i.lato : i.lato;
 	float4 c = i.d;
 	if (f0a.x != 1) {
 		float4 t = float4(1, 1, 1, 1);
@@ -172,12 +228,16 @@ PO ps(PI i) {
 		if (!ok) discard;
 	}
 	// seconda immagine: i punti del mondo (non gli effetti che si sommano) dove il pixel e' pieno; tipo 1 = terreno
-	// (opaco a strisce di triangoli), 2 = modelli e sprite. Interfaccia piena: tipo 0 (niente luce sotto).
+	// (opaco a strisce di triangoli), 2 = modelli (opachi), 3 = sprite (con la trasparenza), piu' la normale.
+	// Interfaccia piena: tipo 0 (niente luce sotto).
 	PO o;
 	o.c = c;
 	float pieno = varie.z != 0 ? step(0.5, c.a) : 1.0;
+	// sprite (tipo 3): al posto della normale (guarda sempre la telecamera) la posizione da sinistra a destra
+	float y = varie.z != 0 ? 3.0 * 65536.0 + round(saturate(lato) * 255.0) * 256.0
+	                       : impacchetta(varie.w != 0 ? 1.0 : 2.0, n);
 	if (i.w.w > 0.5)
-		o.k = float4(i.cz, varie.w != 0 ? 1.0 : 2.0, 0, varie.y != 0 ? pieno : 0.0);
+		o.k = float4(i.cz, y, 0, varie.y != 0 ? pieno : 0.0);
 	else
 		o.k = float4(0, 0, 0, varie.y != 0 ? (varie.z != 0 ? step(0.1, c.a) : 1.0) : 0.0);
 	return o;
@@ -195,24 +255,31 @@ float4 ps_luci(float4 p : SV_Position) : SV_Target {
 	int3 q = int3(p.xy, 0);
 	float4 c = fotogramma.Load(q);
 	float2 k = seconda.Load(q).xy;
-	if (info.z == 1) // [motore] luci_debug = 1: terreno rosso, modelli e sprite verdi, il resto scuro
-		return k.y < 0.5 ? float4(c.rgb * 0.3, 1) : float4(k.y < 1.5 ? 1.0 : 0.0, k.y > 1.5 ? 1.0 : 0.0, frac(k.x / 100.0), 1);
+	float tipo = tipo_di(k.y);
+	if (info.z == 1) // [motore] luci_debug = 1: terreno rosso, modelli verdi, sprite gialli, il resto scuro
+		return tipo < 0.5 ? float4(c.rgb * 0.3, 1) : float4(tipo < 1.5 || tipo > 2.5 ? 1.0 : 0.0, tipo > 1.5 ? 1.0 : 0.0,
+			frac(k.x / 100.0), 1);
+	if (info.z == 4) // luci_debug = 4: normali (rosso = x, verde = in alto, blu = z), il resto scuro
+		return tipo < 0.5 ? float4(c.rgb * 0.3, 1) :
+			float4(normale_pixel(tipo, k.y, nel_mondo(p.xy - 0.5, k.x)) * float3(0.5, -0.5, 0.5) + 0.5, 1);
 	float3 base = lerp(float3(1, 1, 1), NOTTE, regola.w);
-	if (k.y < 0.5 || k.x <= 0.0) {
+	if (tipo < 0.5 || k.x <= 0.0) {
 		if (info.w == 1)
 			c.rgb *= base;
 		return c;
 	}
-	bool terreno = k.y < 1.5;
+	bool terreno = tipo < 1.5;
 	float3 w = nel_mondo(p.xy - 0.5, k.x); // centro del pixel di Direct3D 7 = intero
 	// di notte le pozze dei lampioni vanno anche per terra: la forza sul terreno sale fino al 100%
-	float3 l = luci(w, terreno) * 2.0 * regola.x * (terreno ? lerp(regola.y, 1.0, regola.w) : 1.0);
+	float3 l = luci(w, normale_pixel(tipo, k.y, w), terreno) * 2.0 * regola.x * (terreno ? lerp(regola.y, 1.0, regola.w) : 1.0);
 	// la luce schiarisce piu' di quanto colora (Simone, 09/12/2026: vicino al fuoco si diventava arancioni): il colore
 	// della luce va verso il bianco della sua stessa intensita', ne resta solo regola2.x (voce "Light color")
 	float lum = dot(l, float3(0.299, 0.587, 0.114));
 	l = lerp(float3(lum, lum, lum), l, regola2.x);
 	// morbido: molte luci vicine si avvicinano al colore + 1 (di giorno il doppio), mai oltre (niente "bruciato")
-	c.rgb = saturate(c.rgb * (base + 1.0 - exp(-l)));
+	// sprite (fase 3d): prima la luce della mappa (nei dungeon scuri non brillano piu'), poi i fuochi
+	float3 amb = tipo > 2.5 ? ambiente.rgb : float3(1, 1, 1);
+	c.rgb = saturate(c.rgb * (base * amb + 1.0 - exp(-l)));
 	return c;
 }
 

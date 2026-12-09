@@ -247,6 +247,7 @@ struct Mondo {
 	float regola[4];   // forza, forza sul terreno, tempo in secondi, notte (0 giorno - 1 notte, sfuma)
 	float regola2[4];  // [0] quanto colore resta alla luce (0 = bianca, 1 = colore pieno); lightmap del terreno di
 	                   // Gravity: [1] peso delle ombre, [2] peso della luce colorata
+	float ambiente[4]; // luce della mappa sugli sprite (rgb, 1 = come Gravity), [3] peso della voce
 	float luci_pos[MAX_LUCI][4]; // x, y, z, raggio
 	float luci_col[MAX_LUCI][4]; // r, g, b, fuoco (> 0 = tremola, fase; 0 = fissa; < 0 = di Gravity, non sul terreno)
 };

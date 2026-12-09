@@ -111,6 +111,20 @@ Come "Legends of Old Prontera" (video del diario #2, guardato fotogramma per fot
    le derivate dello shader); luce del sole dalla direzione dell'RSW. Sul terreno si separa la texture dalla lightmap
    di Gravity (sono due fasi diverse), cosi' la luce del terreno la decidiamo noi; la lightmap resta come ombra morbida
    di base (occlusione) con un peso regolabile.
+   **3a-3d fatti (09/12/2026, provati da Simone):**
+   - 3a: lightmap trovata (vedi "Lightmap del terreno" sopra), voci Painted shadows / Painted glow.
+   - 3b: normali dalle derivate della posizione nel mondo (`ps`), girate verso la telecamera; nella seconda immagine
+     y = tipo * 65536 + normale in ottaedro (8 + 8 bit). Tipi: 1 terreno, 2 modelli, 3 sprite (con la trasparenza).
+     Vista `luci_debug = 4`.
+   - 3c: `luci()` pesa ogni luce con la normale (AVVOLGE 0,35). Sprite come cilindri ritti: per gli sprite (4 vertici
+     a strisce, `varie2.x`) il vertex shader da' 0/1 ai vertici pari/dispari, il pixel shader lo rigira con `ddx` se
+     lo sprite e' specchiato (prima meta' degli sprite aveva il lato invertito), `normale_sprite` ne fa una normale.
+   - 3d: luce globale dell'RSW (lon, lat, diffusa, ambiente; solo RSW 2.1) letta all'apertura della mappa; gli sprite
+     prendono ambiente + 60% della diffusa (Gravity li disegna sempre a piena luce: nei dungeon "brillavano"). Voce
+     Characters in map light. Lon/lat pronte per le ombre del sole (fase 4).
+   - Le cime nere dei pilastri di pay_dun00 sono cosi' anche in Gravity (verificato da Simone).
+   - Da fare: l'alone giallo-rosso dei bracieri e' un disegno di Gravity (trasparente, diffuse FFFF2961, 256x256, solo
+     in pay_dun00), non la lightmap: si puo' riconoscere e attenuare con una voce.
 4. **Ombre del sole.** Ogni fotogramma i triangoli del mondo (gia' riportati nel mondo dallo shader) si ridisegnano
    visti dal sole in una mappa delle ombre; la passata finale scurisce i pixel in ombra. Gli sprite (personaggi,
    mostri, alberi a sprite) fanno ombra come rettangoli ritti. E' la parte piu' difficile e piu' importante per il giorno.

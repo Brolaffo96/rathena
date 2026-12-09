@@ -133,6 +133,16 @@ const char* g_vista_vista = nullptr; // CView controllato l'ultima volta (Virtua
 bool g_vista_ok = false;
 bool g_log_pos = false;
 
+// Luce globale della mappa (RSW: sole con longitudine e latitudine, diffusa e ambiente RGB). Gravity la usa per terreno e
+// modelli, ma disegna gli sprite sempre a piena luce: nei dungeon scuri i personaggi "brillano". Fase 3d: gli sprite
+// prendono la luce della mappa (ambiente + parte della diffusa), cosi' i fuochi hanno qualcosa da illuminare.
+struct LuceMappa {
+	bool valida = false;
+	int lon = 45, lat = 45;
+	float diff[3] = { 1, 1, 1 }, amb[3] = { 1, 1, 1 };
+} g_luce_mappa;
+
+
 // Notte (fase 2): il server la manda come stato EFST_SKE (pacchetti.cpp). Col motore New il pacchetto non arriva al
 // client (niente velo rosa di Gravity): la notte la fa la passata delle luci, che scurisce e raffredda la scena e
 // accende i lampioni. Il valore sfuma in SFUMA_MS.
@@ -169,6 +179,25 @@ template <typename T> T leggi(const uint8_t* d, size_t p)
 	T v;
 	memcpy(&v, d + p, sizeof(T));
 	return v;
+}
+
+LuceMappa leggi_luce_mappa(const uint8_t* d, size_t n)
+{
+	LuceMappa x;
+	if (n < 230 || memcmp(d, "GRSW", 4) != 0 || d[4] != 2 || d[5] != 1)
+		return x;
+	size_t p = 6 + 40 * 4 + 24; // nomi dei file, acqua
+	x.lon = leggi<int>(d, p);
+	x.lat = leggi<int>(d, p + 4);
+	bool ok = true;
+	for (int i = 0; i < 3; ++i) {
+		x.diff[i] = leggi<float>(d, p + 8 + i * 4);
+		x.amb[i] = leggi<float>(d, p + 20 + i * 4);
+		ok = ok && std::isfinite(x.diff[i]) && std::isfinite(x.amb[i]) && x.diff[i] >= 0 && x.amb[i] >= 0 &&
+			x.diff[i] <= 2 && x.amb[i] <= 2;
+	}
+	x.valida = ok;
+	return x;
 }
 
 bool analizza(const uint8_t* d, size_t n, std::vector<Luce>& luci, int& oggetti)
@@ -247,6 +276,15 @@ bool inversa3(const float* a, float* o)
 	return true;
 }
 
+LuceMappa leggi_luce_mappa_sicuro(const uint8_t* d, size_t n)
+{
+	__try {
+		return leggi_luce_mappa(d, n);
+	} __except (EXCEPTION_EXECUTE_HANDLER) {
+		return LuceMappa();
+	}
+}
+
 bool analizza_sicuro(const uint8_t* d, size_t n, std::vector<Luce>& luci, int& oggetti)
 {
 	__try {
@@ -291,6 +329,11 @@ void motore_luci_avvio(bool prova, const std::string& cartella)
 	v.minimo = 0;
 	v.massimo = 100;
 	v.predefinito = 30;
+	pnt_voce(v);
+	v.chiave = "luci_sprite";
+	v.titolo = "Characters in map light";
+	v.aiuto = "Characters and monsters take the light of the map: darker in dark dungeons, lit by the fires near them.";
+	v.predefinito = 100;
 	pnt_voce(v);
 	v.aiuto = nullptr;
 	// lightmap del terreno di Gravity (/lightmap acceso): ombre e luce colorata "dipinte" sul terreno
@@ -378,13 +421,17 @@ void motore_luci_file(const char* nome, const void* dati, size_t n)
 			x.fuoco = 1.0f + static_cast<float>(luci.size() % 17) * 0.37f;
 		luci.push_back(x);
 	}
+	LuceMappa lm = leggi_luce_mappa_sicuro(static_cast<const uint8_t*>(dati), n);
 	EnterCriticalSection(&g_cs);
+	g_luce_mappa = lm;
 	g_luci.swap(luci);
 	strncpy_s(g_mappa, breve, _TRUNCATE);
 	LeaveCriticalSection(&g_cs);
 	g_log_pos = true;
 	if (ok) {
-		pnt_log("luci: %s, %d oggetti, %u luci (fuochi compresi)", breve, oggetti, static_cast<unsigned>(g_luci.size()));
+		pnt_log("luci: %s, %d oggetti, %u luci (fuochi compresi); sole %d/%d, diffusa %.2f %.2f %.2f, ambiente %.2f %.2f %.2f",
+			breve, oggetti, static_cast<unsigned>(g_luci.size()), lm.lon, lm.lat, lm.diff[0], lm.diff[1], lm.diff[2],
+			lm.amb[0], lm.amb[1], lm.amb[2]);
 		for (size_t i = 0; i < g_luci.size() && i < 3; ++i)
 			pnt_log("luci:   (%.1f, %.1f, %.1f) raggio %.0f colore %.2f %.2f %.2f", g_luci[i].x, g_luci[i].y, g_luci[i].z,
 				g_luci[i].raggio, g_luci[i].r, g_luci[i].g, g_luci[i].b);
@@ -472,6 +519,19 @@ bool luci_mondo(Mondo& m)
 	m.regola2[0] = pnt_impostazione("luci_colore") / 100.0f;
 	m.regola2[1] = pnt_impostazione("luci_lm_ombre") / 100.0f;
 	m.regola2[2] = pnt_impostazione("luci_lm_luce") / 100.0f;
+	// sprite: ambiente + 60% della diffusa (una figura ritta prende il sole di sbieco), al massimo 1; colore a meta'
+	// strada fra grigio e quello della mappa. Peso dalla voce "Characters in map light".
+	{
+		float peso = pnt_impostazione("luci_sprite") / 100.0f;
+		float v[3], lum = 0;
+		for (int i = 0; i < 3; ++i) {
+			v[i] = g_luce_mappa.valida ? (std::min)(1.0f, g_luce_mappa.amb[i] + g_luce_mappa.diff[i] * 0.6f) : 1.0f;
+			lum += v[i] / 3.0f;
+		}
+		for (int i = 0; i < 3; ++i)
+			m.ambiente[i] = 1.0f + ((lum + v[i]) * 0.5f - 1.0f) * peso;
+		m.ambiente[3] = peso;
+	}
 	LeaveCriticalSection(&g_cs);
 	if (g_log_pos) { // una volta per mappa: per confrontare le coordinate del personaggio con quelle delle luci
 		g_log_pos = false;
