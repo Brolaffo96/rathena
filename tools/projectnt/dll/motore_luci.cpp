@@ -345,12 +345,12 @@ void motore_luci_avvio(bool prova, const std::string& cartella)
 	// lightmap del terreno di Gravity (/lightmap acceso): ombre e luce colorata "dipinte" sul terreno
 	v.chiave = "luci_lm_ombre";
 	v.titolo = "Painted shadows";
-	v.aiuto = "With /lightmap on: how dark the shadows painted on the ground by the map are.";
-	v.predefinito = 100;
+	v.aiuto = "How dark the shadows painted on the ground by the map are (the sun shadows of the new engine replace them).";
+	v.predefinito = 0; // Simone, 09/12/2026: con le ombre del sole le ombre dipinte si sommano e scuriscono troppo
 	pnt_voce(v);
 	v.chiave = "luci_lm_luce";
 	v.titolo = "Painted glow";
-	v.aiuto = "With /lightmap on: the colored circles painted on the ground around the map's lights.";
+	v.aiuto = "The colored circles painted on the ground around the map's lights.";
 	v.predefinito = 0; // Simone, 09/12/2026: i cerchi colorati non piacciono in nessun dungeon
 	pnt_voce(v);
 	v.aiuto = nullptr;
@@ -363,7 +363,7 @@ void motore_luci_avvio(bool prova, const std::string& cartella)
 	v.chiave = "luci_ombre";
 	v.titolo = "Sun shadows";
 	v.aiuto = "Buildings and trees cast real shadows, from where the sun of the map is.";
-	v.predefinito = 60;
+	v.predefinito = 80; // Simone, 09/12/2026
 	pnt_voce(v);
 	v.aiuto = nullptr;
 	v.chiave = "luci_terreno";
@@ -636,6 +636,20 @@ bool luci_mondo(Mondo& m)
 	m.regola[2] = static_cast<float>(GetTickCount64() % 100000) / 1000.0f; // secondi, per il tremolio dei fuochi
 	m.regola[3] = notte;
 	m.regola2[0] = pnt_impostazione("luci_colore") / 100.0f;
+	// col motore nuovo la lightmap di Gravity la gestiamo noi (voci Painted shadows / Painted glow): resta sempre accesa
+	// e il comando /lightmap non la cambia (Simone, 09/12/2026). [0xe96790] = interruttore di /lightmap (letto e salvato
+	// dal client con la chiave "/lightmap", 0xab8880; letto dal disegno del terreno in 0x657b4d e altri).
+	{
+		volatile int* lm = reinterpret_cast<volatile int*>(0xe96790);
+		if (*lm == 0) {
+			*lm = 1;
+			static DWORD ultimo = 0;
+			if (GetTickCount() - ultimo > 3000) {
+				ultimo = GetTickCount();
+				pnt_avviso("Lightmap: set it in Settings > Display > Map lights (new graphics engine)", 4000);
+			}
+		}
+	}
 	m.regola2[1] = pnt_impostazione("luci_lm_ombre") / 100.0f;
 	m.regola2[2] = pnt_impostazione("luci_lm_luce") / 100.0f;
 	// sprite: ambiente + 60% della diffusa (una figura ritta prende il sole di sbieco), al massimo 1; colore a meta'
