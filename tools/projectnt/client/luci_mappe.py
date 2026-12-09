@@ -55,6 +55,11 @@ EFFETTI_SU_MODELLI = {
     # stava dentro la gabbia e le sbarre facevano ombre lunghissime; sopra la gabbia l'ombra e' corta come nel video di
     # Legends of Old Prontera; a 24 dalla base (16 sopra la fiamma), scelto da Simone il 09/12/2026 dopo la prova a 32
     "내부소품" + SB + "지하등1.rsm": (47, 16),
+    # bracieri bassi di Payon (pay_dun00/01): conca larga 5,6 con il bordo a 8,7 da terra, su un piedino; il punto della
+    # fiamma nell'RSW e' 4 SOTTO il terreno. Con la luce a 8 sopra la fiamma (4 da terra, sotto il bordo) i raggi
+    # d'ombra della conca andavano all'infinito. Luce a 20 da terra (Simone, 09/12/2026): 24 sopra la fiamma, e
+    # l'altezza si moltiplica per la scala y del modello (0,62): 24 / 0,62 = 38,7
+    "페이욘" + SB + "화로.rsm": (47, 38.7),
 }
 
 # (mappa, cella x, cella y,altezza sopra il terreno, colore, raggio, tremola): luci messe a mano

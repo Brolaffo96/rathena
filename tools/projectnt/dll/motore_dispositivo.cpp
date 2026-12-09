@@ -107,7 +107,7 @@ struct PuntiCb {
 	int slot[MAX_LUCI];
 	float pos[PUNTI_MAX][4];
 	float par[4];
-	float forza[PUNTI_MAX]; // posto -> quanto della sua ombra (sale in 0,4 s quando il posto e' pronto: niente lampi)
+	float forza[PUNTI_MAX]; // posto -> quanto e' accesa la luce del suo fuoco (sale e scende in 0,4 s: niente lampi)
 };
 void ombre_avvia()
 {
@@ -1154,8 +1154,6 @@ bool rettangolo_ritto(const Mondo& m, const uint8_t* dati, UINT passo)
 bool ombre_sprite_registra(const uint8_t* dati, UINT passo, UINT off_tex, ID3D11ShaderResourceView* srv,
 	ID3D11SamplerState* camp)
 {
-	if (g_sprite.size() >= 2000)
-		return false;
 	SpriteOmbra s;
 	float sy[4];
 	s.x0 = 1e9f; s.x1 = -1e9f;
@@ -1186,28 +1184,36 @@ bool ombre_sprite_registra(const uint8_t* dati, UINT passo, UINT off_tex, ID3D11
 			ymin = (std::min)(ymin, s.p[k][1]);
 			ymax = (std::max)(ymax, s.p[k][1]);
 		}
-		if (ymax - ymin < 1.0f && g_dischi.size() < 2000) {
+		if (ymax - ymin < 1.0f) {
 			DiscoOmbra d = {};
 			for (int k = 0; k < 4; ++k)
 				for (int c = 0; c < 3; ++c)
 					d.w[c] += s.p[k][c] * 0.25f;
 			d.srv = srv;
-			g_dischi.push_back(d);
 			// di chi e' (ombre_attori.cpp): steso a terra e disegnato dal Render di un personaggio = il suo dischetto.
 			// Il cursore verde e le celle delle skill non sono di un personaggio (le skill sono effetti). La statistica
 			// sulla texture (e_disco) resta solo se gli agganci del client non ci sono: da sola cambiava idea ogni
-			// tanto e il dischetto tornava (Simone, 09/12/2026)
+			// tanto e il dischetto tornava (Simone, 09/12/2026). Col motore nuovo il dischetto non si disegna mai, neanche
+			// al buio (Simone: al buio e' giusto che non ci sia niente; provata un'ombra di contatto morbida al suo
+			// posto: sembrava sporcizia sotto il personaggio, tolta)
 			const float* f0 = reinterpret_cast<const float*>(dati);
 			bool noto = false;
 			uintptr_t chi = ombre_attore_di(f0[0], f0[1], &noto);
+			bool disco;
 			if (noto) {
-				++(chi != 0 && chi != PNT_PEZZO_EFFETTO ? g_diag_disco_attore : g_diag_disco_altro);
-				return chi != 0 && chi != PNT_PEZZO_EFFETTO;
+				disco = chi != 0 && chi != PNT_PEZZO_EFFETTO;
+				++(disco ? g_diag_disco_attore : g_diag_disco_altro);
+			} else {
+				if (g_dischi.size() < 2000)
+					g_dischi.push_back(d); // per la statistica della texture
+				disco = e_disco(srv);
 			}
-			return e_disco(srv);
+			return disco;
 		}
 		return false;
 	}
+	if (g_sprite.size() >= 2000)
+		return false; // troppi sprite (i dischetti sopra si guardano comunque)
 	s.fondo = sy[ord[0]];
 	for (int k = 0; k < 4; ++k)
 		s.sy[k] = sy[k];
@@ -1739,7 +1745,7 @@ struct PostoPunto {
 	bool pronto = false;  // mappe disegnate
 	unsigned versione = 0;
 	ULONGLONG usato = 0;
-	float forza = 0.0f;   // ombra che compare piano (0 -> 1 in OMBRA_COMPARE secondi) da quando e' pronta
+	float forza = 0.0f;   // luce del fuoco che compare (0 -> 1 in OMBRA_COMPARE secondi da quando l'ombra e' pronta) o sparisce
 };
 const float OMBRA_COMPARE = 0.4f;
 PostoPunto g_posti[PUNTI_MAX];
@@ -1846,70 +1852,89 @@ bool ombre_punti()
 	if (forza > 0.0f && g_ombra_totale && g_mondo.info[0] == 2) {
 		ombre_carica_vb();
 		++g.generazione;
+		// Un fuoco nostro (non di Gravity, acceso, non minuscolo) illumina SOLO con la sua ombra pronta: senza, la sua luce
+		// passava attraverso i muri (fuochi oltre i PUNTI_MAX piu' vicini, e per qualche fotogramma ogni fuoco che
+		// riceveva un posto nuovo: lampi, Simone 09/12/2026). A comparire e sparire piano (OMBRA_COMPARE) e' la luce del
+		// fuoco, non la sua ombra; un posto passa a un altro fuoco solo quando la luce del suo si e' spenta del tutto.
+		// slot: -1 = luce senza ombra (di Gravity, minuscola), -2 = fuoco senza ombra pronta (non illumina)
 		int n = (std::min)(g_mondo.info[1], static_cast<int>(MAX_LUCI));
-		int scelti[PUNTI_MAX], posto[PUNTI_MAX], ns = 0;
-		float origine[PUNTI_MAX][4];
-		for (int k = 0; k < n && ns < static_cast<int>(PUNTI_MAX); ++k) {
-			const float* c = g_mondo.luci_col[k];
-			if (c[3] < 0.0f || c[0] + c[1] + c[2] < 0.05f || g_mondo.luci_pos[k][3] < 4.0f)
-				continue; // luci di Gravity (gia' nella lightmap), lampioni spenti, luci minuscole
-			// l'ombra parte dal punto della luce: per i fuochi il centro della fiamma (projectnt_luci.txt: E 47 = 8 unita'
-			// sopra l'effetto). Prima era 8 unita' piu' in alto ancora, per le ombre dei personaggi rotte di allora
-			memcpy(origine[ns], g_mondo.luci_pos[k], sizeof(origine[ns]));
-			posto[ns] = -1;
-			scelti[ns++] = k;
-		}
-		bool preso[PUNTI_MAX] = {};
 		auto stesso = [](const float* a, const float* b) {
 			return fabsf(a[0] - b[0]) < 0.5f && fabsf(a[1] - b[1]) < 0.5f && fabsf(a[2] - b[2]) < 0.5f && fabsf(a[3] - b[3]) < 0.5f;
 		};
-		for (int i = 0; i < ns; ++i)
+		int fuochi[MAX_LUCI], nf = 0;   // luci con l'ombra, in ordine di distanza dal punto guardato
+		int posto_di[MAX_LUCI];         // per ogni fuoco il suo posto (-1 = nessuno)
+		bool dei_fuochi[PUNTI_MAX] = {}; // il posto appartiene a un fuoco ancora mandato allo shader
+		for (int k = 0; k < n; ++k) {
+			const float* c = g_mondo.luci_col[k];
+			if (c[3] < 0.0f || c[0] + c[1] + c[2] < 0.05f || g_mondo.luci_pos[k][3] < 4.0f)
+				continue; // luci di Gravity (gia' nella lightmap), lampioni spenti, luci minuscole: come prima
+			// l'ombra parte dal punto della luce: per i fuochi il centro della fiamma (projectnt_luci.txt)
+			posto_di[nf] = -1;
 			for (UINT p = 0; p < PUNTI_MAX; ++p)
-				if (!preso[p] && g_posti[p].valido && stesso(g_posti[p].p, origine[i])) {
-					posto[i] = static_cast<int>(p);
-					preso[p] = true;
+				if (!dei_fuochi[p] && g_posti[p].valido && stesso(g_posti[p].p, g_mondo.luci_pos[k])) {
+					posto_di[nf] = static_cast<int>(p);
+					dei_fuochi[p] = true;
 					break;
 				}
-		for (int i = 0; i < ns; ++i) {
-			if (posto[i] >= 0)
+			cb.slot[k] = -2;
+			fuochi[nf++] = k;
+		}
+		ULONGLONG ora = GetTickCount64();
+		static ULONGLONG prima = 0;
+		float dt = prima ? (std::min)(0.1f, (ora - prima) / 1000.0f) : 0.0f;
+		prima = ora;
+		// i primi PUNTI_MAX fuochi vogliono un posto: prima uno vuoto o di una luce non piu' mandata, poi uno di un fuoco
+		// piu' lontano gia' spento del tutto
+		for (int i = 0; i < nf && i < static_cast<int>(PUNTI_MAX); ++i) {
+			if (posto_di[i] >= 0)
 				continue;
 			int libero = -1;
 			for (UINT p = 0; p < PUNTI_MAX; ++p)
-				if (!preso[p] && (libero < 0 || g_posti[p].usato < g_posti[libero].usato))
+				if (!dei_fuochi[p] && (libero < 0 || g_posti[p].usato < g_posti[libero].usato))
 					libero = static_cast<int>(p);
 			if (libero < 0)
-				break;
-			preso[libero] = true;
-			posto[i] = libero;
+				for (int j = nf - 1; j >= static_cast<int>(PUNTI_MAX); --j)
+					if (posto_di[j] >= 0 && g_posti[posto_di[j]].forza <= 0.0f) {
+						libero = posto_di[j];
+						posto_di[j] = -1;
+						break;
+					}
+			if (libero < 0)
+				continue; // si liberera' quando un fuoco lontano si sara' spento
+			dei_fuochi[libero] = true;
+			posto_di[i] = libero;
 			PostoPunto& P = g_posti[libero];
-			memcpy(P.p, origine[i], sizeof(P.p));
+			memcpy(P.p, g_mondo.luci_pos[fuochi[i]], sizeof(P.p));
 			P.valido = true;
 			P.pronto = false;
 			P.forza = 0.0f;
 		}
 		int disegnati = 0;
-		ULONGLONG ora = GetTickCount64();
-		static ULONGLONG prima = 0;
-		float dt = prima ? (std::min)(0.1f, (ora - prima) / 1000.0f) : 0.0f;
-		prima = ora;
-		for (int i = 0; i < ns; ++i) {
-			if (posto[i] < 0)
+		for (int i = 0; i < nf; ++i) {
+			if (posto_di[i] < 0)
 				continue;
-			PostoPunto& P = g_posti[posto[i]];
+			PostoPunto& P = g_posti[posto_di[i]];
 			if (!P.pronto || P.versione != g_ombra_versione) {
-				if (disegnati >= 2)
-					continue; // al prossimo fotogramma
-				disegna_posto(static_cast<UINT>(posto[i]));
-				++disegnati;
-				P.pronto = true;
-				P.versione = g_ombra_versione;
+				if (disegnati >= 2) {
+					if (!P.pronto)
+						continue; // al prossimo fotogramma: intanto il fuoco non illumina
+					// mappe vecchie (cambiati i modelli): si usano ancora finche' non tocca a lui
+				} else {
+					disegna_posto(static_cast<UINT>(posto_di[i]));
+					++disegnati;
+					P.pronto = true;
+					P.versione = g_ombra_versione;
+				}
 			}
+			bool voluto = i < static_cast<int>(PUNTI_MAX);
 			P.usato = ora;
-			P.forza = (std::min)(1.0f, P.forza + dt / OMBRA_COMPARE);
-			cb.forza[posto[i]] = P.forza;
-			cb.slot[scelti[i]] = posto[i];
-			memcpy(cb.pos[posto[i]], P.p, sizeof(P.p));
-			attivi[usati++] = posto[i];
+			P.forza = voluto ? (std::min)(1.0f, P.forza + dt / OMBRA_COMPARE) : (std::max)(0.0f, P.forza - dt / OMBRA_COMPARE);
+			if (P.forza <= 0.0f)
+				continue;
+			cb.forza[posto_di[i]] = P.forza;
+			cb.slot[fuochi[i]] = posto_di[i];
+			memcpy(cb.pos[posto_di[i]], P.p, sizeof(P.p));
+			attivi[usati++] = posto_di[i];
 		}
 		if (usati && !g_sprite.empty())
 			disegna_sprite_punti(attivi, usati);
@@ -2644,14 +2669,16 @@ HRESULT Dispositivo::DrawPrimitive(D3DPRIMITIVETYPE tipo, DWORD fvf, LPVOID v, D
 			++g_diag_sp_cand;
 		}
 	}
-	if (g_passata && !g_fatta && (g_mondo.sole[3][0] > 0.0f || g_punti_ora) && tipo == D3DPT_TRIANGLESTRIP && n == 4 && !alone_ora &&
+	// sprite e dischetti si raccolgono sempre con le luci nuove accese (prima solo con sole o fuochi con l'ombra: nei
+	// punti bui il dischetto di Gravity restava; Simone, 09/12/2026: col motore nuovo mai)
+	if (g_passata && !g_fatta && tipo == D3DPT_TRIANGLESTRIP && n == 4 && !alone_ora &&
 		rs[D3DRENDERSTATE_ALPHABLENDENABLE] && rs[D3DRENDERSTATE_SRCBLEND] == D3DBLEND_SRCALPHA &&
 		rs[D3DRENDERSTATE_DESTBLEND] == D3DBLEND_INVSRCALPHA && (fvf & D3DFVF_POSITION_MASK) == D3DFVF_XYZRHW &&
 		((fvf & D3DFVF_TEXCOUNT_MASK) >> D3DFVF_TEXCOUNT_SHIFT) && a_srv[0] != nullptr && bersaglio == si2.bersaglio) {
 		float rhw = *reinterpret_cast<const float*>(static_cast<const uint8_t*>(dati) + 12);
 		if (rhw > 0.0f && rhw < 0.05f && ombre_sprite_registra(static_cast<const uint8_t*>(dati), passo,
 			16 + ((fvf & D3DFVF_DIFFUSE) ? 4 : 0) + ((fvf & D3DFVF_SPECULAR) ? 4 : 0), a_srv[0], a_camp[0]))
-			return D3D_OK; // ombra a disco di Gravity: con le ombre del sole non serve
+			return D3D_OK; // dischetto di Gravity: col motore nuovo non si disegna
 	}
 	UINT offset = 0;
 	if (!carica_vertici(dati, quanti * passo, offset))

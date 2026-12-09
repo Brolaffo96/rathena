@@ -119,10 +119,11 @@ float3 prova_luci(float3 c, float3 w) {
 static const float PUNTO_VICINO = 1.0;
 static const float PUNTO_LATO = 512.0;
 cbuffer OmbrePunti : register(b4) {
-	int4 punto_slot[MAX_LUCI / 4]; // per ogni luce mandata (luci_pos): posto della sua mappa, -1 = senza ombra
+	int4 punto_slot[MAX_LUCI / 4]; // per ogni luce mandata (luci_pos): posto della sua mappa, -1 = senza ombra,
+	                               // -2 = fuoco con l'ombra non pronta (non illumina)
 	float4 punto_pos[PUNTI_MAX];   // posto -> posizione del fuoco, raggio (lontano)
 	float4 punto_par;              // x = forza (voce "Fire shadows"), y = spostamento lungo la normale
-	float4 punto_forza[PUNTI_MAX / 4]; // posto -> quanto della sua ombra (compare piano: niente lampi)
+	float4 punto_forza[PUNTI_MAX / 4]; // posto -> quanto e' accesa la luce del suo fuoco (compare piano: niente lampi)
 };
 Texture2DArray<float> mappe_punti : register(t7);  // modelli (fissi)
 Texture2DArray<float> mappe_punti2 : register(t8); // personaggi e mostri (a ogni fotogramma)
@@ -180,7 +181,15 @@ float ombra_punto(int k, float3 w, float3 n, bool sprite) {
 		if (ma > PUNTO_VICINO)
 			luce = min(luce, pcf_punti(mappe_punti2, uv, s * 6 + f, profondita_punto(ma * 0.999, punto_pos[s].w)));
 	}
-	return lerp(1.0, luce, punto_par.x * punto_forza[s >> 2][s & 3]);
+	return lerp(1.0, luce, punto_par.x);
+}
+// quanto e' accesa la luce k: 1 senza ombra (Gravity, minuscole), 0 per un fuoco senza ombra pronta (slot -2: non passa
+// i muri), altrimenti quanto e' comparso il suo posto (sale e scende in 0,4 s)
+float accesa_punto(int k) {
+	int s = punto_slot[k >> 2][k & 3];
+	if (s == -2) return 0.0;
+	if (s < 0) return 1.0;
+	return punto_forza[s >> 2][s & 3];
 }
 
 // Passo B: luci vere. Somma delle luci vicine (y negativa verso l'alto); attenuazione morbida fino al raggio; i fuochi
@@ -201,9 +210,10 @@ float3 luci(float3 w, float3 n, bool terreno, bool sprite, out float buio) {
 		// (regola2.z): con il cerchio dipinto spento la loro luce sul terreno la mettiamo noi (Simone, 09/12/2026: nelle
 		// fogne di Prontera la luce era fioca, accendendo Painted glow andava meglio)
 		float gravita = (terreno && luci_col[k].w < 0.0) ? 1.0 - regola2.z : 1.0;
-		if (d2 < 1.0 && gravita > 0.0) {
+		float accesa = accesa_punto(k);
+		if (d2 < 1.0 && gravita > 0.0 && accesa > 0.0) {
 			float a = 1.0 - d2;
-			a *= a * gravita;
+			a *= a * gravita * accesa;
 			float f = luci_col[k].w;
 			if (f > 0.0) {
 				float t = regola.z * 6.0 + f * 7.0;
