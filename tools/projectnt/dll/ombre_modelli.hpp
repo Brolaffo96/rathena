@@ -34,3 +34,11 @@ struct RswStruttura {
 bool rsw_struttura(const uint8_t* d, size_t n, RswStruttura& s);
 
 bool ombre_modelli_da_rsw_sicuro(const uint8_t* d, size_t n, OmbreModelli& out);
+
+// Altezza del terreno della mappa (GND): per ogni cella il punto piu' alto (y in giu'), NAN = cella vuota
+struct TerrenoAltezze {
+	int w = 0, h = 0;
+	float zoom = 10.0f;
+	std::vector<float> alto;
+};
+bool terreno_altezze_da_rsw(const uint8_t* d, size_t n, TerrenoAltezze& t);

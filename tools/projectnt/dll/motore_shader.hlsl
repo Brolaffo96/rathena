@@ -123,7 +123,9 @@ cbuffer OmbrePunti : register(b4) {
 	                               // -2 = fuoco con l'ombra non pronta (non illumina)
 	float4 punto_pos[PUNTI_MAX];   // posto -> posizione del fuoco, raggio (lontano)
 	float4 punto_par;              // x = forza (voce "Fire shadows"), y = spostamento lungo la normale
-	float4 punto_forza[PUNTI_MAX / 4]; // posto -> quanto e' accesa la luce del suo fuoco (compare piano: niente lampi)
+	float4 punto_forza[PUNTI_MAX / 4]; // posto -> quanto e' accesa la luce del suo fuoco (compare piano: niente lampi);
+	                                   // negativa = luce piccola sempre accesa, con la sola ombra dei personaggi (di
+	                                   // forza -punto_forza): candele, lampade al muro (10/12/2026)
 };
 Texture2DArray<float> mappe_punti : register(t7);  // modelli (fissi)
 Texture2DArray<float> mappe_punti2 : register(t8); // personaggi e mostri (a ogni fotogramma)
@@ -181,7 +183,8 @@ float ombra_punto(int k, float3 w, float3 n, bool sprite) {
 		if (ma > PUNTO_VICINO)
 			luce = min(luce, pcf_punti(mappe_punti2, uv, s * 6 + f, profondita_punto(ma * 0.999, punto_pos[s].w)));
 	}
-	return lerp(1.0, luce, punto_par.x);
+	float forza = punto_forza[s >> 2][s & 3];
+	return lerp(1.0, luce, punto_par.x * (forza < 0.0 ? -forza : 1.0));
 }
 // quanto e' accesa la luce k: 1 senza ombra (Gravity, minuscole), 0 per un fuoco senza ombra pronta (slot -2: non passa
 // i muri), altrimenti quanto e' comparso il suo posto (sale e scende in 0,4 s)
@@ -189,7 +192,8 @@ float accesa_punto(int k) {
 	int s = punto_slot[k >> 2][k & 3];
 	if (s == -2) return 0.0;
 	if (s < 0) return 1.0;
-	return punto_forza[s >> 2][s & 3];
+	float forza = punto_forza[s >> 2][s & 3];
+	return forza < 0.0 ? 1.0 : forza;
 }
 
 // Passo B: luci vere. Somma delle luci vicine (y negativa verso l'alto); attenuazione morbida fino al raggio; i fuochi

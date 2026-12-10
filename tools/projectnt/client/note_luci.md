@@ -252,6 +252,13 @@ Come "Legends of Old Prontera" (video del diario #2, guardato fotogramma per fot
    - **Altre correzioni del 10/12/2026:** `luci_mappe.py` applica la rotazione interna dei modelli (lanterne di Glast
      Heim: luce al piede); il terreno si legge anche oltre 4 MB (Lighthalzen, ein_dun01, abbey01: non fermava la luce
      dei fuochi); aeronavi al chiuso; i vasi di um_in non sono bracieri. Lampioni di Prontera lasciati a meta' palo.
+   - **Luci piccole con l'ombra dei personaggi** (10/12/2026, opzione 4): prendono i posti lasciati liberi dai fuochi e
+     disegnano solo personaggi e mostri (`PostoPunto::piccola`, `punto_forza` negativa nello shader): castello di
+     Prontera, torre di Geffen. Comodo: 5-6 FPS in meno su 165 (Simone).
+   - **Al chiuso** (10/12/2026): oltre alla nostra lista vale `data\indoorrswtable.txt` di Gravity (que_ba); i lampioni
+     "solo di notte" al chiuso sono sempre accesi, tranne Juperos (ra_san05).
+   - **Fiamme sotto il pavimento** (10/12/2026, que_ba): la luce di una fiamma fino a 12 sotto il terreno si rimette
+     sopra (`terreno_altezze_da_rsw`).
    - **Particelle** (lato < `PARTICELLA` = 3, non di un personaggio: neve di Lutie): niente ombra e luce propria come
      gli effetti (di notte diventavano dischi blu scuri).
    - Valori scelti da Simone: lampioni elettrici di Rachel e Lighthalzen al 60% (`lampione_el_tenue`), Rachel 10 sopra

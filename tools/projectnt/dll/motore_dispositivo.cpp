@@ -1786,6 +1786,7 @@ struct PostoPunto {
 	unsigned versione = 0;
 	ULONGLONG usato = 0;
 	float forza = 0.0f;   // luce del fuoco che compare (0 -> 1 in OMBRA_COMPARE secondi da quando l'ombra e' pronta) o sparisce
+	bool piccola = false; // luce piccola (candela, lampada al muro): solo l'ombra dei personaggi
 	int oggetto = -1;     // modello della lampada (oggetto dell'RSW): non fa ombra con la sua luce
 };
 const float OMBRA_COMPARE = 0.4f;
@@ -1814,7 +1815,8 @@ void disegna_posto(UINT p)
 		ID3D11DepthStencilView* dsv = r.dsv_punti[p * 6 + f];
 		g.ctx->OMSetRenderTargets(0, nullptr, dsv);
 		g.ctx->ClearDepthStencilView(dsv, D3D11_CLEAR_DEPTH, 1.0f, 0);
-		ombre_disegna_modelli(rif_ora, true);
+		if (!P.piccola)
+			ombre_disegna_modelli(rif_ora, true);
 	}
 	g.ctx->OMSetRenderTargets(0, nullptr, nullptr);
 	ID3D11ShaderResourceView* n0 = nullptr;
@@ -1905,10 +1907,14 @@ bool ombre_punti()
 		int fuochi[MAX_LUCI], nf = 0;   // luci con l'ombra, in ordine di distanza dal punto guardato
 		int posto_di[MAX_LUCI];         // per ogni fuoco il suo posto (-1 = nessuno)
 		bool dei_fuochi[PUNTI_MAX] = {}; // il posto appartiene a un fuoco ancora mandato allo shader
+		// Le luci piccole (candele, lampade al muro: illuminano sempre) prendono i posti che i fuochi lasciano liberi e
+		// fanno la sola ombra di personaggi e mostri: niente ombre dei mobili, niente luci spente (Simone, 10/12/2026:
+		// nel castello di Prontera e nella torre di Geffen il personaggio non aveva ombra)
+		for (int giro = 0; giro < 2; ++giro)
 		for (int k = 0; k < n; ++k) {
 			const float* c = g_mondo.luci_col[k];
-			if (c[3] < 0.0f || c[0] + c[1] + c[2] < 0.05f || g_mondo.luci_pos[k][3] < 4.0f || g_luci_senza_ombra[k])
-				continue; // luci di Gravity (gia' nella lightmap), lampioni spenti, luci minuscole, candele: senza ombra
+			if (c[3] < 0.0f || c[0] + c[1] + c[2] < 0.05f || g_mondo.luci_pos[k][3] < 4.0f || g_luci_senza_ombra[k] != (giro == 1))
+				continue; // luci di Gravity (gia' nella lightmap), lampioni spenti, luci minuscole: senza ombra
 			// l'ombra parte dal punto della luce: per i fuochi il centro della fiamma (projectnt_luci.txt)
 			posto_di[nf] = -1;
 			for (UINT p = 0; p < PUNTI_MAX; ++p)
@@ -1917,7 +1923,7 @@ bool ombre_punti()
 					dei_fuochi[p] = true;
 					break;
 				}
-			cb.slot[k] = -2;
+			cb.slot[k] = giro == 0 ? -2 : -1;
 			fuochi[nf++] = k;
 		}
 		ULONGLONG ora = GetTickCount64();
@@ -1947,6 +1953,7 @@ bool ombre_punti()
 			PostoPunto& P = g_posti[libero];
 			memcpy(P.p, g_mondo.luci_pos[fuochi[i]], sizeof(P.p));
 			P.oggetto = g_luci_oggetto[fuochi[i]];
+			P.piccola = g_luci_senza_ombra[fuochi[i]];
 			P.valido = true;
 			P.pronto = false;
 			P.forza = 0.0f;
@@ -1956,14 +1963,14 @@ bool ombre_punti()
 			if (posto_di[i] < 0)
 				continue;
 			PostoPunto& P = g_posti[posto_di[i]];
-			if (!P.pronto || P.versione != g_ombra_versione) {
-				if (disegnati >= 2) {
+			if (P.piccola ? !P.pronto : !P.pronto || P.versione != g_ombra_versione) {
+				if (!P.piccola && disegnati >= 2) {
 					if (!P.pronto)
 						continue; // al prossimo fotogramma: intanto il fuoco non illumina
 					// mappe vecchie (cambiati i modelli): si usano ancora finche' non tocca a lui
 				} else {
 					disegna_posto(static_cast<UINT>(posto_di[i]));
-					++disegnati;
+					disegnati += P.piccola ? 0 : 1; // (senza modelli: solo svuotata)
 					P.pronto = true;
 					P.versione = g_ombra_versione;
 				}
@@ -1973,7 +1980,7 @@ bool ombre_punti()
 			P.forza = voluto ? (std::min)(1.0f, P.forza + dt / OMBRA_COMPARE) : (std::max)(0.0f, P.forza - dt / OMBRA_COMPARE);
 			if (P.forza <= 0.0f)
 				continue;
-			cb.forza[posto_di[i]] = P.forza;
+			cb.forza[posto_di[i]] = P.piccola ? -P.forza : P.forza;
 			cb.slot[fuochi[i]] = posto_di[i];
 			memcpy(cb.pos[posto_di[i]], P.p, sizeof(P.p));
 			attivi[usati++] = posto_di[i];

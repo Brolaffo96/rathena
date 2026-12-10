@@ -19,6 +19,7 @@
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include <set>
 #include <string>
 
 namespace {
@@ -205,6 +206,31 @@ bool al_chiuso(const std::string& m)
 		"_cas", "church", "knight", "prison", "lab", "_tomb", "nyd_", "juperos", "thor_v", "abbey", "ein_d", "kh_",
 		"lhz_d", "ra_san", "ice_d", "tha_t", "odin_tem", "mag_dun", "dic_dun", "moc_fild22",
 		"airplane", "@air", "air_evt", "air_if" }; // cabine delle aeronavi (Simone, 10/12/2026)
+	// elenco delle mappe al chiuso di Gravity (nel client): righe "mappa.rsw#" (Simone, 10/12/2026: que_ba col sole)
+	static std::set<std::string> gravity;
+	static bool letto = false;
+	if (!letto) {
+		letto = true;
+		std::vector<uint8_t> dati;
+		if (pnt_leggi_file("data\\indoorrswtable.txt", dati)) {
+			std::string riga;
+			dati.push_back('\n');
+			for (uint8_t ch : dati) {
+				if (ch != '\n') {
+					riga += static_cast<char>(ch);
+					continue;
+				}
+				riga = minuscolo(riga);
+				size_t f = riga.find(".rsw");
+				if (f != std::string::npos && f > 0 && riga.compare(0, 2, "//") != 0)
+					gravity.insert(riga.substr(0, f));
+				riga.clear();
+			}
+		}
+		pnt_log("luci: %u mappe al chiuso nell'elenco di Gravity", static_cast<unsigned>(gravity.size()));
+	}
+	if (gravity.count(m))
+		return true;
 	if (m.rfind("in_", 0) == 0)
 		return true;
 	for (const char* p : parti)
@@ -406,6 +432,27 @@ bool analizza(const uint8_t* d, size_t n, std::vector<Luce>& luci, int& oggetti)
 				++spostate;
 				break;
 			}
+	// fiamme appoggiate un po' sotto il pavimento (que_ba: 87 su 110): la loro luce finiva sotto il terreno, che la
+	// copriva tutta (Simone, 10/12/2026). Si rimette alla sua altezza sopra il terreno; quelle molto piu' sotto stanno
+	// dentro un muro o sotto un altro piano e restano dove sono
+	TerrenoAltezze t;
+	if (!fiamme.empty() && terreno_altezze_da_rsw(d, n, t)) {
+		int alzate = 0;
+		for (const Fiamma& f : fiamme) {
+			Luce& l = luci[f.indice];
+			int i = static_cast<int>(std::floor(l.x / t.zoom + t.w * 0.5f)), j = static_cast<int>(std::floor(l.z / t.zoom + t.h * 0.5f));
+			if (i < 0 || j < 0 || i >= t.w || j >= t.h)
+				continue;
+			float suolo = t.alto[static_cast<size_t>(j) * t.w + i];
+			if (std::isfinite(suolo) && l.y > suolo && l.y - suolo <= 12.0f) { // y in giu'
+				auto s = g_effetti.find(f.effetto);
+				l.y = suolo - (s != g_effetti.end() ? s->second.altezza : 8.0f);
+				++alzate;
+			}
+		}
+		if (alzate)
+			pnt_log("luci: %d fiamme rialzate sopra il terreno", alzate);
+	}
 	if (spostate)
 		pnt_log("luci: %d fiamme con la luce all'altezza del loro modello (righe S)", spostate);
 	return true;
@@ -609,6 +656,11 @@ void motore_luci_file(const char* nome, const void* dati, size_t n)
 	LuceMappa lm = leggi_luce_mappa_sicuro(static_cast<const uint8_t*>(dati), n);
 	lm.chiuso = al_chiuso(chiave);
 	lm.notte = notte_di_gravity(chiave);
+	// al chiuso i lampioni sono sempre accesi: la notte li' non arriva (ra_san05, Simone, 10/12/2026). Juperos e' una
+	// citta' in rovina: lampioni spenti
+	if (lm.chiuso && chiave.find("jupe") == std::string::npos)
+		for (Luce& l : luci)
+			l.notte = false;
 	EnterCriticalSection(&g_cs);
 	g_luce_mappa = lm;
 	g_luci.swap(luci);

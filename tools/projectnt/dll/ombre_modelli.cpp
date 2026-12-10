@@ -756,6 +756,70 @@ bool modelli_sicuro(const uint8_t* d, size_t n, OmbreModelli& out)
 }
 } // namespace
 
+// Altezza del terreno (il piu' alto dei 4 angoli, y in giu') per cella del GND; NAN = cella che il client non disegna
+namespace {
+bool altezze_da_gnd(const std::vector<uint8_t>& dati, TerrenoAltezze& t)
+{
+	if (dati.size() < 26 || memcmp(dati.data(), "GRGN", 4) != 0 || dati[4] != 1)
+		return false;
+	Lettore l{ dati.data(), dati.size(), 0 };
+	l.p = 6;
+	t.w = l.i32();
+	t.h = l.i32();
+	t.zoom = l.f32();
+	int nt = l.i32(), tl = l.i32();
+	if (!l.ok || t.w <= 0 || t.h <= 0 || t.w > 2000 || t.h > 2000 || !(t.zoom > 0.0f && t.zoom < 1000.0f) || nt < 0 ||
+		tl < 0 || tl > 1024)
+		return false;
+	l.salta(static_cast<size_t>(nt) * tl);
+	int nl = l.i32(), cx = l.i32(), cy = l.i32();
+	l.salta(4);
+	if (!l.ok || nl < 0 || cx < 0 || cy < 0 || cx > 64 || cy > 64)
+		return false;
+	l.salta(static_cast<size_t>(nl) * cx * cy * 4);
+	int ntile = l.i32();
+	if (!l.ok || ntile < 0)
+		return false;
+	l.salta(static_cast<size_t>(ntile) * 40);
+	const size_t nc = static_cast<size_t>(t.w) * t.h;
+	if (!l.ok || !l.serve(nc * 28))
+		return false;
+	t.alto.resize(nc);
+	for (size_t i = 0; i < nc; ++i) {
+		float a[4];
+		int32_t su;
+		memcpy(a, dati.data() + l.p + i * 28, 16);
+		memcpy(&su, dati.data() + l.p + i * 28 + 16, 4);
+		t.alto[i] = su < 0 ? NAN : (std::min)((std::min)(a[0], a[1]), (std::min)(a[2], a[3]));
+	}
+	return true;
+}
+bool altezze_sicuro(const std::vector<uint8_t>& dati, TerrenoAltezze& t)
+{
+	__try {
+		return altezze_da_gnd(dati, t);
+	} __except (EXCEPTION_EXECUTE_HANDLER) {
+		return false;
+	}
+}
+} // namespace
+
+bool terreno_altezze_da_rsw(const uint8_t* d, size_t n, TerrenoAltezze& t)
+{
+	RswStruttura rs;
+	if (!rsw_struttura(d, n, rs))
+		return false;
+	size_t p = 6 + (rs.versione >= 25 ? 5 : rs.versione >= 22 ? 1 : 0) + 40;
+	const char* c = reinterpret_cast<const char*>(d + p);
+	std::string gnd(c, strnlen(c, 40));
+	std::vector<uint8_t> dati;
+	if (gnd.empty() || !pnt_leggi_file(("data\\" + gnd).c_str(), dati) || !altezze_sicuro(dati, t)) {
+		t = TerrenoAltezze();
+		return false;
+	}
+	return true;
+}
+
 bool ombre_modelli_da_rsw_sicuro(const uint8_t* d, size_t n, OmbreModelli& out)
 {
 	bool ok = modelli_sicuro(d, n, out);
