@@ -246,6 +246,12 @@ Come "Legends of Old Prontera" (video del diario #2, guardato fotogramma per fot
    - **Tetto morbido delle luci sovrapposte** (`ps_luci`, `LUCE_TETTO = 1.4`): la luce piu' forte resta intera, le
      altre si aggiungono sempre meno fino al tetto (file di lampioni di Lighthalzen e Rachel: strada bianca). Con il
      tetto su tutta la somma l'ombra della gabbia nelle fogne si schiariva (luce del fuoco vicino compressa).
+   - **Ombre dei personaggi non troppo lunghe** (10/12/2026, `OMBRA_LUNGA` = 1,5): una lampada all'altezza della testa
+     (bancarelle di Rachel, 13 da terra) fa un'ombra lunghissima, e alzarla la manda sopra il telo, che la copre. La
+     luce resta dov'e' e si abbassa il cartoncino dell'ombra, fuoco per fuoco (`ombre_sprite_costruisci`).
+   - **Altre correzioni del 10/12/2026:** `luci_mappe.py` applica la rotazione interna dei modelli (lanterne di Glast
+     Heim: luce al piede); il terreno si legge anche oltre 4 MB (Lighthalzen, ein_dun01, abbey01: non fermava la luce
+     dei fuochi); aeronavi al chiuso; i vasi di um_in non sono bracieri. Lampioni di Prontera lasciati a meta' palo.
    - **Particelle** (lato < `PARTICELLA` = 3, non di un personaggio: neve di Lutie): niente ombra e luce propria come
      gli effetti (di notte diventavano dischi blu scuri).
    - Valori scelti da Simone: lampioni elettrici di Rachel e Lighthalzen al 60% (`lampione_el_tenue`), Rachel 10 sopra

@@ -14,6 +14,7 @@ Da rilanciare quando si cambiano le tabelle (e da distribuire col patcher insiem
 """
 import io
 import os
+import math
 import struct
 import sys
 
@@ -69,7 +70,7 @@ TIPI = {
 # Piu' punti = piu' luci (lampade lontane fra loro sullo stesso modello).
 MODELLI = {
     # lampioni delle citta' (solo di notte)
-    "프론테라" + SB + "휘장가로등.rsm": ("lampione", [0.90]),       # Prontera, Izlude (provato da Simone, fase 2)
+    "프론테라" + SB + "휘장가로등.rsm": ("lampione", [(0, 26.4, 0)]),  # Prontera, Izlude (provato da Simone: meta' palo, piu' luce a terra)
     "외부소품" + SB + "가로등01.rsm": ("lampione", "auto"),          # Geffen, Alberta, Aldebaran: tre lanterne
     "아인브로크" + SB + "가로등.rsm": ("lampione_el", [(0, 26.3, -1.8)]),  # +5 sopra la testa (Simone, 09/12/2026)  # Einbroch, Einbech
     # Rachel: arco con due globi. Luci 10 sopra i globi (Simone, 09/12/2026: all'altezza dei globi l'ombra del
@@ -89,7 +90,7 @@ MODELLI = {
     "니플헤임" + SB + "니플헤임-가로등.rsm": ("spettrale", [(0, 26.8, 0)]),  # +8 (Simone, 09/12/2026)
     "니플헤임" + SB + "니플헤임-램프1.rsm": ("spettrale_piccola", "auto"),
     "니플헤임" + SB + "니플헤임-램프2.rsm": ("spettrale_piccola", "auto"),
-    "글래스트" + SB + "글래스트_외부등.rsm": ("lanterna", [0.50]),          # Glast Heim: lanterne sui muri
+    "글래스트" + SB + "글래스트_외부등.rsm": ("lanterna", [0.80]),          # Glast Heim: lanterne di pietra, luce nella testa
     "무명섬" + SB + "가로등.rsm": ("lanterna", [(7, 18, 0)]),               # Nameless Island
     "해변마을" + SB + "해변가_등1.rsm": ("lanterna_comodo", "auto"),               # Comodo, Amatsu
     "해변마을" + SB + "해변가_등기둥1.rsm": ("lanterna_comodo", "auto"),           # Comodo: lanterna appesa al palo
@@ -104,13 +105,13 @@ MODELLI = {
     "일본" + SB + "일본_등불.rsm": ("lanterna_piccola", "auto"),
     "대만" + SB + "대만_등.rsm": ("lanterna", "auto"),                      # Gonryun
     "중국" + SB + "중국-등.rsm": ("lanterna", [0.50]),  # con ombra: a Louyang sono solo 3 (Simone, 09/12/2026)                      # Louyang
-    "동굴마을" + SB + "동굴마을램프01.rsm": ("lanterna", "auto"),
+    "동굴마을" + SB + "동굴마을램프01.rsm": ("lanterna", [(0, 3.3, 6.4)]),   # Cave: gruppo di lanterne, quella fuori dalla roccia
     "동굴마을" + SB + "동굴마을램프02.rsm": ("lanterna", "auto"),
     "라헬" + SB + "둥근등.rsm": ("lanterna", [(-12.6, 2.9, -4.2), (12.6, 2.9, -4.2)]),
     "라헬" + SB + "외부등.rsm": ("lanterna_piccola", "auto"),
     "흑마법사방" + SB + "마법방_등불1.rsm": ("lanterna", [0.55]),
-    "아인브로크" + SB + "등01.rsm": ("lampadina_el", "auto"),                 # Einbroch: lampade appese
-    "아인브로크" + SB + "등02.rsm": ("lampadina_el", "auto"),
+    "아인브로크" + SB + "등01.rsm": ("lampadina_el", [(0, 10.0, 0)]),          # Einbroch: lampade appese (alzate, Simone 10/12/2026)
+    "아인브로크" + SB + "등02.rsm": ("lampadina_el", [(0, 8.0, 0)]),
     "리히타르젠" + SB + "벽등01.rsm": ("lampadina_el", "auto"),
     "토르화산" + SB + "전등.rsm": ("lampadina_el", "auto"),
     "내부소품" + SB + "실내등1.rsm": ("lampadina", "auto"),                   # lampade degli interni
@@ -134,12 +135,11 @@ MODELLI = {
     "아요타야" + SB + "샹들리에.rsm": ("lampadario", "auto"),
     # bracieri senza la fiamma 47 nell'RSW
     "지하감옥" + SB + "지하감옥_화로1.rsm": ("braciere", [1.0]),            # Glast Heim, prigioni
-    "아인브로크" + SB + "화로.rsm": ("braciere", [1.0]),       # Einbroch: brace sopra la conca
-    "아인브로크" + SB + "화로2.rsm": ("braciere", [1.0]),
+    "아인브로크" + SB + "화로.rsm": ("braciere", [(0, 24.0, 0)]),  # Einbroch: alzata (Simone, 10/12/2026)
+    "아인브로크" + SB + "화로2.rsm": ("braciere", [(0, 21.0, 0)]),
     "중국" + SB + "중국-화로.rsm": ("braciere", [(0, 26.8, 0)]),     # +22 sopra le braci (lou_dun03, Simone 09/12/2026)
     "중국" + SB + "중국-화로02.rsm": ("braciere", [(0, 30.0, 0)]),
     "아요타야" + SB + "화로.rsm": ("braciere", [0.75]),
-    "해변마을" + SB + "항아리화로.rsm": ("braciere", "auto"),
     # candele (senza ombra)
     "글래스트" + SB + "글래스트_촛대1.rsm": ("candela", "auto"),
     "글래스트" + SB + "글래스트_촛대2.rsm": ("candela", "auto"),
@@ -207,9 +207,23 @@ LUCI_A_MANO = [
 GRF = ["data.grf", "rdata.grf"]
 
 
+def rotazione(ang, ax, ay, az):
+    """Matrice (righe) della rotazione fissa di un nodo RSM, come ruota() in ombre_modelli.cpp. Senza, le lanterne di
+    Glast Heim (90 gradi) sembravano sdraiate a terra e la luce finiva ai piedi del palo (10/12/2026)."""
+    n = math.sqrt(ax * ax + ay * ay + az * az)
+    if n < 1e-6 or abs(ang) < 1e-6:
+        return ((1, 0, 0), (0, 1, 0), (0, 0, 1))
+    ax, ay, az = ax / n, ay / n, az / n
+    c, s = math.cos(ang), math.sin(ang)
+    t = 1 - c
+    return ((t * ax * ax + c, t * ax * ay - s * az, t * ax * az + s * ay),
+            (t * ax * ay + s * az, t * ay * ay + c, t * ay * az - s * ax),
+            (t * ax * az - s * ay, t * ay * az + s * ax, t * az * az + c))
+
+
 def facce_rsm(d):
     """Facce di un RSM 1.x: (3 vertici, 3 coordinate di texture, nome della texture). Vertici con le trasformazioni dei
-    nodi (matrice, offset, scala; posizione dei nodi figli), nelle unita' del modello: y verso il basso come nell'RSW."""
+    nodi (matrice, offset, scala, rotazione; posizione dei nodi figli), nelle unita' del modello: y verso il basso come nell'RSW."""
     if d is None or d[:4] != b"GRSM" or d[4] != 1:
         return None
     v = d[4] * 10 + d[5]
@@ -231,14 +245,14 @@ def facce_rsm(d):
         m = struct.unpack("<9f", d[p:p + 36]); p += 36
         off = struct.unpack("<3f", d[p:p + 12]); p += 12
         pos = struct.unpack("<3f", d[p:p + 12]); p += 12
-        p += 16
+        rot = rotazione(*struct.unpack("<4f", d[p:p + 16])); p += 16
         sc = struct.unpack("<3f", d[p:p + 12]); p += 12
         nv = struct.unpack("<i", d[p:p + 4])[0]; p += 4
         vert = []
         for i in range(nv):
             x, y, z = struct.unpack("<3f", d[p + 12 * i:p + 12 * i + 12])
-            vert.append([((x * m[c] + y * m[3 + c] + z * m[6 + c]) + off[c]) * sc[c] + (pos[c] if figlio else 0)
-                         for c in range(3)])
+            q = [((x * m[c] + y * m[3 + c] + z * m[6 + c]) + off[c]) * sc[c] for c in range(3)]
+            vert.append([sum(rot[c][i] * q[i] for i in range(3)) + (pos[c] if figlio else 0) for c in range(3)])
         p += 12 * nv
         ntv = struct.unpack("<i", d[p:p + 4])[0]; p += 4
         dt = 12 if v >= 12 else 8

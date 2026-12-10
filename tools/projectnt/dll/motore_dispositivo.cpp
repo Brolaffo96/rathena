@@ -1405,6 +1405,13 @@ void diario_gruppi(int ngr, const std::vector<float>& terra, const std::vector<f
 	}
 }
 
+// Ombra dei personaggi verso un fuoco (Simone, 10/12/2026, bancarelle di Rachel): una lampada all'altezza della testa
+// (13 unita' da terra, un personaggio e' alto ~15) farebbe un'ombra lunga fino in fondo alla luce. Alzare la luce non
+// serve: finisce sopra il tetto della bancarella, che la copre. Allora il fuoco resta al suo posto e il cartoncino che
+// fa l'ombra (non quello disegnato) si abbassa quanto basta perche' l'ombra non superi OMBRA_LUNGA volte l'altezza.
+const float OMBRA_LUNGA = 1.5f;
+std::vector<float> g_sp_alto; // per personaggio: altezza del cartoncino sopra i piedi
+
 // cartoncini in piedi (2 triangoli per sprite) nel buffer; quanti vertici. luce = nullptr: girati per il sole; se no
 // (fase 4d) ognuno girato verso quel fuoco (x, y, z). Sempre 6 vertici per sprite (anche vuoti), nell'ordine di g_sprite.
 UINT ombre_sprite_costruisci(VOmbra* out, UINT max, const float* luce)
@@ -1427,6 +1434,7 @@ UINT ombre_sprite_costruisci(VOmbra* out, UINT max, const float* luce)
 	if (lsun < 1e-6f) { S[0] = R[0]; S[2] = R[2]; lsun = 1; }
 	S[0] /= lsun; S[2] /= lsun;
 	if (S[0] * R[0] + S[2] * R[2] < 0) { S[0] = -S[0]; S[2] = -S[2]; }
+	bool gruppi_nuovi = !g_sp_pronti;
 	if (!g_sp_pronti) {
 	g_sp_pronti = true;
 	// ogni pezzo va al personaggio della lista del client piu' vicino in orizzontale (il cartoncino il client lo mette
@@ -1606,6 +1614,38 @@ UINT ombre_sprite_costruisci(VOmbra* out, UINT max, const float* luce)
 		diario_gruppi(ngr, terra, piedi, alza, perno, S);
 	}
 	} // fine della preparazione dei gruppi
+	// angolo k di uno sprite sul piano del cartoncino del suo personaggio, rispetto ai piedi: b in alto, a di lato.
+	// Ogni angolo si porta sul piano lungo il raggio dalla telecamera (stesso punto sullo schermo: i pezzi di elmi, ali e
+	// cavalcature il client li mette un po' avanti o indietro). Come lo vede il giocatore, senza stime dal fondo dei
+	// pezzi (che cambiava con l'animazione e lo zoom: l'ombra vibrava e si staccava, Simone 09/12/2026)
+	auto sul_cartoncino = [&](const SpriteOmbra& s, int k, float& a, float& b) {
+		const float* nr = &g_sp_nr[s.gruppo * 3];
+		const float* anc = &g_sp_anc[s.gruppo * 3];
+		const float* oc = g_sp_occhio;
+		float pn = 0, en = 0, e[3], dd[3];
+		for (int c = 0; c < 3; ++c) {
+			pn += (anc[c] - oc[c]) * nr[c];
+			e[c] = s.p[k][c] - oc[c];
+			en += e[c] * nr[c];
+		}
+		float t = fabsf(en) > 1e-6f ? pn / en : 1.0f;
+		for (int c = 0; c < 3; ++c)
+			dd[c] = oc[c] + t * e[c] - anc[c];
+		b = dd[1] / s.su[1]; // altezza sopra i piedi
+		a = (dd[0] - b * s.su[0]) * R[0] + (dd[2] - b * s.su[2]) * R[2];
+		b *= g_sp_scala[s.gruppo];
+		a *= g_sp_scala[s.gruppo];
+	};
+	if (gruppi_nuovi) {
+		g_sp_alto.assign(g_sp_scala.size(), 0.0f);
+		for (auto& s : g_sprite)
+			for (int k = 0; k < 4 && s.gruppo >= 0; ++k) {
+				float a, b;
+				sul_cartoncino(s, k, a, b);
+				if (std::isfinite(b))
+					g_sp_alto[s.gruppo] = (std::max)(g_sp_alto[s.gruppo], b);
+			}
+	}
 	UINT n = 0;
 	for (auto& s : g_sprite) {
 		if (n + 6 > max)
@@ -1649,6 +1689,7 @@ UINT ombre_sprite_costruisci(VOmbra* out, UINT max, const float* luce)
 		const float* pv = &perno[s.gruppo * 3];
 		const float* pd = &piedi[s.gruppo * 3];
 		float Sg[3] = { S[0], 0.0f, S[2] };
+		float schiaccia = 1.0f; // altezza del cartoncino per questo fuoco (vedi OMBRA_LUNGA)
 		if (luce) { // verso il fuoco: destra del cartoncino perpendicolare alla direzione fuoco -> piedi
 			float dx = pd[0] - luce[0], dz = pd[2] - luce[2], l = sqrtf(dx * dx + dz * dz);
 			if (l > 1e-3f) {
@@ -1656,33 +1697,16 @@ UINT ombre_sprite_costruisci(VOmbra* out, UINT max, const float* luce)
 				Sg[2] = dx / l;
 				if (Sg[0] * R[0] + Sg[2] * R[2] < 0) { Sg[0] = -Sg[0]; Sg[2] = -Sg[2]; }
 			}
+			// un cartoncino alto A, con il fuoco a quota h e distanza l, fa un'ombra lunga A * l / (h - A)
+			float h = pd[1] - luce[1], alto = g_sp_alto[s.gruppo], lunga = OMBRA_LUNGA * alto; // y in giu'
+			if (h > 0.0f && alto > 0.0f)
+				schiaccia = (std::min)(1.0f, h * lunga / ((l + lunga) * alto));
 		}
-		const float* nr = &g_sp_nr[s.gruppo * 3];
-		const float* anc = &g_sp_anc[s.gruppo * 3];
-		const float* oc = g_sp_occhio;
-		float pn = 0;
-		for (int c = 0; c < 3; ++c)
-			pn += (anc[c] - oc[c]) * nr[c];
 		(void)pv; (void)terra; (void)alza;
 		for (int k = 0; k < 4; ++k) {
-			// ogni angolo si porta sul piano del cartoncino lungo il raggio dalla telecamera (stesso punto sullo
-			// schermo: i pezzi di elmi, ali e cavalcature il client li mette un po' avanti o indietro) e si misura
-			// rispetto all'ancora dei piedi: b in alto lungo lo sprite, a di lato. Come lo vede il giocatore, senza
-			// stime dal fondo dei pezzi (che cambiava con l'animazione e lo zoom: l'ombra vibrava e si staccava,
-			// Simone 09/12/2026)
-			float e[3], en = 0;
-			for (int c = 0; c < 3; ++c) {
-				e[c] = s.p[k][c] - oc[c];
-				en += e[c] * nr[c];
-			}
-			float t = fabsf(en) > 1e-6f ? pn / en : 1.0f;
-			float dd[3];
-			for (int c = 0; c < 3; ++c)
-				dd[c] = oc[c] + t * e[c] - anc[c];
-			float b = dd[1] / s.su[1]; // altezza sopra i piedi
-			float a = (dd[0] - b * s.su[0]) * R[0] + (dd[2] - b * s.su[2]) * R[2];
-			b *= g_sp_scala[s.gruppo];
-			a *= g_sp_scala[s.gruppo];
+			float a, b;
+			sul_cartoncino(s, k, a, b);
+			b *= schiaccia;
 			q[k].x = pd[0] + a * Sg[0];
 			q[k].y = pd[1] - b;
 			q[k].z = pd[2] + a * Sg[2];

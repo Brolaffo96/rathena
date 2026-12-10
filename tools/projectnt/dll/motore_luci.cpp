@@ -203,7 +203,8 @@ bool al_chiuso(const std::string& m)
 {
 	static const char* const parti[] = { "dun", "_in", "pryd", "sphinx", "anthell", "tower", "maze", "cave", "sew",
 		"_cas", "church", "knight", "prison", "lab", "_tomb", "nyd_", "juperos", "thor_v", "abbey", "ein_d", "kh_",
-		"lhz_d", "ra_san", "ice_d", "tha_t", "odin_tem", "mag_dun", "dic_dun", "moc_fild22" };
+		"lhz_d", "ra_san", "ice_d", "tha_t", "odin_tem", "mag_dun", "dic_dun", "moc_fild22",
+		"airplane", "@air", "air_evt", "air_if" }; // cabine delle aeronavi (Simone, 10/12/2026)
 	if (m.rfind("in_", 0) == 0)
 		return true;
 	for (const char* p : parti)

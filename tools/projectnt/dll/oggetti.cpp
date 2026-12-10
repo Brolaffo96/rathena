@@ -216,7 +216,7 @@ bool leggi_file(const std::string& nome, std::vector<uint8_t>& dati)
 		if (reinterpret_cast<tFileOpen>(FILE_OPEN)(file, nome.c_str(), 0, 0, 0)) {
 			auto p = *reinterpret_cast<const uint8_t**>(file + 8);
 			uint32_t n = *reinterpret_cast<const uint32_t*>(file + 0x10);
-			if (p != nullptr && n > 0 && n < 4 * 1024 * 1024) {
+			if (p != nullptr && n > 0 && n < 32 * 1024 * 1024) { // il terreno (GND) di Lighthalzen e' 6 MB
 				dati.assign(p, p + n);
 				ok = true;
 			}
