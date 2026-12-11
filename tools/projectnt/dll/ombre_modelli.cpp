@@ -711,7 +711,10 @@ bool terreno_da_gnd(const std::vector<uint8_t>& dati, std::vector<float>& out, i
 			const Cella& u = c[static_cast<size_t>(z) * w + x2 - 1];
 			float a[3] = { float(x), k.a[0], float(z) }, b[3] = { float(x2), u.a[1], float(z) };
 			float d3[3] = { float(x2), u.a[3], float(z + 1) }, e[3] = { float(x), k.a[2], float(z + 1) };
-			quad(a, b, d3, e);
+			// stessa diagonale del client (strisce di 4 vertici: angoli 1 e 2, non 0 e 3). Con l'altra, nei quadrati
+			// storti il nostro terreno stava fino a 1,3 unita' sopra quello disegnato e gli faceva ombra: quadrati scuri a
+			// Comodo (Simone, 10/12/2026)
+			quad(b, d3, e, a);
 			x = x2;
 		}
 	}

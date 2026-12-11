@@ -34,7 +34,8 @@ SEGUITI = ["projectnt.grf", "stylist.grf", "mappe.grf", "traduzione.grf", "DATA.
            "DDraw.dll", "D3DImm.dll", "dgVoodoo.conf",  # dgVoodoo2 (configura_dgvoodoo.py)
            "opensetup.ini",
            "cps.dll", "cpsx.dll", "dinput.ini",  # ROExt (installa_roext.py)
-           "projectnt.dll", "projectnt.ini"]  # estensione del client (dal 05/12/2026 la carica ProjectNT.exe)
+           "projectnt.dll", "projectnt.ini",  # estensione del client (dal 05/12/2026 la carica ProjectNT.exe)
+           "projectnt_luci.txt"]  # luci delle mappe (luci_mappe.py)
 
 
 def impronte():

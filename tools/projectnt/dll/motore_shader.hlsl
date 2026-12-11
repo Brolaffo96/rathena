@@ -25,7 +25,8 @@ struct PI { float4 p : SV_Position; float4 d : COLOR0; float4 s : COLOR1; float2
 	float4 w : TEXCOORD2;    // w.xyz = posizione nel mondo (solo con info.x != 0), w.w = 1 se e' un punto del mondo
 	float cz : TEXCOORD3;    // distanza dalla telecamera (1 / rhw) per la seconda immagine delle luci
 	float lato : TEXCOORD4; };  // sprite: 0 da una parte, 1 dall'altra (luce a cilindro, fase 3c)
-struct PO { float4 c : SV_Target0; float4 k : SV_Target1; }; // k: seconda immagine (profondita', tipo, -, sovrascrivi)
+struct PO { float4 c : SV_Target0; float4 k : SV_Target1; // k: seconda immagine (profondita', tipo, -, sovrascrivi)
+	float4 e : SV_Target2; };                             // e: strato degli effetti (magie, fiamme)
 
 PI vs(VI i, uint id : SV_VertexID) {
 	PI o;
@@ -421,16 +422,20 @@ PO ps(PI i) {
 	float pieno = varie.z == 0 ? 1.0 : (sprite ? step(0.5, c.a) : step(0.1, c.a));
 	float y = sprite ? 3.0 * 65536.0 + round(saturate(lato) * 255.0) * 256.0
 	                 : impacchetta(varie.w != 0 ? 1.0 : 2.0, n);
-	if (varie2.z != 0) // effetto (fiamme, magie): luce propria, tipo 0 dove si vede (la passata delle luci non lo tocca)
-		o.k = float4(0, 0, 0, step(0.5, c.a));
-	else if (i.w.w > 0.5)
+	// strato degli effetti (10/12/2026): un effetto va solo li' (blend in stato_blend); tutto il resto copre gli effetti
+	// gia' disegnati sotto di lui quanto e' pieno
+	if (varie2.z != 0)
+		o.e = float4(c.rgb, varie.z != 0 ? c.a : 1.0);
+	else
+		o.e = float4(0, 0, 0, varie.y != 0 ? (varie.z != 0 ? c.a : 1.0) : 0.0);
+	if (i.w.w > 0.5)
 		o.k = float4(i.cz, y, 0, varie.y != 0 ? pieno : 0.0);
 	else
 		o.k = float4(0, 0, 0, varie.y != 0 ? (varie.z != 0 ? step(0.1, c.a) : 1.0) : 0.0);
 	return o;
 }
 
-PO ps_piatto(PI i) { PO o; o.c = i.d; o.k = float4(0, 0, 0, 0); return o; }
+PO ps_piatto(PI i) { PO o; o.c = i.d; o.k = float4(0, 0, 0, 0); o.e = float4(0, 0, 0, 0); return o; }
 
 // Passata delle luci (motore_dispositivo.cpp: prima dell'interfaccia, o alla presentazione): colore del fotogramma +
 // seconda immagine. Notte (fase 2, regola.w da 0 a 1): la scena si scurisce e si raffredda (NOTTE), le luci la
@@ -439,7 +444,7 @@ static const float3 NOTTE = float3(0.36, 0.40, 0.62);
 Texture2D fotogramma : register(t3);
 Texture2D seconda : register(t4);
 static const float LUCE_TETTO = 1.4; // tetto morbido delle luci sovrapposte (luminosita')
-float4 ps_luci(float4 p : SV_Position) : SV_Target {
+float4 luce_pixel(float4 p) {
 	int3 q = int3(p.xy, 0);
 	float4 c = fotogramma.Load(q);
 	float2 k = seconda.Load(q).xy;
@@ -455,6 +460,22 @@ float4 ps_luci(float4 p : SV_Position) : SV_Target {
 		if (info.w == 1)
 			c.rgb *= base;
 		return c;
+	}
+	if (info.z == 6) { // luci_debug = 6: ombre dei fuochi. Rosso = modelli e terreno, verde = personaggi e altri sprite;
+		// blu = il pixel stesso e' uno sprite
+		float3 wq = nel_mondo(p.xy - 0.5, k.x), nq = normale_pixel(tipo, k.y, wq);
+		float om = 0.0, os = 0.0;
+		for (int j = 0; j < info.y; ++j) {
+			float3 dv = wq - luci_pos[j].xyz;
+			int sl = punto_slot[j >> 2][j & 3];
+			if (sl < 0 || dot(dv, dv) > luci_pos[j].w * luci_pos[j].w) continue;
+			int fa; float ma; float2 uv;
+			faccia_cubo(wq + nq * punto_par.y - punto_pos[sl].xyz, fa, ma, uv);
+			om = max(om, 1.0 - pcf_punti(mappe_punti, uv, sl * 6 + fa, profondita_punto(ma * 0.985, punto_pos[sl].w)));
+			faccia_cubo(wq - punto_pos[sl].xyz, fa, ma, uv);
+			os = max(os, 1.0 - pcf_punti(mappe_punti2, uv, sl * 6 + fa, profondita_punto(ma * 0.999, punto_pos[sl].w)));
+		}
+		return float4(c.rgb * 0.35 + float3(om, os, tipo > 2.5 ? 1.0 : 0.0) * 0.65, 1);
 	}
 	bool terreno = tipo < 1.5;
 	float3 w = nel_mondo(p.xy - 0.5, k.x); // centro del pixel di Direct3D 7 = intero
@@ -508,6 +529,17 @@ float4 ps_luci(float4 p : SV_Position) : SV_Target {
 	// pavimento scuro si scalda e si accende, e niente si brucia
 	float3 x0 = saturate(c.rgb * base * amb);
 	c.rgb = x0 + (1.0 - x0) * (1.0 - exp(-(c.rgb * l) / max(1.0 - x0, 1e-3)));
+	return c;
+}
+
+// Effetti (magie, fiamme, 10/12/2026): stanno in uno strato loro e si mettono sopra la scena gia' illuminata. Prima
+// finivano nella scena: di notte un'esplosione sbiancava il pavimento e la passata lo scuriva tutto in macchie blu piatte,
+// e i loro rettangoli restavano senza luce (Simone: Storm Gust e Lord of Vermilion di notte).
+Texture2D strato_effetti : register(t9); // rgb = luce dell'effetto, a = quanto copre la scena
+float4 ps_luci(float4 p : SV_Position) : SV_Target {
+	float4 c = luce_pixel(p);
+	float4 e = strato_effetti.Load(int3(p.xy, 0));
+	c.rgb = saturate(c.rgb * (1.0 - e.a) + e.rgb);
 	return c;
 }
 

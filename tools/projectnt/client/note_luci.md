@@ -251,7 +251,7 @@ Come "Legends of Old Prontera" (video del diario #2, guardato fotogramma per fot
      luce resta dov'e' e si abbassa il cartoncino dell'ombra, fuoco per fuoco (`ombre_sprite_costruisci`).
    - **Altre correzioni del 10/12/2026:** `luci_mappe.py` applica la rotazione interna dei modelli (lanterne di Glast
      Heim: luce al piede); il terreno si legge anche oltre 4 MB (Lighthalzen, ein_dun01, abbey01: non fermava la luce
-     dei fuochi); aeronavi al chiuso; i vasi di um_in non sono bracieri. Lampioni di Prontera lasciati a meta' palo.
+     dei fuochi); aeronavi al chiuso; i vasi di um_in non sono bracieri. Lampioni di Prontera lasciati a meta' palo. (Poi portati in cima, vedi sotto.)
    - **Luci piccole con l'ombra dei personaggi** (10/12/2026, opzione 4): prendono i posti lasciati liberi dai fuochi e
      disegnano solo personaggi e mostri (`PostoPunto::piccola`, `punto_forza` negativa nello shader): castello di
      Prontera, torre di Geffen. Comodo: 5-6 FPS in meno su 165 (Simone).
@@ -259,6 +259,11 @@ Come "Legends of Old Prontera" (video del diario #2, guardato fotogramma per fot
      "solo di notte" al chiuso sono sempre accesi, tranne Juperos (ra_san05).
    - **Fiamme sotto il pavimento** (10/12/2026, que_ba): la luce di una fiamma fino a 12 sotto il terreno si rimette
      sopra (`terreno_altezze_da_rsw`).
+   - **Strato degli effetti** (10/12/2026, prova dell'amico con AMD): magie e fiamme non vanno piu' nella scena ma in una
+     terza immagine (`tex_eff`, `SV_Target2`: rgb = luce, alfa = quanto copre) che `ps_luci` mette sopra la scena gia'
+     illuminata. Prima di notte diventavano macchie blu (scena sbiancata e poi scurita in blocco). Niente ombra dagli effetti.
+   - **Ombra dei pezzi ruotati** (10/12/2026, antenne che dondolano): `su` dello sprite senza la parte di lato, se no
+     l'ombra del pezzo usciva piu' alta e staccata dalla testa. **Lampioni di Prontera**: in cima (53,5), x1,1 (era 1,4: troppo, Simone), raggio 100.
    - **Particelle** (lato < `PARTICELLA` = 3, non di un personaggio: neve di Lutie): niente ombra e luce propria come
      gli effetti (di notte diventavano dischi blu scuri).
    - Valori scelti da Simone: lampioni elettrici di Rachel e Lighthalzen al 60% (`lampione_el_tenue`), Rachel 10 sopra
@@ -266,6 +271,10 @@ Come "Legends of Old Prontera" (video del diario #2, guardato fotogramma per fot
      di Comodo a 27 dalla base, bracieri di gl_cas01 a 22, Clock Tower (SM c_tower1) 32 x 0,74, torce di c_tower4 a
      26, bracieri cinesi di lou_dun03 +22 sopra le braci. Comandi @warp per le prove: si ricavano da cella =
      pos / 5 + meta' della mappa (x e z dell'RSW, verificato sul GAT).
+   - Quadrati scuri a terra a Comodo (10/12/2026): nei quadrati storti del GND la diagonale dei nostri triangoli era
+     quella sbagliata (0-3 invece di 1-2, quella del client): al centro il terreno delle ombre stava ~1,2 unita' sopra
+     quello disegnato. `[motore] luci_debug = 6` colora le ombre dei fuochi: rosso modelli e terreno, verde sprite,
+     blu = il pixel e' uno sprite.
 6. **Dopo:** RSW piu' nuovi (2.2+), luci che si muovono (skill, Fire Wall), e il resto del loro elenco (movimento
    interpolato sopra i 60 Hz, sprite caricati in un thread a parte) come progetti a parte.
 

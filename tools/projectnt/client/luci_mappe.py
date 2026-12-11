@@ -41,6 +41,8 @@ TREMOLA, NOTTE, SENZA_OMBRA = 1, 2, 4
 #   resterebbero accese solo le PUNTI_MAX piu' vicine
 TIPI = {
     "lampione": (CALDA, 80, NOTTE),                      # lampioni delle citta': solo di notte
+    # Prontera, Izlude: lampada in cima a un palo alto 59, piu' forte e larga per arrivare a terra (Simone, 10/12/2026)
+    "lampione_alto": (tuple(round(c * 1.1, 2) for c in CALDA), 100, NOTTE),
     "lampione_el": (ELETTRICA, 85, NOTTE),
     # Rachel e Lighthalzen: lampioni fitti, a piena luce la strada diventava bianca (Simone, 09/12/2026)
     "lampione_el_tenue": (tuple(round(c * 0.6, 2) for c in ELETTRICA), 85, NOTTE),
@@ -70,7 +72,7 @@ TIPI = {
 # Piu' punti = piu' luci (lampade lontane fra loro sullo stesso modello).
 MODELLI = {
     # lampioni delle citta' (solo di notte)
-    "프론테라" + SB + "휘장가로등.rsm": ("lampione", [(0, 26.4, 0)]),  # Prontera, Izlude (provato da Simone: meta' palo, piu' luce a terra)
+    "프론테라" + SB + "휘장가로등.rsm": ("lampione_alto", [(0.1, 53.5, 0)]),  # Prontera, Izlude
     "외부소품" + SB + "가로등01.rsm": ("lampione", "auto"),          # Geffen, Alberta, Aldebaran: tre lanterne
     "아인브로크" + SB + "가로등.rsm": ("lampione_el", [(0, 26.3, -1.8)]),  # +5 sopra la testa (Simone, 09/12/2026)  # Einbroch, Einbech
     # Rachel: arco con due globi. Luci 10 sopra i globi (Simone, 09/12/2026: all'altezza dei globi l'ombra del

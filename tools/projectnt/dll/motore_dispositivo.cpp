@@ -334,11 +334,23 @@ D3D11_BLEND fattore_blend(DWORD v, bool alfa)
 	return static_cast<D3D11_BLEND>(v);
 }
 
-ID3D11BlendState* stato_blend(bool acceso, DWORD src, DWORD dst, UINT8 maschera)
+// strato degli effetti (vedi SecondaImmagine): blend che ci si possono rifare (normale, somma, opaco)
+bool blend_da_strato(bool acceso, DWORD src, DWORD dst)
+{
+	if (!acceso)
+		return true;
+	bool copre = dst == D3DBLEND_INVSRCALPHA && (src == D3DBLEND_SRCALPHA || src == D3DBLEND_ONE);
+	bool somma = (dst == D3DBLEND_ONE || dst == D3DBLEND_DESTALPHA) &&
+		(src == D3DBLEND_SRCALPHA || src == D3DBLEND_ONE || src == D3DBLEND_SRCCOLOR || src == D3DBLEND_INVDESTCOLOR);
+	return copre || somma || (src == D3DBLEND_ONE && dst == D3DBLEND_ZERO);
+}
+
+// effetto = il disegno va solo nello strato degli effetti (niente nella scena e nella seconda immagine)
+ID3D11BlendState* stato_blend(bool acceso, DWORD src, DWORD dst, UINT8 maschera, bool effetto = false)
 {
 	if (src == 12) { src = 5; dst = 6; }      // D3DBLEND_BOTHSRCALPHA
 	else if (src == 13) { src = 6; dst = 5; } // D3DBLEND_BOTHINVSRCALPHA
-	uint32_t chiave = (acceso ? 1u : 0u) | ((src & 31) << 1) | ((dst & 31) << 6) | (static_cast<uint32_t>(maschera) << 11);
+	uint32_t chiave = (acceso ? 1u : 0u) | ((src & 31) << 1) | ((dst & 31) << 6) | (static_cast<uint32_t>(maschera) << 11) | (effetto ? 1u << 19 : 0u);
 	auto it = r.blend.find(chiave);
 	if (it != r.blend.end())
 		return it->second;
@@ -360,6 +372,22 @@ ID3D11BlendState* stato_blend(bool acceso, DWORD src, DWORD dst, UINT8 maschera)
 	t1.DestBlend = t1.DestBlendAlpha = D3D11_BLEND_INV_SRC_ALPHA;
 	t1.BlendOp = t1.BlendOpAlpha = D3D11_BLEND_OP_ADD;
 	t1.RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
+	// strato degli effetti: rgb = luce dell'effetto, alfa = quanto copre la scena. Un disegno normale toglie gli effetti
+	// che copre (alfa dello shader)
+	auto& t2 = d.RenderTarget[2];
+	t2.BlendEnable = TRUE;
+	t2.BlendOp = t2.BlendOpAlpha = D3D11_BLEND_OP_ADD;
+	t2.RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
+	t2.SrcBlend = t2.SrcBlendAlpha = D3D11_BLEND_ZERO;
+	t2.DestBlend = t2.DestBlendAlpha = D3D11_BLEND_INV_SRC_ALPHA;
+	if (effetto) {
+		t.RenderTargetWriteMask = t1.RenderTargetWriteMask = 0;
+		bool copre = !acceso || dst == D3DBLEND_INVSRCALPHA || dst == D3DBLEND_ZERO;
+		t2.SrcBlend = acceso ? fattore_blend(src, false) : D3D11_BLEND_ONE;
+		t2.DestBlend = !acceso ? D3D11_BLEND_ZERO : dst == D3DBLEND_DESTALPHA ? D3D11_BLEND_ONE : fattore_blend(dst, false);
+		t2.SrcBlendAlpha = copre ? D3D11_BLEND_ONE : D3D11_BLEND_ZERO;
+		t2.DestBlendAlpha = copre ? D3D11_BLEND_INV_SRC_ALPHA : D3D11_BLEND_ONE;
+	}
 	ID3D11BlendState* s = nullptr;
 	g.dev->CreateBlendState(&d, &s);
 	r.blend[chiave] = s;
@@ -762,6 +790,10 @@ struct SecondaImmagine {
 	ID3D11Texture2D* tex = nullptr;
 	ID3D11RenderTargetView* rtv = nullptr;
 	ID3D11ShaderResourceView* srv = nullptr;
+	// strato degli effetti (magie, fiamme): la passata delle luci li mette sopra la scena gia' illuminata
+	ID3D11Texture2D* tex_eff = nullptr;
+	ID3D11RenderTargetView* rtv_eff = nullptr;
+	ID3D11ShaderResourceView* srv_eff = nullptr;
 	UINT w = 0, h = 0;
 	Superficie* bersaglio = nullptr; // il fotogramma del gioco (bersaglio con lo z-buffer)
 	bool scritta = false;            // qualcosa e' stato disegnato con la seconda immagine in questo fotogramma
@@ -776,7 +808,17 @@ void si2_libera()
 	if (si2.srv) si2.srv->Release();
 	if (si2.rtv) si2.rtv->Release();
 	if (si2.tex) si2.tex->Release();
+	if (si2.srv_eff) si2.srv_eff->Release();
+	if (si2.rtv_eff) si2.rtv_eff->Release();
+	if (si2.tex_eff) si2.tex_eff->Release();
 	si2 = SecondaImmagine();
+}
+
+void si2_svuota()
+{
+	float zero[4] = {};
+	g.ctx->ClearRenderTargetView(si2.rtv, zero);
+	g.ctx->ClearRenderTargetView(si2.rtv_eff, zero);
 }
 
 ID3D11RenderTargetView* si2_per(Superficie* b)
@@ -799,12 +841,16 @@ ID3D11RenderTargetView* si2_per(Superficie* b)
 		}
 		g.dev->CreateRenderTargetView(si2.tex, nullptr, &si2.rtv);
 		g.dev->CreateShaderResourceView(si2.tex, nullptr, &si2.srv);
-		if (!si2.rtv || !si2.srv) {
+		d.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+		if (SUCCEEDED(g.dev->CreateTexture2D(&d, nullptr, &si2.tex_eff))) {
+			g.dev->CreateRenderTargetView(si2.tex_eff, nullptr, &si2.rtv_eff);
+			g.dev->CreateShaderResourceView(si2.tex_eff, nullptr, &si2.srv_eff);
+		}
+		if (!si2.rtv || !si2.srv || !si2.rtv_eff || !si2.srv_eff) {
 			si2_libera();
 			return nullptr;
 		}
-		float zero[4] = {};
-		g.ctx->ClearRenderTargetView(si2.rtv, zero);
+		si2_svuota();
 		si2.w = b->larghezza;
 		si2.h = b->altezza;
 		pnt_log("luci: seconda immagine %ux%u", si2.w, si2.h);
@@ -1179,8 +1225,21 @@ bool ombre_sprite_registra(const uint8_t* dati, UINT passo, UINT off_tex, ID3D11
 	float su[3], cx = 0, cz = 0;
 	for (int c = 0; c < 3; ++c)
 		su[c] = (s.p[ord[2]][c] + s.p[ord[3]][c] - s.p[ord[0]][c] - s.p[ord[1]][c]) * 0.5f;
+	// pezzo ruotato dal client (le antenne che dondolano): "su" e' quello del personaggio, non quello del pezzo, quindi
+	// senza la parte di lato (destra della telecamera). Prima la sua ombra usciva piu' alta e storta, staccata dalla
+	// testa (Simone, 10/12/2026)
+	float tutto = sqrtf(su[0] * su[0] + su[1] * su[1] + su[2] * su[2]);
+	{
+		float rx = g_mondo.inv[0][0], rz = g_mondo.inv[0][2], lr = sqrtf(rx * rx + rz * rz);
+		if (lr > 1e-6f) {
+			rx /= lr; rz /= lr;
+			float lato = su[0] * rx + su[2] * rz;
+			su[0] -= lato * rx;
+			su[2] -= lato * rz;
+		}
+	}
 	float l = sqrtf(su[0] * su[0] + su[1] * su[1] + su[2] * su[2]);
-	if (l < 1e-3f || su[1] > -0.5f * l) { // non ritto (y verso il basso: "su" ha la y negativa)
+	if (l < 1e-3f || su[1] > -0.5f * l || l < tutto * 0.3f) { // non ritto (y verso il basso: "su" ha la y negativa)
 		++g_diag_sp_rhw;
 		// steso a terra e piccolo: forse l'ombra a disco di un personaggio
 		float ymin = s.p[0][1], ymax = s.p[0][1];
@@ -1236,7 +1295,7 @@ bool ombre_sprite_registra(const uint8_t* dati, UINT passo, UINT off_tex, ID3D11
 		const float* f0 = reinterpret_cast<const float*>(dati);
 		s.attore = ombre_attore_di(f0[0], f0[1], &s.attore_noto);
 		if (s.attore == PNT_PEZZO_EFFETTO)
-			s.attore = 0;
+			return false; // magie, fiamme: fanno luce, non ombra (Simone, 10/12/2026: quadrati scuri a terra a Comodo)
 	}
 	srv->AddRef();
 	g_sprite.push_back(s);
@@ -2099,17 +2158,17 @@ void disegna_luci(ID3D11ShaderResourceView* colore, ID3D11RenderTargetView* rtv,
 	g.ctx->VSSetShader(r.vs_strato, nullptr, 0);
 	g.ctx->PSSetShader(r.ps_luci, nullptr, 0);
 	g.ctx->PSSetConstantBuffers(1, 1, &r.mondo);
-	ID3D11ShaderResourceView* srv[6] = { colore, si2.srv, (ombre & 1) ? r.srv_ombra : nullptr,
-		(ombre & 2) ? r.srv_ombra2 : nullptr, r.srv_punti, r.srv_punti2 };
-	g.ctx->PSSetShaderResources(3, 6, srv);
+	ID3D11ShaderResourceView* srv[7] = { colore, si2.srv, (ombre & 1) ? r.srv_ombra : nullptr,
+		(ombre & 2) ? r.srv_ombra2 : nullptr, r.srv_punti, r.srv_punti2, si2.srv_eff };
+	g.ctx->PSSetShaderResources(3, 7, srv);
 	g.ctx->PSSetSamplers(2, 1, &r.cmp_ombra);
 	g.ctx->PSSetSamplers(3, 1, &r.cmp_punti);
 	g.ctx->PSSetConstantBuffers(4, 1, &r.cb_punti);
 	g.ctx->Draw(3, 0);
-	ID3D11ShaderResourceView* niente[6] = {};
-	g.ctx->PSSetShaderResources(3, 6, niente);
+	ID3D11ShaderResourceView* niente[7] = {};
+	g.ctx->PSSetShaderResources(3, 7, niente);
 	g.ctx->OMSetRenderTargets(0, nullptr, nullptr);
-	g.ctx->ClearRenderTargetView(si2.rtv, zero);
+	si2_svuota();
 	si2.scritta = false;
 }
 
@@ -2426,8 +2485,8 @@ bool Dispositivo::prepara_bersaglio()
 		ID3D11ShaderResourceView* niente[2] = {};
 		g.ctx->PSSetShaderResources(0, 2, niente);
 		a_srv[0] = a_srv[1] = nullptr;
-		ID3D11RenderTargetView* rtv[2] = { bersaglio->rtv, rt1 };
-		g.ctx->OMSetRenderTargets(rt1 ? 2 : 1, rtv, dsv);
+		ID3D11RenderTargetView* rtv[3] = { bersaglio->rtv, rt1, rt1 ? si2.rtv_eff : nullptr };
+		g.ctx->OMSetRenderTargets(rt1 ? 3 : 1, rtv, dsv);
 		a_rt1 = rt1;
 		D3D11_VIEWPORT v = { 0, 0, static_cast<float>(bersaglio->larghezza), static_cast<float>(bersaglio->altezza), 0, 1 };
 		g.ctx->RSSetViewports(1, &v);
@@ -2460,8 +2519,11 @@ bool Dispositivo::prepara_disegno()
 	// bersaglio senza alfa: l'alfa resta 1 (Direct3D 7 legge 1 come alfa della destinazione, DESTBLEND 7)
 	UINT8 maschera = x8 ? (D3D11_COLOR_WRITE_ENABLE_RED | D3D11_COLOR_WRITE_ENABLE_GREEN | D3D11_COLOR_WRITE_ENABLE_BLUE)
 	                    : D3D11_COLOR_WRITE_ENABLE_ALL;
+	// effetto: nello strato degli effetti, se c'e' (a_rt1) e se il suo modo di fondersi si puo' rifare li'
+	bool effetto = luce_propria_ora && a_rt1 != nullptr && blend_da_strato(rs[D3DRENDERSTATE_ALPHABLENDENABLE] != 0,
+		rs[D3DRENDERSTATE_SRCBLEND], rs[D3DRENDERSTATE_DESTBLEND]);
 	auto b = stato_blend(rs[D3DRENDERSTATE_ALPHABLENDENABLE] != 0, rs[D3DRENDERSTATE_SRCBLEND],
-		rs[D3DRENDERSTATE_DESTBLEND], maschera);
+		rs[D3DRENDERSTATE_DESTBLEND], maschera, effetto);
 	if (b != a_blend) {
 		float zero[4] = {};
 		g.ctx->OMSetBlendState(b, zero, 0xFFFFFFFF);
@@ -2554,7 +2616,7 @@ bool Dispositivo::prepara_disegno()
 	// dall'altra (fase 3c: lo sprite si illumina come un cilindro)
 	p.varie2[0] = (rs[D3DRENDERSTATE_ALPHABLENDENABLE] && tipo_ora == D3DPT_TRIANGLESTRIP && n_ora == 4 && ritto_ora) ? 1 : 0;
 	p.varie2[1] = alone_ora;
-	p.varie2[2] = luce_propria_ora;
+	p.varie2[2] = effetto ? 1 : 0;
 	if (!par_valido || memcmp(&p, &a_par, sizeof(p)) != 0) {
 		g.ctx->UpdateSubresource(r.cb, 0, nullptr, &p, 0, 0);
 		a_par = p;
@@ -3109,8 +3171,7 @@ bool luci_passata(Superficie* src, ID3D11Texture2D* retro)
 	if (!usa) {
 		ombre_sprite_svuota();
 		if (si2.scritta && si2.rtv) {
-			float zero[4] = {};
-			g.ctx->ClearRenderTargetView(si2.rtv, zero);
+			si2_svuota();
 			si2.scritta = false;
 		}
 		return false;
@@ -3153,6 +3214,7 @@ void luci_segna_2d(Superficie* s, const RECT& rr, int origine)
 	D3D11_RECT d = rr;
 	float zero[4] = {};
 	g.ctx1->ClearView(si2.rtv, zero, &d, 1);
+	g.ctx1->ClearView(si2.rtv_eff, zero, &d, 1);
 	++g_diag_2d;
 	g_diag_2d_px += static_cast<unsigned>((rr.right - rr.left) * (rr.bottom - rr.top));
 }

@@ -599,6 +599,10 @@ bool sopra_al_mondo(uintptr_t f)
 		case 0xd1957c: // UIPlayerGage
 		case 0xd193f4: // UIRechargeGage
 		case 0xd6aa98: // UICustomGageBar
+		// missioni sotto la minimappa (Show Quest): si accendono passandoci sopra col mouse e bucavano le nostre
+		// finestre (Simone, 10/12/2026)
+		case 0xd6f2ac: // UIQuestDisplay
+		case 0xd277fc: // UINotifyQuestWnd
 			return true;
 	}
 	return false;
