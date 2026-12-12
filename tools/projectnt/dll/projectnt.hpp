@@ -57,6 +57,7 @@ void motore_d3d11_fotogramma(); // presenta_su: un fotogramma mostrato
 void motore_d3d11_fine();       // uscita normale dal gioco
 void motore_d3d11_in_gioco();   // pacchetti.cpp: il personaggio e' entrato in una mappa
 void motore_messaggio(HWND w, UINT msg, WPARAM wp); // interfaccia.cpp: messaggi della finestra (schermo intero)
+void motore_classico_fotogramma(DWORD larghezza, DWORD altezza); // dopo Alt+Tab, prima del GetDC
 bool motore_luci_attive_file();
 // motore_luci.cpp: notte mandata dal server (EFST_SKE, pacchetti.cpp). true = la fa il motore New: il pacchetto
 // non va al client (niente velo di Gravity)

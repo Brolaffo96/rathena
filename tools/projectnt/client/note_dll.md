@@ -239,8 +239,25 @@ usa il disegno originale e riprova quel fotogramma dopo un secondo. Sopra le fin
 usano la stessa freccia animata della patch 0056. Alla perdita del fuoco ripristina il cursore precedente e annulla
 le proprie chiamate a `ShowCursor`. Alla chiusura della finestra libera i cursori creati.
 
-Prova locale con `projectnt.dll` (Release / Win32):
+### Classic a schermo intero con risoluzione diversa dal desktop
 
+Per i client esistenti, chiudi il gioco e in `dgVoodoo.conf`, sezione `[General]`, imposta
+`ScalingMode = unspecified`. Per i nuovi client lo fa `configura_dgvoodoo.py`. Lascia `Resolution = unforced`.
+Con `stretched_ar` dgVoodoo ingrandiva il fotogramma lasciando il puntatore di Windows nelle coordinate del
+desktop. Al primo avvio si vedevano anche due cursori. Con `unspecified` la scala dipende dalla scheda video
+o dal monitor. Scegli una risoluzione supportata dallo schermo.
+
+Al rientro da Alt+Tab Classic puo' mantenere la risoluzione del desktop. Al primo fotogramma la DLL controlla
+la superficie con back buffer e la finestra in primo piano. Se copre il monitor principale e le dimensioni
+non coincidono, ripristina temporaneamente la risoluzione del gioco. Quando si passa a un'altra applicazione
+o si esce dal gioco torna alla risoluzione di Windows.
+
+### Prova locale con `projectnt.dll` (Release / Win32)
+
+- Con Classic, desktop a 1920x1080 e gioco a 1760x990 a schermo intero, avvia il client da zero. Controlla
+  che si veda una sola freccia, che OK si illumini sotto la punta e che si raggiunga l'angolo in basso a destra.
+  Ripeti dopo due passaggi ad altre applicazioni con Alt+Tab. Verifica che il desktop torni a 1920x1080
+  ogni volta che lasci il gioco. Ripeti anche in finestra e a risoluzione nativa.
 - Passa dal terreno a un NPC e poi all'inventario. Verifica che il fumetto cambi dimensione senza spostare la punta.
 - Apri il catalogo e una conferma. Verifica che appaia una sola freccia, anche sopra un NPC.
 - Passa alla barra del titolo e a un'altra finestra con Alt+Tab, poi torna in gioco. Il puntatore deve restare visibile.

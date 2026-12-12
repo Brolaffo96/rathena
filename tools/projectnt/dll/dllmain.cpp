@@ -146,6 +146,7 @@ void* aggancia_vtable(void* oggetto, int idx, void* nuova)
 // --- Disegno sopra il gioco ---------------------------------------------------------------------------------------
 
 IDirectDrawSurface7* g_schermo = nullptr; // superficie principale
+bool g_intero_classico = false;
 LARGE_INTEGER g_freq = {}, g_inizio_conteggio = {};
 int g_fotogrammi = 0, g_fps = 0;
 bool g_primo_disegno = true;
@@ -169,6 +170,8 @@ void disegna_sopra(IDirectDrawSurface7* superficie)
 	desc.dwSize = sizeof(desc);
 	int larghezza = 800, altezza = 600;
 	if (SUCCEEDED(superficie->GetSurfaceDesc(&desc))) {
+		if (g_intero_classico && (desc.dwFlags & DDSD_WIDTH) && (desc.dwFlags & DDSD_HEIGHT))
+			motore_classico_fotogramma(desc.dwWidth, desc.dwHeight);
 		if (desc.dwFlags & DDSD_WIDTH)
 			larghezza = static_cast<int>(desc.dwWidth);
 		if (desc.dwFlags & DDSD_HEIGHT)
@@ -323,6 +326,7 @@ HRESULT STDMETHODCALLTYPE mio_create_surface(IDirectDraw7* self, LPDDSURFACEDESC
 	if (SUCCEEDED(hr) && desc != nullptr && out != nullptr && *out != nullptr && (desc->dwFlags & DDSD_CAPS) &&
 	    (desc->ddsCaps.dwCaps & DDSCAPS_PRIMARYSURFACE)) {
 		g_schermo = *out;
+		g_intero_classico = !motore_d3d11_acceso() && (desc->dwFlags & DDSD_BACKBUFFERCOUNT) && desc->dwBackBufferCount;
 		pnt_log("Superficie principale creata (back buffer: %lu)",
 		           (desc->dwFlags & DDSD_BACKBUFFERCOUNT) ? desc->dwBackBufferCount : 0);
 		// una volta sola: se il client ricrea lo schermo, un secondo aggancio sopra quello di un altro modulo
