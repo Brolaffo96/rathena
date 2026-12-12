@@ -220,6 +220,11 @@ float3 luci(float3 w, float3 n, bool terreno, bool sprite, out float buio, out f
 		float r = luci_pos[k].w;
 		float d2 = dot(dv, dv) / (r * r);
 		float verso = saturate((dot(n, -dv * rsqrt(max(dot(dv, dv), 1e-4))) + AVVOLGE) / (1.0 + AVVOLGE));
+		// sprite con la luce quasi sotto i piedi (Basilica, Sanctuary lanciate su di se'): il cartoncino sta qualche
+		// unita' verso la telecamera, quindi la luce gli resta "dietro" e lo lasciava scuro (Simone, 12/12/2026). Una
+		// luce che ti circonda illumina da tutte le parti: vicino al centro la direzione conta sempre meno
+		if (sprite)
+			verso = lerp(1.0, verso, saturate(length(dv.xz) / 25.0));
 		// sul terreno le luci di Gravity (fuoco < 0) sono gia' nella lightmap, ma solo quanto la voce "Painted glow"
 		// (regola2.z): con il cerchio dipinto spento la loro luce sul terreno la mettiamo noi (Simone, 09/12/2026: nelle
 		// fogne di Prontera la luce era fioca, accendendo Painted glow andava meglio)

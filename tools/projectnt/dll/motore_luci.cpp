@@ -36,6 +36,7 @@ struct Luce {
 	bool notte = false; // lampione: acceso solo di notte (opzione 2 delle righe P di projectnt_luci.txt)
 	bool ombra = true;  // false = luce piccola (candele): illumina sempre, senza ombra (opzione 4 delle righe P)
 	int oggetto = -1;   // righe P: indice dell'oggetto dell'RSW (il modello della lampada), che non fa ombra alla luce
+	uint32_t unita = 0;  // luce di un'area a terra (Fire Wall, Sanctuary...): UNT_* (luci_aree)
 	float ombra_y = NAN; // luci di Gravity nelle mappe di ombre_dipinte: y da cui parte l'ombra (sopra le teste)
 	float peso = 0.0f;  // quanto e' accesa nello shader: entra ed esce dalle luci mandate in LUCE_COMPARE secondi
 	bool scelta = false;
@@ -767,6 +768,7 @@ bool g_luci_senza_ombra[MAX_LUCI] = {};
 bool g_ombre_gravita = false;
 float g_luci_ombra_y[MAX_LUCI] = {};
 int g_luci_oggetto[MAX_LUCI] = {};
+bool g_luci_area[MAX_LUCI] = {};
 
 // Una volta per fotogramma (Dispositivo::BeginScene): telecamera e luci vicine per lo shader. false = niente mondo
 // Ombre del sole (fase 4): proiezione ortografica dal sole, centrata sul punto guardato dalla telecamera, larga
@@ -853,6 +855,147 @@ void sole_mondo(Mondo& m, const char* vista, float notte)
 	m.sole[3][3] = 0.0f; // la mette a 1 il motore quando ha disegnato la mappa
 }
 
+// Luci delle aree a terra (12/12/2026, fase 6): Fire Wall, Fire Pillar, Volcano, Sanctuary, Magnus Exorcismus, Warp
+// Portal... Le aree sono CSkill nella lista del CWorld (+0x20), con la posizione a +0x10 come gli attori e l'id a +0x3f8;
+// il tipo (UNT_*) lo dice il pacchetto 0x9ca (effetti_opacita.cpp). Celle vicine dello stesso tipo (una Sanctuary sono
+// 25 celle) fanno una luce sola, al centro, piu' larga. Luci piccole: illuminano sempre e fanno solo l'ombra di
+// personaggi e mostri. Entrano ed escono piano come le altre (peso); sparite, si tolgono quando il peso e' a 0.
+struct TipoArea { uint32_t tipo; float r, g, b, raggio, alto; bool tremola; };
+const TipoArea TIPI_AREA[] = {
+	{ 0x7e, 0.60f, 0.40f, 0.50f, 30, 10, false },  // Safety Wall
+	{ 0x7f, 1.00f, 0.50f, 0.20f, 55, 15, true },   // Fire Wall
+	{ 0x81, 0.40f, 0.60f, 1.00f, 45, 10, false },  // Warp Portal
+	{ 0x83, 0.75f, 0.69f, 0.49f, 60, 15, false },  // Sanctuary (Simone, 12/12/2026: un po' meno forte)
+	{ 0x84, 0.85f, 0.88f, 1.00f, 65, 10, false },  // Magnus Exorcismus
+	{ 0x88, 1.00f, 0.45f, 0.15f, 45, 10, true },   // Fire Pillar (esploso)
+	{ 0x9a, 1.00f, 0.35f, 0.10f, 70, 10, true },   // Volcano
+	{ 0x9b, 0.25f, 0.45f, 1.00f, 60, 10, false },  // Deluge
+	{ 0x9c, 0.35f, 0.85f, 0.40f, 60, 10, false },  // Violent Gale
+	{ 0xb1, 1.00f, 0.50f, 0.20f, 45, 15, true },   // Demonstration
+	{ 0xb3, 1.00f, 0.92f, 0.65f, 70, 15, false },  // Gospel
+	{ 0xb4, 1.00f, 0.95f, 0.80f, 60, 15, false },  // Basilica
+	// niente Gravitation Field (0xb8): e' gravita', non luce (Simone, 12/12/2026)
+};
+const TipoArea* tipo_area(uint32_t t)
+{
+	for (const TipoArea& a : TIPI_AREA)
+		if (a.tipo == t)
+			return &a;
+	return nullptr;
+}
+
+struct CellaArea { uint32_t tipo; float x, y, z; };
+// celle delle aree luminose nel mondo (sotto __try: la lista puo' cambiare mentre la si legge)
+int leggi_aree_seh(const char* gioco, CellaArea* out, int max)
+{
+	int n = 0;
+	__try {
+		uintptr_t mondo = *reinterpret_cast<const uintptr_t*>(gioco + 0xcc);
+		if (mondo < 0x10000 || *reinterpret_cast<const uint32_t*>(mondo) != 0xd29a04) // CWorld
+			return 0;
+		uintptr_t testa = *reinterpret_cast<const uintptr_t*>(mondo + 0x20);
+		if (testa < 0x10000)
+			return 0;
+		uintptr_t nodo = *reinterpret_cast<const uintptr_t*>(testa);
+		for (int i = 0; i < 2000 && nodo != testa && nodo >= 0x10000 && n < max; ++i) {
+			uintptr_t a = *reinterpret_cast<const uintptr_t*>(nodo + 8);
+			nodo = *reinterpret_cast<const uintptr_t*>(nodo);
+			if (a < 0x10000 || *reinterpret_cast<const uint32_t*>(a) != 0xd3df50) // CSkill
+				continue;
+			uint32_t t = pnt_unita_tipo(*reinterpret_cast<const uint32_t*>(a + 0x3f8));
+			if (!tipo_area(t))
+				continue;
+			const float* f = reinterpret_cast<const float*>(a + 0x10);
+			if (!(std::isfinite(f[0]) && std::isfinite(f[1]) && std::isfinite(f[2])) || std::fabs(f[0]) > 1e5f || std::fabs(f[2]) > 1e5f)
+				continue;
+			out[n++] = { t, f[0], f[1], f[2] };
+		}
+	} __except (EXCEPTION_EXECUTE_HANDLER) {
+	}
+	return n;
+}
+
+// da chiamare dentro g_cs, prima di scegliere le luci vicine
+void luci_aree(const char* gioco)
+{
+	static CellaArea celle[600];
+	int n = leggi_aree_seh(gioco, celle, 600);
+	// gruppi: celle dello stesso tipo a meno di 35 unita' (3 celle) da una cella del gruppo
+	struct Gruppo { uint32_t tipo; float sx, sy, sz; int quante; float x0, x1, z0, z1; };
+	static std::vector<Gruppo> gruppi;
+	gruppi.clear();
+	static std::vector<int> di;
+	di.assign(n, -1);
+	for (int i = 0; i < n; ++i) {
+		if (di[i] >= 0)
+			continue;
+		di[i] = static_cast<int>(gruppi.size());
+		gruppi.push_back({ celle[i].tipo, 0, 0, 0, 0, 1e9f, -1e9f, 1e9f, -1e9f });
+		// riempimento: le celle vicine a una cella del gruppo entrano nel gruppo
+		static std::vector<int> coda;
+		coda.assign(1, i);
+		const int gi = di[i];
+		for (size_t k = 0; k < coda.size(); ++k) {
+			const CellaArea& c = celle[coda[k]];
+			for (int h = 0; h < n; ++h)
+				if (di[h] < 0 && celle[h].tipo == c.tipo && std::fabs(celle[h].x - c.x) < 35.0f &&
+					std::fabs(celle[h].z - c.z) < 35.0f) {
+					di[h] = gi;
+					coda.push_back(h);
+				}
+		}
+	}
+	for (int i = 0; i < n; ++i) {
+		Gruppo& g = gruppi[di[i]];
+		g.sx += celle[i].x; g.sy += celle[i].y; g.sz += celle[i].z; ++g.quante;
+		g.x0 = (std::min)(g.x0, celle[i].x); g.x1 = (std::max)(g.x1, celle[i].x);
+		g.z0 = (std::min)(g.z0, celle[i].z); g.z1 = (std::max)(g.z1, celle[i].z);
+	}
+	// ogni gruppo prende la luce dello stesso tipo piu' vicina dell'ultimo fotogramma (cosi' il peso continua)
+	for (Luce& l : g_luci)
+		if (l.unita)
+			l.scelta = false; // qui: "ancora in vita"
+	for (const Gruppo& g : gruppi) {
+		const TipoArea* t = tipo_area(g.tipo);
+		float x = g.sx / g.quante, y = g.sy / g.quante, z = g.sz / g.quante;
+		float largo = 0.5f * (std::max)(g.x1 - g.x0, g.z1 - g.z0);
+		Luce* vecchia = nullptr;
+		float meglio = 40.0f * 40.0f;
+		for (Luce& l : g_luci)
+			if (l.unita == g.tipo && !l.scelta) {
+				float d = (l.x - x) * (l.x - x) + (l.z - z) * (l.z - z);
+				if (d < meglio) { meglio = d; vecchia = &l; }
+			}
+		if (!vecchia) {
+			Luce l;
+			l.unita = g.tipo;
+			l.fuoco = t->tremola ? 1.0f + static_cast<float>(g_luci.size() % 17) * 0.37f : 0.0f;
+			l.ombra = false;
+			l.peso = 0.0f;
+			g_luci.push_back(l);
+			vecchia = &g_luci.back();
+		}
+		vecchia->x = x;
+		vecchia->y = y - t->alto; // y in giu'
+		vecchia->z = z;
+		vecchia->raggio = t->raggio + largo;
+		vecchia->r = t->r; vecchia->g = t->g; vecchia->b = t->b;
+		vecchia->scelta = true;
+	}
+	// sparite: si spengono piano (unita = UNT | 0x80000000) e si tolgono a peso 0
+	for (Luce& l : g_luci)
+		if (l.unita && !l.scelta)
+			l.unita |= 0x80000000u;
+	g_luci.erase(std::remove_if(g_luci.begin(), g_luci.end(),
+		[](const Luce& l) { return (l.unita & 0x80000000u) && l.peso <= 0.0f; }), g_luci.end());
+	static int log_volte = 0;
+	if (n && log_volte < 5) {
+		++log_volte;
+		pnt_log("luci: aree a terra luminose: %d celle, %u gruppi (prima: tipo %02X a %.1f %.1f %.1f)", n,
+			static_cast<unsigned>(gruppi.size()), celle[0].tipo, celle[0].x, celle[0].y, celle[0].z);
+	}
+}
+
 bool luci_mondo(Mondo& m)
 {
 	memset(&m, 0, sizeof(m));
@@ -895,11 +1038,13 @@ bool luci_mondo(Mondo& m)
 	const float* guardato = reinterpret_cast<const float*>(vista + 0x20);
 	float gx = guardato[0], gz = guardato[2];
 	EnterCriticalSection(&g_cs);
+	if (accese)
+		luci_aree(gioco);
 	static std::vector<std::pair<float, const Luce*>> vicine;
 	vicine.clear();
 	const float limite = g_prova ? 1e30f : (DISTANZA_MAX + 100.0f) * (DISTANZA_MAX + 100.0f);
 	for (const Luce& l : g_luci) {
-		if (!accese || (l.notte && notte <= 0.0f && !g_luce_mappa.notte))
+		if (!accese || (l.notte && notte <= 0.0f && !g_luce_mappa.notte) || (l.unita & 0x80000000u)) // area sparita: si spegne
 			continue;
 		float d2 = (l.x - gx) * (l.x - gx) + (l.z - gz) * (l.z - gz);
 		if (d2 < limite)
@@ -948,6 +1093,7 @@ bool luci_mondo(Mondo& m)
 		const Luce& l = *vicine[i].second;
 		g_luci_senza_ombra[i] = !l.ombra || l.fuoco < 0.0f; // di Gravity: come le luci piccole (solo con g_ombre_gravita)
 		g_luci_oggetto[i] = l.oggetto;
+		g_luci_area[i] = l.unita != 0;
 		g_luci_ombra_y[i] = l.ombra_y;
 		m.luci_pos[i][0] = l.x;
 		m.luci_pos[i][1] = l.y;
