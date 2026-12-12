@@ -225,9 +225,11 @@ float3 luci(float3 w, float3 n, bool terreno, bool sprite, out float buio, out f
 		// fogne di Prontera la luce era fioca, accendendo Painted glow andava meglio)
 		float gravita = (terreno && luci_col[k].w < 0.0) ? 1.0 - regola2.z : 1.0;
 		float accesa = accesa_punto(k);
-		if (d2 < 1.0 && gravita > 0.0 && accesa > 0.0) {
+		if (d2 < 1.0 && accesa > 0.0) {
+			// a: luce del fuoco, anche la parte gia' dipinta (per buio: l'ombra di una luce di Gravity con l'ombra deve
+			// togliere il cerchio dipinto anche con Painted glow al 100%, 12/12/2026); si somma solo la parte gravita
 			float a = 1.0 - d2;
-			a *= a * gravita * accesa;
+			a *= a * accesa;
 			float f = luci_col[k].w;
 			if (f > 0.0) {
 				float t = regola.z * 6.0 + f * 7.0;
@@ -235,7 +237,7 @@ float3 luci(float3 w, float3 n, bool terreno, bool sprite, out float buio, out f
 			}
 			float o = ombra_punto(k, w, n, sprite);
 			buio = max(buio, (1.0 - o) * a);
-			float3 questa = luci_col[k].rgb * a * verso * o;
+			float3 questa = luci_col[k].rgb * a * gravita * verso * o;
 			somma += questa;
 			if (dot(questa, float3(0.299, 0.587, 0.114)) > dot(forte, float3(0.299, 0.587, 0.114)))
 				forte = questa;
@@ -405,7 +407,8 @@ PO ps(PI i) {
 	}
 	if (varie.x != 0) c.rgb = saturate(c.rgb + i.s.rgb);
 	if (info.x == 1 && i.w.w > 0.5) c.rgb = prova_luci(c.rgb, i.w.xyz);
-	if (nebbia.w > 0.5) c.rgb = lerp(nebbia.rgb, c.rgb, i.s.a);
+	// nebbia della mappa (fogparametertable di Gravity); nebbia.w = quanta, voce Display > Fog (12/12/2026)
+	if (nebbia.w > 0.0) c.rgb = lerp(nebbia.rgb, c.rgb, lerp(1.0, i.s.a, nebbia.w));
 	if (alfa_test != 0) {
 		float a = round(c.a * 255.0);
 		bool ok = true;

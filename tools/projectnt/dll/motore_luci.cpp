@@ -36,6 +36,7 @@ struct Luce {
 	bool notte = false; // lampione: acceso solo di notte (opzione 2 delle righe P di projectnt_luci.txt)
 	bool ombra = true;  // false = luce piccola (candele): illumina sempre, senza ombra (opzione 4 delle righe P)
 	int oggetto = -1;   // righe P: indice dell'oggetto dell'RSW (il modello della lampada), che non fa ombra alla luce
+	float ombra_y = NAN; // luci di Gravity nelle mappe di ombre_dipinte: y da cui parte l'ombra (sopra le teste)
 	float peso = 0.0f;  // quanto e' accesa nello shader: entra ed esce dalle luci mandate in LUCE_COMPARE secondi
 	bool scelta = false;
 };
@@ -182,6 +183,7 @@ struct LuceMappa {
 	int lon = 45, lat = 45;
 	float diff[3] = { 1, 1, 1 }, amb[3] = { 1, 1, 1 };
 	bool chiuso = false; // dungeon o interno: niente ombre del sole (fase 4d)
+	bool dipinte = false; // al chiuso ma con le ombre "del sole" come quelle dipinte da Gravity (vedi ombre_dipinte)
 	bool notte = false;  // mappa che Gravity ha fatto di notte: niente sole, lampioni sempre accesi
 } g_luce_mappa;
 
@@ -198,6 +200,25 @@ bool notte_di_gravity(const std::string& m)
 	return false;
 }
 
+// Dungeon in cui Gravity ha dipinto le ombre con la direzione del "sole" dell'RSW (Simone, 12/12/2026: con Painted
+// Shadows sono piu' belli). Li' le nostre ombre del sole tornano, nella stessa direzione di quelle dipinte: scuriscono
+// e basta (non aggiungono luce, quindi sotto terra non sembra giorno). Lista scelta da Simone mappa per mappa.
+bool ombre_dipinte(const std::string& m)
+{
+	static const char* const mappe[] = { "gef_dun01", "moc_pryd03" };
+	for (const char* x : mappe)
+		if (m == x)
+			return true;
+	return false;
+}
+
+// Luci di Gravity (RSW) da fare bianche: l'arancione stonava con la luce verde della mappa (Simone, 12/12/2026, nave
+// di Alberta). Stessa intensita', appena calda.
+bool luci_bianche(const std::string& m)
+{
+	return m == "alb_ship";
+}
+
 // Dungeon e interni dal nome della mappa (Simone, 09/12/2026: a pay_dun00 c'era l'ombra del sole sotto terra).
 // L'RSW ha una direzione della luce anche li', non serve a capirlo.
 bool al_chiuso(const std::string& m)
@@ -205,7 +226,8 @@ bool al_chiuso(const std::string& m)
 	static const char* const parti[] = { "dun", "_in", "pryd", "sphinx", "anthell", "tower", "maze", "cave", "sew",
 		"_cas", "church", "knight", "prison", "lab", "_tomb", "nyd_", "juperos", "thor_v", "abbey", "ein_d", "kh_",
 		"lhz_d", "ra_san", "ice_d", "tha_t", "odin_tem", "mag_dun", "dic_dun", "moc_fild22",
-		"airplane", "@air", "air_evt", "air_if" }; // cabine delle aeronavi (Simone, 10/12/2026)
+		"airplane", "@air", "air_evt", "air_if", // cabine delle aeronavi (Simone, 10/12/2026)
+		"alb_ship" }; // stiva della nave di Alberta, coi lampadari (Simone, 12/12/2026: c'era il sole)
 	// elenco delle mappe al chiuso di Gravity (nel client): righe "mappa.rsw#" (Simone, 10/12/2026: que_ba col sole)
 	static std::set<std::string> gravity;
 	static bool letto = false;
@@ -344,7 +366,7 @@ bool analizza(const uint8_t* d, size_t n, std::vector<Luce>& luci, int& oggetti)
 			return false;
 		int tipo = leggi<int>(d, p);
 		p += 4;
-		size_t dim = tipo == 1 ? 248 + e : tipo == 2 ? 108 : tipo == 3 ? 192 : tipo == 4 ? 116 : 0;
+		size_t dim = tipo == 1 ? 248 + e : tipo == 2 ? 108 : tipo == 3 ? rs.suono : tipo == 4 ? 116 : 0;
 		if (dim == 0 || p + dim > n)
 			return false;
 		if (tipo == 1 && (!g_punti_modello.empty() || !g_su_modelli.empty())) {
@@ -405,6 +427,12 @@ bool analizza(const uint8_t* d, size_t n, std::vector<Luce>& luci, int& oggetti)
 			bool ok = std::isfinite(l.x) && std::isfinite(l.y) && std::isfinite(l.z) && l.raggio > 1.0f &&
 				l.raggio < 2000.0f && l.r >= 0 && l.g >= 0 && l.b >= 0 && l.r <= 4 && l.g <= 4 && l.b <= 4;
 			l.fuoco = -1.0f; // di Gravity: gia' nella lightmap del terreno
+			if (ok && luci_bianche(g_mappa_analisi)) {
+				float media = (l.r + l.g + l.b) / 3.0f;
+				l.r = media * 1.05f;
+				l.g = media;
+				l.b = media * 0.92f;
+			}
 			if (ok)
 				luci.push_back(l);
 		} else if (tipo == 4) {
@@ -436,7 +464,23 @@ bool analizza(const uint8_t* d, size_t n, std::vector<Luce>& luci, int& oggetti)
 	// copriva tutta (Simone, 10/12/2026). Si rimette alla sua altezza sopra il terreno; quelle molto piu' sotto stanno
 	// dentro un muro o sotto un altro piano e restano dove sono
 	TerrenoAltezze t;
-	if (!fiamme.empty() && terreno_altezze_da_rsw(d, n, t)) {
+	bool dipinte = ombre_dipinte(g_mappa_analisi);
+	if ((!fiamme.empty() || dipinte) && terreno_altezze_da_rsw(d, n, t)) {
+		// luci di Gravity nelle mappe di ombre_dipinte: spesso stanno a 10 unita' dal pavimento, sotto le ginocchia. Come
+		// luce va bene (la pozza dipinta e' quella), ma l'ombra di un personaggio da li' e' lunghissima e, camminando,
+		// cresceva e calava di continuo (Simone, 12/12/2026, piramide). L'ombra parte almeno OMBRA_GRAVITA_ALTA sopra il
+		// terreno sotto la luce: ombre corte e ferme, nella direzione giusta
+		const float OMBRA_GRAVITA_ALTA = 70.0f; // 90: ombre minuscole (Simone, 12/12/2026)
+		for (Luce& l : luci) {
+			if (!dipinte || l.fuoco >= 0.0f)
+				continue;
+			int i = static_cast<int>(std::floor(l.x / t.zoom + t.w * 0.5f)), j = static_cast<int>(std::floor(l.z / t.zoom + t.h * 0.5f));
+			if (i < 0 || j < 0 || i >= t.w || j >= t.h)
+				continue;
+			float suolo = t.alto[static_cast<size_t>(j) * t.w + i];
+			if (std::isfinite(suolo) && l.y > suolo - OMBRA_GRAVITA_ALTA)
+				l.ombra_y = suolo - OMBRA_GRAVITA_ALTA;
+		}
 		int alzate = 0;
 		for (const Fiamma& f : fiamme) {
 			Luce& l = luci[f.indice];
@@ -577,6 +621,22 @@ void motore_luci_avvio(bool prova, const std::string& cartella)
 		pnt_voce(q);
 	}
 	v.aiuto = nullptr;
+	{
+		// nebbia delle mappe di Gravity (fogparametertable): vale anche con Map lights spenta (12/12/2026)
+		PntVoce f;
+		f.scheda = "Display";
+		f.gruppo = "Map lights";
+		f.chiave = "luci_nebbia";
+		f.titolo = "Fog";
+		f.aiuto = "How thick the fog of the maps that have it is (fields, dungeons). 0: no fog. New engine only.";
+		f.tipo = PntVoceTipo::Cursore;
+		f.minimo = 0;
+		f.massimo = 100;
+		f.passo = 10;
+		f.predefinito = 100;
+		f.unita = "%";
+		pnt_voce(f);
+	}
 	v.chiave = "luci_terreno";
 	v.titolo = "Light on the ground";
 	v.aiuto = "The ground already has the map's light painted on it: a little more is enough.";
@@ -595,6 +655,12 @@ void motore_luci_avvio(bool prova, const std::string& cartella)
 int motore_luci_mappa()
 {
 	return g_mappa_n;
+}
+
+int motore_nebbia()
+{
+	int x = pnt_impostazione("luci_nebbia");
+	return x < 0 ? 0 : (x > 100 ? 100 : x);
 }
 
 int motore_alone_fuochi()
@@ -669,6 +735,7 @@ void motore_luci_file(const char* nome, const void* dati, size_t n)
 	}
 	LuceMappa lm = leggi_luce_mappa_sicuro(static_cast<const uint8_t*>(dati), n);
 	lm.chiuso = al_chiuso(chiave);
+	lm.dipinte = ombre_dipinte(chiave);
 	lm.notte = notte_di_gravity(chiave);
 	// al chiuso i lampioni sono sempre accesi: la notte li' non arriva (ra_san05, Simone, 10/12/2026). Juperos e' una
 	// citta' in rovina: lampioni spenti
@@ -697,6 +764,8 @@ void motore_luci_file(const char* nome, const void* dati, size_t n)
 
 namespace motore {
 bool g_luci_senza_ombra[MAX_LUCI] = {};
+bool g_ombre_gravita = false;
+float g_luci_ombra_y[MAX_LUCI] = {};
 int g_luci_oggetto[MAX_LUCI] = {};
 
 // Una volta per fotogramma (Dispositivo::BeginScene): telecamera e luci vicine per lo shader. false = niente mondo
@@ -708,7 +777,8 @@ void sole_mondo(Mondo& m, const char* vista, float notte)
 {
 	memset(m.sole, 0, sizeof(m.sole));
 	float forza = pnt_impostazione("luci_ombre") / 100.0f * (1.0f - notte);
-	if (forza <= 0.0f || !g_luce_mappa.valida || g_luce_mappa.chiuso || g_luce_mappa.notte)
+	if (forza <= 0.0f || !g_luce_mappa.valida || (g_luce_mappa.chiuso && !g_luce_mappa.dipinte) ||
+		g_luce_mappa.notte)
 		return;
 	static DWORD letto = 0;
 	static int giro = 0;
@@ -876,8 +946,9 @@ bool luci_mondo(Mondo& m)
 	}
 	for (size_t i = 0; i < n; ++i) {
 		const Luce& l = *vicine[i].second;
-		g_luci_senza_ombra[i] = !l.ombra;
+		g_luci_senza_ombra[i] = !l.ombra || l.fuoco < 0.0f; // di Gravity: come le luci piccole (solo con g_ombre_gravita)
 		g_luci_oggetto[i] = l.oggetto;
+		g_luci_ombra_y[i] = l.ombra_y;
 		m.luci_pos[i][0] = l.x;
 		m.luci_pos[i][1] = l.y;
 		m.luci_pos[i][2] = l.z;
@@ -891,6 +962,9 @@ bool luci_mondo(Mondo& m)
 	}
 	m.info[0] = g_prova ? 1 : 2; // 1 = prova A (griglia), 2 = luci vere (passata finale, motore_dispositivo.cpp)
 	m.info[1] = static_cast<int>(n);
+	// mappe di ombre_dipinte (Simone, 12/12/2026, piramide): le luci invisibili di Gravity colorano personaggi e mostri,
+	// quindi fanno anche la loro ombra (come le luci piccole: solo personaggi e mostri, i modelli li ha dipinti Gravity)
+	g_ombre_gravita = g_luce_mappa.dipinte;
 	m.info[2] = g_debug;
 	m.regola[0] = pnt_impostazione("luci_forza") / 100.0f;
 	m.regola[1] = pnt_impostazione("luci_terreno") / 100.0f;

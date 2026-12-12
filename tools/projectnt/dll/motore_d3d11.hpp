@@ -258,6 +258,8 @@ bool luci_mondo(Mondo& m);
 // per ogni luce di Mondo (stesso ordine): true = luce piccola senza ombra (candele, riga P con l'opzione 4), illumina
 // sempre come quelle di Gravity; la scrive luci_mondo, la legge ombre_punti (motore_dispositivo.cpp)
 extern bool g_luci_senza_ombra[MAX_LUCI];
+extern float g_luci_ombra_y[MAX_LUCI]; // y da cui parte l'ombra della luce (NAN = dalla luce)
+extern bool g_ombre_gravita; // mappe di ombre_dipinte: anche le luci di Gravity fanno l'ombra di personaggi e mostri
 // per ogni luce di Mondo: oggetto dell'RSW della sua lampada (righe P), -1 = nessuno. Nell'ombra di quella luce la
 // lampada non c'e': la luce sta dentro la lampada (vetro, telaio, palo), che altrimenti farebbe ombre enormi a raggiera
 extern int g_luci_oggetto[MAX_LUCI];
@@ -281,6 +283,7 @@ bool motore_luci_debug(); // [motore] luci_debug in projectnt_diagnosi.ini: vist
 bool motore_luci_attive();
 int motore_luci_mappa(); // numero della mappa caricata (cambia a ogni cambio di mappa)
 int motore_alone_fuochi(); // voce Fire halo, 0-100
+int motore_nebbia();       // voce Fog, 0-100 (nebbia delle mappe di Gravity)
 int motore_luci_diario_livello(); // 2 = disegni stesi sul terreno (aloni, ombre a disco)
 bool motore_luci_diario(); // [motore] luci_diario = 1: tipi di disegno del mondo nel log (fase 3a)
 bool motore_luci_servono(); // luci accese o notte in corso: serve la passata (motore_luci.cpp)

@@ -286,3 +286,19 @@ Come "Legends of Old Prontera" (video del diario #2, guardato fotogramma per fot
 Rischi: il client disegna alcune cose gia' "spostate" (ombre a disco, effetti): vanno riconosciute ed escluse dalla
 mappa delle ombre; costo della mappa delle ombre (si misura, voce di qualita'); ordine di disegno con trasparenze
 (sprite e acqua) nella seconda immagine.
+
+### 12/12/2026: mappe RSW 1.9, voce Fog, ombre dipinte nei dungeon (branch `nebbia-rsw19`, provato da Simone)
+- RSW 1.9 (solo `moc_pryd03` e `alb_ship`): come la 2.1, ma i suoni (oggetti 3) sono 188 byte invece di 192
+  (`RswStruttura::suono`). Prima le due mappe non si leggevano: niente luci del motore.
+- Voce Display > Map lights > Fog (0-100%, predefinito 100): quanta nebbia di Gravity resta. Vale solo con la nebbia
+  del client accesa (`/fog`), che e' spenta per molti giocatori.
+- Il dischetto tornava nelle mappe senza sole e senza fuochi con l'ombra: il Render degli attori si agganciava solo
+  costruendo le ombre. Ora si aggancia ogni mezzo secondo in BeginScene.
+- `alb_ship` al chiuso (niente sole) e luci di Gravity bianche appena calde (`luci_bianche`): l'arancione stonava col verde.
+- **Ombre dipinte** (`ombre_dipinte` in motore_luci.cpp: `gef_dun01`, `moc_pryd03`, lista di Simone): dungeon dove con
+  Painted Shadows e' piu' bello. Torna il sole (solo scurisce, nella direzione con cui Gravity ha dipinto) e le luci di
+  Gravity fanno l'ombra di personaggi e mostri come le luci piccole (`g_ombre_gravita`). L'ombra parte da 70 unita'
+  sopra il terreno sotto la luce (`OMBRA_GRAVITA_ALTA`; le luci stanno a ~10: ombre che crescevano e calavano; 90:
+  minuscole). Nello shader il "buio" di una luce di Gravity con l'ombra toglie anche il cerchio dipinto.
+- Crash una volta in `nvwgf2um.dll` / `NvMemMapStorage.dll` (cache degli shader del driver NVIDIA) a gef_dun01 dopo il
+  cambio degli shader; non riprodotto.

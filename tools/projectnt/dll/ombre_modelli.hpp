@@ -30,6 +30,7 @@ struct RswStruttura {
 	size_t luce = 0;       // longitudine, latitudine, diffusa, ambiente
 	size_t oggetti = 0;    // numero degli oggetti, poi gli oggetti
 	size_t extra_modello = 0; // byte in piu' nei modelli (2.6 dalla build 186), dopo i primi 52
+	size_t suono = 192;    // grandezza di un suono (oggetto 3): 188 prima della 2.0 (niente durata del giro)
 };
 bool rsw_struttura(const uint8_t* d, size_t n, RswStruttura& s);
 

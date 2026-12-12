@@ -520,7 +520,9 @@ T leggi_a(const uint8_t* d, size_t p)
 bool rsw_struttura(const uint8_t* d, size_t n, RswStruttura& s)
 {
 	s = RswStruttura();
-	if (n < 260 || memcmp(d, "GRSW", 4) != 0 || d[4] != 2 || d[5] > 6)
+	// 1.9 (moc_pryd03, alb_ship, 12/12/2026): come la 2.1, ma i suoni hanno 4 byte in meno
+	bool vecchia = d[4] == 1 && d[5] == 9;
+	if (n < 260 || memcmp(d, "GRSW", 4) != 0 || (!vecchia && (d[4] != 2 || d[5] > 6)))
 		return false;
 	s.versione = d[4] * 10 + d[5];
 	size_t p = 6;
@@ -539,6 +541,7 @@ bool rsw_struttura(const uint8_t* d, size_t n, RswStruttura& s)
 	p += 36 + 16; // luce globale, terreno
 	s.oggetti = p;
 	s.extra_modello = (s.versione >= 26 && build >= 186) ? 1 : 0;
+	s.suono = s.versione >= 20 ? 192 : 188;
 	return p + 4 <= n;
 }
 
@@ -561,7 +564,7 @@ bool ombre_modelli_da_rsw(const uint8_t* d, size_t n, OmbreModelli& out)
 			return false;
 		int tipo = leggi_a<int>(d, p);
 		p += 4;
-		size_t dim = tipo == 1 ? 248 + rs.extra_modello : tipo == 2 ? 108 : tipo == 3 ? 192 : tipo == 4 ? 116 : 0;
+		size_t dim = tipo == 1 ? 248 + rs.extra_modello : tipo == 2 ? 108 : tipo == 3 ? rs.suono : tipo == 4 ? 116 : 0;
 		if (dim == 0 || p + dim > n)
 			return false;
 		if (tipo == 1) {

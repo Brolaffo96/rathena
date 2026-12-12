@@ -1839,7 +1839,8 @@ void ombre_disegna_modelli(float& rif_ora, bool punto = false)
 // Fuochi ed edifici sono fermi: un posto si ridisegna solo quando riceve un fuoco nuovo o cambiano i modelli
 // (g_ombra_versione), al massimo 2 posti per fotogramma.
 struct PostoPunto {
-	float p[4] = {};      // x, y, z, raggio
+	float p[4] = {};      // x, y, z, raggio da cui parte l'ombra
+	float luce[4] = {};   // la luce com'e' mandata allo shader (per riconoscerla): diversa da p solo per le luci di Gravity
 	bool valido = false;  // ha un fuoco
 	bool pronto = false;  // mappe disegnate
 	unsigned versione = 0;
@@ -2027,12 +2028,12 @@ bool ombre_punti()
 		for (int giro = 0; giro < 2; ++giro)
 		for (int k = 0; k < n; ++k) {
 			const float* c = g_mondo.luci_col[k];
-			if (c[3] < 0.0f || c[0] + c[1] + c[2] < 0.05f || g_mondo.luci_pos[k][3] < 4.0f || g_luci_senza_ombra[k] != (giro == 1))
+			if ((c[3] < 0.0f && !(g_ombre_gravita && giro == 1)) || c[0] + c[1] + c[2] < 0.05f || g_mondo.luci_pos[k][3] < 4.0f || g_luci_senza_ombra[k] != (giro == 1))
 				continue; // luci di Gravity (gia' nella lightmap), lampioni spenti, luci minuscole: senza ombra
 			// l'ombra parte dal punto della luce: per i fuochi il centro della fiamma (projectnt_luci.txt)
 			posto_di[nf] = -1;
 			for (UINT p = 0; p < PUNTI_MAX; ++p)
-				if (!dei_fuochi[p] && g_posti[p].valido && stesso(g_posti[p].p, g_mondo.luci_pos[k])) {
+				if (!dei_fuochi[p] && g_posti[p].valido && stesso(g_posti[p].luce, g_mondo.luci_pos[k])) {
 					posto_di[nf] = static_cast<int>(p);
 					dei_fuochi[p] = true;
 					break;
@@ -2065,7 +2066,14 @@ bool ombre_punti()
 			dei_fuochi[libero] = true;
 			posto_di[i] = libero;
 			PostoPunto& P = g_posti[libero];
-			memcpy(P.p, g_mondo.luci_pos[fuochi[i]], sizeof(P.p));
+			memcpy(P.luce, g_mondo.luci_pos[fuochi[i]], sizeof(P.luce));
+			memcpy(P.p, P.luce, sizeof(P.p));
+			// luci di Gravity (mappe di ombre_dipinte): l'ombra parte piu' in alto, sopra le teste (vedi g_luci_ombra_y)
+			float oy = g_luci_ombra_y[fuochi[i]];
+			if (std::isfinite(oy) && oy < P.p[1]) {
+				P.p[3] += P.p[1] - oy;
+				P.p[1] = oy;
+			}
 			P.oggetto = g_luci_oggetto[fuochi[i]];
 			P.piccola = g_luci_senza_ombra[fuochi[i]];
 			P.valido = true;
@@ -2477,6 +2485,20 @@ HRESULT Dispositivo::BeginScene()
 		if (!ora || !luci_mondo_sicuro(m))
 			memset(&m, 0, sizeof(m));
 		g_passata = m.info[0] == 2;
+		// Render degli attori agganciato anche dove nessuna ombra costruisce i cartoncini (dungeon senza fuochi con
+		// l'ombra, come moc_pryd03): senza, il dischetto di Gravity non si riconosceva e tornava (Simone, 12/12/2026).
+		// Ogni mezzo secondo basta: le classi nuove sono poche e una volta agganciate restano.
+		if (g_passata) {
+			static DWORD t_classi = 0;
+			DWORD ora_t = GetTickCount();
+			if (ora_t - t_classi > 500) {
+				t_classi = ora_t;
+				static float pos[ATTORI_MAX][3];
+				static uintptr_t ptr[ATTORI_MAX];
+				int n = leggi_attori_seh(pos, ptr, ATTORI_MAX);
+				ombre_attori_classi(ptr, n);
+			}
+		}
 		BloccoGpu b;
 		g.ctx->UpdateSubresource(r.mondo, 0, nullptr, &m, 0, 0);
 	}
@@ -2660,7 +2682,7 @@ bool Dispositivo::prepara_disegno()
 		p.nebbia[0] = ((nc >> 16) & 255) / 255.0f;
 		p.nebbia[1] = ((nc >> 8) & 255) / 255.0f;
 		p.nebbia[2] = (nc & 255) / 255.0f;
-		p.nebbia[3] = 1.0f;
+		p.nebbia[3] = motore_nebbia() / 100.0f; // 0 = niente nebbia
 	}
 	p.varie[0] = rs[D3DRENDERSTATE_SPECULARENABLE] ? 1 : 0;
 	// seconda immagine delle luci: la scrivono solo i disegni "normali" (senza blend o con la trasparenza solita);
