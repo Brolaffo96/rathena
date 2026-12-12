@@ -320,3 +320,20 @@ mappa delle ombre; costo della mappa delle ombre (si misura, voce di qualita'); 
     propria nell'ACT: ora e' la mediana di tutti i pezzi di tutti i personaggi (lo zoom e' uguale per tutti);
   - con lo zoom il client allunga gli sprite solo in altezza (misurato: +24% in altezza, larghezza uguale): la scala
     vale solo per l'altezza (prima l'ombra del sole si snelliva zoomando).
+
+### 12/12/2026: Sight e Ruwach (branch `luci-spiriti`, provato da Simone)
+- Gospel e Violent Gale circa il 25% meno forti (`TIPI_AREA`).
+- Lo spirito non e' un'area: e' un'animazione (CRagEffect) che il client lancia di continuo con LaunchEffect finche'
+  dura lo stato. Sight = effetto 22, nuova ogni ~1,6 s, dura 270 fotogrammi (4,3 s); Ruwach = 33, ogni ~1,2 s,
+  200 fotogrammi. Contatore a +0x178, durata a +0x17c. Fotogrammi 0-22 fermo, poi gira; Sight torna nello stesso
+  punto ogni 72 fotogrammi, Ruwach ogni ~93,5. Il giro e' centrato ~10 unita' davanti ai piedi (raggio ~14).
+- Uno spirito solo (`effetti_opacita.cpp`, `GIRI`): resta la prima animazione e prima della fine il contatore torna
+  indietro di giri interi; le copie finiscono subito (OnProcess = 0) e dicono solo che lo stato c'e' ancora.
+- I pezzi li disegnano i CEffectPrim figli (+0x140 = CRagEffect), non il Render del CRagEffect. Mentre ne disegnano
+  uno, AddRP raccoglie i vertici: il centro, riportato nel mondo, va a `luci_spirito` (motore_luci.cpp).
+- Due pezzi per spirito, stesso blend (5/6): lo spirito e, 10-20 unita' piu' in basso, la sua ombra di Gravity. Con
+  il motore New e Map lights accese l'ombra non si disegna (sotto una luce non ci va un'ombra scura).
+- Luce: una per personaggio e skill, una cella piu' vicina al centro del giro (media lenta della posizione dello
+  spirito rispetto ai piedi: tirandola verso i piedi si fermava a ogni giro). Niente ombre dei personaggi (luce troppo
+  vicina e sempre in movimento: ombre enormi che ruotano, e la mappa delle ombre da rifare a ogni fotogramma).
+- Scartato: seguire tutte le animazioni (la luce saltava fra le copie e lampeggiava forte: pericoloso).

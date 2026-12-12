@@ -386,11 +386,155 @@ void marca(void* eff, uint8_t op)
 		g_effetti[eff] = op;
 }
 
+
+// Spiriti che girano intorno al personaggio (Sight, Ruwach). Ricerca del 12/12/2026 (log di due prove):
+// - il client non tiene la posizione dello spirito in un campo: e' un'animazione (CRagEffect) che lancia di continuo
+//   con LaunchEffect finche' dura lo stato: Sight = effetto 22, nuova ogni ~1,6 s, dura 270 fotogrammi (4,3 s);
+//   Ruwach = 33, nuova ogni ~1,2 s, dura 200 (3,2 s). Cosi' a schermo ci sono 2-3 spiriti insieme;
+// - contatore dei fotogrammi a +0x178, durata a +0x17c; i primi ~22 fotogrammi lo spirito compare fermo, poi gira
+//   (Sight torna nello stesso punto ogni 72 fotogrammi, Ruwach ogni ~93,5);
+// - i pezzi li disegnano i CEffectPrim figli, non il CRagEffect.
+// Uno spirito solo (Simone, 12/12/2026): la prima animazione resta e, prima della fine, il contatore torna indietro
+// di un numero intero di giri (stesso punto: niente salti); le animazioni nuove dello stesso personaggio finiscono
+// subito (OnProcess restituisce 0, come alla fine naturale) e servono solo a dire che lo stato c'e' ancora: senza
+// rilanci per SPIRITO_RILANCIO ms l'animazione arriva alla sua fine e sparisce.
+// Una luce segue lo spirito (pnt_spirito -> motore_luci.cpp): mentre un pezzo si disegna, AddRP raccoglie i vertici
+// (gia' sullo schermo: x, y, rhw) e il loro centro va al motore.
+const int EFFETTO_SIGHT = 22, EFFETTO_RUWACH = 33;
+const int SPIRITO_CONTATORE = 0x178, SPIRITO_DURATA = 0x17c;
+struct GiroSpirito { int id, durata, indietro_da, giro; };
+const GiroSpirito GIRI[] = {
+	{ EFFETTO_SIGHT, 270, 230, 144 },  // 2 giri da 72: da 230 a 86
+	{ EFFETTO_RUWACH, 200, 185, 94 },  // 1 giro (~93,5): da 185 a 91
+};
+const ULONGLONG SPIRITO_RILANCIO = 2500; // il client rilancia ogni 1,2-1,6 s finche' dura lo stato
+// alti: altezza sopra i piedi dei pezzi del fotogramma (lo spirito ha due pezzi: lui e, piu' in basso, la sua ombra
+// disegnata da Gravity); soglia = a meta' fra i due nel fotogramma prima (NAN = non ancora nota)
+struct Spirito { int id; void* attore; unsigned foto; float basso, alto, soglia; };
+std::unordered_map<void*, Spirito> g_spiriti; // CRagEffect -> spirito (solo quelli che restano)
+std::unordered_set<void*> g_spiriti_doppi;     // animazioni nuove di uno spirito gia' a schermo: finiscono subito
+struct SpiritoVivo { void* eff; ULONGLONG rilancio; };
+std::unordered_map<uint64_t, SpiritoVivo> g_spirito_vivo; // personaggio + effetto -> animazione che resta
+uint64_t chiave_spirito(void* attore, int id)
+{
+	return (static_cast<uint64_t>(reinterpret_cast<uintptr_t>(attore)) << 8) | static_cast<uint8_t>(id);
+}
+const GiroSpirito* giro_di(int id)
+{
+	for (const GiroSpirito& g : GIRI)
+		if (g.id == id)
+			return &g;
+	return nullptr;
+}
+void spirito_via(void* eff)
+{
+	if (!g_spiriti_doppi.empty())
+		g_spiriti_doppi.erase(eff);
+	if (g_spiriti.empty())
+		return;
+	auto it = g_spiriti.find(eff);
+	if (it == g_spiriti.end())
+		return;
+	auto v = g_spirito_vivo.find(chiave_spirito(it->second.attore, it->second.id));
+	if (v != g_spirito_vivo.end() && v->second.eff == eff)
+		g_spirito_vivo.erase(v);
+	g_spiriti.erase(it);
+}
+// OnProcess dello spirito che resta: finche' il client lo rilancia, prima della fine torna indietro di giri interi.
+// Il contatore e la durata si controllano: con valori diversi da quelli misurati (un altro client) non si tocca niente
+void spirito_avanti(void* eff, const Spirito& sp)
+{
+	const GiroSpirito* g = giro_di(sp.id);
+	auto v = g_spirito_vivo.find(chiave_spirito(sp.attore, sp.id));
+	if (g == nullptr || v == g_spirito_vivo.end() || GetTickCount64() - v->second.rilancio > SPIRITO_RILANCIO)
+		return;
+	__try {
+		int* contatore = reinterpret_cast<int*>(static_cast<char*>(eff) + SPIRITO_CONTATORE);
+		int durata = *reinterpret_cast<const int*>(static_cast<const char*>(eff) + SPIRITO_DURATA);
+		if (durata == g->durata && *contatore >= g->indietro_da && *contatore < durata)
+			*contatore -= g->giro;
+	} __except (EXCEPTION_EXECUTE_HANDLER) {
+	}
+}
+unsigned g_foto = 0; // fotogrammi (DrawScene)
+// Pezzi dello spirito in disegno (AddRP): il centro va alla luce. L'ombra che Gravity disegna sotto lo spirito (log
+// del 12/12/2026: secondo pezzo, stesso blend, ~10-20 unita' piu' in basso) non conta per la luce e, con le luci del
+// motore accese, non si disegna: sotto una cosa che fa luce non ci va un'ombra scura (Simone, 12/12/2026).
+struct Raccolta { bool attiva; int n; double x, y, rhw; Spirito* sp; float piedi_y; };
+Raccolta g_racc = {};
+// true = il pezzo e' l'ombra dello spirito
+bool raccogli(const void* rp)
+{
+	const uint8_t* v = *reinterpret_cast<const uint8_t* const*>(rp);
+	int n = *reinterpret_cast<const int*>(static_cast<const uint8_t*>(rp) + 4);
+	double x = 0, y = 0, rhw = 0;
+	int k = 0;
+	for (int i = 0; v != nullptr && i < n && i < 4096; ++i) {
+		const float* f = reinterpret_cast<const float*>(v + i * 0x20);
+		if (f[3] > 0.0f && f[3] < 0.05f) { // vertici del mondo (rhw come nel motore)
+			x += f[0];
+			y += f[1];
+			rhw += f[3];
+			++k;
+		}
+	}
+	float w[3];
+	if (k == 0 || !pnt_schermo_mondo(static_cast<float>(x / k), static_cast<float>(y / k), static_cast<float>(rhw / k), w))
+		return false;
+	Spirito& sp = *g_racc.sp;
+	float h = g_racc.piedi_y - w[1]; // altezza sopra i piedi (y del mondo verso il basso)
+	if (sp.foto != g_foto) {
+		if (sp.foto != 0 && sp.alto - sp.basso > 3.0f)
+			sp.soglia = (sp.alto + sp.basso) * 0.5f;
+		sp.foto = g_foto;
+		sp.basso = sp.alto = h;
+	} else {
+		sp.basso = (std::min)(sp.basso, h);
+		sp.alto = (std::max)(sp.alto, h);
+	}
+	if (!std::isnan(sp.soglia) && h < sp.soglia)
+		return true;
+	g_racc.x += x;
+	g_racc.y += y;
+	g_racc.rhw += rhw;
+	g_racc.n += k;
+	return false;
+}
+// posizione del personaggio nel mondo (CGameActor + 0x10)
+bool leggi_piedi(const void* attore, float* piedi)
+{
+	__try {
+		memcpy(piedi, static_cast<const char*>(attore) + 0x10, 3 * sizeof(float));
+		return true;
+	} __except (EXCEPTION_EXECUTE_HANDLER) {
+		return false;
+	}
+}
+Spirito* spirito_di(void* eff)
+{
+	if (g_spiriti.empty())
+		return nullptr;
+	auto it = g_spiriti.find(eff);
+	return it == g_spiriti.end() ? nullptr : &it->second;
+}
+
 void* __fastcall mio_launch(void* attore, void*, int id, uint32_t a, uint32_t b, uint32_t c, uint32_t d)
 {
 	void* eff = g_launch(attore, id, a, b, c, d);
 	if (eff != nullptr)
 		marca(eff, op_attore(attore));
+	if (eff != nullptr && (id == EFFETTO_SIGHT || id == EFFETTO_RUWACH)) {
+		spirito_via(eff); // indirizzo riusato
+		uint64_t k = chiave_spirito(attore, id);
+		auto v = g_spirito_vivo.find(k);
+		if (v != g_spirito_vivo.end()) {
+			v->second.rilancio = GetTickCount64(); // lo stato c'e' ancora
+			g_spiriti_doppi.insert(eff);
+		} else {
+			g_spiriti[eff] = { id, attore, 0, 0, 0, NAN };
+			g_spirito_vivo[k] = { eff, GetTickCount64() };
+		}
+	}
 	return eff;
 }
 
@@ -420,6 +564,7 @@ void* __fastcall mio_dtor(void* eff, void*, int flag)
 {
 	if (!g_effetti.empty())
 		g_effetti.erase(eff);
+	spirito_via(eff);
 	return g_dtor(eff, flag);
 }
 
@@ -591,13 +736,29 @@ void __fastcall mio_render_eff(void* eff, void*, void* arg)
 uint32_t __fastcall mio_process(void* eff, void*)
 {
 	Dentro d(eredita(fattore_di(eff)));
+	if (!g_spiriti_doppi.empty() && g_spiriti_doppi.count(eff))
+		return 0; // copia di uno spirito gia' a schermo: finita (il client la toglie come alla fine naturale)
+	if (Spirito* sp = spirito_di(eff))
+		spirito_avanti(eff, *sp);
 	return g_process(eff);
 }
 
 void __fastcall mio_render_prim(void* prim, void*, void* arg)
 {
-	Dentro d(eredita(g_effetti.empty() ? 100 : fattore_di(*reinterpret_cast<void**>(static_cast<char*>(prim) + PRIM_PADRE))));
+	void* padre = *reinterpret_cast<void**>(static_cast<char*>(prim) + PRIM_PADRE);
+	Dentro d(eredita(g_effetti.empty() ? 100 : fattore_di(padre)));
+	Spirito* sp = spirito_di(padre);
+	float piedi[3]; // posizione del personaggio: altezza dei pezzi e centro del giro della luce
+	if (sp == nullptr || !leggi_piedi(sp->attore, piedi)) {
+		g_render_prim(prim, arg);
+		return;
+	}
+	g_racc = { true, 0, 0, 0, 0, sp, piedi[1] };
 	g_render_prim(prim, arg);
+	g_racc.attiva = false;
+	if (g_racc.n > 0)
+		pnt_spirito(sp->id, sp->attore, piedi, static_cast<float>(g_racc.x / g_racc.n),
+			static_cast<float>(g_racc.y / g_racc.n), static_cast<float>(g_racc.rhw / g_racc.n));
 }
 
 void __fastcall mio_render_cskill(void* cs, void*, void* arg)
@@ -655,6 +816,7 @@ void* __fastcall cefx_24(void* obj, void*, int flag)
 	void* m24 = o != nullptr ? o->m24 : nullptr;
 	if (!g_effetti.empty())
 		g_effetti.erase(obj);
+	spirito_via(obj);
 	return m24 != nullptr ? reinterpret_cast<void*(__thiscall*)(void*, int)>(m24)(obj, flag) : obj;
 }
 
@@ -799,6 +961,15 @@ void scala(void* rp, int flag)
 void __fastcall mio_add_rp(void* renderer, void*, void* rp, int flag)
 {
 	ombre_attori_add_rp(rp); // di quale attore e' questo pezzo (ombre dei personaggi, ombre_attori.cpp)
+	if (g_racc.attiva && rp != nullptr) {
+		bool ombra = false;
+		__try {
+			ombra = raccogli(rp);
+		} __except (EXCEPTION_EXECUTE_HANDLER) {
+		}
+		if (ombra && pnt_luci_accese())
+			return;
+	}
 	if (g_fattore < 100 && rp != nullptr) {
 		__try {
 			scala(rp, flag);
@@ -810,6 +981,7 @@ void __fastcall mio_add_rp(void* renderer, void*, void* rp, int flag)
 
 bool __fastcall mio_draw_scene(void* renderer, void*)
 {
+	++g_foto;
 	bool r = g_draw(renderer);
 	if (!g_salvati.empty())
 		rimetti_colori();

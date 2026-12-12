@@ -174,6 +174,11 @@ void catalogo_chiedi_abituali(const std::vector<std::pair<uint32_t, uint8_t>>& o
 void conferma_visto(const char* buf, int n);       // ogni pacchetto del server che il gioco riceve
 void opacita_pacchetto(const char* buf, int n);    // effetti_opacita.cpp: pacchetti delle skill (opacita' delle animazioni)
 void opacita_avvio();                              // effetti_opacita.cpp: ganci del disegno degli effetti
+// effetti_opacita.cpp -> motore: un pezzo dello spirito (Sight 22, Ruwach 33) di quel personaggio disegnato a x, y
+// sullo schermo con quell'rhw; piedi = posizione del personaggio nel mondo (CGameActor + 0x10)
+bool pnt_schermo_mondo(float x, float y, float rhw, float* w); // motore: punto dello schermo (con rhw) nel mondo
+bool pnt_luci_accese(); // motore New acceso e voce Display > Map lights accesa
+void pnt_spirito(int effetto, const void* attore, const float* piedi, float x, float y, float rhw);
 uint32_t pnt_unita_tipo(uint32_t uid);           // effetti_opacita.cpp: UNT_* dell'area a terra (0 = non vista)
 int pnt_skill_di_unita(int unita);                 // voci_buff.cpp: skill di un'area a terra (UNT_*), 0 se non e' in elenco
 bool conferma_intercetta(const char* buf, int len); // ogni pacchetto che il gioco manda: true = fermato

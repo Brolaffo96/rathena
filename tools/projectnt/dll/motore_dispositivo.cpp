@@ -1174,6 +1174,34 @@ void mondo_cpu(const Mondo& m, float x, float y, float rhw, float* w)
 		w[k] = c0 * m.inv[0][k] + c1 * m.inv[1][k] + c2 * m.inv[2][k];
 }
 
+} // namespace motore
+
+// Spirito di Sight o Ruwach disegnato in questo fotogramma (effetti_opacita.cpp): dallo schermo al mondo, alla luce
+bool pnt_schermo_mondo(float x, float y, float rhw, float* w)
+{
+	using namespace motore;
+	if (g_mondo.proiez[0] == 0.0f || g_mondo.proiez[1] == 0.0f || !(rhw > 0.0f))
+		return false;
+	mondo_cpu(g_mondo, x, y, rhw, w);
+	return true;
+}
+
+bool pnt_luci_accese()
+{
+	return motore_d3d11_acceso() && motore_luci_attive();
+}
+
+void pnt_spirito(int effetto, const void* attore, const float* piedi, float x, float y, float rhw)
+{
+	using namespace motore;
+	if (g_mondo.proiez[0] == 0.0f || g_mondo.proiez[1] == 0.0f || !(rhw > 0.0f))
+		return;
+	float w[3];
+	mondo_cpu(g_mondo, x, y, rhw, w);
+	luci_spirito(effetto, attore, piedi, w);
+}
+
+namespace motore {
 // Rettangolo (4 vertici a strisce, XYZRHW) ritto nel mondo: il lato da sotto a sopra sullo schermo va verso l'alto nel
 // mondo per piu' di meta' della sua lunghezza (y verso il basso). Gli sprite si'; l'acqua (una cella per disegno), gli
 // aloni e le ombre a disco sono stesi a terra e no.
@@ -2078,8 +2106,8 @@ bool ombre_punti()
 		for (int k = 0; k < n; ++k) {
 			const float* c = g_mondo.luci_col[k];
 			int classe = g_luci_area[k] ? 0 : g_luci_senza_ombra[k] ? 2 : 1;
-			if (presa[k])
-				continue;
+			if (presa[k] || g_luci_mobile[k])
+				continue; // luci che si muovono a ogni fotogramma (spiriti): niente ombra, la mappa andrebbe rifatta sempre
 			if (classe == 0 && giro == 2)
 				classe = 2; // aree oltre AREE_POSTI: come le altre luci piccole
 			if ((c[3] < 0.0f && !(g_ombre_gravita && giro == 2)) || c[0] + c[1] + c[2] < 0.05f || g_mondo.luci_pos[k][3] < 4.0f || classe != giro ||
