@@ -38,16 +38,42 @@ class Missioni(unittest.TestCase):
     def uscite(self):
         return {f: (self.base / f).read_bytes() for f in USCITE if (self.base / f).exists()}
 
+    def leggi_registro(self):
+        return json.loads((self.base / REGISTRO).read_text(encoding="utf-8"))
+
+    def salva_registro(self, dati):
+        (self.base / REGISTRO).write_text(json.dumps(dati), encoding="utf-8")
+
+    def scambia_quest_zombie_e_andre(self):
+        dati = self.leggi_registro()
+        dati["1015"], dati["1095"] = dati["1095"], dati["1015"]
+        self.salva_registro(dati)
+
+    def cambia_campo_quest(self, id_quest, campo, valore):
+        file = self.base / QUEST
+        testo = file.read_text(encoding="utf-8")
+        intestazione = f"  - Id: {id_quest}\n"
+        inizio, resto = testo.split(intestazione)
+        blocco, separatore, seguito = resto.partition("  - Id: ")
+        precedente = blocco.split(f"{campo}: ", 1)[1].splitlines()[0]
+        blocco = blocco.replace(f"{campo}: {precedente}", f"{campo}: {valore}", 1)
+        file.write_text(inizio + intestazione + blocco + separatore + seguito, encoding="utf-8")
+        return precedente
+
+    def aggiungi_campi_zombie(self, percorso, campi):
+        file = self.base / percorso
+        testo = file.read_text(encoding="utf-8")
+        intestazione = "  - Id: 1015\n"
+        self.assertIn(intestazione, testo)
+        file.write_text(testo.replace(intestazione, intestazione + campi, 1), encoding="utf-8")
+
     def livello_zombie(self):
         pagina = (self.base / "tools/projectnt/documenti/missioni.html").read_text(encoding="utf-8")
         return int(re.search(r"<td>Zombie</td><td>\d+</td><td>(\d+)</td>", pagina)[1])
 
     def test_disattiva_aggressivita(self):
         prima = self.livello_zombie()
-        file = self.base / "db/import/mob_db_bilanciamento.yml"
-        testo = file.read_text(encoding="utf-8")
-        file.write_text(testo.replace("  - Id: 1015\n", "  - Id: 1015\n    Modes:\n      Aggressive: false\n"),
-                        encoding="utf-8")
+        self.aggiungi_campi_zombie("db/import/mob_db_bilanciamento.yml", "    Modes:\n      Aggressive: false\n")
         risultato = self.esegui()
         self.assertEqual(risultato.returncode, 0, risultato.stderr)
         # Zombie eredita Ai 04: disattivare Aggressive toglie i quattro livelli di bonus.
@@ -55,21 +81,17 @@ class Missioni(unittest.TestCase):
 
     def test_ai_sostituisce_modi_precedenti(self):
         prima = self.livello_zombie()
-        for percorso, campi in (("db/pre-re/mob_db.yml", "    Modes:\n      Aggressive: true\n"),
-                                ("db/import/mob_db_bilanciamento.yml", "    Ai: 01\n")):
-            file = self.base / percorso
-            testo = file.read_text(encoding="utf-8")
-            file.write_text(testo.replace("  - Id: 1015\n", "  - Id: 1015\n" + campi), encoding="utf-8")
+        self.aggiungi_campi_zombie("db/pre-re/mob_db.yml", "    Modes:\n      Aggressive: true\n")
+        self.aggiungi_campi_zombie("db/import/mob_db_bilanciamento.yml", "    Ai: 01\n")
         risultato = self.esegui()
         self.assertEqual(risultato.returncode, 0, risultato.stderr)
         self.assertEqual(self.livello_zombie(), prima - 4)
 
     def test_registro_incompleto(self):
         # Un conflitto risolto male ha perso la coppia di Zombie proprio quando cambia lo spawn.
-        registro = self.base / REGISTRO
-        dati = json.loads(registro.read_text(encoding="utf-8"))
+        dati = self.leggi_registro()
         del dati["1015"]
-        registro.write_text(json.dumps(dati), encoding="utf-8")
+        self.salva_registro(dati)
         with (self.base / "db/pre-re/mob_db.yml").open("a", encoding="utf-8") as f:
             f.write("\n  - Id: 30000\n    AegisName: NUOVO\n    Name: Nuovo\n    Level: 15\n"
                     "    Ai: 20\n    Hp: 534\n    BaseExp: 50\n")
@@ -84,24 +106,14 @@ class Missioni(unittest.TestCase):
         self.assertTrue(prima == self.uscite(), "File modificati dopo il rifiuto")
 
     def test_confronta_uccisioni(self):
-        file = self.base / QUEST
-        testo = file.read_text(encoding="utf-8")
-        inizio, resto = testo.split("  - Id: 95001\n")
-        valore = resto.split("Count: ", 1)[1].splitlines()[0]
-        file.write_text(inizio + "  - Id: 95001\n" + resto.replace("Count: " + valore, "Count: 999", 1),
-                        encoding="utf-8")
+        valore = self.cambia_campo_quest(95001, "Count", 999)
         prima = self.uscite()
         risultato = self.esegui("--confronta")
         self.assertIn(f"Quest 95001: uccisioni diverse (database 999, NPC {valore})", risultato.stdout)
         self.assertEqual(prima, self.uscite())
 
     def test_confronta_mostro_sconosciuto(self):
-        file = self.base / QUEST
-        testo = file.read_text(encoding="utf-8")
-        inizio, resto = testo.split("  - Id: 95001\n")
-        nome = resto.split("Mob: ", 1)[1].splitlines()[0]
-        file.write_text(inizio + "  - Id: 95001\n" + resto.replace("Mob: " + nome, "Mob: INESISTENTE", 1),
-                        encoding="utf-8")
+        self.cambia_campo_quest(95001, "Mob", "INESISTENTE")
         prima = self.uscite()
         risultato = self.esegui("--confronta")
         self.assertNotEqual(risultato.returncode, 0, risultato.stdout)
@@ -120,20 +132,16 @@ class Missioni(unittest.TestCase):
 
     def test_registro_incompleto_senza_npc(self):
         (self.base / "npc/custom/projectnt/missioni.txt").unlink()
-        registro = self.base / REGISTRO
-        dati = json.loads(registro.read_text(encoding="utf-8"))
+        dati = self.leggi_registro()
         del dati["1015"]
-        registro.write_text(json.dumps(dati), encoding="utf-8")
+        self.salva_registro(dati)
         risultato = self.esegui("--confronta")
         self.assertNotEqual(risultato.returncode, 0, risultato.stdout)
         self.assertIn("95032", risultato.stderr)
 
     def test_id_scambiati_senza_npc(self):
         (self.base / "npc/custom/projectnt/missioni.txt").unlink()
-        registro = self.base / REGISTRO
-        dati = json.loads(registro.read_text(encoding="utf-8"))
-        dati["1015"], dati["1095"] = dati["1095"], dati["1015"]
-        registro.write_text(json.dumps(dati), encoding="utf-8")
+        self.scambia_quest_zombie_e_andre()
         prima = self.uscite()
         risultato = self.esegui()
         self.assertNotEqual(risultato.returncode, 0, risultato.stdout)
@@ -141,10 +149,7 @@ class Missioni(unittest.TestCase):
         self.assertEqual(prima, self.uscite())
 
     def test_confronta_tutti_gli_id_scambiati(self):
-        registro = self.base / REGISTRO
-        dati = json.loads(registro.read_text(encoding="utf-8"))
-        dati["1015"], dati["1095"] = dati["1095"], dati["1015"]
-        registro.write_text(json.dumps(dati), encoding="utf-8")
+        self.scambia_quest_zombie_e_andre()
         prima = self.uscite()
         risultato = self.esegui("--confronta")
         self.assertNotEqual(risultato.returncode, 0)
@@ -154,12 +159,11 @@ class Missioni(unittest.TestCase):
         self.assertEqual(prima, self.uscite())
 
     def test_errori_diversi_nello_stesso_registro(self):
-        registro = self.base / REGISTRO
-        dati = json.loads(registro.read_text(encoding="utf-8"))
+        dati = self.leggi_registro()
         del dati["1015"]["w"]
         dati["1015"]["d"] = 95028  # gia' usato da Andre
         dati["1095"]["w"] = 97000
-        registro.write_text(json.dumps(dati), encoding="utf-8")
+        self.salva_registro(dati)
         prima = self.uscite()
         risultato = self.esegui()
         self.assertNotEqual(risultato.returncode, 0)
