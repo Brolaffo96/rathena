@@ -71,6 +71,40 @@ class Missioni(unittest.TestCase):
         pagina = (self.base / "tools/projectnt/documenti/missioni.html").read_text(encoding="utf-8")
         return int(re.search(r"<td>Zombie</td><td>\d+</td><td>(\d+)</td>", pagina)[1])
 
+    def cambia_footer_mostri(self, footer):
+        file = self.base / "db/import/mob_db.yml"
+        inizio, _ = file.read_text(encoding="utf-8").split("\nFooter:")
+        file.write_text(inizio + "\n" + footer, encoding="utf-8")
+
+    def test_confronta_import_con_rientro_diverso(self):
+        self.cambia_footer_mostri(
+            "Footer:\n"
+            "    Imports:\n"
+            "        - Path: db/import/mob_db_dummy.yml\n"
+            "        - Path: 'db/import/mob_db_bilanciamento.yml'  # dopo il manichino\n")
+        prima = self.uscite()
+        risultato = self.esegui("--confronta")
+        self.assertEqual(risultato.returncode, 0, risultato.stderr)
+        for voce in ("Fascia", "Uccisioni", "Ricompense"):
+            self.assertIn(f"{voce}: 0", risultato.stdout.splitlines())
+        self.assertEqual(prima, self.uscite())
+
+    def test_import_non_supportato_blocca_la_scrittura(self):
+        elenco = "[{Path: db/import/mob_db_dummy.yml}, {Path: db/import/mob_db_bilanciamento.yml}]"
+        for footer in (f"Footer:\n  Imports: {elenco}\n",
+                       f"Footer: {{Imports: {elenco}}}\n",
+                       "Footer:\n  Imports:\n  - Path: db/import/mob_db_dummy.yml\n"
+                       "  - {Path: db/import/mob_db_bilanciamento.yml}\n"):
+            with self.subTest(footer=footer):
+                self.cambia_footer_mostri(footer)
+                prima = self.uscite()
+                risultato = self.esegui()
+                self.assertNotEqual(risultato.returncode, 0)
+                self.assertIn("db/import/mob_db.yml", risultato.stderr)
+                self.assertIn("Imports", risultato.stderr)
+                self.assertNotIn("Traceback", risultato.stderr)
+                self.assertEqual(prima, self.uscite())
+
     def test_disattiva_aggressivita(self):
         prima = self.livello_zombie()
         self.aggiungi_campi_zombie("db/import/mob_db_bilanciamento.yml", "    Modes:\n      Aggressive: false\n")

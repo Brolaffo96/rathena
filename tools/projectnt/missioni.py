@@ -76,12 +76,38 @@ def leggi_mob_db():
             return citato[1][1:-1]
         return re.split(r"[ \t]+#", riga, maxsplit=1)[0]
 
+    def percorsi_import(footer, percorso):
+        # Accettiamo le liste a blocchi del progetto. Saltare anche solo una voce
+        # senza avvisare puo' riportare centinaia di missioni ai valori pre-ribilanciamento.
+        errore = f"{percorso}: formato di Footer/Imports non supportato, usare una lista con '- Path: ...'"
+        righe = [r.strip() for r in footer.splitlines() if r.strip() and not r.lstrip().startswith("#")]
+        if not righe:
+            return
+        if not re.fullmatch(r"Imports:\s*(?:#.*)?", righe[0]):
+            raise ValueError(errore)
+        voci = []
+        for r in righe[1:]:
+            if r.startswith("- ") or r == "-":
+                voci.append({})
+                r = r[1:].strip()
+                if not r:
+                    continue
+            campo = re.fullmatch(r"(Path|Mode|Generator):\s*(.+)", r)
+            if not voci or not campo or campo[1] in voci[-1]:
+                raise ValueError(errore)
+            voci[-1][campo[1]] = valore(campo[2])
+        for voce in voci:
+            if not voce.get("Path"):
+                raise ValueError(errore)
+            if voce.get("Mode", "Prerenewal") == "Prerenewal" and "Generator" not in voce:
+                yield voce["Path"]
+
     def carica(percorso, catena=()):
         file = (RADICE / percorso).resolve()
         if file in catena:
             raise ValueError(f"Import circolare nel database dei mostri: {file}")
         testo = file.read_text(encoding="utf-8-sig")
-        sezioni = re.split(r"(?m)^([A-Za-z]+):[ \t]*(?:#.*)?$", testo)
+        sezioni = re.split(r"""(?m)^['"]?([A-Za-z]+)['"]?[ \t]*:[ \t]*""", testo)
         sezioni = dict(zip(sezioni[1::2], sezioni[2::2]))
         for blocco in re.split(r"(?m)^  - Id:[ \t]*", sezioni.get("Body", ""))[1:]:
             righe = blocco.split("\n")
@@ -109,13 +135,8 @@ def leggi_mob_db():
 
         # YamlDatabase applica prima Body, poi carica ogni import fino in fondo prima del successivo.
         # I percorsi sono relativi alla radice del server e gli import Generator sono esclusi in gioco.
-        footer = sezioni.get("Footer", "")
-        imports = re.search(r"(?ms)^  Imports:[ \t]*(?:#[^\n]*)?\n(.*?)(?=^  \w+:|\Z)", footer)
-        if imports:
-            for blocco in re.split(r"(?m)^ {2,4}-[ \t]+", imports[1])[1:]:
-                campi = {k: valore(v) for k, v in re.findall(r"(?m)^ *(\w+):[ \t]*([^\n]*)$", blocco)}
-                if "Path" in campi and campi.get("Mode", "Prerenewal") == "Prerenewal" and "Generator" not in campi:
-                    carica(campi["Path"], (*catena, file))
+        for destinazione in percorsi_import(sezioni.get("Footer", ""), percorso):
+            carica(destinazione, (*catena, file))
 
     carica("db/mob_db.yml")
     return mob
@@ -871,8 +892,8 @@ def main():
     parser = argparse.ArgumentParser(description="Genera le missioni della Missions Board")
     parser.add_argument("--confronta", action="store_true", help="mostra le differenze senza scrivere i file")
     opzioni = parser.parse_args()
-    mob = leggi_mob_db()
     try:
+        mob = leggi_mob_db()
         registro = leggi_registro(mob)
     except ValueError as errore:
         raise SystemExit(str(errore)) from None
