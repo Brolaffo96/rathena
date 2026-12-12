@@ -246,7 +246,10 @@ Per tenerle insieme, la DLL controlla sia la chiamata che disegna l'oggetto (0x7
 successiva che sceglie il cursore (0x779a55). Legge lo sprite scelto dal client una volta per trascinamento
 e lo compone sotto il puntatore nello stesso cursore di Windows. Il punto di clic rimane quello della freccia.
 Per gli oggetti a uno strato applica la scala dell'ACT una volta per trascinamento. Per esempio, la Cotton Shirt
-usa una scala doppia. Al rilascio libera i cursori combinati. Gli sprite ruotati o a più strati restano al gioco.
+usa una scala doppia. Anche a scala normale il gioco campiona lo sprite fra il primo e l'ultimo pixel.
+Per mantenere la trasparenza dei bordi, la DLL riproduce il filtro bilineare della texture A1R5G5B5 e applica
+l'alfa del gioco (250 su 255) solo all'oggetto, prima di comporlo con la freccia.
+Al rilascio libera i cursori combinati. Gli sprite ruotati o a più strati restano al gioco.
 Se Windows non mostra il cursore combinato, il gioco disegna prima l'oggetto e poi il puntatore.
 
 ### Classic a schermo intero con risoluzione diversa dal desktop
@@ -273,7 +276,8 @@ torna alla risoluzione di Windows.
 - Passa dal terreno a un NPC e poi all'inventario. Verifica che il fumetto cambi dimensione senza spostare la punta.
 - Trascina Cyfar nell'inventario e inverti direzione più volte. L'icona deve seguire la punta senza scia
   e sparire al rilascio. Ripeti con una Cotton Shirt sia dalla scheda Equip dell'inventario sia dalla finestra
-  dell'equipaggiamento. Controlla la dimensione della maglia e riprova dopo Alt+Tab. Al primo trascinamento riuscito
+  dell'equipaggiamento. Su uno sfondo chiaro verifica che i bordi di entrambi gli oggetti siano sfumati
+  e la freccia resti nitida. Controlla la dimensione della maglia e riprova dopo Alt+Tab. Al primo trascinamento riuscito
   cerca nel log 'cursore: oggetto e puntatore visibili nello stesso cursore nativo'.
 - Apri il catalogo e una conferma. Verifica che appaia una sola freccia, anche sopra un NPC.
 - Passa alla barra del titolo e a un'altra finestra con Alt+Tab, poi torna in gioco. Il puntatore deve restare visibile.

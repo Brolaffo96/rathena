@@ -482,16 +482,53 @@ void libera_oggetto()
 	g_pezzo = {};
 }
 
-// Nel disegno degli oggetti (0x660f60) il client scala la distanza fra il primo
-// e l'ultimo pixel. A scala unitaria si conserva lo sprite originale.
+// Il client (0x660f60) scala la distanza tra primo e ultimo pixel anche a scala unitaria.
 int lato_oggetto(int pixel, float scala)
 {
-	if (scala == 1)
-		return pixel;
 	float lato = (pixel - 1) * scala;
 	if (!(lato > 0 && lato <= lato_massimo))
 		return 0;
 	return std::max(1, static_cast<int>(lato + 0.5f));
+}
+
+constexpr unsigned colore_oggetto = 0xfaffffff;
+
+// Come nel gioco: texture A1R5G5B5, filtro bilineare e alfa del disegno.
+// I colori dello SPR a palette sono opachi o zero. Premoltiplica solo dopo il filtro per Windows.
+PntIcona filtra_oggetto(const PntIcona& src, int w, int h)
+{
+	PntIcona icona;
+	icona.w = w;
+	icona.h = h;
+	icona.pixel.resize(static_cast<size_t>(w) * h);
+	for (int y = 0; y < h; ++y) {
+		float v = std::max(0.f, (y + 0.5f) * src.h / h - 0.5f);
+		int y0 = static_cast<int>(v), y1 = std::min(y0 + 1, src.h - 1);
+		v -= y0;
+		for (int x = 0; x < w; ++x) {
+			float u = std::max(0.f, (x + 0.5f) * src.w / w - 0.5f);
+			int x0 = static_cast<int>(u), x1 = std::min(x0 + 1, src.w - 1);
+			u -= x0;
+			auto canale = [&](int bit) {
+				auto leggi = [&](int i, int j) {
+					uint32_t p = src.pixel[j * src.w + i];
+					if (bit == 24)
+						return static_cast<float>(p >> 24);
+					uint32_t c = (p >> (bit + 3)) & 31;
+					return static_cast<float>((c << 3) | (c >> 2));
+				};
+				float sopra = leggi(x0, y0) * (1 - u) + leggi(x1, y0) * u;
+				float sotto = leggi(x0, y1) * (1 - u) + leggi(x1, y1) * u;
+				return sopra * (1 - v) + sotto * v;
+			};
+			float alfa = canale(24) * (colore_oggetto >> 24) / 255.f;
+			uint32_t p = static_cast<uint32_t>(alfa + 0.5f) << 24;
+			for (int bit = 0; bit < 24; bit += 8)
+				p |= static_cast<uint32_t>(canale(bit) * alfa / 255.f + 0.5f) << bit;
+			icona.pixel[y * w + x] = p;
+		}
+	}
+	return icona;
 }
 
 bool prepara_oggetto(const void* modo)
@@ -530,7 +567,7 @@ bool prepara_oggetto(const void* modo)
 	if (!w || !h)
 		return false;
 	// Gli oggetti usano tutti l'indice 0 del proprio SPR: non condividere la cache della freccia.
-	g_icona = w == pal[0].w && h == pal[0].h ? std::move(pal[0]) : trasforma_strato(pal[0], s, w, h);
+	g_icona = filtra_oggetto(pal[0], w, h);
 	g_pezzo = { &g_icona, s.x - g_icona.w / 2, s.y - g_icona.h / 2 };
 	return true;
 }
@@ -589,7 +626,7 @@ void __fastcall disegna_oggetto(void* modo, void*, int x, int y, void* spr, void
 {
 	__try {
 		g_disegno_oggetto = true;
-		if (spr && act && !azione && !indice && scala == 1 && angolo == 0 && colore == 0xfaffffff &&
+		if (spr && act && !azione && !indice && scala == 1 && angolo == 0 && colore == colore_oggetto &&
 		    opzioni == 0x201 && prepara_oggetto(modo)) {
 			g_in_attesa = { modo, x, y, spr, act };
 			return;
@@ -616,7 +653,7 @@ void __fastcall disegna_gioco(void* modo, void*, int x, int y, void* spr, void* 
 		return;
 	rilascia_cursore();
 	if (trascina)
-		reinterpret_cast<Disegna>(0x660f60)(modo, ogg.x, ogg.y, ogg.spr, ogg.act, 0, 0, 1, 0, 0xfaffffff, 0x201);
+		reinterpret_cast<Disegna>(0x660f60)(modo, ogg.x, ogg.y, ogg.spr, ogg.act, 0, 0, 1, 0, colore_oggetto, 0x201);
 	reinterpret_cast<Disegna>(0x660f60)(modo, x, y, spr, act, azione, indice, scala, angolo, colore, opzioni);
 }
 
