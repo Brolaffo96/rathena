@@ -263,6 +263,9 @@ extern bool g_ombre_gravita; // mappe di ombre_dipinte: anche le luci di Gravity
 // per ogni luce di Mondo: oggetto dell'RSW della sua lampada (righe P), -1 = nessuno. Nell'ombra di quella luce la
 // lampada non c'e': la luce sta dentro la lampada (vetro, telaio, palo), che altrimenti farebbe ombre enormi a raggiera
 extern int g_luci_oggetto[MAX_LUCI];
+// per ogni luce di Mondo: true = luce di un'area a terra (Fire Wall, Sanctuary...): prende un posto delle ombre prima
+// dei fuochi (al massimo AREE_POSTI), cosi' personaggi e mostri nell'area fanno sempre l'ombra (motore_luci.cpp)
+extern bool g_luci_area[MAX_LUCI];
 bool luci_passata(Superficie* src, ID3D11Texture2D* retro); // motore_dispositivo.cpp: passata finale delle luci
 void misura_presenta(); // motore_dispositivo.cpp: misura dei tempi (luci_diario = 5), subito prima di Present
 void misura_punto(int k); // 0 = inizio di presenta_su, 1 = dopo Present

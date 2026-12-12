@@ -238,6 +238,7 @@ struct Unita {
 	uint32_t creatore = 0;
 	uint16_t skill = 0;
 	bool trappola = false;
+	uint32_t tipo = 0; // UNT_* (per le luci delle aree, motore_luci.cpp)
 };
 std::unordered_map<uint32_t, Unita> g_unita;
 
@@ -819,6 +820,13 @@ bool g_attivo = false;
 
 } // namespace
 
+// Tipo (UNT_*) dell'area a terra con quell'id, 0 se non vista (luci delle aree, motore_luci.cpp)
+uint32_t pnt_unita_tipo(uint32_t uid)
+{
+	auto it = g_unita.find(uid);
+	return it == g_unita.end() ? 0 : it->second.tipo;
+}
+
 // pacchetti.cpp: ogni pacchetto del server prima che lo veda il gioco
 void opacita_pacchetto(const char* buf, int n)
 {
@@ -859,7 +867,7 @@ void opacita_pacchetto(const char* buf, int n)
 			memcpy(&tipo, buf + 16, 4);
 			if (g_unita.size() > 20000)
 				g_unita.clear();
-			g_unita[uid] = { creatore, static_cast<uint16_t>(pnt_skill_di_unita(static_cast<int>(tipo))), e_trappola(tipo) };
+			g_unita[uid] = { creatore, static_cast<uint16_t>(pnt_skill_di_unita(static_cast<int>(tipo))), e_trappola(tipo), tipo };
 			return;
 		}
 		case 0x0120: { // ZC_SKILL_DISAPPEAR: id.L

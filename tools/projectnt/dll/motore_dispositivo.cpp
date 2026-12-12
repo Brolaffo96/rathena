@@ -1439,7 +1439,7 @@ void diario_gruppi(int ngr, const std::vector<float>& terra, const std::vector<f
 			const float* nr = &g_sp_nr[gi * 3];
 			const float* anc = &g_sp_anc[gi * 3];
 			const float* oc = g_sp_occhio;
-			float pn = 0, dist = 0, hmax = -1e9f, hmin = 1e9f;
+			float pn = 0, dist = 0, hmax = -1e9f, hmin = 1e9f, amin = 1e9f, amax = -1e9f;
 			for (int c = 0; c < 3; ++c) {
 				pn += (anc[c] - oc[c]) * nr[c];
 				dist += (anc[c] - oc[c]) * (anc[c] - oc[c]);
@@ -1452,10 +1452,16 @@ void diario_gruppi(int ngr, const std::vector<float>& terra, const std::vector<f
 					float t = fabsf(en) > 1e-6f ? pn / en : 1.0f;
 					float b = (oc[1] + t * e[1] - anc[1]) / s.su[1];
 					hmax = (std::max)(hmax, b); hmin = (std::min)(hmin, b);
+					// larghezza (stesso conto di sul_cartoncino), per lo zoom: Simone 12/12/2026, al sole l'ombra si snelliva
+					float dd0 = oc[0] + t * e[0] - anc[0], dd2 = oc[2] + t * e[2] - anc[2];
+					float a = (dd0 - b * s.su[0]) * g_sp_R[0] + (dd2 - b * s.su[2]) * g_sp_R[2];
+					amin = (std::min)(amin, a); amax = (std::max)(amax, a);
 				}
 			}
-			pnt_log("ombre:   %d: cartoncino da %.1f a %.1f sopra i piedi, occhio a %.1f, pezzo piu' alto %.0f px, scala %.3f",
-				gi, hmin, hmax, sqrtf(dist), gi < static_cast<int>(g_sp_px.size()) ? g_sp_px[gi] : 0.0f,
+			pnt_log("ombre:   %d: cartoncino da %.1f a %.1f sopra i piedi, largo da %.1f a %.1f, su (%.2f, %.2f, %.2f), occhio a %.1f, "
+				"pezzo piu' alto %.0f px, scala %.3f",
+				gi, hmin, hmax, amin, amax, g_sprite.empty() ? 0.0f : g_sprite[0].su[0], g_sprite.empty() ? 0.0f : g_sprite[0].su[1],
+				g_sprite.empty() ? 0.0f : g_sprite[0].su[2], sqrtf(dist), gi < static_cast<int>(g_sp_px.size()) ? g_sp_px[gi] : 0.0f,
 				gi < static_cast<int>(g_sp_scala.size()) ? g_sp_scala[gi] : 0.0f);
 		}
 		pnt_log("ombre:   %d: %d pezzi, schermo x %.0f-%.0f y %.0f-%.0f; fondo nel mondo y %.1f, perno (%.1f, %.1f, %.1f), "
@@ -1482,6 +1488,7 @@ UINT ombre_sprite_costruisci(VOmbra* out, UINT max, const float* luce)
 	if (lr < 1e-6f)
 		return 0;
 	R[0] /= lr; R[2] /= lr;
+	memcpy(g_sp_R, R, sizeof(g_sp_R)); // per diario_gruppi
 	std::vector<float>& terra = g_sp_terra;
 	std::vector<float>& perno = g_sp_perno;
 	std::vector<float>& piedi = g_sp_piedi;
@@ -1597,17 +1604,21 @@ UINT ombre_sprite_costruisci(VOmbra* out, UINT max, const float* luce)
 				alza[gi] = b;
 		}
 	}
-	// grandezza vera: per ogni personaggio il pezzo piu' alto in pixel (il corpo o la cavalcatura) dice quante unita' del
-	// mondo vale ora un pixel; tutto il cartoncino si riporta a SPRITE_UNITA per pixel, intorno ai piedi
+	// grandezza vera: quante unita' del mondo vale ora un pixel degli sprite; tutto il cartoncino si riporta a SPRITE_UNITA
+	// per pixel, intorno ai piedi. Lo zoom della telecamera e' lo stesso per tutti: si prende la mediana su tutti i pezzi
+	// di tutti i personaggi. Prima era il pezzo piu' alto di ogni personaggio, ma alcuni pezzi hanno una scala propria
+	// nell'ACT (ali animate come le Flapping Angel Wings): quando diventavano il pezzo piu' alto l'ombra si ingrandiva e
+	// rimpiccioliva a ogni battito (Simone, 12/12/2026). Baby, mostri piccoli e grandi restano della loro grandezza
 	g_sp_scala.assign(ngr, 1.0f);
 	g_sp_px.assign(ngr, 0.0f);
 	{
-		std::vector<float> alto(ngr, 0.0f);
+		static std::vector<float> fattori;
+		fattori.clear();
 		for (auto& s : g_sprite) {
 			if (s.gruppo < 0)
 				continue;
 			float px = sprite_texel_alto(s);
-			if (px <= alto[s.gruppo] || px < 8.0f)
+			if (px < 8.0f)
 				continue;
 			// altezza del pezzo sul piano del cartoncino (stesso conto dei vertici)
 			const float* nr = &g_sp_nr[s.gruppo * 3];
@@ -1624,10 +1635,13 @@ UINT ombre_sprite_costruisci(VOmbra* out, UINT max, const float* luce)
 			}
 			if (b1 - b0 < 1e-3f)
 				continue;
-			alto[s.gruppo] = px;
-			float f = SPRITE_UNITA * px / (b1 - b0);
-			g_sp_scala[s.gruppo] = (std::min)(3.0f, (std::max)(0.3f, f));
-			g_sp_px[s.gruppo] = px;
+			fattori.push_back(SPRITE_UNITA * px / (b1 - b0));
+			g_sp_px[s.gruppo] = (std::max)(g_sp_px[s.gruppo], px);
+		}
+		if (!fattori.empty()) {
+			auto meta = fattori.begin() + fattori.size() / 2;
+			std::nth_element(fattori.begin(), meta, fattori.end());
+			g_sp_scala.assign(ngr, (std::min)(3.0f, (std::max)(0.3f, *meta)));
 		}
 	}
 	// ombre a disco: stese a terra entro 3 unita' da un personaggio
@@ -1692,8 +1706,10 @@ UINT ombre_sprite_costruisci(VOmbra* out, UINT max, const float* luce)
 			dd[c] = oc[c] + t * e[c] - anc[c];
 		b = dd[1] / s.su[1]; // altezza sopra i piedi
 		a = (dd[0] - b * s.su[0]) * R[0] + (dd[2] - b * s.su[2]) * R[2];
+		// solo l'altezza: con lo zoom il client allunga gli sprite in verticale, la larghezza nel mondo resta la stessa
+		// (misurato il 12/12/2026: zoom avanti altezza +24%, larghezza uguale; scalando anche la larghezza l'ombra del
+		// sole si snelliva, Simone)
 		b *= g_sp_scala[s.gruppo];
-		a *= g_sp_scala[s.gruppo];
 	};
 	if (gruppi_nuovi) {
 		g_sp_alto.assign(g_sp_scala.size(), 0.0f);
@@ -1704,6 +1720,33 @@ UINT ombre_sprite_costruisci(VOmbra* out, UINT max, const float* luce)
 				if (std::isfinite(b))
 					g_sp_alto[s.gruppo] = (std::max)(g_sp_alto[s.gruppo], b);
 			}
+		// Altezza stabile di ogni personaggio (Simone, 12/12/2026): l'altezza dei pezzi cambia di qualche pixel a ogni
+		// fotogramma dell'animazione (respiro, braccia, capelli) e con una luce bassa (aree a terra) l'ombra si gonfiava
+		// e sgonfiava (anche con le ali animate). Si tiene il massimo dell'ultimo ciclo dell'animazione: il massimo di due
+		// finestre di ALTO_FINESTRA ms (questa e la precedente), cosi' un battito d'ali non lo cambia; un cambio vero
+		// (equipaggiamento tolto) arriva al piu' in due finestre
+		const ULONGLONG ALTO_FINESTRA = 1000;
+		struct AltoStabile { float prima, questa; ULONGLONG inizio, visto; };
+		static std::unordered_map<uintptr_t, AltoStabile> stabili;
+		ULONGLONG ora = GetTickCount64();
+		for (int i = 0; i < static_cast<int>(g_sp_alto.size()) && i < g_n_attori; ++i) {
+			auto it = stabili.find(g_attori_ptr[i]);
+			if (it == stabili.end()) {
+				stabili[g_attori_ptr[i]] = { g_sp_alto[i], g_sp_alto[i], ora, ora };
+				continue;
+			}
+			AltoStabile& st = it->second;
+			if (ora - st.inizio >= ALTO_FINESTRA) { // finestra nuova
+				st.prima = st.questa;
+				st.questa = 0.0f;
+				st.inizio = ora;
+			}
+			st.questa = (std::max)(st.questa, g_sp_alto[i]);
+			st.visto = ora;
+			g_sp_alto[i] = (std::max)(st.prima, st.questa);
+		}
+		for (auto it = stabili.begin(); it != stabili.end();) // personaggi spariti da 5 s
+			it = ora - it->second.visto > 5000 ? stabili.erase(it) : std::next(it);
 	}
 	UINT n = 0;
 	for (auto& s : g_sprite) {
@@ -2025,11 +2068,26 @@ bool ombre_punti()
 		// Le luci piccole (candele, lampade al muro: illuminano sempre) prendono i posti che i fuochi lasciano liberi e
 		// fanno la sola ombra di personaggi e mostri: niente ombre dei mobili, niente luci spente (Simone, 10/12/2026:
 		// nel castello di Prontera e nella torre di Geffen il personaggio non aveva ombra)
-		for (int giro = 0; giro < 2; ++giro)
+		// Le luci delle aree a terra (Fire Wall, Sanctuary...: luci piccole) vengono prima di tutto (giro 0, al massimo
+		// AREE_POSTI): sono dove si combatte, e dopo i fuochi in pay_dun00 restavano senza posto o senza ombre degli
+		// sprite (SPRITE_POSTI), Simone 12/12/2026. Poi i fuochi (giro 1), poi le altre luci piccole (giro 2).
+		const int AREE_POSTI = 2;
+		int aree = 0;
+		bool presa[MAX_LUCI] = {};
+		for (int giro = 0; giro < 3; ++giro)
 		for (int k = 0; k < n; ++k) {
 			const float* c = g_mondo.luci_col[k];
-			if ((c[3] < 0.0f && !(g_ombre_gravita && giro == 1)) || c[0] + c[1] + c[2] < 0.05f || g_mondo.luci_pos[k][3] < 4.0f || g_luci_senza_ombra[k] != (giro == 1))
+			int classe = g_luci_area[k] ? 0 : g_luci_senza_ombra[k] ? 2 : 1;
+			if (presa[k])
+				continue;
+			if (classe == 0 && giro == 2)
+				classe = 2; // aree oltre AREE_POSTI: come le altre luci piccole
+			if ((c[3] < 0.0f && !(g_ombre_gravita && giro == 2)) || c[0] + c[1] + c[2] < 0.05f || g_mondo.luci_pos[k][3] < 4.0f || classe != giro ||
+				(giro == 0 && aree >= AREE_POSTI))
 				continue; // luci di Gravity (gia' nella lightmap), lampioni spenti, luci minuscole: senza ombra
+			if (giro == 0)
+				++aree;
+			presa[k] = true;
 			// l'ombra parte dal punto della luce: per i fuochi il centro della fiamma (projectnt_luci.txt)
 			posto_di[nf] = -1;
 			for (UINT p = 0; p < PUNTI_MAX; ++p)
@@ -2038,7 +2096,7 @@ bool ombre_punti()
 					dei_fuochi[p] = true;
 					break;
 				}
-			cb.slot[k] = giro == 0 ? -2 : -1;
+			cb.slot[k] = giro == 1 ? -2 : -1; // un fuoco senza posto non illumina; le luci piccole si'
 			fuochi[nf++] = k;
 		}
 		ULONGLONG ora = GetTickCount64();

@@ -174,6 +174,7 @@ void catalogo_chiedi_abituali(const std::vector<std::pair<uint32_t, uint8_t>>& o
 void conferma_visto(const char* buf, int n);       // ogni pacchetto del server che il gioco riceve
 void opacita_pacchetto(const char* buf, int n);    // effetti_opacita.cpp: pacchetti delle skill (opacita' delle animazioni)
 void opacita_avvio();                              // effetti_opacita.cpp: ganci del disegno degli effetti
+uint32_t pnt_unita_tipo(uint32_t uid);           // effetti_opacita.cpp: UNT_* dell'area a terra (0 = non vista)
 int pnt_skill_di_unita(int unita);                 // voci_buff.cpp: skill di un'area a terra (UNT_*), 0 se non e' in elenco
 bool conferma_intercetta(const char* buf, int len); // ogni pacchetto che il gioco manda: true = fermato
 bool conferma_aperta();

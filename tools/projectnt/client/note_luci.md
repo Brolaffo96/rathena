@@ -302,3 +302,21 @@ mappa delle ombre; costo della mappa delle ombre (si misura, voce di qualita'); 
   minuscole). Nello shader il "buio" di una luce di Gravity con l'ombra toglie anche il cerchio dipinto.
 - Crash una volta in `nvwgf2um.dll` / `NvMemMapStorage.dll` (cache degli shader del driver NVIDIA) a gef_dun01 dopo il
   cambio degli shader; non riprodotto.
+
+### 12/12/2026: luci delle skill a terra (branch `luci-skill`, provato da Simone con tutte le skill)
+- Le aree a terra (CSkill nella lista del CWorld + 0x20, posizione a +0x10, id a +0x3f8; tipo UNT_* dal pacchetto
+  0x9ca, `pnt_unita_tipo` in effetti_opacita.cpp) accendono luci piccole (`luci_aree`, tabella `TIPI_AREA` in
+  motore_luci.cpp): celle vicine dello stesso tipo = una luce al centro, piu' larga. Gravitation Field non fa luce
+  (Simone: e' gravita'). Sanctuary piu' tenue.
+- Le luci delle aree prendono i posti delle ombre prima dei fuochi (al massimo 2, `AREE_POSTI` in ombre_punti): in
+  pay_dun00 restavano senza posto o senza ombre degli sprite.
+- Sprite con la luce quasi sotto i piedi (Basilica): nello shader la direzione conta sempre meno entro 25 unita'
+  (prima il prete al centro restava scuro).
+- Ombre con la luce bassa: provati e scartati l'ombra alzata di 70 (minuscole), un tetto all'ingrandimento (sparivano
+  di colpo) e l'ombra stesa a terra (meno bella). Le vere cause del gonfiarsi:
+  - l'altezza del personaggio cambiava a ogni fotogramma dell'animazione: ora e' il massimo dell'ultimo ciclo (due
+    finestre di 1 s, `ALTO_FINESTRA`);
+  - la scala dello zoom si prendeva dal pezzo piu' alto, e le ali animate (Flapping Angel Wings) hanno una scala
+    propria nell'ACT: ora e' la mediana di tutti i pezzi di tutti i personaggi (lo zoom e' uguale per tutti);
+  - con lo zoom il client allunga gli sprite solo in altezza (misurato: +24% in altezza, larghezza uguale): la scala
+    vale solo per l'altezza (prima l'ombra del sole si snelliva zoomando).
