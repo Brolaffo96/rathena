@@ -158,6 +158,24 @@ class Missioni(unittest.TestCase):
         self.assertIn("1015", risultato.stderr)
         self.assertTrue(prima == self.uscite(), "File modificati dopo il rifiuto")
 
+    def test_migrazione_con_fasce_dichiarate_in_ordine_inverso(self):
+        attesi = self.leggi_registro()
+        file = self.base / NPC
+        testo = file.read_text(encoding="utf-8")
+        # Nel vecchio formato un solo indice globale valeva per giornaliera e settimanale.
+        indici = []
+        for fascia, quest in re.findall(r"setarray \.f(\d+)_d, ([^;]+);", testo):
+            valori = ", ".join(str(int(q) - 95001) for q in quest.split(", "))
+            indici.append(f"\tsetarray .f{fascia}_g, {valori};\n")
+        testo = re.sub(r"(?m)^\tsetarray \.f\d+_[dw], [^;]+;\n", "", testo)
+        testo = testo.replace("\tsetarray .pozioni,", "".join(reversed(indici)) + "\tsetarray .pozioni,")
+        file.write_text(testo, encoding="utf-8")
+        (self.base / REGISTRO).unlink()
+
+        risultato = self.esegui()
+        self.assertEqual(risultato.returncode, 0, risultato.stderr)
+        self.assertEqual(self.leggi_registro(), attesi)
+
     def test_senza_registro_e_npc_non_si_perdono_gli_id_ritirati(self):
         self.aggiungi_campi_zombie("db/import/mob_db_bilanciamento.yml", "    Class: Boss\n")
         risultato = self.esegui()

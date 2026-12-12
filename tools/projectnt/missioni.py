@@ -279,7 +279,9 @@ def leggi_registro(mob):
         # Solo la vecchia bacheca, con gli indici globali in tutte le fasce, precede il registro.
         testo = OUT_NPC.read_text(encoding="utf-8") if OUT_NPC.is_file() else ""
         indici = re.findall(r"(?m)^\s*setarray \.f(\d+)_g,", testo)
-        if (not OUT_QUEST.is_file() or indici != [str(f) for f in range(1, len(FASCE) + 1)]
+        # Ogni fascia deve comparire una volta sola. L'NPC la cerca per nome.
+        attesi = {str(f) for f in range(1, len(FASCE) + 1)}
+        if (not OUT_QUEST.is_file() or len(indici) != len(attesi) or set(indici) != attesi
                 or re.search(r"setarray \.f\d+_[dw],", testo)):
             raise ValueError("Ripristinare missioni_id.json da Git: le quest ritirate mancano nel database")
         id_mostri = id_per_aegis(mob)
