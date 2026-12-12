@@ -108,6 +108,16 @@ class Missioni(unittest.TestCase):
         self.assertIn("Quest 95001: mostro sconosciuto INESISTENTE", risultato.stdout)
         self.assertEqual(prima, self.uscite())
 
+    def test_quest_solo_nel_database(self):
+        with (self.base / QUEST).open("a", encoding="utf-8") as file:
+            file.write('  - Id: 95997\n    Title: "Hunt Poring"\n    Targets:\n'
+                       '      - Mob: PORING\n        Count: 20\n')
+        prima = self.uscite()
+        risultato = self.esegui()
+        self.assertIn("Quest 95997: presente solo nel database (PORING)", risultato.stdout)
+        self.assertNotEqual(risultato.returncode, 0)
+        self.assertEqual(prima, self.uscite())
+
     def test_registro_incompleto_senza_npc(self):
         (self.base / "npc/custom/projectnt/missioni.txt").unlink()
         registro = self.base / REGISTRO

@@ -806,7 +806,7 @@ def confronta(testo, mob):
         nomi = {c["AegisName"]: mid for mid, c in mob.items() if "AegisName" in c}
         for (mid, tipo), dati in sorted(prima.items()):
             _, _, n, _, qid = dati
-            aegis, conteggio = bersagli.get(qid, (None, None))
+            aegis, conteggio = bersagli.pop(qid, (None, None))
             # Se il mostro stesso e' stato rimosso, il vecchio nome non compare piu' nel mob_db.
             if aegis and aegis not in nomi:
                 if mid in mob:
@@ -818,6 +818,10 @@ def confronta(testo, mob):
                 id_modificati = True
             elif conteggio != n:
                 print(f"Quest {qid}: uccisioni diverse (database {conteggio}, NPC {n})")
+        # Le quest rimaste non hanno una voce nella bacheca pubblicata: riscrivere lo YAML le cancellerebbe.
+        for qid, (aegis, _) in sorted(bersagli.items()):
+            print(f"Quest {qid}: presente solo nel database ({aegis})")
+            id_modificati = True
     return id_modificati
 
 
