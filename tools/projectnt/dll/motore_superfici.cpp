@@ -226,13 +226,14 @@ bool gpu_avvia()
 			else
 				pnt_log("motore: GetMaximumFrameLatency non riuscita (0x%08lX)", latenza);
 		}
-		dxgi->Release();
 	}
-	IDXGIDevice* xd = nullptr;
+	// IDXGIDevice1 espone gia' GetAdapter. Chiedi la versione base solo se manca quella nuova.
+	IDXGIDevice* xd = dxgi;
+	if (!xd)
+		g.dev->QueryInterface(__uuidof(IDXGIDevice), reinterpret_cast<void**>(&xd));
 	IDXGIAdapter* ad = nullptr;
 	DXGI_ADAPTER_DESC ades = {};
-	if (SUCCEEDED(g.dev->QueryInterface(__uuidof(IDXGIDevice), reinterpret_cast<void**>(&xd))) &&
-		SUCCEEDED(xd->GetAdapter(&ad)))
+	if (xd && SUCCEEDED(xd->GetAdapter(&ad)))
 		ad->GetDesc(&ades);
 	if (ad) ad->Release();
 	if (xd) xd->Release();

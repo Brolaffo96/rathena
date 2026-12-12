@@ -32,7 +32,18 @@ bool g_provato = false, g_pronto = false;
 std::vector<Azione> g_azioni;
 std::vector<PntIcona> g_pal, g_rgba;      // immagini dello SPR (premoltiplicate)
 // Una stessa immagine puo' cambiare dimensione durante l'animazione.
-using Variante = std::tuple<int, int, int, int>; // immagine, alfa/specchio, larghezza, altezza
+struct Variante {
+	int tipo, spr;
+	uint8_t alfa;
+	bool specchio;
+	int larghezza, altezza;
+
+	bool operator<(const Variante& altra) const
+	{
+		return std::tie(tipo, spr, alfa, specchio, larghezza, altezza) <
+		       std::tie(altra.tipo, altra.spr, altra.alfa, altra.specchio, altra.larghezza, altra.altezza);
+	}
+};
 std::map<Variante, PntIcona> g_varianti;
 
 template <typename T>
@@ -204,7 +215,7 @@ const PntIcona* immagine(const Strato& s)
 		return nullptr;
 	int w = std::max(1, static_cast<int>(larghezza + 0.5f));
 	int h = std::max(1, static_cast<int>(altezza + 0.5f));
-	Variante chiave{ (s.tipo == 1 ? 0x10000 : 0) + s.spr, (s.alfa << 1) | (s.specchio ? 1 : 0), w, h };
+	Variante chiave{ s.tipo, s.spr, s.alfa, s.specchio, w, h };
 	auto it = g_varianti.find(chiave);
 	if (it != g_varianti.end())
 		return &it->second;
@@ -226,6 +237,21 @@ const PntIcona* immagine(const Strato& s)
 		}
 	}
 	return &g_varianti.emplace(chiave, std::move(n)).first->second;
+}
+
+struct Pezzo {
+	const PntIcona* immagine;
+	int x, y;
+};
+
+// L'origine dello strato e' la stessa per Windows e per il disegno sopra le finestre della DLL.
+bool prepara_pezzo(const Strato& s, Pezzo& pezzo)
+{
+	const PntIcona* ic = immagine(s);
+	if (!ic || s.x < -lato_massimo || s.x > lato_massimo || s.y < -lato_massimo || s.y > lato_massimo)
+		return false;
+	pezzo = { ic, s.x - ic->w / 2, s.y - ic->h / 2 };
+	return true;
 }
 
 Fotogramma* scegli_fotogramma(int azione, int indice, bool freccia)
@@ -254,10 +280,11 @@ bool disegna_sprite(HDC dc, int x, int y)
 		return false;
 	bool qualcosa = false;
 	for (const Strato& s : fot->strati) {
-		const PntIcona* ic = immagine(s);
-		if (ic == nullptr || ic->w <= 0)
+		Pezzo pezzo;
+		if (s.spr < 0 || !s.alfa || !prepara_pezzo(s, pezzo))
 			continue;
-		pnt_disegna_pezzo(dc, x + s.x - ic->w / 2, y + s.y - ic->h / 2, ic->w, ic->h, ic);
+		const PntIcona* ic = pezzo.immagine;
+		pnt_disegna_pezzo(dc, x + pezzo.x, y + pezzo.y, ic->w, ic->h, ic);
 		qualcosa = true;
 	}
 	return qualcosa;
@@ -304,25 +331,20 @@ uint32_t sovrapponi(uint32_t sopra, uint32_t sotto)
 HCURSOR crea_cursore(const Fotogramma& fot)
 {
 	// Includi sempre la punta (0, 0) nel riquadro, anche quando lo sprite e' tutto da una parte.
-	struct Pezzo {
-		const PntIcona* immagine;
-		int x, y;
-	};
 	std::vector<Pezzo> pezzi;
 	pezzi.reserve(fot.strati.size());
 	int sinistra = 0, alto = 0, destra = 1, basso = 1;
 	for (const Strato& s : fot.strati) {
 		if (s.spr < 0 || !s.alfa)
 			continue;
-		const PntIcona* ic = immagine(s);
-		if (!ic || s.x < -lato_massimo || s.x > lato_massimo || s.y < -lato_massimo || s.y > lato_massimo)
+		Pezzo pezzo;
+		if (!prepara_pezzo(s, pezzo))
 			return nullptr;
-		int x = s.x - ic->w / 2, y = s.y - ic->h / 2;
-		pezzi.push_back({ ic, x, y });
-		sinistra = std::min(sinistra, x);
-		alto = std::min(alto, y);
-		destra = std::max(destra, x + ic->w);
-		basso = std::max(basso, y + ic->h);
+		pezzi.push_back(pezzo);
+		sinistra = std::min(sinistra, pezzo.x);
+		alto = std::min(alto, pezzo.y);
+		destra = std::max(destra, pezzo.x + pezzo.immagine->w);
+		basso = std::max(basso, pezzo.y + pezzo.immagine->h);
 	}
 	int ingombro = std::max(destra - sinistra, basso - alto);
 	if (pezzi.empty() || ingombro > lato_massimo)
