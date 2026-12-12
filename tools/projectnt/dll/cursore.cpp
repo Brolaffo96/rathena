@@ -177,7 +177,7 @@ bool leggi_act(const std::vector<uint8_t>& d, std::vector<Azione>& azioni, bool 
 						o += 8; // larghezza, altezza
 				}
 				if (oggetto && (spr != 0 || tipo || rot || specchio || colore != 0xffffffff ||
-				                scala_x != 1 || scala_y != 1 || x < -lato_massimo || x > lato_massimo ||
+				                !(scala_x > 0 && scala_y > 0) || x < -lato_massimo || x > lato_massimo ||
 				                y < -lato_massimo || y > lato_massimo))
 					return false;
 				fot.strati.push_back({ x, y, spr, tipo, specchio != 0, static_cast<uint8_t>(colore >> 24), scala_x, scala_y });
@@ -216,22 +216,8 @@ int pixel_sorgente(int pos, int originale, int destinazione)
 	return (2 * pos + 1) * originale / (2 * destinazione);
 }
 
-// Immagine di uno strato, con scala, specchio e trasparenza (in cache)
-const PntIcona* immagine(const Strato& s)
+PntIcona trasforma_strato(const PntIcona& o, const Strato& s, int w, int h)
 {
-	const std::vector<PntIcona>& v = s.tipo == 1 ? g_rgba : g_pal;
-	if (s.spr < 0 || s.spr >= static_cast<int>(v.size()))
-		return nullptr;
-	const PntIcona& o = v[s.spr];
-	float larghezza = o.w * s.scala_x, altezza = o.h * s.scala_y;
-	if (!(larghezza > 0 && larghezza <= lato_massimo && altezza > 0 && altezza <= lato_massimo))
-		return nullptr;
-	int w = std::max(1, static_cast<int>(larghezza + 0.5f));
-	int h = std::max(1, static_cast<int>(altezza + 0.5f));
-	Variante chiave{ s.tipo, s.spr, s.alfa, s.specchio, w, h };
-	auto it = g_varianti.find(chiave);
-	if (it != g_varianti.end())
-		return &it->second;
 	PntIcona n;
 	n.w = w;
 	n.h = h;
@@ -249,7 +235,26 @@ const PntIcona* immagine(const Strato& s)
 			n.pixel[static_cast<size_t>(y) * w + x] = p;
 		}
 	}
-	return &g_varianti.emplace(chiave, std::move(n)).first->second;
+	return n;
+}
+
+// Immagine di uno strato, con scala, specchio e trasparenza (in cache)
+const PntIcona* immagine(const Strato& s)
+{
+	const std::vector<PntIcona>& v = s.tipo == 1 ? g_rgba : g_pal;
+	if (s.spr < 0 || s.spr >= static_cast<int>(v.size()))
+		return nullptr;
+	const PntIcona& o = v[s.spr];
+	float larghezza = o.w * s.scala_x, altezza = o.h * s.scala_y;
+	if (!(larghezza > 0 && larghezza <= lato_massimo && altezza > 0 && altezza <= lato_massimo))
+		return nullptr;
+	int w = std::max(1, static_cast<int>(larghezza + 0.5f));
+	int h = std::max(1, static_cast<int>(altezza + 0.5f));
+	Variante chiave{ s.tipo, s.spr, s.alfa, s.specchio, w, h };
+	auto it = g_varianti.find(chiave);
+	if (it != g_varianti.end())
+		return &it->second;
+	return &g_varianti.emplace(chiave, trasforma_strato(o, s, w, h)).first->second;
 }
 
 struct Pezzo {
@@ -477,6 +482,18 @@ void libera_oggetto()
 	g_pezzo = {};
 }
 
+// Nel disegno degli oggetti (0x660f60) il client scala la distanza fra il primo
+// e l'ultimo pixel. A scala unitaria si conserva lo sprite originale.
+int lato_oggetto(int pixel, float scala)
+{
+	if (scala == 1)
+		return pixel;
+	float lato = (pixel - 1) * scala;
+	if (!(lato > 0 && lato <= lato_massimo))
+		return 0;
+	return std::max(1, static_cast<int>(lato + 0.5f));
+}
+
 bool prepara_oggetto(const void* modo)
 {
 	// CGameMode + 0x324: nome dello sprite scelto dal gioco, stringa MSVC a 32 bit.
@@ -508,7 +525,12 @@ bool prepara_oggetto(const void* modo)
 	    !pnt_leggi_file((base + ".spr").c_str(), spr) || !leggi_spr(spr, pal, rgba, true))
 		return false;
 	const Strato& s = azioni[0][0].strati[0];
-	g_icona = std::move(pal[0]);
+	const int w = lato_oggetto(pal[0].w, s.scala_x);
+	const int h = lato_oggetto(pal[0].h, s.scala_y);
+	if (!w || !h)
+		return false;
+	// Gli oggetti usano tutti l'indice 0 del proprio SPR: non condividere la cache della freccia.
+	g_icona = w == pal[0].w && h == pal[0].h ? std::move(pal[0]) : trasforma_strato(pal[0], s, w, h);
 	g_pezzo = { &g_icona, s.x - g_icona.w / 2, s.y - g_icona.h / 2 };
 	return true;
 }

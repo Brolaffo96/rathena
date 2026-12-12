@@ -245,7 +245,8 @@ Prima la freccia si muoveva con Windows e l'icona dell'oggetto aspettava il foto
 Per tenerle insieme, la DLL controlla sia la chiamata che disegna l'oggetto (0x779a27) sia quella
 successiva che sceglie il cursore (0x779a55). Legge lo sprite scelto dal client una volta per trascinamento
 e lo compone sotto il puntatore nello stesso cursore di Windows. Il punto di clic rimane quello della freccia.
-Al rilascio libera i cursori combinati. Gli sprite non riconosciuti o complessi restano al gioco.
+Per gli oggetti a uno strato applica la scala dell'ACT una volta per trascinamento. Per esempio, la Cotton Shirt
+usa una scala doppia. Al rilascio libera i cursori combinati. Gli sprite ruotati o a più strati restano al gioco.
 Se Windows non mostra il cursore combinato, il gioco disegna prima l'oggetto e poi il puntatore.
 
 ### Classic a schermo intero con risoluzione diversa dal desktop
@@ -271,7 +272,8 @@ torna alla risoluzione di Windows.
   ogni volta che lasci il gioco. Ripeti a 1024x768 (4:3) con due avvii da zero, poi in finestra e a risoluzione nativa.
 - Passa dal terreno a un NPC e poi all'inventario. Verifica che il fumetto cambi dimensione senza spostare la punta.
 - Trascina Cyfar nell'inventario e inverti direzione più volte. L'icona deve seguire la punta senza scia
-  e sparire al rilascio. Ripeti con un secondo oggetto e dopo Alt+Tab. Al primo trascinamento riuscito
+  e sparire al rilascio. Ripeti con una Cotton Shirt sia dalla scheda Equip dell'inventario sia dalla finestra
+  dell'equipaggiamento. Controlla la dimensione della maglia e riprova dopo Alt+Tab. Al primo trascinamento riuscito
   cerca nel log 'cursore: oggetto e puntatore visibili nello stesso cursore nativo'.
 - Apri il catalogo e una conferma. Verifica che appaia una sola freccia, anche sopra un NPC.
 - Passa alla barra del titolo e a un'altra finestra con Alt+Tab, poi torna in gioco. Il puntatore deve restare visibile.
