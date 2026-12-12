@@ -89,6 +89,25 @@ class Missioni(unittest.TestCase):
             self.assertIn(f"{voce}: 0", risultato.stdout.splitlines())
         self.assertEqual(prima, self.uscite())
 
+    def test_solo_i_campi_della_voce_filtrano_un_import(self):
+        # Mode e Generator allo stesso livello di Imports non devono escludere il bilanciamento.
+        for prima, dopo in (("", "  Mode: Renewal\n"), ("  Mode: Renewal\n", "  Generator: true\n")):
+            with self.subTest(prima=prima, dopo=dopo):
+                self.cambia_footer_mostri(
+                    "Footer:\n" + prima +
+                    "  Imports:\n"
+                    "  - Path: db/re/mob_db.yml\n"
+                    "    Mode: Renewal\n"
+                    "  - Path: db/import/solo_generatore.yml\n"
+                    "    Generator: true\n"
+                    "  - Path: db/import/mob_db_dummy.yml\n"
+                    "    Mode: Prerenewal\n"
+                    "  - Path: db/import/mob_db_bilanciamento.yml\n" + dopo)
+                pubblicati = self.uscite()
+                risultato = self.esegui()
+                self.assertEqual(risultato.returncode, 0, risultato.stderr)
+                self.assertTrue(pubblicati == self.uscite(), risultato.stdout)
+
     def test_import_non_supportato_blocca_la_scrittura(self):
         elenco = "[{Path: db/import/mob_db_dummy.yml}, {Path: db/import/mob_db_bilanciamento.yml}]"
         for footer in (f"Footer:\n  Imports: {elenco}\n",

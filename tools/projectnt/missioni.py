@@ -80,13 +80,26 @@ def leggi_mob_db():
         # Accettiamo le liste a blocchi del progetto. Saltare anche solo una voce
         # senza avvisare puo' riportare centinaia di missioni ai valori pre-ribilanciamento.
         errore = f"{percorso}: formato di Footer/Imports non supportato, usare una lista con '- Path: ...'"
-        righe = [r.strip() for r in footer.splitlines() if r.strip() and not r.lstrip().startswith("#")]
+        righe = [r.rstrip() for r in footer.splitlines() if r.strip() and not r.lstrip().startswith("#")]
         if not righe:
             return
-        if not re.fullmatch(r"Imports:\s*(?:#.*)?", righe[0]):
-            raise ValueError(errore)
+        rientro = len(righe[0]) - len(righe[0].lstrip())
+        in_imports = False
         voci = []
-        for r in righe[1:]:
+        for riga in righe:
+            r = riga.lstrip()
+            # I trattini possono essere allineati a Imports. Una chiave allo
+            # stesso livello, invece, appartiene a Footer e non all'ultima voce.
+            if len(riga) - len(r) == rientro and not r.startswith("-"):
+                chiave = re.fullmatch(r"(\w+)\s*:\s*(.*)", r)
+                if not chiave:
+                    raise ValueError(errore)
+                in_imports = chiave[1] == "Imports"
+                if in_imports and chiave[2] and not chiave[2].startswith("#"):
+                    raise ValueError(errore)
+                continue
+            if not in_imports:
+                continue
             if r.startswith("- ") or r == "-":
                 voci.append({})
                 r = r[1:].strip()
