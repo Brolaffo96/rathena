@@ -21,10 +21,13 @@ struct Strato {
 	uint8_t alfa;
 	float scala_x, scala_y;
 };
-struct Fotogramma {
-	std::vector<Strato> strati;
+struct Nativo {
 	HCURSOR nativo = nullptr;
 	ULONGLONG riprova_dopo = 0;
+};
+struct Fotogramma {
+	std::vector<Strato> strati;
+	Nativo cursore;
 };
 using Azione = std::vector<Fotogramma>;
 
@@ -56,7 +59,7 @@ bool leggi(const std::vector<uint8_t>& d, size_t& o, T& v)
 	return true;
 }
 
-bool leggi_spr(const std::vector<uint8_t>& d)
+bool leggi_spr(const std::vector<uint8_t>& d, std::vector<PntIcona>& pal, std::vector<PntIcona>& rgba, bool oggetto)
 {
 	if (d.size() < 8 || d[0] != 'S' || d[1] != 'P')
 		return false;
@@ -66,12 +69,13 @@ bool leggi_spr(const std::vector<uint8_t>& d)
 	leggi(d, o, npal);
 	if (ver >= 0x200)
 		leggi(d, o, nrgba);
-	if (d.size() < 1024)
+	if (d.size() < 1024 || (oggetto && (npal != 1 || nrgba != 0)))
 		return false;
 	const uint8_t* tavolozza = d.data() + d.size() - 1024; // 256 x RGBA (l'indice 0 e' trasparente)
 	for (int i = 0; i < npal; ++i) {
 		uint16_t w = 0, h = 0;
-		if (!leggi(d, o, w) || !leggi(d, o, h))
+		if (!leggi(d, o, w) || !leggi(d, o, h) ||
+		    (oggetto && (!w || !h || w > lato_massimo || h > lato_massimo)))
 			return false;
 		std::vector<uint8_t> indici;
 		indici.reserve(static_cast<size_t>(w) * h);
@@ -94,6 +98,9 @@ bool leggi_spr(const std::vector<uint8_t>& d)
 			indici.assign(d.begin() + o, d.begin() + o + static_cast<size_t>(w) * h);
 			o += static_cast<size_t>(w) * h;
 		}
+		if (oggetto && (o > d.size() - 1024 || indici.size() != static_cast<size_t>(w) * h ||
+		                std::none_of(indici.begin(), indici.end(), [](uint8_t i) { return i != 0; })))
+			return false;
 		indici.resize(static_cast<size_t>(w) * h, 0);
 		PntIcona ic;
 		ic.w = w;
@@ -108,7 +115,7 @@ bool leggi_spr(const std::vector<uint8_t>& d)
 			const uint8_t* c = tavolozza + idx * 4;
 			ic.pixel[k] = 0xff000000u | (c[0] << 16) | (c[1] << 8) | c[2];
 		}
-		g_pal.push_back(std::move(ic));
+		pal.push_back(std::move(ic));
 	}
 	for (int i = 0; i < nrgba; ++i) { // ABGR, righe dal basso
 		int16_t w = 0, h = 0;
@@ -125,12 +132,12 @@ bool leggi_spr(const std::vector<uint8_t>& d)
 				ic.pixel[static_cast<size_t>(y) * w + x] = (a << 24) | ((r * a / 255) << 16) | ((g * a / 255) << 8) | (b * a / 255);
 			}
 		o += static_cast<size_t>(w) * h * 4;
-		g_rgba.push_back(std::move(ic));
+		rgba.push_back(std::move(ic));
 	}
 	return true;
 }
 
-bool leggi_act(const std::vector<uint8_t>& d)
+bool leggi_act(const std::vector<uint8_t>& d, std::vector<Azione>& azioni, bool oggetto)
 {
 	if (d.size() < 16 || d[0] != 'A' || d[1] != 'C')
 		return false;
@@ -138,16 +145,18 @@ bool leggi_act(const std::vector<uint8_t>& d)
 	uint16_t ver = 0, nazioni = 0;
 	leggi(d, o, ver);
 	leggi(d, o, nazioni);
+	if (oggetto && nazioni != 1)
+		return false;
 	o = 16;
 	for (int a = 0; a < nazioni; ++a) {
 		uint32_t nfot = 0;
-		if (!leggi(d, o, nfot) || nfot > 1000)
+		if (!leggi(d, o, nfot) || nfot > 1000 || (oggetto && nfot != 1))
 			return false;
 		Azione az;
 		for (uint32_t f = 0; f < nfot; ++f) {
 			o += 32; // riquadri (non usati)
 			uint32_t nstrati = 0;
-			if (!leggi(d, o, nstrati) || nstrati > 1000)
+			if (!leggi(d, o, nstrati) || nstrati > 1000 || (oggetto && nstrati != 1))
 				return false;
 			Fotogramma fot;
 			for (uint32_t l = 0; l < nstrati; ++l) {
@@ -167,6 +176,10 @@ bool leggi_act(const std::vector<uint8_t>& d)
 					if (ver >= 0x205)
 						o += 8; // larghezza, altezza
 				}
+				if (oggetto && (spr != 0 || tipo || rot || specchio || colore != 0xffffffff ||
+				                scala_x != 1 || scala_y != 1 || x < -lato_massimo || x > lato_massimo ||
+				                y < -lato_massimo || y > lato_massimo))
+					return false;
 				fot.strati.push_back({ x, y, spr, tipo, specchio != 0, static_cast<uint8_t>(colore >> 24), scala_x, scala_y });
 			}
 			if (ver >= 0x200)
@@ -179,9 +192,9 @@ bool leggi_act(const std::vector<uint8_t>& d)
 			}
 			az.push_back(std::move(fot));
 		}
-		g_azioni.push_back(std::move(az));
+		azioni.push_back(std::move(az));
 	}
-	return !g_azioni.empty();
+	return !azioni.empty() && o <= d.size();
 }
 
 void carica()
@@ -192,7 +205,7 @@ void carica()
 		pnt_log("cursore: cursors.act/.spr non letti, resta il disegno del gioco");
 		return;
 	}
-	g_pronto = leggi_spr(spr) && leggi_act(act);
+	g_pronto = leggi_spr(spr, g_pal, g_rgba, false) && leggi_act(act, g_azioni, false);
 	pnt_log("cursore: %s (%u azioni, %u immagini)", g_pronto ? "sprite del gioco pronto" : "file non validi",
 	        static_cast<unsigned>(g_azioni.size()), static_cast<unsigned>(g_pal.size() + g_rgba.size()));
 }
@@ -328,11 +341,13 @@ uint32_t sovrapponi(uint32_t sopra, uint32_t sotto)
 	return risultato;
 }
 
-HCURSOR crea_cursore(const Fotogramma& fot)
+HCURSOR crea_cursore(const Fotogramma& fot, const Pezzo* oggetto)
 {
 	// Includi sempre la punta (0, 0) nel riquadro, anche quando lo sprite e' tutto da una parte.
 	std::vector<Pezzo> pezzi;
-	pezzi.reserve(fot.strati.size());
+	pezzi.reserve(fot.strati.size() + 1);
+	if (oggetto)
+		pezzi.push_back(*oggetto); // sotto la freccia, come nel gioco
 	int sinistra = 0, alto = 0, destra = 1, basso = 1;
 	for (const Strato& s : fot.strati) {
 		if (s.spr < 0 || !s.alfa)
@@ -341,13 +356,17 @@ HCURSOR crea_cursore(const Fotogramma& fot)
 		if (!prepara_pezzo(s, pezzo))
 			return nullptr;
 		pezzi.push_back(pezzo);
+	}
+	if (pezzi.size() == (oggetto ? 1u : 0u))
+		return nullptr;
+	for (const Pezzo& pezzo : pezzi) {
 		sinistra = std::min(sinistra, pezzo.x);
 		alto = std::min(alto, pezzo.y);
 		destra = std::max(destra, pezzo.x + pezzo.immagine->w);
 		basso = std::max(basso, pezzo.y + pezzo.immagine->h);
 	}
 	int ingombro = std::max(destra - sinistra, basso - alto);
-	if (pezzi.empty() || ingombro > lato_massimo)
+	if (ingombro > lato_massimo)
 		return nullptr;
 	int lato = 32;
 	while (lato < ingombro)
@@ -398,20 +417,36 @@ HCURSOR crea_cursore(const Fotogramma& fot)
 	return cursore;
 }
 
-HCURSOR cursore_nativo(Fotogramma& fot)
+// Il gioco chiama 0x779a27 per lo sprite trascinato e subito dopo 0x660f1b per la freccia.
+// Conserva gli argomenti solo fino alla scelta del fotogramma della freccia nello stesso giro.
+struct DisegnoOggetto {
+	void* modo;
+	int x, y;
+	void* spr;
+	void* act;
+};
+DisegnoOggetto g_in_attesa = {};
+bool g_disegno_oggetto = false;
+std::string g_nome;
+PntIcona g_icona;
+Pezzo g_pezzo = {};
+std::map<const Fotogramma*, Nativo> g_combinati;
+
+HCURSOR cursore_nativo(Fotogramma& fot, bool trascina)
 {
-	if (fot.nativo)
-		return fot.nativo;
-	if (g_nativi >= 512 || GetTickCount64() < fot.riprova_dopo)
+	Nativo& voce = trascina ? g_combinati[&fot] : fot.cursore;
+	if (voce.nativo)
+		return voce.nativo;
+	if (g_nativi >= 512 || GetTickCount64() < voce.riprova_dopo)
 		return nullptr;
-	fot.nativo = crea_cursore(fot);
-	if (fot.nativo) {
+	voce.nativo = crea_cursore(fot, trascina ? &g_pezzo : nullptr);
+	if (voce.nativo) {
 		++g_nativi;
 	} else {
 		// Un errore temporaneo di Windows non deve disattivare il fotogramma per tutta la sessione.
-		fot.riprova_dopo = GetTickCount64() + 1000;
+		voce.riprova_dopo = GetTickCount64() + 1000;
 	}
-	return fot.nativo;
+	return voce.nativo;
 }
 
 void rilascia_cursore()
@@ -425,7 +460,60 @@ void rilascia_cursore()
 	}
 }
 
-bool mostra_cursore(int azione, int indice)
+void libera_oggetto()
+{
+	for (const auto& voce : g_combinati) {
+		HCURSOR h = voce.second.nativo;
+		if (!h)
+			continue;
+		if (g_cursore == h)
+			rilascia_cursore();
+		DestroyCursor(h);
+		--g_nativi;
+	}
+	g_combinati.clear();
+	g_nome.clear();
+	g_icona = {};
+	g_pezzo = {};
+}
+
+bool prepara_oggetto(const void* modo)
+{
+	// CGameMode + 0x324: nome dello sprite scelto dal gioco, stringa MSVC a 32 bit.
+	const auto* p = static_cast<const uint8_t*>(modo);
+	if (!p || *reinterpret_cast<const uint32_t*>(p) != 0xd3246c)
+		return false;
+	const char cartella[] = "\xbe\xc6\xc0\xcc\xc5\xdb\\"; // oggetti, in coreano
+	uint32_t n = *reinterpret_cast<const uint32_t*>(p + 0x334);
+	uint32_t cap = *reinterpret_cast<const uint32_t*>(p + 0x338);
+	if (n < sizeof(cartella) || n > 200 || cap < n)
+		return false;
+	const char* nome = cap < 16 ? reinterpret_cast<const char*>(p + 0x324) :
+	                             *reinterpret_cast<const char* const*>(p + 0x324);
+	if (!nome || memcmp(nome, cartella, sizeof(cartella) - 1) || memchr(nome, 0, n))
+		return false;
+	if (g_nome.size() == n && !memcmp(nome, g_nome.data(), n))
+		return g_pezzo.immagine != nullptr;
+
+	libera_oggetto();
+	g_nome.assign(nome, n);
+	if (g_nome.find_first_of("\\/:", sizeof(cartella) - 1) != std::string::npos)
+		return false;
+	// Solo sprite statici a uno strato. Per gli altri resta il disegno originale.
+	std::string base = "data\\sprite\\" + g_nome;
+	std::vector<uint8_t> spr, act;
+	std::vector<PntIcona> pal, rgba;
+	std::vector<Azione> azioni;
+	if (!pnt_leggi_file((base + ".act").c_str(), act) || !leggi_act(act, azioni, true) ||
+	    !pnt_leggi_file((base + ".spr").c_str(), spr) || !leggi_spr(spr, pal, rgba, true))
+		return false;
+	const Strato& s = azioni[0][0].strati[0];
+	g_icona = std::move(pal[0]);
+	g_pezzo = { &g_icona, s.x - g_icona.w / 2, s.y - g_icona.h / 2 };
+	return true;
+}
+
+bool mostra_cursore(int azione, int indice, bool trascina)
 {
 	if (!g_finestra || GetForegroundWindow() != g_finestra)
 		return false;
@@ -435,7 +523,7 @@ bool mostra_cursore(int azione, int indice)
 	    !ScreenToClient(g_finestra, &punto) || !GetClientRect(g_finestra, &area) || !PtInRect(&area, punto))
 		return false;
 	Fotogramma* fot = scegli_fotogramma(azione, indice, cursore_sopra_finestre());
-	HCURSOR cursore = fot ? cursore_nativo(*fot) : nullptr;
+	HCURSOR cursore = fot ? cursore_nativo(*fot, trascina) : nullptr;
 	if (!cursore)
 		return false;
 	if (!g_cursore)
@@ -463,25 +551,67 @@ bool mostra_cursore(int azione, int indice)
 		segnalato = true;
 		pnt_log("cursore: nativo visibile, chiamate a ShowCursor %d", g_richieste_visibilita);
 	}
+	static bool oggetto_segnalato = false;
+	if (trascina && !oggetto_segnalato) {
+		oggetto_segnalato = true;
+		pnt_log("cursore: oggetto e puntatore visibili nello stesso cursore nativo");
+	}
 	g_nativo_usato = true;
 	return true;
 }
 
 using Disegna = void (__thiscall*)(void*, int, int, void*, void*, int, int, float, float, unsigned, int);
 
+void __fastcall disegna_oggetto(void* modo, void*, int x, int y, void* spr, void* act, int azione, int indice,
+                                float scala, float angolo, unsigned colore, int opzioni)
+{
+	__try {
+		g_disegno_oggetto = true;
+		if (spr && act && !azione && !indice && scala == 1 && angolo == 0 && colore == 0xfaffffff &&
+		    opzioni == 0x201 && prepara_oggetto(modo)) {
+			g_in_attesa = { modo, x, y, spr, act };
+			return;
+		}
+	} __except (EXCEPTION_EXECUTE_HANDLER) {
+		// Nome non leggibile: il client disegna lo sprite normalmente.
+	}
+	reinterpret_cast<Disegna>(0x660f60)(modo, x, y, spr, act, azione, indice, scala, angolo, colore, opzioni);
+}
+
 void __fastcall disegna_gioco(void* modo, void*, int x, int y, void* spr, void* act, int azione, int indice,
                               float scala, float angolo, unsigned colore, int opzioni)
 {
+	DisegnoOggetto ogg = g_in_attesa;
+	g_in_attesa = {};
+	bool trascina = ogg.modo && ogg.modo == modo;
 	bool ok = false;
 	__try {
-		ok = mostra_cursore(azione, indice);
+		ok = mostra_cursore(azione, indice, trascina);
 	} __except (EXCEPTION_EXECUTE_HANDLER) {
 		ok = false;
 	}
 	if (ok)
 		return;
 	rilascia_cursore();
+	if (trascina)
+		reinterpret_cast<Disegna>(0x660f60)(modo, ogg.x, ogg.y, ogg.spr, ogg.act, 0, 0, 1, 0, 0xfaffffff, 0x201);
 	reinterpret_cast<Disegna>(0x660f60)(modo, x, y, spr, act, azione, indice, scala, angolo, colore, opzioni);
+}
+
+bool aggancia(unsigned char* chiamata, decltype(&disegna_gioco) funzione)
+{
+	DWORD vecchia;
+	if (!VirtualProtect(chiamata, 5, PAGE_EXECUTE_READWRITE, &vecchia)) {
+		pnt_log("cursore: VirtualProtect non riuscita (errore %lu), resta il disegno del gioco", GetLastError());
+		return false;
+	}
+	auto distanza = reinterpret_cast<uintptr_t>(funzione) - reinterpret_cast<uintptr_t>(chiamata + 5);
+	memcpy(chiamata + 1, &distanza, 4);
+	if (!VirtualProtect(chiamata, 5, vecchia, &vecchia))
+		pnt_log("cursore: ripristino della protezione non riuscito (errore %lu)", GetLastError());
+	if (!FlushInstructionCache(GetCurrentProcess(), chiamata, 5))
+		pnt_log("cursore: FlushInstructionCache non riuscita (errore %lu)", GetLastError());
+	return true;
 }
 
 } // namespace
@@ -492,25 +622,23 @@ void cursore_avvio(HWND finestra)
 		pnt_log("cursore: thread diverso da quello della finestra, resta il disegno del gioco");
 		return;
 	}
-	// Solo la chiamata che disegna il cursore, dopo la scelta del fotogramma da parte del gioco.
 	auto chiamata = reinterpret_cast<unsigned char*>(0x660f1b);
 	const unsigned char attesi[] = { 0xe8, 0x40, 0, 0, 0, 0x5f, 0x5e, 0x5b };
 	if (memcmp(chiamata, attesi, sizeof(attesi)) != 0) {
 		pnt_log("cursore: byte inattesi a 0x00660F1B, resta il disegno del gioco (eseguibile diverso?)");
 		return;
 	}
-	DWORD vecchia;
-	if (!VirtualProtect(chiamata, 5, PAGE_EXECUTE_READWRITE, &vecchia)) {
-		pnt_log("cursore: VirtualProtect non riuscita (errore %lu), resta il disegno del gioco", GetLastError());
+	if (!aggancia(chiamata, disegna_gioco))
 		return;
-	}
 	g_finestra = finestra;
-	auto distanza = reinterpret_cast<uintptr_t>(&disegna_gioco) - reinterpret_cast<uintptr_t>(chiamata + 5);
-	memcpy(chiamata + 1, &distanza, 4);
-	if (!VirtualProtect(chiamata, 5, vecchia, &vecchia))
-		pnt_log("cursore: ripristino della protezione non riuscito (errore %lu)", GetLastError());
-	if (!FlushInstructionCache(GetCurrentProcess(), chiamata, 5))
-		pnt_log("cursore: FlushInstructionCache non riuscita (errore %lu)", GetLastError());
+	auto oggetto = reinterpret_cast<unsigned char*>(0x779a27);
+	const unsigned char attesi_oggetto[] = { 0xe8, 0x34, 0x75, 0xee, 0xff, 0xc6, 0x45, 0xfc, 0x04 };
+	// Verifica anche la chiamata successiva a 0x660d90 prima di rinviare il disegno dell'oggetto.
+	const unsigned char poi_cursore[] = { 0x8b, 0xcb, 0xe8, 0x36, 0x73, 0xee, 0xff };
+	if (memcmp(oggetto, attesi_oggetto, sizeof(attesi_oggetto)) ||
+	    memcmp(oggetto + (0x779a53 - 0x779a27), poi_cursore, sizeof(poi_cursore)) ||
+	    !aggancia(oggetto, disegna_oggetto))
+		pnt_log("cursore: aggancio a 0x00779A27 non disponibile, il gioco disegna gli oggetti trascinati");
 	pnt_log("cursore: aggancio nativo installato");
 }
 
@@ -526,12 +654,14 @@ bool cursore_messaggio(HWND finestra, UINT msg, WPARAM wp, LPARAM lp)
 	    (msg == WM_SETCURSOR && LOWORD(lp) != HTCLIENT))
 		rilascia_cursore();
 	if (msg == WM_DESTROY) {
+		g_in_attesa = {};
+		libera_oggetto();
 		for (Azione& azione : g_azioni)
 			for (Fotogramma& fot : azione) {
-				if (fot.nativo)
-					DestroyCursor(fot.nativo);
-				fot.nativo = nullptr;
-				fot.riprova_dopo = 0;
+				if (fot.cursore.nativo)
+					DestroyCursor(fot.cursore.nativo);
+				fot.cursore.nativo = nullptr;
+				fot.cursore.riprova_dopo = 0;
 			}
 		g_nativi = 0;
 		g_finestra = nullptr;
@@ -541,8 +671,12 @@ bool cursore_messaggio(HWND finestra, UINT msg, WPARAM wp, LPARAM lp)
 
 bool cursore_fine_fotogramma()
 {
+	if (!g_disegno_oggetto && !g_nome.empty())
+		libera_oggetto();
+	g_disegno_oggetto = false;
 	if (!g_nativo_usato)
 		rilascia_cursore();
+	g_in_attesa = {};
 	g_nativo_usato = false;
 	return g_cursore != nullptr;
 }
