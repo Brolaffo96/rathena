@@ -1191,6 +1191,11 @@ bool pnt_luci_accese()
 	return motore_d3d11_acceso() && motore_luci_attive();
 }
 
+void pnt_luce_effetto(uint16_t skill, const void* effetto, const float* pos)
+{
+	motore::luci_effetto(skill, effetto, pos);
+}
+
 void pnt_spirito(int effetto, const void* attore, const float* piedi, float x, float y, float rhw)
 {
 	using namespace motore;

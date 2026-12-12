@@ -337,3 +337,25 @@ mappa delle ombre; costo della mappa delle ombre (si misura, voce di qualita'); 
   spirito rispetto ai piedi: tirandola verso i piedi si fermava a ogni giro). Niente ombre dei personaggi (luce troppo
   vicina e sempre in movimento: ombre enormi che ruotano, e la mappa delle ombre da rifare a ogni fotogramma).
 - Scartato: seguire tutte le animazioni (la luce saltava fra le copie e lampeggiava forte: pericoloso).
+
+### 13/12/2026: luci delle skill che non lasciano un'area a terra (branch `luci-spiriti`, provato da Simone)
+
+Fire Bolt, Lightning Bolt, Thunderstorm, Sightrasher, Meteor Storm, Jupitel Thunder, Lord of Vermilion, Holy Light,
+Grand Cross, Exploding Dragon e Lightning Jolt del Ninja (`PNT_LUCE_SKILL | id` in `TIPI_AREA` di motore_luci.cpp;
+tolte su richiesta di Simone Storm Gust, Ice Wall, Heaven's Drive, Cold Bolt, Magnum Break e Fire Ball).
+- Gli effetti nati per una di queste skill prendono la sua luce (`g_luce_ctx` in effetti_opacita.cpp): gestori dei
+  pacchetti 0x117/0x115/0x1de/0x9cb, CDummyEffectLauncher, OnProcess del padre (figli), aree a terra (CSkill),
+  CGameActor::SendMsg del personaggio che ha usato o subito la skill da poco (Holy Light, i fulmini di Lightning Bolt
+  sul mostro: ogni colpo con la luce la tiene viva per altri 1,5 s).
+- La luce sta **dove l'effetto si disegna**: mentre l'oggetto si disegna (CRagEffect::Render, CEffectPrim, metodo 4
+  dei CEffect/CEZ2STREffect, CSkill::Render) AddRP raccoglie i vertici del mondo con alfa >= 16 e il centro torna nel
+  mondo con `pnt_schermo_mondo`. La posizione scritta negli oggetti non serve: negli STR (Meteor, LoV) +0x10 non e'
+  la posizione, e il CRagEffect di Jupitel sta su chi lancia. Gli effetti vivi ma trasparenti non fanno luce
+  (Grand Cross restava acceso ~10 s).
+- Thunderstorm, Lightning Bolt ed Exploding Dragon creano un effetto "lanciatore" che disegna da solo dentro
+  CRagEffect::Render (non coi CEffectPrim): per questo anche li' c'e' la raccolta.
+- La luce di un effetto si toglie nel distruttore (~CRagEffect), altrimenti un effetto nuovo allo stesso indirizzo
+  la ereditava.
+- Tutti gli effetti di tipo CRagEffect nascono in LaunchEffect (0x74bf80): il costruttore 0x6d7b70 ha due chiamate,
+  entrambe li' dentro.
+- Niente ombre per queste luci (si muovono e durano poco: ombre che saltano e costo per fotogramma).

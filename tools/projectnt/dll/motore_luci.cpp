@@ -865,6 +865,7 @@ const uint32_t SPIRITO = 0x10000; // tipi delle luci degli spiriti (non UNT_*)
 struct TipoArea { uint32_t tipo; float r, g, b, raggio, alto; bool tremola; };
 const TipoArea TIPI_AREA[] = {
 	{ 0x7e, 0.60f, 0.40f, 0.50f, 30, 10, false },  // Safety Wall
+	{ 0x85, 0.35f, 0.42f, 0.40f, 40, 10, false },  // Pneuma (tenue)
 	{ 0x7f, 1.00f, 0.50f, 0.20f, 55, 15, true },   // Fire Wall
 	{ 0x81, 0.40f, 0.60f, 1.00f, 45, 10, false },  // Warp Portal
 	{ 0x83, 0.75f, 0.69f, 0.49f, 60, 15, false },  // Sanctuary (Simone, 12/12/2026: un po' meno forte)
@@ -877,6 +878,20 @@ const TipoArea TIPI_AREA[] = {
 	{ 0xb3, 0.75f, 0.69f, 0.49f, 70, 15, false },  // Gospel (Simone, 12/12/2026: un po' meno forte)
 	{ 0xb4, 1.00f, 0.95f, 0.80f, 60, 15, false },  // Basilica
 	// niente Gravitation Field (0xb8): e' gravita', non luce (Simone, 12/12/2026)
+	// effetti delle skill (luci_effetto): PNT_LUCE_SKILL | id della skill. Tolte (Simone, 12/12/2026): Storm Gust,
+	// Ice Wall, Heaven's Drive, Cold Bolt, Magnum Break, Fire Ball (animazione troppo breve); il ghiaccio
+	// del Ninja (Hyousyouraku) per coerenza
+	{ PNT_LUCE_SKILL | 19, 1.00f, 0.50f, 0.20f, 45, 20, true },   // Fire Bolt
+	{ PNT_LUCE_SKILL | 20, 0.75f, 0.75f, 1.00f, 45, 25, false },  // Lightning Bolt
+	{ PNT_LUCE_SKILL | 21, 0.48f, 0.48f, 0.65f, 70, 20, false },  // Thunderstorm (Simone: meno forte)
+	{ PNT_LUCE_SKILL | 81, 1.00f, 0.50f, 0.20f, 60, 10, true },   // Sightrasher
+	{ PNT_LUCE_SKILL | 83, 0.70f, 0.32f, 0.10f, 85, 20, true },   // Meteor Storm (Simone: meno forte)
+	{ PNT_LUCE_SKILL | 84, 0.65f, 0.70f, 1.00f, 50, 20, false },  // Jupitel Thunder
+	{ PNT_LUCE_SKILL | 85, 0.49f, 0.46f, 0.70f, 90, 25, false },  // Lord of Vermilion (Simone: meno forte)
+	{ PNT_LUCE_SKILL | 156, 1.00f, 0.95f, 0.80f, 45, 20, false }, // Holy Light
+	{ PNT_LUCE_SKILL | 254, 0.50f, 0.43f, 0.30f, 65, 15, false }, // Grand Cross (Simone: meno forte, due volte)
+	{ PNT_LUCE_SKILL | 536, 1.00f, 0.50f, 0.20f, 65, 15, true },  // Exploding Dragon (Ninja, NJ_BAKUENRYU)
+	{ PNT_LUCE_SKILL | 541, 0.75f, 0.75f, 1.00f, 65, 20, false }, // Lightning Jolt (Ninja, NJ_RAIGEKISAI)
 	// spiriti che girano intorno al personaggio (SPIRITO | effetto del client): la luce sta sullo spirito
 	{ SPIRITO | 22, 1.00f, 0.55f, 0.20f, 50, 0, false }, // Sight (fissa: niente tremolio sulla luce che gira)
 	{ SPIRITO | 33, 0.55f, 0.70f, 1.00f, 45, 0, false }, // Ruwach
@@ -911,6 +926,14 @@ const float SPIRITO_SEGUE = 0.06f;
 // si fermava per un attimo a ogni giro, dove lo spirito passa vicino ai piedi (prova di Simone, 12/12/2026)
 const float SPIRITO_DENTRO = 5.0f;
 const float SPIRITO_CENTRO = 1.0f;
+// Effetti delle skill con luce visti (luci_effetto, dal disegno del client): restano EFFETTO_VIVO ms dopo l'ultimo
+// disegno. In luci_aree quelli della stessa skill vicini (EFFETTO_INSIEME) fanno una luce sola (10 Fire Bolt sullo
+// stesso mostro, le meteore di Meteor Storm vicine): niente lampeggi fra un effetto e l'altro.
+struct EffettoLuce { uint32_t tipo; const void* eff; float x, y, z; ULONGLONG visto; };
+std::vector<EffettoLuce> g_effetti_luce;
+const ULONGLONG EFFETTO_VIVO = 250;
+const float EFFETTO_INSIEME = 40.0f;
+
 // celle delle aree luminose nel mondo (sotto __try: la lista puo' cambiare mentre la si legge)
 int leggi_aree_seh(const char* gioco, CellaArea* out, int max)
 {
@@ -926,7 +949,9 @@ int leggi_aree_seh(const char* gioco, CellaArea* out, int max)
 		for (int i = 0; i < 2000 && nodo != testa && nodo >= 0x10000 && n < max; ++i) {
 			uintptr_t a = *reinterpret_cast<const uintptr_t*>(nodo + 8);
 			nodo = *reinterpret_cast<const uintptr_t*>(nodo);
-			if (a < 0x10000 || *reinterpret_cast<const uint32_t*>(a) != 0xd3df50) // CSkill
+			if (a < 0x10000)
+				continue;
+			if (*reinterpret_cast<const uint32_t*>(a) != 0xd3df50) // CSkill
 				continue;
 			uint32_t t = pnt_unita_tipo(*reinterpret_cast<const uint32_t*>(a + 0x3f8));
 			if (!tipo_area(t))
@@ -1000,6 +1025,26 @@ void luci_aree(const char* gioco)
 		g.x0 = (std::min)(g.x0, celle[i].x); g.x1 = (std::max)(g.x1, celle[i].x);
 		g.z0 = (std::min)(g.z0, celle[i].z); g.z1 = (std::max)(g.z1, celle[i].z);
 	}
+	{
+		ULONGLONG ora = GetTickCount64();
+		g_effetti_luce.erase(std::remove_if(g_effetti_luce.begin(), g_effetti_luce.end(),
+			[ora](const EffettoLuce& e) { return ora - e.visto > EFFETTO_VIVO; }), g_effetti_luce.end());
+		size_t primo = gruppi.size();
+		for (const EffettoLuce& e : g_effetti_luce) {
+			Gruppo* g = nullptr;
+			for (size_t k = primo; k < gruppi.size() && !g; ++k)
+				if (gruppi[k].tipo == e.tipo && std::fabs(gruppi[k].sx / gruppi[k].quante - e.x) < EFFETTO_INSIEME &&
+				    std::fabs(gruppi[k].sz / gruppi[k].quante - e.z) < EFFETTO_INSIEME)
+					g = &gruppi[k];
+			if (!g) {
+				gruppi.push_back({ e.tipo, 0, 0, 0, 0, e.x, e.x, e.z, e.z });
+				g = &gruppi.back();
+			}
+			g->sx += e.x; g->sy += e.y; g->sz += e.z; ++g->quante;
+			g->x0 = (std::min)(g->x0, e.x); g->x1 = (std::max)(g->x1, e.x);
+			g->z0 = (std::min)(g->z0, e.z); g->z1 = (std::max)(g->z1, e.z);
+		}
+	}
 	for (const SpiritoVisto& s : g_spiriti_visti)
 		if (s.pronto) {
 			float ox = s.px + s.cx, oz = s.pz + s.cz; // centro del giro
@@ -1051,6 +1096,29 @@ void luci_aree(const char* gioco)
 		pnt_log("luci: aree a terra luminose: %d celle, %u gruppi (prima: tipo %02X a %.1f %.1f %.1f)", n,
 			static_cast<unsigned>(gruppi.size()), celle[0].tipo, celle[0].x, celle[0].y, celle[0].z);
 	}
+}
+
+// pnt_luce_effetto (motore_dispositivo.cpp): un effetto di una skill con luce disegnato in questo fotogramma
+void luci_effetto(uint16_t skill, const void* eff, const float* pos)
+{
+	if (!g_cs_pronta || !std::isfinite(pos[0]) || !std::isfinite(pos[1]) || !std::isfinite(pos[2]) ||
+	    std::fabs(pos[0]) > 1e5f || std::fabs(pos[2]) > 1e5f)
+		return;
+	uint32_t tipo = PNT_LUCE_SKILL | skill;
+	EnterCriticalSection(&g_cs);
+	EffettoLuce* e = nullptr;
+	for (EffettoLuce& v : g_effetti_luce)
+		if (v.eff == eff) {
+			e = &v;
+			break;
+		}
+	if (!e && g_effetti_luce.size() < 200) {
+		g_effetti_luce.push_back({});
+		e = &g_effetti_luce.back();
+	}
+	if (e)
+		*e = { tipo, eff, pos[0], pos[1], pos[2], GetTickCount64() };
+	LeaveCriticalSection(&g_cs);
 }
 
 // pnt_spirito (motore_dispositivo.cpp): un pezzo dello spirito di quel personaggio, sommato a quelli del fotogramma
@@ -1183,8 +1251,10 @@ bool luci_mondo(Mondo& m)
 		const Luce& l = *vicine[i].second;
 		g_luci_senza_ombra[i] = !l.ombra || l.fuoco < 0.0f; // di Gravity: come le luci piccole (solo con g_ombre_gravita)
 		g_luci_oggetto[i] = l.oggetto;
-		g_luci_area[i] = l.unita != 0 && !(l.unita & SPIRITO);
-		g_luci_mobile[i] = (l.unita & SPIRITO) != 0;
+		// spiriti ed effetti delle skill si muovono o durano poco: illuminano senza ombra, senza togliere posti alle altre luci
+		bool mobile = (l.unita & SPIRITO) != 0 || (l.unita & PNT_LUCE_SKILL) != 0;
+		g_luci_area[i] = l.unita != 0 && !mobile;
+		g_luci_mobile[i] = mobile;
 		g_luci_ombra_y[i] = l.ombra_y;
 		m.luci_pos[i][0] = l.x;
 		m.luci_pos[i][1] = l.y;
@@ -1248,3 +1318,9 @@ bool luci_mondo(Mondo& m)
 }
 
 } // namespace motore
+
+// effetti_opacita.cpp: la skill ha una luce sui suoi effetti (TIPI_AREA)
+bool pnt_skill_luce(uint16_t skill)
+{
+	return skill != 0 && motore::tipo_area(PNT_LUCE_SKILL | skill) != nullptr;
+}

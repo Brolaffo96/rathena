@@ -88,6 +88,12 @@ void ombre_attori_classi(const uintptr_t* attori, int n);
 void ombre_attori_add_rp(void* rp);
 uintptr_t ombre_attore_di(float x, float y, bool* noto);
 void ombre_attori_svuota();
+// tipi delle luci delle skill (motore_luci.cpp, TIPI_AREA): PNT_LUCE_SKILL | id della skill
+const uint32_t PNT_LUCE_SKILL = 0x20000;
+// motore_luci.cpp: la skill ha una luce sui suoi effetti (tabella TIPI_AREA, PNT_LUCE_SKILL | id)
+bool pnt_skill_luce(uint16_t skill);
+// effetti_opacita.cpp -> motore: un effetto della skill con luce disegnato in questo fotogramma, a pos (mondo)
+void pnt_luce_effetto(uint16_t skill, const void* effetto, const float* pos);
 const uintptr_t PNT_PEZZO_EFFETTO = 1; // ombre_attore_di: il pezzo e' di un effetto (luce propria)
 int ombre_effetto_entra();
 void ombre_effetto_esce(int prima);
