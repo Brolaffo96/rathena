@@ -1,6 +1,7 @@
 """Prove dei due comandi su una copia isolata dei dati di Project NT."""
 import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -36,6 +37,32 @@ class Missioni(unittest.TestCase):
 
     def uscite(self):
         return {f: (self.base / f).read_bytes() for f in USCITE if (self.base / f).exists()}
+
+    def livello_zombie(self):
+        pagina = (self.base / "tools/projectnt/documenti/missioni.html").read_text(encoding="utf-8")
+        return int(re.search(r"<td>Zombie</td><td>\d+</td><td>(\d+)</td>", pagina)[1])
+
+    def test_disattiva_aggressivita(self):
+        prima = self.livello_zombie()
+        file = self.base / "db/import/mob_db_bilanciamento.yml"
+        testo = file.read_text(encoding="utf-8")
+        file.write_text(testo.replace("  - Id: 1015\n", "  - Id: 1015\n    Modes:\n      Aggressive: false\n"),
+                        encoding="utf-8")
+        risultato = self.esegui()
+        self.assertEqual(risultato.returncode, 0, risultato.stderr)
+        # Zombie eredita Ai 04: disattivare Aggressive toglie i quattro livelli di bonus.
+        self.assertEqual(self.livello_zombie(), prima - 4)
+
+    def test_ai_sostituisce_modi_precedenti(self):
+        prima = self.livello_zombie()
+        for percorso, campi in (("db/pre-re/mob_db.yml", "    Modes:\n      Aggressive: true\n"),
+                                ("db/import/mob_db_bilanciamento.yml", "    Ai: 01\n")):
+            file = self.base / percorso
+            testo = file.read_text(encoding="utf-8")
+            file.write_text(testo.replace("  - Id: 1015\n", "  - Id: 1015\n" + campi), encoding="utf-8")
+        risultato = self.esegui()
+        self.assertEqual(risultato.returncode, 0, risultato.stderr)
+        self.assertEqual(self.livello_zombie(), prima - 4)
 
     def test_registro_incompleto(self):
         # Un conflitto risolto male ha perso la coppia di Zombie proprio quando cambia lo spawn.

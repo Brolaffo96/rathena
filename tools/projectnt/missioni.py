@@ -88,20 +88,24 @@ def leggi_mob_db():
             mid = int(valore(righe[0]))
             campi = mob.setdefault(mid, {})
             sezione = None
+            modi = {}
             for r in righe[1:]:
                 campo = re.match(r"^    (\w+):[ \t]*(.*)$", r)
                 if campo:
                     sezione, v = campo.groups()
                     campi[sezione] = valore(v)
+                    if sezione == "Ai":
+                        campi.pop("_modes", None)
                 elif sezione == "Modes":
                     modo = re.match(r"^      (\w+):[ \t]*(.*)$", r)
                     if modo:
                         nome, attivo = modo.groups()
-                        modi = campi.setdefault("_modes", set())
-                        if valore(attivo).lower() == "true":
-                            modi.add(nome)
-                        else:
-                            modi.discard(nome)
+                        # Un false esplicito disattiva anche un flag previsto dall'Ai.
+                        modi[nome] = valore(attivo).lower() == "true"
+            # Come in mob.cpp, una nuova Ai azzera i modi ereditati. Quelli dello stesso
+            # blocco si applicano dopo, anche quando Modes precede Ai nel file.
+            if modi:
+                campi.setdefault("_modes", {}).update(modi)
 
         # YamlDatabase applica prima Body, poi carica ogni import fino in fondo prima del successivo.
         # I percorsi sono relativi alla radice del server e gli import Generator sono esclusi in gioco.
@@ -175,7 +179,7 @@ def livello_effettivo(normali):
         v += 6 * math.log2(int(c["Hp"]) / hp_rif(L))
         v += 4 * math.log2(atk(c) / math.exp(a_at + b_at * L))
         v += int(c.get("Defense", 0)) / 5 + int(c.get("MagicDefense", 0)) / 8
-        if c.get("Ai", "01") in AI_AGGRESSIVE or "Aggressive" in c.get("_modes", ()):
+        if c.get("_modes", {}).get("Aggressive", c.get("Ai") in AI_AGGRESSIVE):
             v += 4
         if int(c.get("AttackRange", 1)) >= 4:
             v += 2
