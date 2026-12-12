@@ -2,9 +2,9 @@
 //= Missions Board: missioni giornaliere e settimanali generate (tools/projectnt/missioni.py: non modificare a mano,
 //= cambia il generatore e rilancialo, poi @reloadquestdb e @reloadscript).
 //= - Ogni missione e' una quest vera (db/import/quest_db_missioni.yml): compare nel registro delle quest, il server
-//=   conta le uccisioni e il client mostra l'avanzamento. Id: giornaliera 95001 + n, settimanale 96001 + n
-//=   (n = posizione nell'elenco di tutte le missioni), prova 95000.
-//= - Le missioni possibili per fascia di livello sono negli array .f<fascia>_* (mostro, livello, uccisioni, n).
+//=   conta le uccisioni e il client mostra l'avanzamento. La quest di prova ha id 95000.
+//= - tools/projectnt/missioni_id.json conserva gli id delle quest per mostro anche se cambia la fascia.
+//= - Negli array .f<fascia>_* gli id sono in _d e _w, le uccisioni richieste in _nd e _nw (giorno e settimana).
 //= - Ogni giorno (mezzanotte) l'NPC sceglie 3 giornaliere per fascia, ogni lunedi' 2 settimanali:
 //=   variabili globali $PNT_MB_D<fascia>[] e $PNT_MB_W<fascia>[] (id delle quest), uguali per tutti.
 //= - Variabili del personaggio: PNT_MB_DKEY / PNT_MB_WKEY (giorno e settimana delle missioni prese),

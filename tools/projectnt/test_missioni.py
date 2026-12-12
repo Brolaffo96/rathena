@@ -13,8 +13,8 @@ RADICE = Path(__file__).resolve().parents[2]
 SCRIPT = "tools/projectnt/missioni.py"
 REGISTRO = "tools/projectnt/missioni_id.json"
 QUEST = "db/import/quest_db_missioni.yml"
-USCITE = (REGISTRO, QUEST, "db/import/quest_db.yml", "npc/custom/projectnt/missioni.txt",
-          "tools/projectnt/documenti/missioni.html")
+NPC = "npc/custom/projectnt/missioni.txt"
+USCITE = (REGISTRO, QUEST, "db/import/quest_db.yml", NPC, "tools/projectnt/documenti/missioni.html")
 
 
 class Missioni(unittest.TestCase):
@@ -112,6 +112,23 @@ class Missioni(unittest.TestCase):
         self.assertIn(f"Quest 95001: uccisioni diverse (database 999, NPC {valore})", risultato.stdout)
         self.assertEqual(prima, self.uscite())
 
+    def test_confronta_ricompense_settimanali_pubblicate(self):
+        # La vecchia bacheca dava piu' pozioni solo nelle settimanali.
+        file = self.base / NPC
+        testo = file.read_text(encoding="utf-8")
+        testo, modifiche = re.subn(r"(\.@t == 1 \? )(\d+)( : 1\))",
+                                   lambda m: m[1] + str(int(m[2]) + 1) + m[3], testo)
+        self.assertEqual(modifiche, 1)
+        file.write_text(testo, encoding="utf-8")
+        settimanali = (self.base / QUEST).read_text(encoding="utf-8").count('Title: "[Weekly]')
+        self.assertGreater(settimanali, 0)
+        prima = self.uscite()
+        risultato = self.esegui("--confronta")
+        self.assertEqual(risultato.returncode, 0, risultato.stderr)
+        self.assertIn(f"Ricompense: {settimanali}", risultato.stdout.splitlines())
+        self.assertIn("Uccisioni: 0", risultato.stdout.splitlines())
+        self.assertEqual(prima, self.uscite())
+
     def test_confronta_mostro_sconosciuto(self):
         self.cambia_campo_quest(95001, "Mob", "INESISTENTE")
         prima = self.uscite()
@@ -131,7 +148,7 @@ class Missioni(unittest.TestCase):
         self.assertEqual(prima, self.uscite())
 
     def test_registro_incompleto_senza_npc(self):
-        (self.base / "npc/custom/projectnt/missioni.txt").unlink()
+        (self.base / NPC).unlink()
         dati = self.leggi_registro()
         del dati["1015"]
         self.salva_registro(dati)
@@ -140,7 +157,7 @@ class Missioni(unittest.TestCase):
         self.assertIn("95032", risultato.stderr)
 
     def test_id_scambiati_senza_npc(self):
-        (self.base / "npc/custom/projectnt/missioni.txt").unlink()
+        (self.base / NPC).unlink()
         self.scambia_quest_zombie_e_andre()
         prima = self.uscite()
         risultato = self.esegui()
