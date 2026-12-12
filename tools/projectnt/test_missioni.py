@@ -90,6 +90,10 @@ class Missioni(unittest.TestCase):
         self.assertEqual(prima, self.uscite())
 
     def test_solo_i_campi_della_voce_filtrano_un_import(self):
+        # Confrontiamo due generazioni: Git puo' cambiare i fine riga al checkout.
+        risultato = self.esegui()
+        self.assertEqual(risultato.returncode, 0, risultato.stderr)
+        riferimento = self.uscite()
         # Mode e Generator allo stesso livello di Imports non devono escludere il bilanciamento.
         for prima, dopo in (("", "  Mode: Renewal\n"), ("  Mode: Renewal\n", "  Generator: true\n")):
             with self.subTest(prima=prima, dopo=dopo):
@@ -103,10 +107,9 @@ class Missioni(unittest.TestCase):
                     "  - Path: db/import/mob_db_dummy.yml\n"
                     "    Mode: Prerenewal\n"
                     "  - Path: db/import/mob_db_bilanciamento.yml\n" + dopo)
-                pubblicati = self.uscite()
                 risultato = self.esegui()
                 self.assertEqual(risultato.returncode, 0, risultato.stderr)
-                self.assertTrue(pubblicati == self.uscite(), risultato.stdout)
+                self.assertTrue(riferimento == self.uscite(), risultato.stdout)
 
     def test_import_non_supportato_blocca_la_scrittura(self):
         elenco = "[{Path: db/import/mob_db_dummy.yml}, {Path: db/import/mob_db_bilanciamento.yml}]"
@@ -159,22 +162,33 @@ class Missioni(unittest.TestCase):
         self.assertTrue(prima == self.uscite(), "File modificati dopo il rifiuto")
 
     def test_migrazione_con_fasce_dichiarate_in_ordine_inverso(self):
-        attesi = self.leggi_registro()
-        file = self.base / NPC
-        testo = file.read_text(encoding="utf-8")
-        # Nel vecchio formato un solo indice globale valeva per giornaliera e settimanale.
-        indici = []
-        for fascia, quest in re.findall(r"setarray \.f(\d+)_d, ([^;]+);", testo):
-            valori = ", ".join(str(int(q) - 95001) for q in quest.split(", "))
-            indici.append(f"\tsetarray .f{fascia}_g, {valori};\n")
-        testo = re.sub(r"(?m)^\tsetarray \.f\d+_[dw], [^;]+;\n", "", testo)
-        testo = testo.replace("\tsetarray .pozioni,", "".join(reversed(indici)) + "\tsetarray .pozioni,")
-        file.write_text(testo, encoding="utf-8")
+        # La prima migrazione precede i ritiri. La bacheca odierna ha perso gli id ritirati.
+        mostri = [(1107, "DESERT_WOLF_B"), (1105, "DENIRO"), (1415, "BABY_LEOPARD"),
+                  (1213, "HIGH_ORC"), (1416, "WICKED_NYMPH")]
+        npc = ("setarray .pozioni, 501, 20, 502, 20, 503, 20, 504, 20, 504, 40;\n"
+               "@mb_base = 20 * @mb_n * 150 / 100;\n@mb_zeny = @mb_n * @mb_lv * 15;\n"
+               "@mb_q = 20 * (.@t == 1 ? 5 : 1);\n")
+        quest = "Body:\n"
+        attesi = {}
+        for indice in reversed(range(len(mostri))):
+            mid, nome = mostri[indice]
+            # Un solo indice globale identificava entrambe le quest della vecchia bacheca.
+            campi = {"mob": mid, "g": indice, "lv": 1, "nd": 60, "nw": 300,
+                     "be": 20, "je": 16, "map$": '"moc_fild01"'}
+            for campo, valore in campi.items():
+                npc += f"setarray .f{indice + 1}_{campo}, {valore};\n"
+            attesi[str(mid)] = {"d": 95001 + indice, "w": 96001 + indice}
+            for tipo, qid in attesi[str(mid)].items():
+                quest += (f"  - Id: {qid}\n    Targets:\n      - Mob: {nome}\n"
+                          f"        Count: {campi['n' + tipo]}\n")
+        (self.base / NPC).write_text(npc, encoding="utf-8")
+        (self.base / QUEST).write_text(quest, encoding="utf-8")
         (self.base / REGISTRO).unlink()
 
         risultato = self.esegui()
         self.assertEqual(risultato.returncode, 0, risultato.stderr)
-        self.assertEqual(self.leggi_registro(), attesi)
+        registro = self.leggi_registro()
+        self.assertEqual({mid: registro[mid] for mid in attesi}, attesi)
 
     def test_senza_registro_e_npc_non_si_perdono_gli_id_ritirati(self):
         self.aggiungi_campi_zombie("db/import/mob_db_bilanciamento.yml", "    Class: Boss\n")
