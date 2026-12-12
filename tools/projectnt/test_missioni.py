@@ -162,6 +162,29 @@ class Missioni(unittest.TestCase):
         self.assertIn(f"Quest 95001: uccisioni diverse (database 999, NPC {valore})", risultato.stdout)
         self.assertEqual(prima, self.uscite())
 
+    def test_confronta_senza_npc_usa_le_quest_pubblicate(self):
+        (self.base / NPC).unlink()
+        valore = self.cambia_campo_quest(95001, "Count", 999)
+        prima = self.uscite()
+        risultato = self.esegui("--confronta")
+        self.assertEqual(risultato.returncode, 0, risultato.stderr)
+        for voce in ("Aggiunte: 0", "Rimosse: 0", "Id quest: 0", "Uccisioni: 1"):
+            self.assertIn(voce, risultato.stdout.splitlines())
+        self.assertRegex(risultato.stdout, rf"Quest 95001[^\n]*: 999 -> {valore}\b")
+        for voce in ("Fascia", "Mappa", "Ricompense"):
+            self.assertIn(f"{voce}: confronto non disponibile", risultato.stdout)
+        self.assertEqual(prima, self.uscite())
+
+    def test_confronta_con_il_solo_registro_non_dichiara_nuove_le_missioni(self):
+        (self.base / NPC).unlink()
+        (self.base / QUEST).unlink()
+        prima = self.uscite()
+        risultato = self.esegui("--confronta")
+        self.assertEqual(risultato.returncode, 0, risultato.stderr)
+        self.assertNotIn("missioni nuove", risultato.stdout)
+        self.assertIn("Confronto non disponibile", risultato.stdout)
+        self.assertEqual(prima, self.uscite())
+
     def test_confronta_ricompense_settimanali_pubblicate(self):
         # La vecchia bacheca dava piu' pozioni solo nelle settimanali.
         file = self.base / NPC

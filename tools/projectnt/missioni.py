@@ -838,14 +838,23 @@ def stato_npc(testo):
     return stato
 
 
-def confronta(testo, mob):
-    prima = stato_npc(OUT_NPC.read_text(encoding="utf-8"))
+def confronta(testo, mob, registro):
+    con_npc = OUT_NPC.exists()
+    if con_npc:
+        prima = stato_npc(OUT_NPC.read_text(encoding="utf-8"))
+    else:
+        # Il registro comprende anche gli id ritirati. Solo le quest presenti nello YAML
+        # erano pubblicate, e il loro bersaglio e' gia' stato verificato da leggi_registro.
+        bersagli = bersagli_quest()
+        prima = {(mid, tipo): {"id_quest": qid, "uccisioni": bersagli[qid][1]}
+                 for mid, coppia in registro.items() for tipo, qid in coppia.items() if qid in bersagli}
     dopo = stato_npc(testo)
     comuni = sorted(prima.keys() & dopo.keys())
 
     def nome(k):
         mid, tipo = k
-        return f"{mob.get(mid, {}).get('Name', mid)} ({mid}, {tipo})"
+        descrizione = f"{mob.get(mid, {}).get('Name', mid)} ({mid}, {tipo})"
+        return descrizione if con_npc else f"Quest {registro[mid][tipo]} - {descrizione}"
 
     print("Confronto con la bacheca pubblicata (d = giornaliera, w = settimanale):")
     for voce, chiavi in (("Aggiunte", dopo.keys() - prima.keys()), ("Rimosse", prima.keys() - dopo.keys())):
@@ -854,6 +863,9 @@ def confronta(testo, mob):
     blocca_scrittura = False
     for campo, titolo in (("fascia", "Fascia"), ("mappa", "Mappa"), ("uccisioni", "Uccisioni"),
                           ("ricompense", "Ricompense"), ("id_quest", "Id quest")):
+        if not con_npc and campo not in ("id_quest", "uccisioni"):
+            print(f"{titolo}: confronto non disponibile (NPC mancante)")
+            continue
         cambi = [k for k in comuni if prima[k][campo] != dopo[k][campo]]
         print(f"{titolo}: {len(cambi)}")
         if campo == "id_quest":
@@ -863,7 +875,7 @@ def confronta(testo, mob):
         for k in cambi:
             print(f"  {nome(k)}: {prima[k][campo]} -> {dopo[k][campo]}")
     # Se qualcuno ha modificato solo lo YAML, il confronto fra i due NPC non basta.
-    if OUT_QUEST.exists():
+    if con_npc and OUT_QUEST.exists():
         bersagli = bersagli_quest()
         id_mostri = id_per_aegis(mob)
         for (mid, tipo), dati in sorted(prima.items()):
@@ -900,9 +912,9 @@ def main():
     lista = missioni(mob, leggi_spawn(), registro)
     nomi = nomi_oggetti()
     testo = npc(lista, nomi)
-    if not OUT_NPC.exists():
-        print(f"Nessuna bacheca precedente: {2 * len(lista)} missioni nuove")
-    elif confronta(testo, mob):
+    if not OUT_NPC.exists() and not OUT_QUEST.exists():
+        print(f"Confronto non disponibile: mancano {OUT_NPC.name} e {OUT_QUEST.name}")
+    elif confronta(testo, mob, registro):
         raise SystemExit("Controllare gli id e i bersagli delle quest prima di rigenerare")
     if opzioni.confronta:
         return
