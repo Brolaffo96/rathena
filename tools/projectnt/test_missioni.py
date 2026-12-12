@@ -35,7 +35,7 @@ class Missioni(unittest.TestCase):
                               capture_output=True, text=True)
 
     def uscite(self):
-        return {f: (self.base / f).read_bytes() for f in USCITE}
+        return {f: (self.base / f).read_bytes() for f in USCITE if (self.base / f).exists()}
 
     def test_registro_incompleto(self):
         # Un conflitto risolto male ha perso la coppia di Zombie proprio quando cambia lo spawn.
@@ -90,6 +90,18 @@ class Missioni(unittest.TestCase):
         risultato = self.esegui("--confronta")
         self.assertNotEqual(risultato.returncode, 0, risultato.stdout)
         self.assertIn("95032", risultato.stderr)
+
+    def test_id_scambiati_senza_npc(self):
+        (self.base / "npc/custom/projectnt/missioni.txt").unlink()
+        registro = self.base / REGISTRO
+        dati = json.loads(registro.read_text(encoding="utf-8"))
+        dati["1015"], dati["1095"] = dati["1095"], dati["1015"]
+        registro.write_text(json.dumps(dati), encoding="utf-8")
+        prima = self.uscite()
+        risultato = self.esegui()
+        self.assertNotEqual(risultato.returncode, 0, risultato.stdout)
+        self.assertIn("95028", risultato.stderr)
+        self.assertEqual(prima, self.uscite())
 
 
 if __name__ == "__main__":

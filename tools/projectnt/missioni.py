@@ -251,14 +251,14 @@ def leggi_registro(mob):
 
     if not registro:
         raise ValueError("Registro vuoto: verificare la copia originale delle quest")
-    usati = set()
+    proprietari = {}
     for mid, coppia in registro.items():
         if set(coppia) != set(INIZIO):
             raise ValueError(f"Coppia di quest incompleta per {mid}")
         for tipo, qid in coppia.items():
-            if type(qid) is not int or not INIZIO[tipo] <= qid <= FINE[tipo] or qid in usati:
+            if type(qid) is not int or not INIZIO[tipo] <= qid <= FINE[tipo] or qid in proprietari:
                 raise ValueError(f"Id quest non valido o duplicato: {qid} (mostro {mid})")
-            usati.add(qid)
+            proprietari[qid] = mid
     # Prima di assegnare nuovi id controlla anche le missioni che stanno per sparire.
     # Il confronto delle sole missioni comuni non rileverebbe il riuso di un id perso in un merge.
     if OUT_NPC.exists():
@@ -267,9 +267,11 @@ def leggi_registro(mob):
             if registro.get(mid, {}).get(tipo) != qid:
                 raise ValueError(f"Ripristinare il registro: quest {qid} del mostro {mid} ({tipo})")
     elif OUT_QUEST.exists():
-        for qid in bersagli_quest():
-            if qid not in usati:
-                raise ValueError(f"Ripristinare il registro: manca la quest {qid}")
+        # Senza NPC resta il bersaglio pubblicato: due mostri potrebbero essersi scambiati gli id.
+        for qid, (aegis, _) in bersagli_quest().items():
+            mid = proprietari.get(qid)
+            if mob.get(mid, {}).get("AegisName") != aegis:
+                raise ValueError(f"Ripristinare il registro: quest {qid} di {aegis} (registro: {mid})")
     return registro
 
 
