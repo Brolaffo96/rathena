@@ -26,7 +26,11 @@ struct Strato {
 	bool specchio;
 	uint8_t alfa;
 };
-using Fotogramma = std::vector<Strato>;
+struct Fotogramma {
+	std::vector<Strato> strati;
+	HCURSOR nativo = nullptr;
+	ULONGLONG riprova_dopo = 0;
+};
 using Azione = std::vector<Fotogramma>;
 
 bool g_provato = false, g_pronto = false;
@@ -151,7 +155,7 @@ bool leggi_act(const std::vector<uint8_t>& d)
 					if (ver >= 0x205)
 						o += 8; // larghezza, altezza
 				}
-				fot.push_back({ x, y, spr, tipo, specchio != 0, static_cast<uint8_t>(colore >> 24) });
+				fot.strati.push_back({ x, y, spr, tipo, specchio != 0, static_cast<uint8_t>(colore >> 24) });
 			}
 			if (ver >= 0x200)
 				o += 4; // evento
@@ -218,7 +222,7 @@ bool disegna_sprite(HDC dc, int x, int y)
 		return false;
 	int fot = static_cast<int>((GetTickCount() / 24 / 4) % az.size());
 	bool qualcosa = false;
-	for (const Strato& s : az[fot]) {
+	for (const Strato& s : az[fot].strati) {
 		const PntIcona* ic = immagine(s);
 		if (ic == nullptr || ic->w <= 0)
 			continue;
@@ -252,12 +256,12 @@ HWND owner = nullptr;
 HCURSOR current = nullptr, previous = nullptr;
 int raised = 0;
 bool drawn = false;
-std::map<std::pair<int,int>, HCURSOR> handles;
+size_t g_nativi = 0;
 
 HCURSOR make_pointer(const Fotogramma& layers) {
     int l=0,t=0,r=1,b=1;
     bool visible=false;
-    for (const auto& s: layers) {
+    for (const auto& s: layers.strati) {
         auto im=immagine(s);
         if (!im || !s.alfa) continue;
         if (s.x < -128 || s.x > 128 || s.y < -128 || s.y > 128) return nullptr;
@@ -278,7 +282,7 @@ HCURSOR make_pointer(const Fotogramma& layers) {
     auto out=static_cast<uint32_t*>(bits);
     memset(out,0,size*size*4);
     unsigned char mask[2048]={};
-    for (const auto& s: layers) {
+    for (const auto& s: layers.strati) {
         auto im=immagine(s);
         if (!im || !s.alfa) continue;
         int x=s.x-im->w/2-l, y=s.y-im->h/2-t;
@@ -324,21 +328,26 @@ bool use_pointer(int a,int f) {
         a=0; f=int((GetTickCount()/96)%g_azioni[0].size());
     }
     if (unsigned(a)>=g_azioni.size() || unsigned(f)>=g_azioni[a].size()) return false;
-    auto key=std::make_pair(a,f);
-    auto it=handles.find(key);
-    if (it==handles.end()) {
-        if(handles.size()>=512) return false;
-        it=handles.emplace(key,make_pointer(g_azioni[a][f])).first;
-        if(handles.size()<=10) pnt_log("native cursor: action %d frame %d handle %p",a,f,it->second);
-    }
-    if (!it->second) return false;
+	Fotogramma& fot = g_azioni[a][f];
+	if (!fot.nativo) {
+		if (g_nativi >= 512 || GetTickCount64() < fot.riprova_dopo)
+			return false;
+		fot.nativo = make_pointer(fot);
+		if (!fot.nativo) {
+			// Un errore temporaneo di Windows non deve disattivare il fotogramma per tutta la sessione.
+			fot.riprova_dopo = GetTickCount64() + 1000;
+			return false;
+		}
+		++g_nativi;
+	}
     if (!current) previous=GetCursor();
-    current=it->second;
+    current=fot.nativo;
     if (GetCursor()!=current) SetCursor(current);
     CURSORINFO ci={sizeof(ci)};
     if (!GetCursorInfo(&ci)) return false;
     if (!ci.flags && !raised) {
         do { ++raised; } while (ShowCursor(TRUE)<0 && raised<8);
+        ci.cbSize = sizeof(ci);
         if (!GetCursorInfo(&ci)) return false;
     }
     if (!(ci.flags&CURSOR_SHOWING) || ci.hCursor!=current) return false;
@@ -380,8 +389,15 @@ bool cursor_message(HWND w,UINT msg,WPARAM wp,LPARAM lp) {
     if (msg==WM_KILLFOCUS || msg==WM_DESTROY || (msg==WM_ACTIVATEAPP && !wp) ||
         (msg==WM_SETCURSOR && LOWORD(lp)!=HTCLIENT)) release_pointer();
     if (msg==WM_DESTROY) {
-        for(auto& entry:handles) if(entry.second) DestroyCursor(entry.second);
-        handles.clear(); owner=nullptr;
+		for (Azione& azione : g_azioni)
+			for (Fotogramma& fot : azione) {
+				if (fot.nativo)
+					DestroyCursor(fot.nativo);
+				fot.nativo = nullptr;
+				fot.riprova_dopo = 0;
+			}
+		g_nativi = 0;
+		owner = nullptr;
     }
     return false;
 }
