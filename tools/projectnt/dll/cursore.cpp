@@ -16,6 +16,7 @@
 #include <cstring>
 #include <map>
 #include <string>
+#include <tuple>
 #include <vector>
 
 namespace {
@@ -25,6 +26,7 @@ struct Strato {
 	int x, y, spr, tipo; // tipo 0 = immagine a palette, 1 = RGBA
 	bool specchio;
 	uint8_t alfa;
+	float scala_x, scala_y;
 };
 struct Fotogramma {
 	std::vector<Strato> strati;
@@ -36,7 +38,9 @@ using Azione = std::vector<Fotogramma>;
 bool g_provato = false, g_pronto = false;
 std::vector<Azione> g_azioni;
 std::vector<PntIcona> g_pal, g_rgba;      // immagini dello SPR (premoltiplicate)
-std::map<std::pair<int, int>, PntIcona> g_varianti; // (immagine, alfa/specchio) -> icona pronta
+// Una stessa immagine puo' cambiare dimensione durante l'animazione.
+using Variante = std::tuple<int, int, int, int>; // immagine, alfa/specchio, larghezza, altezza
+std::map<Variante, PntIcona> g_varianti;
 
 template <typename T>
 bool leggi(const std::vector<uint8_t>& d, size_t& o, T& v)
@@ -145,17 +149,21 @@ bool leggi_act(const std::vector<uint8_t>& d)
 			for (uint32_t l = 0; l < nstrati; ++l) {
 				int32_t x = 0, y = 0, spr = 0, specchio = 0, rot = 0, tipo = 0;
 				uint32_t colore = 0xffffffff;
+				float scala_x = 1.0f, scala_y = 1.0f;
 				if (!leggi(d, o, x) || !leggi(d, o, y) || !leggi(d, o, spr) || !leggi(d, o, specchio))
 					return false;
 				if (ver >= 0x200) {
-					leggi(d, o, colore);
-					o += ver >= 0x204 ? 8 : 4; // scala
-					leggi(d, o, rot);
-					leggi(d, o, tipo);
+					if (!leggi(d, o, colore) || !leggi(d, o, scala_x))
+						return false;
+					scala_y = scala_x; // fino ad ACT 2.3 la scala e' unica
+					if (ver >= 0x204 && !leggi(d, o, scala_y))
+						return false;
+					if (!leggi(d, o, rot) || !leggi(d, o, tipo))
+						return false;
 					if (ver >= 0x205)
 						o += 8; // larghezza, altezza
 				}
-				fot.strati.push_back({ x, y, spr, tipo, specchio != 0, static_cast<uint8_t>(colore >> 24) });
+				fot.strati.push_back({ x, y, spr, tipo, specchio != 0, static_cast<uint8_t>(colore >> 24), scala_x, scala_y });
 			}
 			if (ver >= 0x200)
 				o += 4; // evento
@@ -185,30 +193,46 @@ void carica()
 	        static_cast<unsigned>(g_azioni.size()), static_cast<unsigned>(g_pal.size() + g_rgba.size()));
 }
 
-// Immagine di uno strato, con specchio e trasparenza (in cache)
+// Campiona al centro del pixel, senza sfumare i bordi degli sprite.
+int pixel_sorgente(int pos, int originale, int destinazione)
+{
+	return (2 * pos + 1) * originale / (2 * destinazione);
+}
+
+// Immagine di uno strato, con scala, specchio e trasparenza (in cache)
 const PntIcona* immagine(const Strato& s)
 {
 	const std::vector<PntIcona>& v = s.tipo == 1 ? g_rgba : g_pal;
 	if (s.spr < 0 || s.spr >= static_cast<int>(v.size()))
 		return nullptr;
-	int chiave = (s.tipo << 20) | s.spr;
-	int var = (s.alfa << 1) | (s.specchio ? 1 : 0);
-	auto it = g_varianti.find({ chiave, var });
+	const PntIcona& o = v[s.spr];
+	float larghezza = o.w * s.scala_x, altezza = o.h * s.scala_y;
+	if (!(larghezza > 0 && larghezza <= 128 && altezza > 0 && altezza <= 128))
+		return nullptr;
+	int w = std::max(1, static_cast<int>(larghezza + 0.5f));
+	int h = std::max(1, static_cast<int>(altezza + 0.5f));
+	Variante chiave{ (s.tipo == 1 ? 0x10000 : 0) + s.spr, (s.alfa << 1) | (s.specchio ? 1 : 0), w, h };
+	auto it = g_varianti.find(chiave);
 	if (it != g_varianti.end())
 		return &it->second;
-	const PntIcona& o = v[s.spr];
-	PntIcona n = o;
-	for (int y = 0; y < o.h; ++y)
-		for (int x = 0; x < o.w; ++x) {
-			uint32_t p = o.pixel[static_cast<size_t>(y) * o.w + (s.specchio ? o.w - 1 - x : x)];
+	PntIcona n;
+	n.w = w;
+	n.h = h;
+	n.pixel.resize(static_cast<size_t>(w) * h);
+	for (int y = 0; y < h; ++y) {
+		int sy = pixel_sorgente(y, o.h, h);
+		for (int x = 0; x < w; ++x) {
+			int sx = pixel_sorgente(x, o.w, w);
+			uint32_t p = o.pixel[static_cast<size_t>(sy) * o.w + (s.specchio ? o.w - 1 - sx : sx)];
 			if (s.alfa != 255) {
 				uint32_t a = (p >> 24) * s.alfa / 255, r = ((p >> 16) & 0xff) * s.alfa / 255,
 				         g = ((p >> 8) & 0xff) * s.alfa / 255, b = (p & 0xff) * s.alfa / 255;
 				p = (a << 24) | (r << 16) | (g << 8) | b;
 			}
-			n.pixel[static_cast<size_t>(y) * o.w + x] = p;
+			n.pixel[static_cast<size_t>(y) * w + x] = p;
 		}
-	return &(g_varianti[{ chiave, var }] = std::move(n));
+	}
+	return &g_varianti.emplace(chiave, std::move(n)).first->second;
 }
 
 bool disegna_sprite(HDC dc, int x, int y)
