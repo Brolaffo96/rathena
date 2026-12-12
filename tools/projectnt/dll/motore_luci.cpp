@@ -562,6 +562,20 @@ void motore_luci_avvio(bool prova, const std::string& cartella)
 	v.aiuto = "Braziers, torches and street lamps cast shadows of buildings and objects around them.";
 	v.predefinito = 100; // fase 4d, 09/12/2026
 	pnt_voce(v);
+	{
+		// 11/12/2026: cosa cambia lo dice QUALITA in motore_dispositivo.cpp; High = tutto come prima
+		PntVoce q;
+		q.scheda = "Display";
+		q.gruppo = "Map lights";
+		q.chiave = "luci_qualita";
+		q.titolo = "Shadow quality";
+		q.aiuto = "Lower it if your PC is slow: simpler shadow edges, and fewer fires cast the shadows of characters.";
+		q.tipo = PntVoceTipo::Scelta;
+		q.scelte = { "Low", "Medium", "High" };
+		q.predefinito = 2;
+		q.genitore = "luci_mappa";
+		pnt_voce(q);
+	}
 	v.aiuto = nullptr;
 	v.chiave = "luci_terreno";
 	v.titolo = "Light on the ground";
@@ -763,6 +777,7 @@ void sole_mondo(Mondo& m, const char* vista, float notte)
 	m.sole[1][3] = 0.5f + cv / (2.0f * meta);
 	m.sole[2][3] = 0.5f + cl / (2.0f * PROF);
 	m.sole[3][0] = forza;
+	m.sole[4][3] = pnt_impostazione("luci_qualita") <= 0 ? 1.0f : 0.0f; // Low: bordi netti (un campione)
 	m.sole[3][1] = texel * 1.5f; // spostamento lungo la normale contro l'"acne" delle ombre
 	m.sole[3][2] = 1.0f / OMBRE_LATO;
 	m.sole[3][3] = 0.0f; // la mette a 1 il motore quando ha disegnato la mappa

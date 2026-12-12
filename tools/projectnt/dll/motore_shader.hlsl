@@ -148,21 +148,28 @@ float profondita_punto(float ma, float lontano) {
 	return a - a * PUNTO_VICINO / ma;
 }
 // 3x3 confronti (ps_4_0 non ha il confronto sugli array: 4 texel letti a mano con i pesi bilineari, bordi morbidi)
+float confronto_punti(Texture2DArray<float> t, int2 q, float2 fr, int fetta, float rif) {
+	q = clamp(q, 0, (int)PUNTO_LATO - 2);
+	float4 l;
+	l.x = t.Load(int4(q, fetta, 0)) >= rif ? 1.0 : 0.0;
+	l.y = t.Load(int4(q + int2(1, 0), fetta, 0)) >= rif ? 1.0 : 0.0;
+	l.z = t.Load(int4(q + int2(0, 1), fetta, 0)) >= rif ? 1.0 : 0.0;
+	l.w = t.Load(int4(q + int2(1, 1), fetta, 0)) >= rif ? 1.0 : 0.0;
+	return lerp(lerp(l.x, l.y, fr.x), lerp(l.z, l.w, fr.x), fr.y);
+}
+// punto_par.w = 1 (voce Shadow quality, Low e Medium): un confronto solo invece di nove, bordi piu' netti
 float pcf_punti(Texture2DArray<float> t, float2 uv, int fetta, float rif) {
 	float2 p = uv * PUNTO_LATO - 0.5;
 	int2 p0 = int2(floor(p));
 	float2 fr = p - floor(p);
 	float somma = 0.0;
-	[unroll] for (int a = -1; a <= 1; ++a)
-		[unroll] for (int b = -1; b <= 1; ++b) {
-			int2 q = clamp(p0 + int2(a, b), 0, (int)PUNTO_LATO - 2);
-			float4 l;
-			l.x = t.Load(int4(q, fetta, 0)) >= rif ? 1.0 : 0.0;
-			l.y = t.Load(int4(q + int2(1, 0), fetta, 0)) >= rif ? 1.0 : 0.0;
-			l.z = t.Load(int4(q + int2(0, 1), fetta, 0)) >= rif ? 1.0 : 0.0;
-			l.w = t.Load(int4(q + int2(1, 1), fetta, 0)) >= rif ? 1.0 : 0.0;
-			somma += lerp(lerp(l.x, l.y, fr.x), lerp(l.z, l.w, fr.x), fr.y);
-		}
+	[branch] if (punto_par.w > 0.5)
+		somma = confronto_punti(t, p0, fr, fetta, rif) * 9.0;
+	else {
+		[unroll] for (int a = -1; a <= 1; ++a)
+			[unroll] for (int b = -1; b <= 1; ++b)
+				somma += confronto_punti(t, p0 + int2(a, b), fr, fetta, rif);
+	}
 	return somma / 9.0;
 }
 // 1 = illuminato dal fuoco k, 0 = in ombra. sprite = il pixel e' di un personaggio: solo l'ombra dei modelli (uno
@@ -346,9 +353,13 @@ SamplerComparisonState sm_ombre : register(s2);
 // 1 = al sole, 0 = in ombra (3x3 campioni con il confronto: bordi morbidi)
 float campiona_ombra(Texture2D<float> t, float3 s, float scarto) {
 	float somma = 0.0;
-	[unroll] for (int a = -1; a <= 1; ++a)
-		[unroll] for (int b = -1; b <= 1; ++b)
-			somma += t.SampleCmpLevelZero(sm_ombre, s.xy + float2(a, b) * sole[3].z, s.z - scarto);
+	[branch] if (sole[4].w > 0.5) // voce Shadow quality = Low: un campione solo
+		somma = t.SampleCmpLevelZero(sm_ombre, s.xy, s.z - scarto) * 9.0;
+	else {
+		[unroll] for (int a = -1; a <= 1; ++a)
+			[unroll] for (int b = -1; b <= 1; ++b)
+				somma += t.SampleCmpLevelZero(sm_ombre, s.xy + float2(a, b) * sole[3].z, s.z - scarto);
+	}
 	return somma / 9.0;
 }
 // sprite = true: solo l'ombra dei modelli (uno sprite non fa ombra su se stesso)

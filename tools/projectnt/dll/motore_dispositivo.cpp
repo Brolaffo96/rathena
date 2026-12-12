@@ -1884,20 +1884,58 @@ void disegna_posto(UINT p)
 		pnt_log("ombre dei fuochi: posto %u disegnato, luce (%.1f, %.1f, %.1f) raggio %.1f", p, P.p[0], P.p[1], P.p[2], P.p[3]);
 }
 
+// voce Shadow quality (Low, Medium, High): quanti fuochi, i piu' vicini, fanno l'ombra di personaggi e mostri
+int qualita_ombre()
+{
+	int q = pnt_impostazione("luci_qualita");
+	return q < 0 ? 0 : (q > 2 ? 2 : q);
+}
+const int SPRITE_POSTI[3] = { 2, 4, static_cast<int>(PUNTI_MAX) };
+
+// facce del cubo che un rettangolo (6 vertici) puo' toccare: fuori dai 4 lati della piramide della faccia non si vede.
+// Uno sprite ne tocca quasi sempre 1 o 2 su 6: si risparmiano i disegni delle altre
+unsigned facce_toccate(const VOmbra* v, const float* luce)
+{
+	unsigned fuori[6] = { 31, 31, 31, 31, 31, 31 }; // per faccia: lati (e dietro) da cui stanno fuori tutti i vertici
+	for (int k = 0; k < 6; ++k) {
+		float d[3] = { v[k].x - luce[0], v[k].y - luce[1], v[k].z - luce[2] };
+		for (int f = 0; f < 6; ++f) {
+			float ma = (f & 1) ? -d[f / 2] : d[f / 2], a = d[(f / 2 + 1) % 3], b = d[(f / 2 + 2) % 3];
+			fuori[f] &= (ma <= 0.0f ? 1u : 0u) | (a > ma ? 2u : 0u) | (a < -ma ? 4u : 0u) | (b > ma ? 8u : 0u) |
+				(b < -ma ? 16u : 0u);
+		}
+	}
+	unsigned facce = 0;
+	for (int f = 0; f < 6; ++f)
+		if (!fuori[f])
+			facce |= 1u << f;
+	return facce;
+}
+
 // personaggi e mostri visti da ogni fuoco con un posto (passo 2): cartoncini girati verso il fuoco, a ogni fotogramma
 void disegna_sprite_punti(const int* posti, int n)
 {
-	D3D11_MAPPED_SUBRESOURCE m;
-	if (FAILED(g.ctx->Map(r.vb_sprite_punti, 0, D3D11_MAP_WRITE_DISCARD, 0, &m)))
-		return;
+	static bool vuota[PUNTI_MAX]; // la mappa del posto e' gia' vuota
+	int tutti = n;
+	n = (std::min)(n, SPRITE_POSTI[qualita_ombre()]);
+	// si costruiscono in memoria normale: quella del buffer non si puo' rileggere
+	static std::vector<VOmbra> vv;
 	UINT max = r.vb_sprite_dim / sizeof(VOmbra), pos = 0;
 	UINT inizio[PUNTI_MAX], quanti[PUNTI_MAX];
+	if (vv.size() < max)
+		vv.resize(max);
 	for (int i = 0; i < n; ++i) {
 		inizio[i] = pos;
-		quanti[i] = ombre_sprite_costruisci(static_cast<VOmbra*>(m.pData) + pos, max - pos, g_posti[posti[i]].p);
+		quanti[i] = ombre_sprite_costruisci(vv.data() + pos, max - pos, g_posti[posti[i]].p);
 		pos += quanti[i];
 	}
-	g.ctx->Unmap(r.vb_sprite_punti, 0);
+	if (pos) {
+		D3D11_MAPPED_SUBRESOURCE m;
+		if (FAILED(g.ctx->Map(r.vb_sprite_punti, 0, D3D11_MAP_WRITE_DISCARD, 0, &m)))
+			return;
+		memcpy(m.pData, vv.data(), pos * sizeof(VOmbra));
+		g.ctx->Unmap(r.vb_sprite_punti, 0);
+	}
 	ID3D11ShaderResourceView* niente = nullptr;
 	g.ctx->PSSetShaderResources(8, 1, &niente);
 	D3D11_VIEWPORT v = { 0, 0, static_cast<float>(PUNTI_LATO), static_cast<float>(PUNTI_LATO), 0, 1 };
@@ -1914,23 +1952,40 @@ void disegna_sprite_punti(const int* posti, int n)
 	g.ctx->UpdateSubresource(r.cb_ombra, 0, nullptr, c, 0, 0);
 	UINT passo = sizeof(VOmbra), zero = 0;
 	g.ctx->IASetVertexBuffers(0, 1, &r.vb_sprite_punti, &passo, &zero);
-	for (int i = 0; i < n; ++i) {
-		const PostoPunto& P = g_posti[posti[i]];
+	static std::vector<unsigned char> facce;
+	for (int i = 0; i < tutti; ++i) {
+		UINT p = posti[i];
+		UINT quad = i < n ? quanti[i] / 6 : 0;
+		if (quad || !vuota[p])
+			for (int f = 0; f < 6; ++f)
+				g.ctx->ClearDepthStencilView(r.dsv_punti2[p * 6 + f], D3D11_CLEAR_DEPTH, 1.0f, 0);
+		vuota[p] = quad == 0;
+		if (!quad)
+			continue;
+		const PostoPunto& P = g_posti[p];
+		facce.resize(quad);
+		for (UINT k = 0; k < quad; ++k)
+			facce[k] = static_cast<unsigned char>(facce_toccate(vv.data() + inizio[i] + k * 6, P.p));
 		for (int f = 0; f < 6; ++f) {
-			struct { float luce[4]; int faccia[4]; } cf = { { P.p[0], P.p[1], P.p[2], P.p[3] }, { f, -1, 0, 0 } };
-			g.ctx->UpdateSubresource(r.cb_faccia, 0, nullptr, &cf, 0, 0);
-			ID3D11DepthStencilView* dsv = r.dsv_punti2[posti[i] * 6 + f];
-			g.ctx->OMSetRenderTargets(0, nullptr, dsv);
-			g.ctx->ClearDepthStencilView(dsv, D3D11_CLEAR_DEPTH, 1.0f, 0);
+			bool pronta = false;
 			UINT k = 0;
-			while (k < quanti[i]) { // un disegno per texture (6 vertici per sprite, nell'ordine di g_sprite)
-				size_t si = k / 6;
-				UINT j = k + 6;
-				while (j < quanti[i] && g_sprite[j / 6].srv == g_sprite[si].srv && g_sprite[j / 6].camp == g_sprite[si].camp)
-					j += 6;
-				g.ctx->PSSetShaderResources(0, 1, &g_sprite[si].srv);
-				g.ctx->PSSetSamplers(0, 1, &g_sprite[si].camp);
-				g.ctx->Draw(j - k, inizio[i] + k);
+			while (k < quad) { // un disegno per texture (6 vertici per sprite, nell'ordine di g_sprite)
+				if (!(facce[k] >> f & 1)) {
+					++k;
+					continue;
+				}
+				UINT j = k + 1;
+				while (j < quad && (facce[j] >> f & 1) && g_sprite[j].srv == g_sprite[k].srv && g_sprite[j].camp == g_sprite[k].camp)
+					++j;
+				if (!pronta) {
+					pronta = true;
+					struct { float luce[4]; int faccia[4]; } cf = { { P.p[0], P.p[1], P.p[2], P.p[3] }, { f, -1, 0, 0 } };
+					g.ctx->UpdateSubresource(r.cb_faccia, 0, nullptr, &cf, 0, 0);
+					g.ctx->OMSetRenderTargets(0, nullptr, r.dsv_punti2[p * 6 + f]);
+				}
+				g.ctx->PSSetShaderResources(0, 1, &g_sprite[k].srv);
+				g.ctx->PSSetSamplers(0, 1, &g_sprite[k].camp);
+				g.ctx->Draw((j - k) * 6, inizio[i] + k * 6);
 				k = j;
 			}
 		}
@@ -2044,7 +2099,7 @@ bool ombre_punti()
 			memcpy(cb.pos[posto_di[i]], P.p, sizeof(P.p));
 			attivi[usati++] = posto_di[i];
 		}
-		if (usati && !g_sprite.empty())
+		if (usati) // anche senza sprite: svuota le mappe del fotogramma prima
 			disegna_sprite_punti(attivi, usati);
 	}
 	g_punti_ora = usati > 0;
@@ -2052,6 +2107,7 @@ bool ombre_punti()
 	cb.par[1] = 0.5f; // spostamento lungo la normale (unita' del mondo)
 	cb.par[2] = 0.7f; // quanto le ombre dei fuochi scuriscono anche la luce della mappa vicino al fuoco (0,5 -> 0,7:
 	                  // Simone, 09/12/2026, ombre piu' scure come in Legends of Old Prontera)
+	cb.par[3] = qualita_ombre() < 2 ? 1.0f : 0.0f; // Low e Medium: bordi piu' netti
 	g.ctx->UpdateSubresource(r.cb_punti, 0, nullptr, &cb, 0, 0);
 	return usati > 0;
 }
@@ -2094,9 +2150,16 @@ int ombre_disegna()
 		}
 	};
 	if (g_ombra_totale) {
-		g.ctx->OMSetRenderTargets(0, nullptr, r.dsv_ombra);
-		g.ctx->ClearDepthStencilView(r.dsv_ombra, D3D11_CLEAR_DEPTH, 1.0f, 0);
-		ombre_disegna_modelli(rif_ora);
+		// a telecamera ferma l'ombra degli edifici non cambia: si tiene la mappa del fotogramma prima
+		static float sole_prima[3][4];
+		static unsigned versione_prima = 0;
+		if (versione_prima != g_ombra_versione || memcmp(sole_prima, g_mondo.sole, sizeof(sole_prima)) != 0) {
+			g.ctx->OMSetRenderTargets(0, nullptr, r.dsv_ombra);
+			g.ctx->ClearDepthStencilView(r.dsv_ombra, D3D11_CLEAR_DEPTH, 1.0f, 0);
+			ombre_disegna_modelli(rif_ora);
+			versione_prima = g_ombra_versione;
+			memcpy(sole_prima, g_mondo.sole, sizeof(sole_prima));
+		}
 		fatte |= 1;
 	}
 	if (n_sprite) {

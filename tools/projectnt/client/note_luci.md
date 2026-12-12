@@ -275,6 +275,11 @@ Come "Legends of Old Prontera" (video del diario #2, guardato fotogramma per fot
      quella sbagliata (0-3 invece di 1-2, quella del client): al centro il terreno delle ombre stava ~1,2 unita' sopra
      quello disegnato. `[motore] luci_debug = 6` colora le ombre dei fuochi: rosso modelli e terreno, verde sprite,
      blu = il pixel e' uno sprite.
+   - **Voce Shadow quality** (11/12/2026, provata da Simone: Low "ottimo"): High come prima; Medium = bordi netti
+     (1 confronto invece di 9) nelle ombre dei fuochi e solo i 4 fuochi piu' vicini fanno l'ombra dei personaggi; Low =
+     anche il sole con un campione solo e 2 fuochi. Per tutti: gli sprite si disegnano solo nelle facce del cubo che
+     toccano (`facce_toccate`) e a telecamera ferma la mappa del sole degli edifici non si rifa'. Misura sul PC di
+     Simone (RTX 4070 Ti, vsync, 165 FPS): ombre 0,02-0,17 ms di CPU, passata delle luci 1,2-2,4 ms di GPU.
 6. **Dopo:** RSW piu' nuovi (2.2+), luci che si muovono (skill, Fire Wall), e il resto del loro elenco (movimento
    interpolato sopra i 60 Hz, sprite caricati in un thread a parte) come progetti a parte.
 
