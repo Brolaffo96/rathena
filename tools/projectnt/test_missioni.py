@@ -140,6 +140,33 @@ class Missioni(unittest.TestCase):
         self.assertIn("95028", risultato.stderr)
         self.assertEqual(prima, self.uscite())
 
+    def test_confronta_tutti_gli_id_scambiati(self):
+        registro = self.base / REGISTRO
+        dati = json.loads(registro.read_text(encoding="utf-8"))
+        dati["1015"], dati["1095"] = dati["1095"], dati["1015"]
+        registro.write_text(json.dumps(dati), encoding="utf-8")
+        prima = self.uscite()
+        risultato = self.esegui("--confronta")
+        self.assertNotEqual(risultato.returncode, 0)
+        for cambio in ("95032 -> 95028", "96032 -> 96028", "95028 -> 95032", "96028 -> 96032"):
+            self.assertIn(cambio, risultato.stderr)
+        self.assertNotIn("Traceback", risultato.stderr)
+        self.assertEqual(prima, self.uscite())
+
+    def test_errori_diversi_nello_stesso_registro(self):
+        registro = self.base / REGISTRO
+        dati = json.loads(registro.read_text(encoding="utf-8"))
+        del dati["1015"]["w"]
+        dati["1015"]["d"] = 95028  # gia' usato da Andre
+        dati["1095"]["w"] = 97000
+        registro.write_text(json.dumps(dati), encoding="utf-8")
+        prima = self.uscite()
+        risultato = self.esegui()
+        self.assertNotEqual(risultato.returncode, 0)
+        for cambio in ("96032 -> mancante", "95032 -> 95028", "96028 -> 97000"):
+            self.assertIn(cambio, risultato.stderr)
+        self.assertEqual(prima, self.uscite())
+
 
 if __name__ == "__main__":
     unittest.main()

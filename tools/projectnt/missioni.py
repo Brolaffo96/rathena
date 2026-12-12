@@ -255,27 +255,38 @@ def leggi_registro(mob):
 
     if not registro:
         raise ValueError("Registro vuoto: verificare la copia originale delle quest")
+    errori = []
     proprietari = {}
     for mid, coppia in registro.items():
+        if not isinstance(coppia, dict):
+            errori.append(f"Coppia di quest non valida per {mid}")
+            registro[mid] = {}
+            continue
         if set(coppia) != set(INIZIO):
-            raise ValueError(f"Coppia di quest incompleta per {mid}")
+            errori.append(f"Attese una quest giornaliera e una settimanale per {mid}")
         for tipo, qid in coppia.items():
-            if type(qid) is not int or not INIZIO[tipo] <= qid <= FINE[tipo] or qid in proprietari:
-                raise ValueError(f"Id quest non valido o duplicato: {qid} (mostro {mid})")
-            proprietari[qid] = mid
+            if tipo not in INIZIO or type(qid) is not int or not INIZIO[tipo] <= qid <= FINE[tipo]:
+                errori.append(f"Id quest non valido: {qid} (mostro {mid}, {tipo})")
+            elif qid in proprietari:
+                errori.append(f"Id quest duplicato: {qid} (mostri {proprietari[qid]} e {mid})")
+            else:
+                proprietari[qid] = mid
     # Prima di assegnare nuovi id controlla anche le missioni che stanno per sparire.
     # Il confronto delle sole missioni comuni non rileverebbe il riuso di un id perso in un merge.
     if OUT_NPC.exists():
         for (mid, tipo), dati in stato_npc(OUT_NPC.read_text(encoding="utf-8")).items():
             qid = dati[-1]
-            if registro.get(mid, {}).get(tipo) != qid:
-                raise ValueError(f"Ripristinare il registro: quest {qid} del mostro {mid} ({tipo})")
+            nuovo = registro.get(mid, {}).get(tipo, "mancante")
+            if nuovo != qid:
+                errori.append(f"Mostro {mid} ({tipo}): {qid} -> {nuovo}")
     elif OUT_QUEST.exists():
         # Senza NPC resta il bersaglio pubblicato: due mostri potrebbero essersi scambiati gli id.
         for qid, (aegis, _) in bersagli_quest().items():
             mid = proprietari.get(qid)
             if mob.get(mid, {}).get("AegisName") != aegis:
-                raise ValueError(f"Ripristinare il registro: quest {qid} di {aegis} (registro: {mid})")
+                errori.append(f"Quest {qid} di {aegis}: nel registro {mid if mid is not None else 'mancante'}")
+    if errori:
+        raise ValueError(f"Ripristinare il registro ({len(errori)} anomalie):\n  " + "\n  ".join(errori))
     return registro
 
 
@@ -830,7 +841,10 @@ def main():
     parser.add_argument("--confronta", action="store_true", help="mostra le differenze senza scrivere i file")
     opzioni = parser.parse_args()
     mob = leggi_mob_db()
-    registro = leggi_registro(mob)
+    try:
+        registro = leggi_registro(mob)
+    except ValueError as errore:
+        raise SystemExit(str(errore)) from None
     lista = missioni(mob, leggi_spawn(), registro)
     nomi = nomi_oggetti()
     testo = npc(lista, nomi)
