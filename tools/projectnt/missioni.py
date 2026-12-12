@@ -242,8 +242,11 @@ def leggi_registro(mob):
         dati = json.loads(REGISTRO.read_text(encoding="utf-8"))
         registro = {int(mid): coppia for mid, coppia in dati.items()}
     else:
-        # Solo il primo avvio: la lista ricalcolata potrebbe essere gia' in un ordine diverso.
-        if OUT_NPC.exists() and "setarray .f1_d," in OUT_NPC.read_text(encoding="utf-8"):
+        # Solo la vecchia bacheca, con gli indici globali in tutte le fasce, precede il registro.
+        testo = OUT_NPC.read_text(encoding="utf-8") if OUT_NPC.is_file() else ""
+        indici = re.findall(r"(?m)^\s*setarray \.f(\d+)_g,", testo)
+        if (not OUT_QUEST.is_file() or indici != [str(f) for f in range(1, len(FASCE) + 1)]
+                or re.search(r"setarray \.f\d+_[dw],", testo)):
             raise ValueError("Ripristinare missioni_id.json da Git: le quest ritirate mancano nel database")
         id_mostri = id_per_aegis(mob)
         registro = {}

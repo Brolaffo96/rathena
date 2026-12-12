@@ -105,6 +105,22 @@ class Missioni(unittest.TestCase):
         self.assertIn("1015", risultato.stderr)
         self.assertTrue(prima == self.uscite(), "File modificati dopo il rifiuto")
 
+    def test_senza_registro_e_npc_non_si_perdono_gli_id_ritirati(self):
+        self.aggiungi_campi_zombie("db/import/mob_db_bilanciamento.yml", "    Class: Boss\n")
+        risultato = self.esegui()
+        self.assertEqual(risultato.returncode, 0, risultato.stderr)
+        self.assertNotIn("  - Id: 95032\n", (self.base / QUEST).read_text(encoding="utf-8"))
+        self.assertEqual(self.leggi_registro()["1015"], {"d": 95032, "w": 96032})
+
+        # Il solo database delle quest attive non conserva la coppia di Zombie.
+        (self.base / REGISTRO).unlink()
+        (self.base / NPC).unlink()
+        prima = self.uscite()
+        risultato = self.esegui()
+        self.assertNotEqual(risultato.returncode, 0, risultato.stdout)
+        self.assertIn("missioni_id.json", risultato.stderr)
+        self.assertEqual(prima, self.uscite())
+
     def test_confronta_uccisioni(self):
         valore = self.cambia_campo_quest(95001, "Count", 999)
         prima = self.uscite()
