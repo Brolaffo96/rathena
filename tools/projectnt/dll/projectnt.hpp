@@ -1,6 +1,7 @@
 // Project NT: estensione del client (projectnt.dll), cose comuni a tutti i moduli.
 //
-// Ogni funzione nuova sta in un file suo (un "modulo") con una funzione di avvio chiamata da dllmain.cpp.
+// Ogni funzione nuova sta in un file suo (un "modulo"). Di norma l'avvio parte da dllmain.cpp.
+// Il cursore si avvia sul thread della finestra appena interfaccia.cpp ne aggancia la procedura.
 // Gli indirizzi sono quelli dell'eseguibile 2022-04-06_Ragexe_1648707856 (lo stesso per tutti i giocatori):
 // prima di cambiare il codice del client si controllano sempre i byte attesi, cosi' con un eseguibile diverso
 // il modulo si spegne (e lo scrive nel log) invece di far chiudere il gioco.
@@ -110,7 +111,14 @@ const PntIcona* oggetto_icona(uint32_t id);  // nullptr se non c'e'
 // Pezzo dell'interfaccia di Gravity: data/texture/(interfaccia utente)/basic_interface/<nome>.bmp (nullptr se non c'e')
 const PntIcona* pnt_pezzo_ui(const char* nome); // "^nome": nella cartella dell'interfaccia, non in basic_interface
 bool pnt_leggi_file(const char* nome, std::vector<uint8_t>& dati); // file dei GRF o di data (come il gioco)
-void cursore_disegna(HDC dc, int x, int y); // cursore.cpp: il cursore del gioco sopra le nostre finestre
+
+// cursore.cpp: puntatore nativo e disegno di riserva sulle finestre della DLL
+void cursore_avvio(HWND finestra);
+bool cursore_messaggio(HWND finestra, UINT msg, WPARAM wp, LPARAM lp);
+bool cursore_fine_fotogramma(); // true se Windows sta gia' mostrando il cursore
+void cursore_disegna(HDC dc, int x, int y);
+bool cursore_sopra_finestre(); // interfaccia.cpp: usa la freccia normale
+
 void profilo_avvio(); // profilo.cpp: misura delle finestre di Gravity (projectnt_diagnosi.ini [diagnosi] profilo = 1)
 using pnt_conta_invalidate_t = void (*)(void* finestra, uintptr_t chi);
 void pnt_conta_invalidate(pnt_conta_invalidate_t f); // ridisegno.cpp: avvisa (profilo) a ogni Invalidate lasciato passare
@@ -305,8 +313,3 @@ bool impostazioni_mouse(UINT msg, int x, int y, WPARAM wp);
 void impostazioni_clic_fuori(UINT msg);
 bool impostazioni_tasto(UINT msg, WPARAM wp, LPARAM lp);
 void impostazioni_chiudi();
-
-bool cursor_overlay();
-void cursor_install(HWND);
-bool cursor_message(HWND,UINT,WPARAM,LPARAM);
-bool cursor_end_frame();

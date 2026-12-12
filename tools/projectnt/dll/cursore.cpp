@@ -1,18 +1,10 @@
-#include <algorithm>
-// Project NT: il cursore del gioco sopra le nostre finestre (05/12/2026, chiesto da Simone).
-//
-// Il gioco disegna il suo cursore dentro il fotogramma, prima che la DLL disegni le sue finestre: sopra il catalogo e
-// la conferma il cursore restava sotto, e prima si disegnava la freccia di Windows. Ora si disegna lo stesso sprite
-// del gioco, con la forma e il fotogramma del momento:
-// - 0x660d90 (metodo del modo di gioco, ecx = [0xe8e304]) disegna il cursore con data\sprite\cursors.act/.spr:
-//   azione in [modo + 0x50], fotogramma (gia' calcolato dal gioco, animato) in [modo + 0x54], scala 1.
-// - Qui si leggono i due file con CFile (pnt_leggi_file) e si disegnano gli strati del fotogramma: l'offset di uno
-//   strato e' il centro dell'immagine rispetto alla punta del mouse.
-// - Come sopra le finestre di Gravity (inventario ecc.): sempre la freccia normale (azione 0), animata come fa il
-//   gioco (0x660d90: un fotogramma ogni 4 x 24 ms per l'azione 0), anche se sotto la finestra c'e' un mostro o un NPC.
-// Se qualcosa non va (file che non si legge, valori strani) si torna alla freccia di Windows.
+// Project NT: il gioco sceglie l'azione e il fotogramma, Windows sposta il cursore fra due fotogrammi del gioco.
+// Se il cursore nativo non e' disponibile, resta il disegno del gioco. Sopra le finestre della DLL si ridisegna
+// la freccia normale (azione 0), come sopra le finestre di Gravity, anche se sotto c'e' un mostro o un NPC.
+// In cursors.act l'offset di ogni strato e' il centro dell'immagine rispetto alla punta del mouse.
 #include "projectnt.hpp"
 
+#include <algorithm>
 #include <cstring>
 #include <map>
 #include <string>
@@ -21,6 +13,7 @@
 
 namespace {
 
+constexpr int lato_massimo = 128;
 
 struct Strato {
 	int x, y, spr, tipo; // tipo 0 = immagine a palette, 1 = RGBA
@@ -185,7 +178,7 @@ void carica()
 	g_provato = true;
 	std::vector<uint8_t> act, spr;
 	if (!pnt_leggi_file("data\\sprite\\cursors.act", act) || !pnt_leggi_file("data\\sprite\\cursors.spr", spr)) {
-		pnt_log("cursore: cursors.act/.spr non letti, resta la freccia di Windows");
+		pnt_log("cursore: cursors.act/.spr non letti, resta il disegno del gioco");
 		return;
 	}
 	g_pronto = leggi_spr(spr) && leggi_act(act);
@@ -207,7 +200,7 @@ const PntIcona* immagine(const Strato& s)
 		return nullptr;
 	const PntIcona& o = v[s.spr];
 	float larghezza = o.w * s.scala_x, altezza = o.h * s.scala_y;
-	if (!(larghezza > 0 && larghezza <= 128 && altezza > 0 && altezza <= 128))
+	if (!(larghezza > 0 && larghezza <= lato_massimo && altezza > 0 && altezza <= lato_massimo))
 		return nullptr;
 	int w = std::max(1, static_cast<int>(larghezza + 0.5f));
 	int h = std::max(1, static_cast<int>(altezza + 0.5f));
@@ -235,18 +228,32 @@ const PntIcona* immagine(const Strato& s)
 	return &g_varianti.emplace(chiave, std::move(n)).first->second;
 }
 
-bool disegna_sprite(HDC dc, int x, int y)
+Fotogramma* scegli_fotogramma(int azione, int indice, bool freccia)
 {
 	if (!g_provato)
 		carica();
 	if (!g_pronto)
+		return nullptr;
+	if (freccia) {
+		// Come in 0x660d90 per l'azione 0: un fotogramma ogni 4 x 24 ms.
+		if (g_azioni[0].empty())
+			return nullptr;
+		azione = 0;
+		indice = static_cast<int>((GetTickCount() / 96) % g_azioni[0].size());
+	}
+	if (azione < 0 || azione >= static_cast<int>(g_azioni.size()) ||
+	    indice < 0 || indice >= static_cast<int>(g_azioni[azione].size()))
+		return nullptr;
+	return &g_azioni[azione][indice];
+}
+
+bool disegna_sprite(HDC dc, int x, int y)
+{
+	const Fotogramma* fot = scegli_fotogramma(0, 0, true);
+	if (!fot)
 		return false;
-	const Azione& az = g_azioni[0]; // freccia normale, come sopra le finestre di Gravity
-	if (az.empty())
-		return false;
-	int fot = static_cast<int>((GetTickCount() / 24 / 4) % az.size());
 	bool qualcosa = false;
-	for (const Strato& s : az[fot].strati) {
+	for (const Strato& s : fot->strati) {
 		const PntIcona* ic = immagine(s);
 		if (ic == nullptr || ic->w <= 0)
 			continue;
@@ -274,124 +281,190 @@ void cursore_disegna(HDC dc, int x, int y)
 	}
 }
 
-// Windows positions the pointer. The client still picks its action and frame.
 namespace {
-HWND owner = nullptr;
-HCURSOR current = nullptr, previous = nullptr;
-int raised = 0;
-bool drawn = false;
+
+HWND g_finestra = nullptr;
+HCURSOR g_cursore = nullptr, g_precedente = nullptr;
+int g_richieste_visibilita = 0;
+bool g_nativo_usato = false;
 size_t g_nativi = 0;
 
-HCURSOR make_pointer(const Fotogramma& layers) {
-    int l=0,t=0,r=1,b=1;
-    bool visible=false;
-    for (const auto& s: layers.strati) {
-        auto im=immagine(s);
-        if (!im || !s.alfa) continue;
-        if (s.x < -128 || s.x > 128 || s.y < -128 || s.y > 128) return nullptr;
-        int x=s.x-im->w/2, y=s.y-im->h/2;
-        l=std::min(l,x); t=std::min(t,y);
-        r=std::max(r,x+im->w); b=std::max(b,y+im->h);
-    }
-    int size=32;
-    while (size<128 && (size<r-l || size<b-t)) size*=2;
-    if (size<r-l || size<b-t) return nullptr;
-    BITMAPINFO info={};
-    auto& hdr=info.bmiHeader;
-    hdr.biSize=sizeof(hdr); hdr.biWidth=size; hdr.biHeight=-size;
-    hdr.biPlanes=1; hdr.biBitCount=32; hdr.biCompression=BI_RGB;
-    void* bits=nullptr;
-    HBITMAP color=CreateDIBSection(nullptr,&info,DIB_RGB_COLORS,&bits,nullptr,0);
-    if (!color) return nullptr;
-    auto out=static_cast<uint32_t*>(bits);
-    memset(out,0,size*size*4);
-    unsigned char mask[2048]={};
-    for (const auto& s: layers.strati) {
-        auto im=immagine(s);
-        if (!im || !s.alfa) continue;
-        int x=s.x-im->w/2-l, y=s.y-im->h/2-t;
-        for(int j=0;j<im->h;++j) for(int i=0;i<im->w;++i) {
-            uint32_t p=im->pixel[j*im->w+i], a=p>>24;
-            if (!a) continue;
-            visible=true;
-            auto& dst=out[(y+j)*size+x+i];
-            uint32_t result=0;
-            for(int k=0;k<32;k+=8)
-                result|=(((p>>k)&255)+(((dst>>k)&255)*(255-a)+127)/255)<<k;
-            dst=result;
-        }
-    }
-    HCURSOR h=nullptr;
-    if (visible) {
-        for(int i=0;i<size*size;++i) if(!(out[i]>>24)) mask[i/8]|=128>>(i%8);
-        HBITMAP mono=CreateBitmap(size,size,1,1,mask);
-        if (mono) {
-            ICONINFO ii={FALSE,DWORD(-l),DWORD(-t),mono,color};
-            h=CreateIconIndirect(&ii);
-            DeleteObject(mono);
-        }
-    }
-    DeleteObject(color);
-    return h;
-}
-
-void release_pointer() {
-    if (current && GetCursor()==current) SetCursor(previous);
-    current=nullptr;
-    while (raised>0) { ShowCursor(FALSE); --raised; }
-}
-bool use_pointer(int a,int f) {
-    if (GetForegroundWindow()!=owner) return false;
-    POINT pt;
-    RECT rc;
-    if (!GetCursorPos(&pt) || WindowFromPoint(pt)!=owner ||
-        !ScreenToClient(owner,&pt) || !GetClientRect(owner,&rc) || !PtInRect(&rc,pt)) return false;
-    if (!g_provato) carica();
-    if (!g_pronto) return false;
-    if (cursor_overlay() && !g_azioni[0].empty()) {
-        a=0; f=int((GetTickCount()/96)%g_azioni[0].size());
-    }
-    if (unsigned(a)>=g_azioni.size() || unsigned(f)>=g_azioni[a].size()) return false;
-	Fotogramma& fot = g_azioni[a][f];
-	if (!fot.nativo) {
-		if (g_nativi >= 512 || GetTickCount64() < fot.riprova_dopo)
-			return false;
-		fot.nativo = make_pointer(fot);
-		if (!fot.nativo) {
-			// Un errore temporaneo di Windows non deve disattivare il fotogramma per tutta la sessione.
-			fot.riprova_dopo = GetTickCount64() + 1000;
-			return false;
-		}
-		++g_nativi;
+// Colori premoltiplicati, compreso il canale alfa.
+uint32_t sovrapponi(uint32_t sopra, uint32_t sotto)
+{
+	uint32_t residuo = 255 - (sopra >> 24);
+	uint32_t risultato = 0;
+	for (int k = 0; k < 32; k += 8) {
+		uint32_t fondo = ((sotto >> k) & 255) * residuo;
+		risultato |= (((sopra >> k) & 255) + (fondo + 127) / 255) << k;
 	}
-    if (!current) previous=GetCursor();
-    current=fot.nativo;
-    if (GetCursor()!=current) SetCursor(current);
-    CURSORINFO ci={sizeof(ci)};
-    if (!GetCursorInfo(&ci)) return false;
-    if (!ci.flags && !raised) {
-        do { ++raised; } while (ShowCursor(TRUE)<0 && raised<8);
-        ci.cbSize = sizeof(ci);
-        if (!GetCursorInfo(&ci)) return false;
-    }
-    if (!(ci.flags&CURSOR_SHOWING) || ci.hCursor!=current) return false;
-    static bool reported=false;
-    if (!reported) { reported=true; pnt_log("native cursor: visible, ShowCursor balance %d",raised); }
-    drawn=true;
-    return true;
+	return risultato;
 }
 
-using Draw = void (__thiscall*)(void*,int,int,void*,void*,int,int,float,float,unsigned,int);
-void __fastcall cursor_draw(void* self,void*,int x,int y,void* spr,void* act,int a,int f,float scale,float angle,unsigned tint,int flags) {
-    bool ok=false;
-    __try { ok=use_pointer(a,f); } __except(EXCEPTION_EXECUTE_HANDLER) { ok=false; }
-    if (ok) return;
-    release_pointer();
-    reinterpret_cast<Draw>(0x660f60)(self,x,y,spr,act,a,f,scale,angle,tint,flags);
-}
+HCURSOR crea_cursore(const Fotogramma& fot)
+{
+	// Includi sempre la punta (0, 0) nel riquadro, anche quando lo sprite e' tutto da una parte.
+	struct Pezzo {
+		const PntIcona* immagine;
+		int x, y;
+	};
+	std::vector<Pezzo> pezzi;
+	pezzi.reserve(fot.strati.size());
+	int sinistra = 0, alto = 0, destra = 1, basso = 1;
+	for (const Strato& s : fot.strati) {
+		if (s.spr < 0 || !s.alfa)
+			continue;
+		const PntIcona* ic = immagine(s);
+		if (!ic || s.x < -lato_massimo || s.x > lato_massimo || s.y < -lato_massimo || s.y > lato_massimo)
+			return nullptr;
+		int x = s.x - ic->w / 2, y = s.y - ic->h / 2;
+		pezzi.push_back({ ic, x, y });
+		sinistra = std::min(sinistra, x);
+		alto = std::min(alto, y);
+		destra = std::max(destra, x + ic->w);
+		basso = std::max(basso, y + ic->h);
+	}
+	int ingombro = std::max(destra - sinistra, basso - alto);
+	if (pezzi.empty() || ingombro > lato_massimo)
+		return nullptr;
+	int lato = 32;
+	while (lato < ingombro)
+		lato *= 2;
+
+	BITMAPINFO info = {};
+	auto& intestazione = info.bmiHeader;
+	intestazione.biSize = sizeof(intestazione);
+	intestazione.biWidth = lato;
+	intestazione.biHeight = -lato; // prima riga in alto
+	intestazione.biPlanes = 1;
+	intestazione.biBitCount = 32;
+	intestazione.biCompression = BI_RGB;
+	void* dati = nullptr;
+	HBITMAP colore = CreateDIBSection(nullptr, &info, DIB_RGB_COLORS, &dati, nullptr, 0);
+	if (!colore)
+		return nullptr;
+	auto pixel = static_cast<uint32_t*>(dati);
+	std::fill_n(pixel, lato * lato, 0);
+	for (const Pezzo& pezzo : pezzi) {
+		const PntIcona* ic = pezzo.immagine;
+		int x = pezzo.x - sinistra, y = pezzo.y - alto;
+		for (int j = 0; j < ic->h; ++j)
+			for (int i = 0; i < ic->w; ++i) {
+				uint32_t& destinazione = pixel[(y + j) * lato + x + i];
+				destinazione = sovrapponi(ic->pixel[j * ic->w + i], destinazione);
+			}
+	}
+
+	bool visibile = false;
+	uint8_t maschera[lato_massimo * lato_massimo / 8] = {};
+	for (int i = 0; i < lato * lato; ++i) {
+		if (pixel[i] >> 24)
+			visibile = true;
+		else
+			maschera[i / 8] |= 128 >> (i % 8);
+	}
+	HCURSOR cursore = nullptr;
+	if (visibile) {
+		HBITMAP mono = CreateBitmap(lato, lato, 1, 1, maschera);
+		if (mono) {
+			ICONINFO icona = { FALSE, static_cast<DWORD>(-sinistra), static_cast<DWORD>(-alto), mono, colore };
+			cursore = CreateIconIndirect(&icona);
+			DeleteObject(mono);
+		}
+	}
+	DeleteObject(colore);
+	return cursore;
 }
 
-void cursor_install(HWND finestra)
+HCURSOR cursore_nativo(Fotogramma& fot)
+{
+	if (fot.nativo)
+		return fot.nativo;
+	if (g_nativi >= 512 || GetTickCount64() < fot.riprova_dopo)
+		return nullptr;
+	fot.nativo = crea_cursore(fot);
+	if (fot.nativo) {
+		++g_nativi;
+	} else {
+		// Un errore temporaneo di Windows non deve disattivare il fotogramma per tutta la sessione.
+		fot.riprova_dopo = GetTickCount64() + 1000;
+	}
+	return fot.nativo;
+}
+
+void rilascia_cursore()
+{
+	if (g_cursore && GetCursor() == g_cursore)
+		SetCursor(g_precedente);
+	g_cursore = nullptr;
+	while (g_richieste_visibilita > 0) {
+		ShowCursor(FALSE);
+		--g_richieste_visibilita;
+	}
+}
+
+bool mostra_cursore(int azione, int indice)
+{
+	if (!g_finestra || GetForegroundWindow() != g_finestra)
+		return false;
+	POINT punto;
+	RECT area;
+	if (!GetCursorPos(&punto) || WindowFromPoint(punto) != g_finestra ||
+	    !ScreenToClient(g_finestra, &punto) || !GetClientRect(g_finestra, &area) || !PtInRect(&area, punto))
+		return false;
+	Fotogramma* fot = scegli_fotogramma(azione, indice, cursore_sopra_finestre());
+	HCURSOR cursore = fot ? cursore_nativo(*fot) : nullptr;
+	if (!cursore)
+		return false;
+	if (!g_cursore)
+		g_precedente = GetCursor();
+	g_cursore = cursore;
+	if (GetCursor() != g_cursore)
+		SetCursor(g_cursore);
+
+	CURSORINFO info = { sizeof(info) };
+	if (!GetCursorInfo(&info))
+		return false;
+	if (!info.flags && !g_richieste_visibilita) {
+		// ShowCursor modifica un contatore del thread. Annulla solo le nostre chiamate al rilascio.
+		do {
+			++g_richieste_visibilita;
+		} while (ShowCursor(TRUE) < 0 && g_richieste_visibilita < 8);
+		info.cbSize = sizeof(info);
+		if (!GetCursorInfo(&info))
+			return false;
+	}
+	if (!(info.flags & CURSOR_SHOWING) || info.hCursor != g_cursore)
+		return false;
+	static bool segnalato = false;
+	if (!segnalato) {
+		segnalato = true;
+		pnt_log("cursore: nativo visibile, chiamate a ShowCursor %d", g_richieste_visibilita);
+	}
+	g_nativo_usato = true;
+	return true;
+}
+
+using Disegna = void (__thiscall*)(void*, int, int, void*, void*, int, int, float, float, unsigned, int);
+
+void __fastcall disegna_gioco(void* modo, void*, int x, int y, void* spr, void* act, int azione, int indice,
+                              float scala, float angolo, unsigned colore, int opzioni)
+{
+	bool ok = false;
+	__try {
+		ok = mostra_cursore(azione, indice);
+	} __except (EXCEPTION_EXECUTE_HANDLER) {
+		ok = false;
+	}
+	if (ok)
+		return;
+	rilascia_cursore();
+	reinterpret_cast<Disegna>(0x660f60)(modo, x, y, spr, act, azione, indice, scala, angolo, colore, opzioni);
+}
+
+} // namespace
+
+void cursore_avvio(HWND finestra)
 {
 	if (GetWindowThreadProcessId(finestra, nullptr) != GetCurrentThreadId()) {
 		pnt_log("cursore: thread diverso da quello della finestra, resta il disegno del gioco");
@@ -409,8 +482,8 @@ void cursor_install(HWND finestra)
 		pnt_log("cursore: VirtualProtect non riuscita (errore %lu), resta il disegno del gioco", GetLastError());
 		return;
 	}
-	owner = finestra;
-	auto distanza = reinterpret_cast<uintptr_t>(&cursor_draw) - reinterpret_cast<uintptr_t>(chiamata + 5);
+	g_finestra = finestra;
+	auto distanza = reinterpret_cast<uintptr_t>(&disegna_gioco) - reinterpret_cast<uintptr_t>(chiamata + 5);
 	memcpy(chiamata + 1, &distanza, 4);
 	if (!VirtualProtect(chiamata, 5, vecchia, &vecchia))
 		pnt_log("cursore: ripristino della protezione non riuscito (errore %lu)", GetLastError());
@@ -419,14 +492,18 @@ void cursor_install(HWND finestra)
 	pnt_log("cursore: aggancio nativo installato");
 }
 
-bool cursor_message(HWND w,UINT msg,WPARAM wp,LPARAM lp) {
-    if (w!=owner) return false;
-    if (msg==WM_SETCURSOR && LOWORD(lp)==HTCLIENT && current && GetForegroundWindow()==w) {
-        SetCursor(current); return true;
-    }
-    if (msg==WM_KILLFOCUS || msg==WM_DESTROY || (msg==WM_ACTIVATEAPP && !wp) ||
-        (msg==WM_SETCURSOR && LOWORD(lp)!=HTCLIENT)) release_pointer();
-    if (msg==WM_DESTROY) {
+bool cursore_messaggio(HWND finestra, UINT msg, WPARAM wp, LPARAM lp)
+{
+	if (finestra != g_finestra)
+		return false;
+	if (msg == WM_SETCURSOR && LOWORD(lp) == HTCLIENT && g_cursore && GetForegroundWindow() == finestra) {
+		SetCursor(g_cursore);
+		return true;
+	}
+	if (msg == WM_KILLFOCUS || msg == WM_DESTROY || (msg == WM_ACTIVATEAPP && !wp) ||
+	    (msg == WM_SETCURSOR && LOWORD(lp) != HTCLIENT))
+		rilascia_cursore();
+	if (msg == WM_DESTROY) {
 		for (Azione& azione : g_azioni)
 			for (Fotogramma& fot : azione) {
 				if (fot.nativo)
@@ -435,12 +512,15 @@ bool cursor_message(HWND w,UINT msg,WPARAM wp,LPARAM lp) {
 				fot.riprova_dopo = 0;
 			}
 		g_nativi = 0;
-		owner = nullptr;
-    }
-    return false;
+		g_finestra = nullptr;
+	}
+	return false;
 }
-bool cursor_end_frame() {
-    if (!drawn) release_pointer();
-    drawn=false;
-    return current!=nullptr;
+
+bool cursore_fine_fotogramma()
+{
+	if (!g_nativo_usato)
+		rilascia_cursore();
+	g_nativo_usato = false;
+	return g_cursore != nullptr;
 }
