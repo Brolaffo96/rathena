@@ -247,17 +247,19 @@ Con `stretched_ar` dgVoodoo ingrandiva il fotogramma lasciando il puntatore di W
 desktop. Al primo avvio si vedevano anche due cursori. Con `unspecified` la scala dipende dalla scheda video
 o dal monitor. Scegli una risoluzione supportata dallo schermo.
 
-Al rientro da Alt+Tab Classic puo' mantenere la risoluzione del desktop. Al primo fotogramma la DLL controlla
-la superficie con back buffer e la finestra in primo piano. Se copre il monitor principale e le dimensioni
-non coincidono, ripristina temporaneamente la risoluzione del gioco. Quando si passa a un'altra applicazione
-o si esce dal gioco torna alla risoluzione di Windows.
+All'avvio e al rientro da Alt+Tab Classic puo' mantenere la risoluzione del desktop. Il primo messaggio
+`WM_ACTIVATEAPP` puo' arrivare prima che la DLL agganci la finestra. Per questo, se il gioco e' gia' in
+primo piano, la DLL controlla la risoluzione anche al fotogramma successivo all'aggancio. Se la superficie
+ha un back buffer, la finestra copre il monitor principale e le dimensioni non coincidono, imposta
+temporaneamente la risoluzione del gioco. Quando si passa a un'altra applicazione o si esce dal gioco
+torna alla risoluzione di Windows.
 
 ### Prova locale con `projectnt.dll` (Release / Win32)
 
 - Con Classic, desktop a 1920x1080 e gioco a 1760x990 a schermo intero, avvia il client da zero. Controlla
   che si veda una sola freccia, che OK si illumini sotto la punta e che si raggiunga l'angolo in basso a destra.
   Ripeti dopo due passaggi ad altre applicazioni con Alt+Tab. Verifica che il desktop torni a 1920x1080
-  ogni volta che lasci il gioco. Ripeti anche in finestra e a risoluzione nativa.
+  ogni volta che lasci il gioco. Ripeti a 1024x768 (4:3) con due avvii da zero, poi in finestra e a risoluzione nativa.
 - Passa dal terreno a un NPC e poi all'inventario. Verifica che il fumetto cambi dimensione senza spostare la punta.
 - Apri il catalogo e una conferma. Verifica che appaia una sola freccia, anche sopra un NPC.
 - Passa alla barra del titolo e a un'altra finestra con Alt+Tab, poi torna in gioco. Il puntatore deve restare visibile.

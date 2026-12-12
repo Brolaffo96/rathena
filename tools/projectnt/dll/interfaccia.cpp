@@ -836,7 +836,7 @@ LRESULT CALLBACK mia_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 	if (cursore_messaggio(hwnd, msg, wp, lp))
 		return TRUE;
 	bool preso = false;
-	motore_messaggio(hwnd, msg, wp); // motore Direct3D 11: Alt+Tab a schermo intero
+	motore_messaggio(hwnd, msg, wp); // Alt+Tab a schermo intero
 	__try {
 		preso = gestisci(msg, wp, lp);
 	} __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -860,8 +860,13 @@ void aggancia_finestra()
 		return;
 	g_hwnd = h;
 	g_proc_gioco = reinterpret_cast<WNDPROC>(SetWindowLongPtrA(h, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(&mia_proc)));
-	if (g_proc_gioco)
+	if (g_proc_gioco) {
+		// All'avvio WM_ACTIVATEAPP puo' essere gia' passato. In Classic controlla il modo
+		// al prossimo fotogramma come al rientro da Alt+Tab, dopo il rilascio del DC.
+		if (!motore_d3d11_acceso() && GetForegroundWindow() == h)
+			motore_messaggio(h, WM_ACTIVATEAPP, TRUE);
 		cursore_avvio(h);
+	}
 	pnt_log("interfaccia: finestra del gioco agganciata (%s)", g_proc_gioco ? "ok" : "NON riuscito");
 }
 

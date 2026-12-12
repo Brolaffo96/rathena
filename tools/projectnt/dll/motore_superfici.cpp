@@ -1588,7 +1588,7 @@ void motore_messaggio(HWND w, UINT msg, WPARAM wp)
 	motore::si_messaggio(w, msg, wp);
 }
 
-// In Classic dgVoodoo puo' tornare da Alt+Tab alla risoluzione del desktop e ingrandire
+// In Classic, all'avvio o dopo Alt+Tab, dgVoodoo puo' tenere la risoluzione del desktop e ingrandire
 // solo l'immagine. Aspetta il primo fotogramma a schermo intero, quando ha finito il cambio.
 void motore_classico_fotogramma(DWORD larghezza, DWORD altezza)
 {
