@@ -1,8 +1,10 @@
 """Project NT: generatore delle missioni giornaliere e settimanali (Missions Board, Prontera 146,171).
 
 Uso, dalla cartella principale del repository:
+    python tools/projectnt/missioni.py --confronta    # anteprima, senza scrivere
     python tools/projectnt/missioni.py
 Scrive:
+    tools/projectnt/missioni_id.json           id permanenti per mostro (d = giornaliera, w = settimanale)
     npc/custom/projectnt/missioni.txt           l'NPC con l'elenco delle missioni possibili (poi @reloadscript)
     db/import/quest_db_missioni.yml             una quest vera per missione (poi @reloadquestdb)
 e per il client (lo fa crea_patch_client.py con voci_client()): titolo e descrizione delle quest in
@@ -23,6 +25,8 @@ Come funziona (i numeri sono qui sotto, in PARAMETRI, e si cambiano solo qui):
 5. Quantita' e ricompense dipendono dal mostro: meno uccisioni per i mostri con tanti HP, EXP calcolata dall'EXP
    dei mostri da uccidere.
 """
+import argparse
+import json
 import math
 import re
 from pathlib import Path
@@ -61,25 +65,55 @@ PROVA = {"mob": 1002, "n": 1, "base": 500, "job": 500, "zeny": 10000, "item": (5
 
 # ------------------------------------------------------------------------------------------------- LETTURA
 def leggi_mob_db():
-    """{id: campi} da db/pre-re/mob_db.yml con le modifiche di db/import/mob_db.yml (letti come testo)."""
+    """{id: campi} del database Pre-Renewal, con gli import applicati come sul server."""
     mob = {}
-    for f in ("db/pre-re/mob_db.yml", "db/import/mob_db.yml"):
-        testo = (RADICE / f).read_text(encoding="utf-8")
-        for blocco in re.split(r"\n  - Id: ", testo)[1:]:
+
+    def valore(riga):
+        # I file usano campi semplici. Togli il commento dopo il valore, se non è tra virgolette.
+        riga = riga.strip()
+        citato = re.match(r"""^('(?:[^']|'')*'|"(?:[^"\\]|\\.)*")""", riga)
+        if citato:
+            return citato[1][1:-1]
+        return re.split(r"[ \t]+#", riga, maxsplit=1)[0]
+
+    def carica(percorso, catena=()):
+        file = (RADICE / percorso).resolve()
+        if file in catena:
+            raise ValueError(f"Import circolare nel database dei mostri: {file}")
+        testo = file.read_text(encoding="utf-8-sig")
+        sezioni = re.split(r"(?m)^([A-Za-z]+):[ \t]*(?:#.*)?$", testo)
+        sezioni = dict(zip(sezioni[1::2], sezioni[2::2]))
+        for blocco in re.split(r"(?m)^  - Id:[ \t]*", sezioni.get("Body", ""))[1:]:
             righe = blocco.split("\n")
-            try:
-                mid = int(righe[0].strip())
-            except ValueError:
-                continue
+            mid = int(valore(righe[0]))
             campi = mob.setdefault(mid, {})
             sezione = None
             for r in righe[1:]:
-                if r.startswith("    ") and not r.startswith("     "):
-                    k, _, v = r.strip().partition(":")
-                    sezione = k
-                    campi[k] = v.strip()
-                elif sezione == "Modes" and r.startswith("      "):
-                    campi.setdefault("_modes", set()).add(r.strip().split(":")[0])
+                campo = re.match(r"^    (\w+):[ \t]*(.*)$", r)
+                if campo:
+                    sezione, v = campo.groups()
+                    campi[sezione] = valore(v)
+                elif sezione == "Modes":
+                    modo = re.match(r"^      (\w+):[ \t]*(.*)$", r)
+                    if modo:
+                        nome, attivo = modo.groups()
+                        modi = campi.setdefault("_modes", set())
+                        if valore(attivo).lower() == "true":
+                            modi.add(nome)
+                        else:
+                            modi.discard(nome)
+
+        # YamlDatabase applica prima Body, poi carica ogni import fino in fondo prima del successivo.
+        # I percorsi sono relativi alla radice del server e gli import Generator sono esclusi in gioco.
+        footer = sezioni.get("Footer", "")
+        imports = re.search(r"(?ms)^  Imports:[ \t]*(?:#[^\n]*)?\n(.*?)(?=^  \w+:|\Z)", footer)
+        if imports:
+            for blocco in re.split(r"(?m)^ {2,4}-[ \t]+", imports[1])[1:]:
+                campi = {k: valore(v) for k, v in re.findall(r"(?m)^ *(\w+):[ \t]*([^\n]*)$", blocco)}
+                if "Path" in campi and campi.get("Mode", "Prerenewal") == "Prerenewal" and "Generator" not in campi:
+                    carica(campi["Path"], (*catena, file))
+
+    carica("db/mob_db.yml")
     return mob
 
 
@@ -118,7 +152,7 @@ def regressione(punti):
 def mostri_normali(mob, spawn):
     usati = {m for _, m, _ in spawn}
     out = {}
-    for mid in usati:
+    for mid in sorted(usati):
         c = mob.get(mid)
         if not c or "MvpDrops" in c or c.get("Class", "Normal") != "Normal" or c.get("Ai", "06") in AI_PIANTE:
             continue
@@ -172,7 +206,79 @@ def arrotonda5(x, minimo):
     return max(minimo, int(round(x / 5.0)) * 5)
 
 
-def missioni(mob, spawn):
+# ------------------------------------------------------------------------------------------------- ID STABILI
+REGISTRO = Path(__file__).with_name("missioni_id.json")
+INIZIO = {"d": QUEST_GIORNALIERA, "w": QUEST_SETTIMANALE}
+FINE = {"d": QUEST_SETTIMANALE - 2, "w": QUEST_ULTIMA}  # 96000 resta libero
+
+
+def bersagli_quest():
+    """Legge le associazioni pubblicate senza dedurle dalla posizione nel file."""
+    bersagli = {}
+    testo = OUT_QUEST.read_text(encoding="utf-8")
+    for blocco in testo.split("\n  - Id: ")[1:]:
+        qid = int(blocco.splitlines()[0])
+        if qid == QUEST_PROVA:
+            continue
+        bersaglio = re.search(r"(?m)^      - Mob: (\S+)", blocco)
+        if not bersaglio or qid in bersagli:
+            raise ValueError(f"Quest senza mostro o duplicata: {qid}")
+        bersagli[qid] = bersaglio[1]
+    return bersagli
+
+
+def leggi_registro(mob):
+    """Gli id spariti restano riservati: una quest puo' essere ancora nel registro di un giocatore."""
+    if REGISTRO.exists():
+        dati = json.loads(REGISTRO.read_text(encoding="utf-8"))
+        registro = {int(mid): coppia for mid, coppia in dati.items()}
+    else:
+        # Solo il primo avvio: la lista ricalcolata potrebbe essere gia' in un ordine diverso.
+        if OUT_NPC.exists() and "setarray .f1_d," in OUT_NPC.read_text(encoding="utf-8"):
+            raise ValueError("Ripristinare missioni_id.json da Git: le quest ritirate mancano nel database")
+        nomi = {c["AegisName"]: mid for mid, c in mob.items() if "AegisName" in c}
+        registro = {}
+        for qid, aegis in bersagli_quest().items():
+            if aegis not in nomi:
+                raise ValueError(f"Mostro sconosciuto nella quest {qid}")
+            mid = nomi[aegis]
+            tipo = "d" if qid < QUEST_SETTIMANALE else "w"
+            coppia = registro.setdefault(mid, {})
+            if tipo in coppia:
+                raise ValueError(f"Missione duplicata: {mid} ({tipo})")
+            coppia[tipo] = qid
+
+    if not registro:
+        raise ValueError("Registro vuoto: verificare la copia originale delle quest")
+    usati = set()
+    for mid, coppia in registro.items():
+        if set(coppia) != set(INIZIO):
+            raise ValueError(f"Coppia di quest incompleta per {mid}")
+        for tipo, qid in coppia.items():
+            if type(qid) is not int or not INIZIO[tipo] <= qid <= FINE[tipo] or qid in usati:
+                raise ValueError(f"Id quest non valido o duplicato: {qid} (mostro {mid})")
+            usati.add(qid)
+    return registro
+
+
+def assegna_id(lista, registro):
+    # L'ordine di assegnazione dei nuovi id non dipende dal livello o dal nome.
+    usati = {qid for coppia in registro.values() for qid in coppia.values()}
+    for m in sorted(lista, key=lambda m: m["id"]):
+        mid = m["id"]
+        if mid not in registro:
+            coppia = {}
+            for tipo, primo in INIZIO.items():
+                libero = next((q for q in range(primo, FINE[tipo] + 1) if q not in usati), None)
+                if libero is None:
+                    raise ValueError(f"Id esauriti per le missioni {tipo}: non riutilizzare quelli ritirati")
+                coppia[tipo] = libero
+                usati.add(libero)
+            registro[mid] = coppia
+        m.update(registro[mid])
+
+
+def missioni(mob, spawn, registro=None):
     normali = mostri_normali(mob, spawn)
     le, hp_rif = livello_effettivo(normali)
     pericolo = pericolo_mappe(spawn, le)
@@ -196,16 +302,17 @@ def missioni(mob, spawn):
                     "spawn": n_spawn,
                     "lv_mob": int(c.get("Level", 1)), "le": le[mid], "pericolo": pericolo[mappa], "liv": liv,
                     "fascia": f, "nd": nd, "nw": nw, "be": int(c.get("BaseExp", 0)), "je": int(c.get("JobExp", 0))})
-    out.sort(key=lambda x: (x["fascia"], x["liv"], x["nome"]))
-    for g, m in enumerate(out):
-        m["g"] = g   # posizione: id della quest = QUEST_GIORNALIERA / QUEST_SETTIMANALE + g
+    out.sort(key=lambda x: (x["fascia"], x["liv"], x["nome"], x["id"]))
+    assegna_id(out, registro if registro is not None else leggi_registro(mob))
     return out
 
 
 def ricompensa(m, settimanale):
     n = m["nw"] if settimanale else m["nd"]
     item, q = POZIONI[m["fascia"]]
-    return {"n": n, "base": round(m["be"] * n * EXP_MOLT), "job": round(m["je"] * n * EXP_MOLT),
+    # Come nell'NPC, la divisione intera tronca la frazione di EXP.
+    return {"n": n, "base": m["be"] * n * int(EXP_MOLT * 100) // 100,
+            "job": m["je"] * n * int(EXP_MOLT * 100) // 100,
             "zeny": n * m["liv"] * ZENY_PER_UCCISIONE, "item": item,
             "q": q * (MOLT_SETTIMANALE_OGGETTI if settimanale else 1)}
 
@@ -216,8 +323,11 @@ def npc(lista, nomi_item):
     dati = []
     for f in range(1, len(FASCE) + 1):
         ms = [m for m in lista if m["fascia"] == f]
+        if len(ms) < max(GIORNALIERE_PER_FASCIA, SETTIMANALI_PER_FASCIA):
+            raise ValueError(f"Missioni insufficienti per la fascia {f}")
         dati.append(f"\t// Fascia {f}: livello {FASCE[f - 1][0]}-{FASCE[f - 1][1]} ({len(ms)} missioni possibili)")
-        for campo, valori in (("mob", [m["id"] for m in ms]), ("g", [m["g"] for m in ms]),
+        for campo, valori in (("mob", [m["id"] for m in ms]), ("d", [m["d"] for m in ms]),
+                              ("w", [m["w"] for m in ms]),
                               ("lv", [m["liv"] for m in ms]),
                               ("nd", [m["nd"] for m in ms]), ("nw", [m["nw"] for m in ms]),
                               ("be", [m["be"] for m in ms]), ("je", [m["je"] for m in ms])):
@@ -246,7 +356,7 @@ NPC_MODELLO = r"""//===== Project NT ===========================================
 //=   (n = posizione nell'elenco di tutte le missioni), prova @@QP@@.
 //= - Le missioni possibili per fascia di livello sono negli array .f<fascia>_* (mostro, livello, uccisioni, n).
 //= - Ogni giorno (mezzanotte) l'NPC sceglie @@ND@@ giornaliere per fascia, ogni lunedi' @@NW@@ settimanali:
-//=   variabili globali $PNT_MB_D<fascia>[] e $PNT_MB_W<fascia>[] (indici negli array), uguali per tutti.
+//=   variabili globali $PNT_MB_D<fascia>[] e $PNT_MB_W<fascia>[] (id delle quest), uguali per tutti.
 //= - Variabili del personaggio: PNT_MB_DKEY / PNT_MB_WKEY (giorno e settimana delle missioni prese),
 //=   PNT_MB_D_ST[] / PNT_MB_W_ST[] (0 = libera, 1 = in corso, 2 = ritirata), PNT_MB_D_Q[] / PNT_MB_W_Q[] (quest prese),
 //=   PNT_MB_D_F / PNT_MB_W_F (fascia del giorno/settimana), PNT_MB_T_ST (prova). Al cambio di giorno o settimana le
@@ -342,8 +452,10 @@ S_Leggi:
 	.@f = (.@t == 0) ? PNT_MB_D_F : PNT_MB_W_F;
 	if (.@f < 1)
 		.@f = callsub(S_Fascia);
-	.@i = getd("$PNT_MB_" + (.@t == 0 ? "D" : "W") + .@f + "[" + .@p + "]");
-	@mb_qid = (.@t == 0 ? @@QD@@ : @@QW@@) + getd(".f" + .@f + "_g[" + .@i + "]");
+	@mb_qid = getd("$PNT_MB_" + (.@t == 0 ? "D" : "W") + .@f + "[" + .@p + "]");
+	// La fascia del sorteggio resta fissa; i dati vanno letti nella fascia attuale del mostro.
+	.@f = .fascia[@mb_qid];
+	.@i = inarray(getd(".f" + .@f + (.@t == 0 ? "_d" : "_w")), @mb_qid);
 	@mb_mob = getd(".f" + .@f + "_mob[" + .@i + "]");
 	@mb_n = getd(".f" + .@f + "_" + (.@t == 0 ? "nd" : "nw") + "[" + .@i + "]");
 	@mb_lv = getd(".f" + .@f + "_lv[" + .@i + "]");
@@ -368,7 +480,13 @@ S_Riga:
 
 S_Stato:
 	if (getarg(0) == 2) return PNT_MB_T_ST;
-	return getd("PNT_MB_" + (getarg(0) == 0 ? "D" : "W") + "_ST[" + getarg(1) + "]");
+	.@pref$ = "PNT_MB_" + (getarg(0) == 0 ? "D" : "W");
+	.@posto$ = "[" + getarg(1) + "]";
+	.@st = getd(.@pref$ + "_ST" + .@posto$);
+	// Una sostituzione non eredita i progressi della vecchia quest ne' permette due premi.
+	if (.@st == 1 && getd(.@pref$ + "_Q" + .@posto$) != @mb_qid)
+		return 0;
+	return .@st;
 
 // getarg: tipo, posto, stato (la quest e' @mb_qid)
 S_Imposta:
@@ -419,33 +537,51 @@ S_Globali:
 	// settimana: numero dei lunedi' dal 05/01/1970 (giorni dall'1/1/1970 + 3, diviso 7), ora del server
 	.@w = (gettimetick(2) + .fuso) / 86400;
 	.@w = (.@w + 3) / 7;
-	if ($PNT_MB_DKEY != .@g) {
+	// Al caricamento ripariamo anche il periodo corrente. Al cambio di periodo si riparte da zero.
+	.@init = getarg(0, 0);
+	if (.@init || $PNT_MB_DKEY != .@g) {
+		for (.@f = 1; .@f <= @@NFASCE@@; .@f++)
+			callsub S_Scegli, "$PNT_MB_D" + .@f, .@f, @@ND@@, "d", $PNT_MB_DKEY == .@g;
 		$PNT_MB_DKEY = .@g;
-		for (.@f = 1; .@f <= @@NFASCE@@; .@f++)
-			callsub S_Scegli, "$PNT_MB_D" + .@f, .@f, @@ND@@;
 	}
-	if ($PNT_MB_WKEY != .@w) {
-		$PNT_MB_WKEY = .@w;
+	if (.@init || $PNT_MB_WKEY != .@w) {
 		for (.@f = 1; .@f <= @@NFASCE@@; .@f++)
-			callsub S_Scegli, "$PNT_MB_W" + .@f, .@f, @@NW@@;
+			callsub S_Scegli, "$PNT_MB_W" + .@f, .@f, @@NW@@, "w", $PNT_MB_WKEY == .@w;
+		$PNT_MB_WKEY = .@w;
 	}
 	return;
 
-// getarg: nome dell'array globale, fascia, quante: indici diversi a caso
+// Conserva prima tutti i posti validi, anche se il mostro ha cambiato fascia.
+// Solo dopo riempi i buchi: un nuovo sorteggio non deve sottrarre la quest al posto successivo.
 S_Scegli:
 	.@nome$ = getarg(0);
-	.@tot = getarraysize(getd(".f" + getarg(1) + "_mob"));
-	setd .@nome$ + "[0]", 0;
-	deletearray getd(.@nome$);
-	for (.@i = 0; .@i < getarg(2) && .@i < .@tot; .@i++) {
-		do {
-			.@r = rand(.@tot);
-			.@doppio = 0;
-			for (.@j = 0; .@j < .@i; .@j++)
-				if (getd(.@nome$ + "[" + .@j + "]") == .@r)
-					.@doppio = 1;
-		} while (.@doppio);
-		setd .@nome$ + "[" + .@i + "]", .@r;
+	.@f = getarg(1);
+	.@n = getarg(2);
+	.@tipo$ = getarg(3);
+	.@elenco$ = ".f" + .@f + "_" + .@tipo$;
+	.@tot = getarraysize(getd(.@elenco$));
+	.@base = (.@tipo$ == "d" ? @@QD@@ : @@QW@@);
+	if (getarg(4)) {
+		for (.@i = 0; .@i < .@n; .@i++) {
+			.@q = getd(.@nome$ + "[" + .@i + "]");
+			// Prima versione: indici locali (anche zero) nella lista pubblicata prima del registro.
+			if (!$PNT_MB_ID && .@q >= 0 && .@q < .vecchia[.@f] - .vecchia[.@f - 1])
+				.@q += .@base + .vecchia[.@f - 1];
+			if (.@q >= .@base && .@q < .@base + 999 && .fascia[.@q] && !.@usata[.@q]) {
+				.@scelta[.@i] = .@q;
+				.@usata[.@q] = 1;
+			}
+		}
+	}
+	for (.@i = 0; .@i < .@n; .@i++) {
+		if (!.@scelta[.@i]) {
+			do {
+				.@q = getd(.@elenco$ + "[" + rand(.@tot) + "]");
+			} while (.@usata[.@q]);
+			.@scelta[.@i] = .@q;
+			.@usata[.@q] = 1;
+		}
+		setd .@nome$ + "[" + .@i + "]", .@scelta[.@i];
 	}
 	return;
 
@@ -465,7 +601,18 @@ OnInit:
 	setarray .fmax, @@FASCE_MAX@@;
 	setarray .pozioni, @@POZIONI@@;
 @@DATI@@
-	callsub S_Globali;
+	// Inizi delle fasce originali e fine della lista (commit 18996e011): non ricalcolarli.
+	setarray .vecchia, 0, 34, 86, 162, 277, 368;
+	for (.@f = 1; .@f <= @@NFASCE@@; .@f++) {
+		.@pref$ = ".f" + .@f;
+		.@tot = getarraysize(getd(.@pref$ + "_mob"));
+		for (.@i = 0; .@i < .@tot; .@i++) {
+			.fascia[getd(.@pref$ + "_d[" + .@i + "]")] = .@f;
+			.fascia[getd(.@pref$ + "_w[" + .@i + "]")] = .@f;
+		}
+	}
+	callsub S_Globali, 1;
+	$PNT_MB_ID = 1;
 	end;
 }
 """
@@ -482,9 +629,10 @@ def quest_db(lista, mob):
                       f"        Count: {n}"])
 
     voce(QUEST_PROVA, "[Test] Hunt a Poring", mob[PROVA["mob"]]["AegisName"], PROVA["n"])
-    for m in lista:
-        voce(QUEST_GIORNALIERA + m["g"], f"[Daily] Hunt {m['nome']}", m["aegis"], m["nd"])
-        voce(QUEST_SETTIMANALE + m["g"], f"[Weekly] Hunt {m['nome']}", m["aegis"], m["nw"])
+    # L'ordine del database resta stabile anche quando cambia la fascia.
+    for m in sorted(lista, key=lambda m: m["d"]):
+        voce(m["d"], f"[Daily] Hunt {m['nome']}", m["aegis"], m["nd"])
+        voce(m["w"], f"[Weekly] Hunt {m['nome']}", m["aegis"], m["nw"])
     return "\n".join(righe) + "\n"
 
 
@@ -501,12 +649,12 @@ def voci_client(lista=None, mob=None):
 
     voce(QUEST_PROVA, "[Test] Hunt a Poring", "Defeat a Poring, then collect the reward at the Missions Board in "
                                               "Prontera.")
-    for m in lista:
+    for m in sorted(lista, key=lambda m: m["d"]):
         dove = f"You can find them in {m['mappa']}."
-        voce(QUEST_GIORNALIERA + m["g"], f"[Daily] Hunt {m['nome']}",
+        voce(m["d"], f"[Daily] Hunt {m['nome']}",
              f"Defeat {m['nd']} {m['nome']}. {dove} Collect the reward at the Missions Board in Prontera before "
              f"midnight.")
-        voce(QUEST_SETTIMANALE + m["g"], f"[Weekly] Hunt {m['nome']}",
+        voce(m["w"], f"[Weekly] Hunt {m['nome']}",
              f"Defeat {m['nw']} {m['nome']}. {dove} Collect the reward at the Missions Board in Prontera before "
              f"Monday.")
     return "\n".join(out) + "\n"
@@ -591,18 +739,87 @@ def nomi_oggetti():
     return {int(i): n for i, n in re.findall(r"\n  - Id: (\d+)\n    AegisName: \S+\n    Name: (.+)", testo)}
 
 
+def stato_npc(testo):
+    """Ricava i valori effettivi dai due script, anche dal formato precedente al registro."""
+    dati = dict(re.findall(r"setarray \.(\w+\$?), ([^;]+);", testo))
+    pozioni = list(map(int, dati["pozioni"].split(", ")))
+    exp = int(re.search(r"@mb_n \* (\d+) / 100;", testo)[1])
+    zeny = int(re.search(r"@mb_lv \* (\d+);", testo)[1])
+    molt = int(re.search(r"@mb_q = .*?== 1 \? (\d+) :", testo)[1])
+    stato = {}
+    for f in range(1, len(FASCE) + 1):
+        prefisso = f"f{f}_"
+        valori = {k[len(prefisso):]: v.split(", ") for k, v in dati.items() if k.startswith(prefisso)}
+        for i, mid in enumerate(valori["mob"]):
+            for tipo, primo in INIZIO.items():
+                qid = primo + int(valori["g"][i]) if "g" in valori else int(valori[tipo][i])
+                n = int(valori["n" + tipo][i])
+                premi = (int(valori["be"][i]) * n * exp // 100, int(valori["je"][i]) * n * exp // 100,
+                         int(valori["lv"][i]) * n * zeny, pozioni[2 * f - 2],
+                         pozioni[2 * f - 1] * (molt if tipo == "w" else 1))
+                stato[int(mid), tipo] = (f, valori["map$"][i].strip('"'), n, premi, qid)
+    return stato
+
+
+def confronta(testo, mob):
+    prima = stato_npc(OUT_NPC.read_text(encoding="utf-8"))
+    dopo = stato_npc(testo)
+    comuni = sorted(prima.keys() & dopo.keys())
+
+    def nome(k):
+        mid, tipo = k
+        return f"{mob.get(mid, {}).get('Name', mid)} ({mid}, {tipo})"
+
+    print("Confronto con la bacheca pubblicata (d = giornaliera, w = settimanale):")
+    for voce, chiavi in (("Aggiunte", dopo.keys() - prima.keys()), ("Rimosse", prima.keys() - dopo.keys())):
+        esempi = ", ".join(map(nome, sorted(chiavi)[:3]))
+        print(f"{voce}: {len(chiavi)} {esempi}".rstrip())
+    id_modificati = False
+    for i, campo in enumerate(("Fascia", "Mappa", "Uccisioni", "Ricompense", "Id quest")):
+        cambi = [k for k in comuni if prima[k][i] != dopo[k][i]]
+        print(f"{campo}: {len(cambi)}")
+        if campo == "Id quest":
+            id_modificati = bool(cambi)
+        for k in cambi if campo == "Id quest" else cambi[:3]:
+            print(f"  {nome(k)}: {prima[k][i]} -> {dopo[k][i]}")
+    # Se qualcuno ha modificato solo lo YAML, il confronto fra i due NPC non basta.
+    if OUT_QUEST.exists():
+        bersagli = bersagli_quest()
+        nomi = {c["AegisName"]: mid for mid, c in mob.items() if "AegisName" in c}
+        for (mid, tipo), dati in sorted(prima.items()):
+            qid = dati[-1]
+            if qid not in bersagli or nomi.get(bersagli[qid], mid) != mid:
+                print(f"Quest {qid}: bersaglio diverso fra NPC e database ({mid}, {tipo})")
+                id_modificati = True
+    return id_modificati
+
+
 def main():
+    parser = argparse.ArgumentParser(description="Genera le missioni della Missions Board")
+    parser.add_argument("--confronta", action="store_true", help="mostra le differenze senza scrivere i file")
+    opzioni = parser.parse_args()
     mob = leggi_mob_db()
-    spawn = leggi_spawn()
-    lista = missioni(mob, spawn)
-    if lista and QUEST_SETTIMANALE + max(m["g"] for m in lista) > QUEST_ULTIMA:
-        raise SystemExit(f"troppe missioni: gli id superano {QUEST_ULTIMA} (vedi src/custom/projectnt_annunci.hpp)")
+    registro = leggi_registro(mob)
+    lista = missioni(mob, leggi_spawn(), registro)
     nomi = nomi_oggetti()
-    OUT_NPC.write_text(npc(lista, nomi), encoding="utf-8", newline="\r\n")
-    OUT_QUEST.write_text(quest_db(lista, mob), encoding="utf-8")
+    testo = npc(lista, nomi)
+    if not OUT_NPC.exists():
+        print(f"Nessuna bacheca precedente: {2 * len(lista)} missioni nuove")
+    elif confronta(testo, mob):
+        raise SystemExit("Id modificati: controllare il registro prima di rigenerare")
+    if opzioni.confronta:
+        return
+
+    # Salva prima la prenotazione degli id: anche dopo un'interruzione non cambiano proprietario.
+    temporaneo = REGISTRO.with_suffix(".json.tmp")
+    righe = [f'  "{mid}": {json.dumps(registro[mid], sort_keys=True)}' for mid in sorted(registro)]
+    temporaneo.write_text("{\n" + ",\n".join(righe) + "\n}\n", encoding="utf-8", newline="\n")
+    temporaneo.replace(REGISTRO)
+    OUT_NPC.write_text(testo, encoding="utf-8", newline="\r\n")
+    OUT_QUEST.write_text(quest_db(lista, mob), encoding="utf-8", newline="\n")
     aggiungi_import_quest()
     OUT_DOC.parent.mkdir(parents=True, exist_ok=True)
-    OUT_DOC.write_text(documento(lista, nomi), encoding="utf-8")
+    OUT_DOC.write_text(documento(lista, nomi), encoding="utf-8", newline="\r\n")
     print(f"scritto {OUT_NPC.relative_to(RADICE)} e {OUT_DOC.relative_to(RADICE)}: {len(lista)} missioni possibili")
     for f, (a, b) in enumerate(FASCE, 1):
         ms = [m for m in lista if m["fascia"] == f]
