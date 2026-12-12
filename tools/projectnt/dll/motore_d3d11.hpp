@@ -266,6 +266,10 @@ extern int g_luci_oggetto[MAX_LUCI];
 // per ogni luce di Mondo: true = luce di un'area a terra (Fire Wall, Sanctuary...): prende un posto delle ombre prima
 // dei fuochi (al massimo AREE_POSTI), cosi' personaggi e mostri nell'area fanno sempre l'ombra (motore_luci.cpp)
 extern bool g_luci_area[MAX_LUCI];
+// per ogni luce di Mondo: true = si muove a ogni fotogramma (spiriti di Sight e Ruwach): illumina, senza ombra
+extern bool g_luci_mobile[MAX_LUCI];
+void luci_effetto(uint16_t skill, const void* effetto, const float* pos); // motore_luci.cpp: effetto di una skill con luce
+void luci_spirito(int effetto, const void* attore, const float* piedi, const float* w); // motore_luci.cpp: un pezzo di uno spirito visto
 bool luci_passata(Superficie* src, ID3D11Texture2D* retro); // motore_dispositivo.cpp: passata finale delle luci
 void misura_presenta(); // motore_dispositivo.cpp: misura dei tempi (luci_diario = 5), subito prima di Present
 void misura_punto(int k); // 0 = inizio di presenta_su, 1 = dopo Present
