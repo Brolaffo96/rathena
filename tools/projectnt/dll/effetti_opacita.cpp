@@ -589,6 +589,16 @@ void spirito_avanti(void* eff, const Spirito& sp)
 	}
 }
 unsigned g_foto = 0; // fotogrammi (DrawScene)
+const uintptr_t TICK_FOTOGRAMMA = 0x113bd44; // tick di gioco passati in questo fotogramma (0x90d4b0)
+const int TICK_MAX = 4;                       // dopo un blocco lungo non si recupera tutto in un fotogramma
+int leggi_tick()
+{
+	__try {
+		return *reinterpret_cast<const int*>(TICK_FOTOGRAMMA);
+	} __except (EXCEPTION_EXECUTE_HANDLER) {
+		return 1;
+	}
+}
 // Pezzi dello spirito in disegno (AddRP): il centro va alla luce. L'ombra che Gravity disegna sotto lo spirito (log
 // del 12/12/2026: secondo pezzo, stesso blend, ~10-20 unita' piu' in basso) non conta per la luce e, con le luci del
 // motore accese, non si disegna: sotto una cosa che fa luce non ci va un'ombra scura (Simone, 12/12/2026).
@@ -905,9 +915,23 @@ uint32_t __fastcall mio_process(void* eff, void*)
 	LuceCtx lc(luce_di(eff, g_eff_luce)); // i figli che crea hanno la sua luce
 	if (!g_spiriti_doppi.empty() && g_spiriti_doppi.count(eff))
 		return 0; // copia di uno spirito gia' a schermo: finita (il client la toglie come alla fine naturale)
-	if (Spirito* sp = spirito_di(eff))
-		spirito_avanti(eff, *sp);
-	return g_process(eff);
+	// Velocita' delle animazioni uguale a ogni FPS (Simone, 13/12/2026: Heal piu' corto a 165 FPS). Il client conta i
+	// tick di gioco del fotogramma (~62 al secondo, [TICK_FOTOGRAMMA], scritto a 0x7796c8) e OnProcess fa avanzare
+	// quasi tutti gli effetti solo se ce n'e' almeno uno; una parte dei tipi (salti a 0x6f86a6 dell'interruttore sul
+	// tipo, Heal compreso) avanza invece a ogni fotogramma: a 165 FPS 2,6 volte piu' veloce del previsto (sotto i 62
+	// FPS gli altri rallentano: un passo per fotogramma anche con due tick). Qui ogni effetto avanza una volta per tick.
+	int tick = leggi_tick();
+	if (tick <= 0)
+		return 1; // nessun tick in questo fotogramma: l'effetto resta com'e' (come fa il client per gli altri tipi)
+	if (tick > TICK_MAX)
+		tick = TICK_MAX;
+	uint32_t r = 1;
+	for (int i = 0; i < tick && r != 0; ++i) {
+		if (Spirito* sp = spirito_di(eff))
+			spirito_avanti(eff, *sp);
+		r = g_process(eff); // 0 = effetto finito (il client lo toglie)
+	}
+	return r;
 }
 
 void __fastcall mio_render_prim(void* prim, void*, void* arg)

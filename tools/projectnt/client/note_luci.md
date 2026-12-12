@@ -359,3 +359,14 @@ tolte su richiesta di Simone Storm Gust, Ice Wall, Heaven's Drive, Cold Bolt, Ma
 - Tutti gli effetti di tipo CRagEffect nascono in LaunchEffect (0x74bf80): il costruttore 0x6d7b70 ha due chiamate,
   entrambe li' dentro.
 - Niente ombre per queste luci (si muovono e durano poco: ombre che saltano e costo per fotogramma).
+
+### 13/12/2026: velocita' delle animazioni uguale a ogni FPS (branch `luci-spiriti`, provato da Simone)
+
+A 165 FPS Heal (e altri) duravano meno. Il client conta i tick di gioco del fotogramma (~62 al secondo: 0x90d4b0,
+risultato scritto in [0x113bd44] a 0x7796c8). CRagEffect::OnProcess (0x6f85c0) fa avanzare quasi tutti i tipi di
+effetto solo con almeno un tick (0x6f8625), ma i tipi che l'interruttore su [effetto + 0x168] manda a 0x6f86a6
+avanzano a ogni fotogramma (+1 al contatore +0x178 a 0x6f8a79): misura del 13/12/2026, 165 passi al secondo invece
+di 62. Sotto i 62 FPS invece tutti facevano un passo per fotogramma anche con due tick (piu' lenti).
+`mio_process` (effetti_opacita.cpp) chiama OnProcess una volta per tick (niente se il fotogramma non ne ha, al massimo
+4): stessa velocita' a ogni FPS, disegno sempre a ogni fotogramma. Gli effetti STR (CEZ2STREffect) avanzavano gia' a
+tick (~62/s misurati).
