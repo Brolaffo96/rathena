@@ -305,3 +305,8 @@ bool impostazioni_mouse(UINT msg, int x, int y, WPARAM wp);
 void impostazioni_clic_fuori(UINT msg);
 bool impostazioni_tasto(UINT msg, WPARAM wp, LPARAM lp);
 void impostazioni_chiudi();
+
+bool cursor_overlay();
+void cursor_install(HWND);
+bool cursor_message(HWND,UINT,WPARAM,LPARAM);
+bool cursor_end_frame();

@@ -833,6 +833,7 @@ bool gestisci(UINT msg, WPARAM wp, LPARAM lp)
 
 LRESULT CALLBACK mia_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
+	if(cursor_message(hwnd,msg,wp,lp)) return TRUE;
 	bool preso = false;
 	motore_messaggio(hwnd, msg, wp); // motore Direct3D 11: Alt+Tab a schermo intero
 	__try {
@@ -858,6 +859,7 @@ void aggancia_finestra()
 		return;
 	g_hwnd = h;
 	g_proc_gioco = reinterpret_cast<WNDPROC>(SetWindowLongPtrA(h, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(&mia_proc)));
+	if(g_proc_gioco) cursor_install(h);
 	pnt_log("interfaccia: finestra del gioco agganciata (%s)", g_proc_gioco ? "ok" : "NON riuscito");
 }
 
@@ -1144,11 +1146,14 @@ LONGLONG orologio()
 	return t.QuadPart;
 }
 
+bool cursor_overlay() { return conferma_aperta() || (qualcuna_aperta() && bersaglio(g_mx,g_my)>=0); }
+
 void interfaccia_disegna(HDC dc, int larghezza, int altezza)
 {
 	g_larghezza = larghezza;
 	g_altezza = altezza;
 	aggancia_finestra();
+	bool native_cursor=cursor_end_frame();
 	aggiorna_scala();
 	// Connessione caduta o fuori dalla partita (login, scelta del personaggio): le nostre finestre si chiudono
 	// (prima il catalogo restava aperto sopra il login e la conferma bloccava il clic su "disconnected").
@@ -1248,7 +1253,7 @@ void interfaccia_disegna(HDC dc, int larghezza, int altezza)
 		g_pixel_copia += static_cast<LONGLONG>(g_strato_conf.area.right - g_strato_conf.area.left) * (g_strato_conf.area.bottom - g_strato_conf.area.top);
 	// Il cursore del gioco e' sotto le nostre finestre: sopra di loro si ridisegna lo stesso sprite (cursore.cpp).
 	bool sopra = conf || bersaglio(g_mx, g_my) >= 0;
-	if (sopra && g_mx >= 0 && g_my >= 0)
+	if (!native_cursor && sopra && g_mx >= 0 && g_my >= 0)
 		cursore_disegna(dc, g_mx, g_my);
 }
 

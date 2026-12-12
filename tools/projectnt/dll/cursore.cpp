@@ -1,3 +1,4 @@
+#include <algorithm>
 // Project NT: il cursore del gioco sopra le nostre finestre (05/12/2026, chiesto da Simone).
 //
 // Il gioco disegna il suo cursore dentro il fotogramma, prima che la DLL disegni le sue finestre: sopra il catalogo e
@@ -243,4 +244,149 @@ void cursore_disegna(HDC dc, int x, int y)
 		int lato = pnt_s(32.0f);
 		DrawIconEx(dc, x, y, LoadCursor(nullptr, IDC_ARROW), lato, lato, 0, nullptr, DI_NORMAL);
 	}
+}
+
+// Windows positions the pointer. The client still picks its action and frame.
+namespace {
+HWND owner = nullptr;
+HCURSOR current = nullptr, previous = nullptr;
+int raised = 0;
+bool drawn = false;
+std::map<std::pair<int,int>, HCURSOR> handles;
+
+HCURSOR make_pointer(const Fotogramma& layers) {
+    int l=0,t=0,r=1,b=1;
+    bool visible=false;
+    for (const auto& s: layers) {
+        auto im=immagine(s);
+        if (!im || !s.alfa) continue;
+        if (s.x < -128 || s.x > 128 || s.y < -128 || s.y > 128) return nullptr;
+        int x=s.x-im->w/2, y=s.y-im->h/2;
+        l=std::min(l,x); t=std::min(t,y);
+        r=std::max(r,x+im->w); b=std::max(b,y+im->h);
+    }
+    int size=32;
+    while (size<128 && (size<r-l || size<b-t)) size*=2;
+    if (size<r-l || size<b-t) return nullptr;
+    BITMAPINFO info={};
+    auto& hdr=info.bmiHeader;
+    hdr.biSize=sizeof(hdr); hdr.biWidth=size; hdr.biHeight=-size;
+    hdr.biPlanes=1; hdr.biBitCount=32; hdr.biCompression=BI_RGB;
+    void* bits=nullptr;
+    HBITMAP color=CreateDIBSection(nullptr,&info,DIB_RGB_COLORS,&bits,nullptr,0);
+    if (!color) return nullptr;
+    auto out=static_cast<uint32_t*>(bits);
+    memset(out,0,size*size*4);
+    unsigned char mask[2048]={};
+    for (const auto& s: layers) {
+        auto im=immagine(s);
+        if (!im || !s.alfa) continue;
+        int x=s.x-im->w/2-l, y=s.y-im->h/2-t;
+        for(int j=0;j<im->h;++j) for(int i=0;i<im->w;++i) {
+            uint32_t p=im->pixel[j*im->w+i], a=p>>24;
+            if (!a) continue;
+            visible=true;
+            auto& dst=out[(y+j)*size+x+i];
+            uint32_t result=0;
+            for(int k=0;k<32;k+=8)
+                result|=(((p>>k)&255)+(((dst>>k)&255)*(255-a)+127)/255)<<k;
+            dst=result;
+        }
+    }
+    HCURSOR h=nullptr;
+    if (visible) {
+        for(int i=0;i<size*size;++i) if(!(out[i]>>24)) mask[i/8]|=128>>(i%8);
+        HBITMAP mono=CreateBitmap(size,size,1,1,mask);
+        if (mono) {
+            ICONINFO ii={FALSE,DWORD(-l),DWORD(-t),mono,color};
+            h=CreateIconIndirect(&ii);
+            DeleteObject(mono);
+        }
+    }
+    DeleteObject(color);
+    return h;
+}
+
+void release_pointer() {
+    if (current && GetCursor()==current) SetCursor(previous);
+    current=nullptr;
+    while (raised>0) { ShowCursor(FALSE); --raised; }
+}
+bool use_pointer(int a,int f) {
+    if (GetForegroundWindow()!=owner) return false;
+    POINT pt;
+    RECT rc;
+    if (!GetCursorPos(&pt) || WindowFromPoint(pt)!=owner ||
+        !ScreenToClient(owner,&pt) || !GetClientRect(owner,&rc) || !PtInRect(&rc,pt)) return false;
+    if (!g_provato) carica();
+    if (!g_pronto) return false;
+    if (cursor_overlay() && !g_azioni[0].empty()) {
+        a=0; f=int((GetTickCount()/96)%g_azioni[0].size());
+    }
+    if (unsigned(a)>=g_azioni.size() || unsigned(f)>=g_azioni[a].size()) return false;
+    auto key=std::make_pair(a,f);
+    auto it=handles.find(key);
+    if (it==handles.end()) {
+        if(handles.size()>=512) return false;
+        it=handles.emplace(key,make_pointer(g_azioni[a][f])).first;
+        if(handles.size()<=10) pnt_log("native cursor: action %d frame %d handle %p",a,f,it->second);
+    }
+    if (!it->second) return false;
+    if (!current) previous=GetCursor();
+    current=it->second;
+    if (GetCursor()!=current) SetCursor(current);
+    CURSORINFO ci={sizeof(ci)};
+    if (!GetCursorInfo(&ci)) return false;
+    if (!ci.flags && !raised) {
+        do { ++raised; } while (ShowCursor(TRUE)<0 && raised<8);
+        if (!GetCursorInfo(&ci)) return false;
+    }
+    if (!(ci.flags&CURSOR_SHOWING) || ci.hCursor!=current) return false;
+    static bool reported=false;
+    if (!reported) { reported=true; pnt_log("native cursor: visible, ShowCursor balance %d",raised); }
+    drawn=true;
+    return true;
+}
+
+using Draw = void (__thiscall*)(void*,int,int,void*,void*,int,int,float,float,unsigned,int);
+void __fastcall cursor_draw(void* self,void*,int x,int y,void* spr,void* act,int a,int f,float scale,float angle,unsigned tint,int flags) {
+    bool ok=false;
+    __try { ok=use_pointer(a,f); } __except(EXCEPTION_EXECUTE_HANDLER) { ok=false; }
+    if (ok) return;
+    release_pointer();
+    reinterpret_cast<Draw>(0x660f60)(self,x,y,spr,act,a,f,scale,angle,tint,flags);
+}
+}
+
+void cursor_install(HWND w) {
+    if (GetWindowThreadProcessId(w,nullptr)!=GetCurrentThreadId()) return;
+    auto call=reinterpret_cast<unsigned char*>(0x660f1b);
+    const unsigned char expected[]={0xe8,0x40,0,0,0,0x5f,0x5e,0x5b};
+    if (memcmp(call,expected,sizeof(expected))) return;
+    DWORD old;
+    if(!VirtualProtect(call,5,PAGE_EXECUTE_READWRITE,&old)) return;
+    owner=w;
+    auto delta=reinterpret_cast<uintptr_t>(&cursor_draw)-reinterpret_cast<uintptr_t>(call+5);
+    memcpy(call+1,&delta,4);
+    VirtualProtect(call,5,old,&old);
+    FlushInstructionCache(GetCurrentProcess(),call,5);
+    pnt_log("native cursor: installed");
+}
+bool cursor_message(HWND w,UINT msg,WPARAM wp,LPARAM lp) {
+    if (w!=owner) return false;
+    if (msg==WM_SETCURSOR && LOWORD(lp)==HTCLIENT && current && GetForegroundWindow()==w) {
+        SetCursor(current); return true;
+    }
+    if (msg==WM_KILLFOCUS || msg==WM_DESTROY || (msg==WM_ACTIVATEAPP && !wp) ||
+        (msg==WM_SETCURSOR && LOWORD(lp)!=HTCLIENT)) release_pointer();
+    if (msg==WM_DESTROY) {
+        for(auto& entry:handles) if(entry.second) DestroyCursor(entry.second);
+        handles.clear(); owner=nullptr;
+    }
+    return false;
+}
+bool cursor_end_frame() {
+    if (!drawn) release_pointer();
+    drawn=false;
+    return current!=nullptr;
 }

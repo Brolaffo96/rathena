@@ -209,6 +209,17 @@ bool gpu_avvia()
 		return false;
 	}
 	g.ctx->QueryInterface(__uuidof(ID3D11DeviceContext1), reinterpret_cast<void**>(&g.ctx1));
+	// Il cursore viene disegnato nel fotogramma. Limita la coda per ridurre il ritardo.
+	IDXGIDevice1* dxgi = nullptr;
+	if (SUCCEEDED(g.dev->QueryInterface(__uuidof(IDXGIDevice1), reinterpret_cast<void**>(&dxgi)))) {
+		HRESULT latency = dxgi->SetMaximumFrameLatency(1);
+		UINT frames = 0;
+		if (SUCCEEDED(latency) && SUCCEEDED(dxgi->GetMaximumFrameLatency(&frames)))
+			pnt_log("motore: maximum frame latency = %u", frames);
+		else
+			pnt_log("motore: limite di latenza non verificato (0x%08lX)", latency);
+		dxgi->Release();
+	}
 	IDXGIDevice* xd = nullptr;
 	IDXGIAdapter* ad = nullptr;
 	DXGI_ADAPTER_DESC ades = {};
