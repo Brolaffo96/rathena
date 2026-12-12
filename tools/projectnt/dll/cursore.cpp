@@ -391,20 +391,34 @@ void __fastcall cursor_draw(void* self,void*,int x,int y,void* spr,void* act,int
 }
 }
 
-void cursor_install(HWND w) {
-    if (GetWindowThreadProcessId(w,nullptr)!=GetCurrentThreadId()) return;
-    auto call=reinterpret_cast<unsigned char*>(0x660f1b);
-    const unsigned char expected[]={0xe8,0x40,0,0,0,0x5f,0x5e,0x5b};
-    if (memcmp(call,expected,sizeof(expected))) return;
-    DWORD old;
-    if(!VirtualProtect(call,5,PAGE_EXECUTE_READWRITE,&old)) return;
-    owner=w;
-    auto delta=reinterpret_cast<uintptr_t>(&cursor_draw)-reinterpret_cast<uintptr_t>(call+5);
-    memcpy(call+1,&delta,4);
-    VirtualProtect(call,5,old,&old);
-    FlushInstructionCache(GetCurrentProcess(),call,5);
-    pnt_log("native cursor: installed");
+void cursor_install(HWND finestra)
+{
+	if (GetWindowThreadProcessId(finestra, nullptr) != GetCurrentThreadId()) {
+		pnt_log("cursore: thread diverso da quello della finestra, resta il disegno del gioco");
+		return;
+	}
+	// Solo la chiamata che disegna il cursore, dopo la scelta del fotogramma da parte del gioco.
+	auto chiamata = reinterpret_cast<unsigned char*>(0x660f1b);
+	const unsigned char attesi[] = { 0xe8, 0x40, 0, 0, 0, 0x5f, 0x5e, 0x5b };
+	if (memcmp(chiamata, attesi, sizeof(attesi)) != 0) {
+		pnt_log("cursore: byte inattesi a 0x00660F1B, resta il disegno del gioco (eseguibile diverso?)");
+		return;
+	}
+	DWORD vecchia;
+	if (!VirtualProtect(chiamata, 5, PAGE_EXECUTE_READWRITE, &vecchia)) {
+		pnt_log("cursore: VirtualProtect non riuscita (errore %lu), resta il disegno del gioco", GetLastError());
+		return;
+	}
+	owner = finestra;
+	auto distanza = reinterpret_cast<uintptr_t>(&cursor_draw) - reinterpret_cast<uintptr_t>(chiamata + 5);
+	memcpy(chiamata + 1, &distanza, 4);
+	if (!VirtualProtect(chiamata, 5, vecchia, &vecchia))
+		pnt_log("cursore: ripristino della protezione non riuscito (errore %lu)", GetLastError());
+	if (!FlushInstructionCache(GetCurrentProcess(), chiamata, 5))
+		pnt_log("cursore: FlushInstructionCache non riuscita (errore %lu)", GetLastError());
+	pnt_log("cursore: aggancio nativo installato");
 }
+
 bool cursor_message(HWND w,UINT msg,WPARAM wp,LPARAM lp) {
     if (w!=owner) return false;
     if (msg==WM_SETCURSOR && LOWORD(lp)==HTCLIENT && current && GetForegroundWindow()==w) {

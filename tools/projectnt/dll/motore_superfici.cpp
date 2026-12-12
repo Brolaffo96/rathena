@@ -209,15 +209,23 @@ bool gpu_avvia()
 		return false;
 	}
 	g.ctx->QueryInterface(__uuidof(ID3D11DeviceContext1), reinterpret_cast<void**>(&g.ctx1));
-	// Il cursore viene disegnato nel fotogramma. Limita la coda per ridurre il ritardo.
+	// Riduce il ritardo della scena e, quando manca il cursore nativo, anche della freccia disegnata dal gioco.
 	IDXGIDevice1* dxgi = nullptr;
-	if (SUCCEEDED(g.dev->QueryInterface(__uuidof(IDXGIDevice1), reinterpret_cast<void**>(&dxgi)))) {
-		HRESULT latency = dxgi->SetMaximumFrameLatency(1);
-		UINT frames = 0;
-		if (SUCCEEDED(latency) && SUCCEEDED(dxgi->GetMaximumFrameLatency(&frames)))
-			pnt_log("motore: maximum frame latency = %u", frames);
-		else
-			pnt_log("motore: limite di latenza non verificato (0x%08lX)", latency);
+	HRESULT latenza = g.dev->QueryInterface(__uuidof(IDXGIDevice1), reinterpret_cast<void**>(&dxgi));
+	if (FAILED(latenza)) {
+		pnt_log("motore: IDXGIDevice1 non disponibile (0x%08lX)", latenza);
+	} else {
+		latenza = dxgi->SetMaximumFrameLatency(1);
+		if (FAILED(latenza)) {
+			pnt_log("motore: SetMaximumFrameLatency non riuscita (0x%08lX)", latenza);
+		} else {
+			UINT fotogrammi = 0;
+			latenza = dxgi->GetMaximumFrameLatency(&fotogrammi);
+			if (SUCCEEDED(latenza))
+				pnt_log("motore: maximum frame latency = %u", fotogrammi);
+			else
+				pnt_log("motore: GetMaximumFrameLatency non riuscita (0x%08lX)", latenza);
+		}
 		dxgi->Release();
 	}
 	IDXGIDevice* xd = nullptr;
