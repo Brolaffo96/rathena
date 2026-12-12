@@ -227,6 +227,27 @@ Patch 0056: come sopra le finestre di Gravity, sempre l'azione 0 (freccia normal
 si leggono torna la freccia di Windows (riga "cursore:" in projectnt_dll.log).
 Catalogo: la fee ("Fee N z" / "On this map") ora sta sotto il prezzo, non piu' in fondo alla seconda riga.
 
+## Cursore nativo di Windows e latenza
+
+Il gioco sceglie ancora azione e fotogramma. Sul thread della finestra, dopo l'aggancio della procedura in
+`interfaccia.cpp`, `cursore_avvio` verifica i byte della chiamata a 0x660f60 in 0x660f1b. Se la verifica fallisce,
+il gioco continua a disegnare il cursore. Altrimenti Windows sposta il puntatore anche tra due fotogrammi del gioco.
+
+`cursore.cpp` compone gli strati dello SPR con scala, specchio e alfa dell'ACT. Calcola il riquadro dopo la scala,
+includendo la punta. Conserva al massimo 512 cursori, uno per fotogramma dell'animazione. Se la creazione fallisce,
+usa il disegno originale e riprova quel fotogramma dopo un secondo. Sopra le finestre della DLL entrambi i percorsi
+usano la stessa freccia animata della patch 0056. Alla perdita del fuoco ripristina il cursore precedente e annulla
+le proprie chiamate a `ShowCursor`. Alla chiusura della finestra libera i cursori creati.
+
+Prova locale con `projectnt.dll` (Release / Win32):
+
+- Passa dal terreno a un NPC e poi all'inventario. Verifica che il fumetto cambi dimensione senza spostare la punta.
+- Apri il catalogo e una conferma. Verifica che appaia una sola freccia, anche sopra un NPC.
+- Passa alla barra del titolo e a un'altra finestra con Alt+Tab, poi torna in gioco. Il puntatore deve restare visibile.
+- In `projectnt_dll.log` cerca `cursore: aggancio nativo installato` e, dopo il primo uso, `cursore: nativo visibile`.
+  Con il motore Direct3D 11, `motore: maximum frame latency = 1` indica che DXGI ha confermato il limite di un
+  fotogramma in coda. In caso di errore il log riporta l'operazione fallita e il codice restituito.
+
 ## Finestre di Gravity: trasparenza, ordine, FPS (patch 0057)
 
 UIWindow (vtable 0xd71958): +0x14 larghezza, +0x18 altezza, +0x1c x, +0x20 y, +0x24 superficie, +0x28 visibile.
