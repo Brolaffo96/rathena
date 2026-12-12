@@ -1,0 +1,96 @@
+"""Prove dei due comandi su una copia isolata dei dati di Project NT."""
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+
+RADICE = Path(__file__).resolve().parents[2]
+SCRIPT = "tools/projectnt/missioni.py"
+REGISTRO = "tools/projectnt/missioni_id.json"
+QUEST = "db/import/quest_db_missioni.yml"
+USCITE = (REGISTRO, QUEST, "db/import/quest_db.yml", "npc/custom/projectnt/missioni.txt",
+          "tools/projectnt/documenti/missioni.html")
+
+
+class Missioni(unittest.TestCase):
+    def setUp(self):
+        cartella = tempfile.TemporaryDirectory()
+        self.addCleanup(cartella.cleanup)
+        self.base = Path(cartella.name)
+        for modello in (*USCITE, SCRIPT, "db/mob_db.yml", "db/pre-re/mob_db.yml", "db/import/mob_db*.yml",
+                        "db/pre-re/item_db_usable.yml", "npc/pre-re/scripts_monsters.conf",
+                        "npc/custom/projectnt/dungeon_rework.conf", "npc/pre-re/mobs/*/*.txt",
+                        "npc/custom/projectnt/mobs/*.txt"):
+            for file in RADICE.glob(modello):
+                copia = self.base / file.relative_to(RADICE)
+                copia.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(file, copia)
+
+    def esegui(self, *opzioni):
+        return subprocess.run([sys.executable, "-B", SCRIPT, *opzioni], cwd=self.base,
+                              capture_output=True, text=True)
+
+    def uscite(self):
+        return {f: (self.base / f).read_bytes() for f in USCITE}
+
+    def test_registro_incompleto(self):
+        # Un conflitto risolto male ha perso la coppia di Zombie proprio quando cambia lo spawn.
+        registro = self.base / REGISTRO
+        dati = json.loads(registro.read_text(encoding="utf-8"))
+        del dati["1015"]
+        registro.write_text(json.dumps(dati), encoding="utf-8")
+        with (self.base / "db/pre-re/mob_db.yml").open("a", encoding="utf-8") as f:
+            f.write("\n  - Id: 30000\n    AegisName: NUOVO\n    Name: Nuovo\n    Level: 15\n"
+                    "    Ai: 20\n    Hp: 534\n    BaseExp: 50\n")
+        for file in self.base.glob("npc/**/*.txt"):
+            testo = file.read_bytes()
+            if b"\t1015," in testo:
+                file.write_bytes(testo.replace(b"\t1015,", b"\t30000,"))
+        prima = self.uscite()
+        risultato = self.esegui()
+        self.assertNotEqual(risultato.returncode, 0, risultato.stdout)
+        self.assertIn("1015", risultato.stderr)
+        self.assertTrue(prima == self.uscite(), "File modificati dopo il rifiuto")
+
+    def test_confronta_uccisioni(self):
+        file = self.base / QUEST
+        testo = file.read_text(encoding="utf-8")
+        inizio, resto = testo.split("  - Id: 95001\n")
+        valore = resto.split("Count: ", 1)[1].splitlines()[0]
+        file.write_text(inizio + "  - Id: 95001\n" + resto.replace("Count: " + valore, "Count: 999", 1),
+                        encoding="utf-8")
+        prima = self.uscite()
+        risultato = self.esegui("--confronta")
+        self.assertIn(f"Quest 95001: uccisioni diverse (database 999, NPC {valore})", risultato.stdout)
+        self.assertEqual(prima, self.uscite())
+
+    def test_confronta_mostro_sconosciuto(self):
+        file = self.base / QUEST
+        testo = file.read_text(encoding="utf-8")
+        inizio, resto = testo.split("  - Id: 95001\n")
+        nome = resto.split("Mob: ", 1)[1].splitlines()[0]
+        file.write_text(inizio + "  - Id: 95001\n" + resto.replace("Mob: " + nome, "Mob: INESISTENTE", 1),
+                        encoding="utf-8")
+        prima = self.uscite()
+        risultato = self.esegui("--confronta")
+        self.assertNotEqual(risultato.returncode, 0, risultato.stdout)
+        self.assertIn("Quest 95001: mostro sconosciuto INESISTENTE", risultato.stdout)
+        self.assertEqual(prima, self.uscite())
+
+    def test_registro_incompleto_senza_npc(self):
+        (self.base / "npc/custom/projectnt/missioni.txt").unlink()
+        registro = self.base / REGISTRO
+        dati = json.loads(registro.read_text(encoding="utf-8"))
+        del dati["1015"]
+        registro.write_text(json.dumps(dati), encoding="utf-8")
+        risultato = self.esegui("--confronta")
+        self.assertNotEqual(risultato.returncode, 0, risultato.stdout)
+        self.assertIn("95032", risultato.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

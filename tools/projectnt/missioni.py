@@ -221,9 +221,10 @@ def bersagli_quest():
         if qid == QUEST_PROVA:
             continue
         bersaglio = re.search(r"(?m)^      - Mob: (\S+)", blocco)
-        if not bersaglio or qid in bersagli:
-            raise ValueError(f"Quest senza mostro o duplicata: {qid}")
-        bersagli[qid] = bersaglio[1]
+        conteggio = re.search(r"(?m)^        Count: (\d+)[ \t]*$", blocco)
+        if not bersaglio or not conteggio or qid in bersagli:
+            raise ValueError(f"Quest senza mostro, senza conteggio o duplicata: {qid}")
+        bersagli[qid] = (bersaglio[1], int(conteggio[1]))
     return bersagli
 
 
@@ -238,7 +239,7 @@ def leggi_registro(mob):
             raise ValueError("Ripristinare missioni_id.json da Git: le quest ritirate mancano nel database")
         nomi = {c["AegisName"]: mid for mid, c in mob.items() if "AegisName" in c}
         registro = {}
-        for qid, aegis in bersagli_quest().items():
+        for qid, (aegis, _) in bersagli_quest().items():
             if aegis not in nomi:
                 raise ValueError(f"Mostro sconosciuto nella quest {qid}")
             mid = nomi[aegis]
@@ -258,6 +259,17 @@ def leggi_registro(mob):
             if type(qid) is not int or not INIZIO[tipo] <= qid <= FINE[tipo] or qid in usati:
                 raise ValueError(f"Id quest non valido o duplicato: {qid} (mostro {mid})")
             usati.add(qid)
+    # Prima di assegnare nuovi id controlla anche le missioni che stanno per sparire.
+    # Il confronto delle sole missioni comuni non rileverebbe il riuso di un id perso in un merge.
+    if OUT_NPC.exists():
+        for (mid, tipo), dati in stato_npc(OUT_NPC.read_text(encoding="utf-8")).items():
+            qid = dati[-1]
+            if registro.get(mid, {}).get(tipo) != qid:
+                raise ValueError(f"Ripristinare il registro: quest {qid} del mostro {mid} ({tipo})")
+    elif OUT_QUEST.exists():
+        for qid in bersagli_quest():
+            if qid not in usati:
+                raise ValueError(f"Ripristinare il registro: manca la quest {qid}")
     return registro
 
 
@@ -787,10 +799,19 @@ def confronta(testo, mob):
         bersagli = bersagli_quest()
         nomi = {c["AegisName"]: mid for mid, c in mob.items() if "AegisName" in c}
         for (mid, tipo), dati in sorted(prima.items()):
-            qid = dati[-1]
-            if qid not in bersagli or nomi.get(bersagli[qid], mid) != mid:
+            _, _, n, _, qid = dati
+            aegis, conteggio = bersagli.get(qid, (None, None))
+            # Se il mostro stesso e' stato rimosso, il vecchio nome non compare piu' nel mob_db.
+            if aegis and aegis not in nomi:
+                if mid in mob:
+                    print(f"Quest {qid}: mostro sconosciuto {aegis} (NPC {mid})")
+                    id_modificati = True
+                continue
+            if nomi.get(aegis) != mid:
                 print(f"Quest {qid}: bersaglio diverso fra NPC e database ({mid}, {tipo})")
                 id_modificati = True
+            elif conteggio != n:
+                print(f"Quest {qid}: uccisioni diverse (database {conteggio}, NPC {n})")
     return id_modificati
 
 
@@ -806,7 +827,7 @@ def main():
     if not OUT_NPC.exists():
         print(f"Nessuna bacheca precedente: {2 * len(lista)} missioni nuove")
     elif confronta(testo, mob):
-        raise SystemExit("Id modificati: controllare il registro prima di rigenerare")
+        raise SystemExit("Controllare gli id e i bersagli delle quest prima di rigenerare")
     if opzioni.confronta:
         return
 
