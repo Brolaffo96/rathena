@@ -187,6 +187,7 @@ struct Nostra {
 	void (*clic_fuori)(UINT);
 	bool (*tasto)(UINT, WPARAM, LPARAM);
 	void (*chiudi)();
+	bool (*mano)(int, int) = nullptr;
 	Strato strato;
 	bool prima = false; // aperta al fotogramma prima
 };
@@ -196,7 +197,7 @@ Nostra NOSTRE[] = {
 	{ "impostazioni", impostazioni_aperta, impostazioni_rect, impostazioni_trascinata, impostazioni_disegna, impostazioni_sopra,
 	  impostazioni_mouse, impostazioni_clic_fuori, impostazioni_tasto, impostazioni_chiudi },
 	{ "raffina", raffina_aperta, raffina_rect, raffina_trascinata, raffina_disegna, raffina_sopra,
-	  raffina_mouse, raffina_clic_fuori, raffina_tasto, raffina_chiudi },
+	  raffina_mouse, raffina_clic_fuori, raffina_tasto, raffina_chiudi, raffina_mano },
 };
 const int N_NOSTRE = static_cast<int>(sizeof(NOSTRE) / sizeof(NOSTRE[0]));
 int g_ordine[N_NOSTRE]; // indici in NOSTRE dal basso verso l'alto (l'ultima e' sopra)
@@ -1180,9 +1181,15 @@ LONGLONG orologio()
 	return t.QuadPart;
 }
 
-bool cursore_sopra_finestre()
+PntCursore cursore_finestre()
 {
-	return conferma_aperta() || (qualcuna_aperta() && bersaglio(g_mx, g_my) >= 0);
+	if (conferma_aperta())
+		return PntCursore::Freccia;
+	int i = qualcuna_aperta() ? bersaglio(g_mx, g_my) : -1;
+	if (i < 0)
+		return PntCursore::Gioco;
+	auto mano = NOSTRE[i].mano;
+	return mano && mano(g_mx, g_my) ? PntCursore::Mano : PntCursore::Freccia;
 }
 
 void interfaccia_disegna(HDC dc, int larghezza, int altezza)
@@ -1289,8 +1296,11 @@ void interfaccia_disegna(HDC dc, int larghezza, int altezza)
 	if (g_strato_conf.pieno)
 		g_pixel_copia += static_cast<LONGLONG>(g_strato_conf.area.right - g_strato_conf.area.left) * (g_strato_conf.area.bottom - g_strato_conf.area.top);
 	// Solo il cursore disegnato dal gioco resta sotto le nostre finestre.
-	if (!cursore_nativo && g_mx >= 0 && g_my >= 0 && cursore_sopra_finestre())
-		cursore_disegna(dc, g_mx, g_my);
+	if (!cursore_nativo && g_mx >= 0 && g_my >= 0) {
+		auto forma = cursore_finestre();
+		if (forma != PntCursore::Gioco)
+			cursore_disegna(dc, g_mx, g_my, forma);
+	}
 }
 
 void pnt_ridisegna()

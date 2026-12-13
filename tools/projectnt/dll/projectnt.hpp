@@ -126,8 +126,9 @@ bool pnt_leggi_file(const char* nome, std::vector<uint8_t>& dati); // file dei G
 void cursore_avvio(HWND finestra);
 bool cursore_messaggio(HWND finestra, UINT msg, WPARAM wp, LPARAM lp);
 bool cursore_fine_fotogramma(); // true se Windows sta gia' mostrando il cursore
-void cursore_disegna(HDC dc, int x, int y);
-bool cursore_sopra_finestre(); // interfaccia.cpp: usa la freccia normale
+enum class PntCursore { Gioco, Freccia, Mano };
+PntCursore cursore_finestre();
+void cursore_disegna(HDC dc, int x, int y, PntCursore forma);
 
 void profilo_avvio(); // profilo.cpp: misura delle finestre di Gravity (projectnt_diagnosi.ini [diagnosi] profilo = 1)
 using pnt_conta_invalidate_t = void (*)(void* finestra, uintptr_t chi);
@@ -347,6 +348,7 @@ bool raffina_rect(RECT& r);
 bool raffina_trascinata();
 void raffina_disegna(HDC dc);
 bool raffina_sopra(int x, int y);
+bool raffina_mano(int x, int y);
 bool raffina_mouse(UINT msg, int x, int y, WPARAM wp);
 void raffina_clic_fuori(UINT msg);
 bool raffina_tasto(UINT msg, WPARAM wp, LPARAM lp);

@@ -1099,6 +1099,9 @@ viene riconosciuto o la lettura fallisce usa `SkinName` in `savedata/OptionInfo.
 Il cambio di skin libera i pezzi della precedente. Con Basic Skin si usano direttamente i GRF.
 `tema_titolo_classico` usa la barra da 17 px, Tahoma normale da 12 px e pulsanti da 11 px
 come le finestre del gioco. La scala di Project NT regola il contenuto sotto la barra.
+Sui pulsanti attivi, comprese chiusura e riduzione, e sulle righe selezionabili compare la mano
+di `cursors.act` (azione 2). Il cursore nativo e il disegno di riserva usano le stesse aree dei clic.
+Sulla barra libera, sui controlli disattivati e durante il trascinamento della finestra resta la freccia.
 Il tema cerca in `skin/<nome>/basic_interface/` i BMP titlebar, sys_base, sys_close, sys_mini, txtbox, btn, btnbar (variante 3)
 e itemwin_mid. Ogni pezzo mancante o illeggibile usa la risorsa dei GRF e poi il disegno di riserva.
 I colori espliciti in `[tema]` di `projectnt.ini` hanno precedenza sulle tinte ricavate dalla barra del titolo.

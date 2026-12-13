@@ -1,6 +1,6 @@
 // Project NT: il gioco sceglie l'azione e il fotogramma, Windows sposta il cursore fra due fotogrammi del gioco.
 // Se il cursore nativo non e' disponibile, resta il disegno del gioco. Sopra le finestre della DLL si ridisegna
-// la freccia normale (azione 0), come sopra le finestre di Gravity, anche se sotto c'e' un mostro o un NPC.
+// la freccia (azione 0) o la mano sui controlli attivi (azione 2), anche se sotto c'e' un mostro o un NPC.
 // In cursors.act l'offset di ogni strato e' il centro dell'immagine rispetto alla punta del mouse.
 #include "projectnt.hpp"
 
@@ -272,18 +272,18 @@ bool prepara_pezzo(const Strato& s, Pezzo& pezzo)
 	return true;
 }
 
-Fotogramma* scegli_fotogramma(int azione, int indice, bool freccia)
+Fotogramma* scegli_fotogramma(int azione, int indice, PntCursore forma)
 {
 	if (!g_provato)
 		carica();
 	if (!g_pronto)
 		return nullptr;
-	if (freccia) {
-		// Come in 0x660d90 per l'azione 0: un fotogramma ogni 4 x 24 ms.
-		if (g_azioni[0].empty())
+	if (forma != PntCursore::Gioco) {
+		// Freccia e mano di cursors.act: un fotogramma ogni 4 x 24 ms.
+		azione = forma == PntCursore::Mano ? 2 : 0;
+		if (azione >= static_cast<int>(g_azioni.size()) || g_azioni[azione].empty())
 			return nullptr;
-		azione = 0;
-		indice = static_cast<int>((GetTickCount() / 96) % g_azioni[0].size());
+		indice = static_cast<int>((GetTickCount() / 96) % g_azioni[azione].size());
 	}
 	if (azione < 0 || azione >= static_cast<int>(g_azioni.size()) ||
 	    indice < 0 || indice >= static_cast<int>(g_azioni[azione].size()))
@@ -291,9 +291,9 @@ Fotogramma* scegli_fotogramma(int azione, int indice, bool freccia)
 	return &g_azioni[azione][indice];
 }
 
-bool disegna_sprite(HDC dc, int x, int y)
+bool disegna_sprite(HDC dc, int x, int y, PntCursore forma)
 {
-	const Fotogramma* fot = scegli_fotogramma(0, 0, true);
+	const Fotogramma* fot = scegli_fotogramma(0, 0, forma);
 	if (!fot)
 		return false;
 	bool qualcosa = false;
@@ -310,19 +310,20 @@ bool disegna_sprite(HDC dc, int x, int y)
 
 } // namespace
 
-void cursore_disegna(HDC dc, int x, int y)
+void cursore_disegna(HDC dc, int x, int y, PntCursore forma)
 {
 	int m = pnt_s(96.0f); // lo sprite del cursore (anche animato) sta qui dentro
 	pnt_strato_area(x - m, y - m, x + 2 * m, y + 2 * m); // motore Direct3D 11 (motore_strato.cpp)
 	bool ok = false;
 	__try {
-		ok = disegna_sprite(dc, x, y);
+		ok = disegna_sprite(dc, x, y, forma);
 	} __except (EXCEPTION_EXECUTE_HANDLER) {
 		ok = false;
 	}
 	if (!ok) {
 		int lato = pnt_s(32.0f);
-		DrawIconEx(dc, x, y, LoadCursor(nullptr, IDC_ARROW), lato, lato, 0, nullptr, DI_NORMAL);
+		bool mano = forma == PntCursore::Mano;
+		DrawIconEx(dc, x - (mano ? lato / 3 : 0), y, LoadCursor(nullptr, mano ? IDC_HAND : IDC_ARROW), lato, lato, 0, nullptr, DI_NORMAL);
 	}
 }
 
@@ -581,7 +582,10 @@ bool mostra_cursore(int azione, int indice, bool trascina)
 	if (!GetCursorPos(&punto) || WindowFromPoint(punto) != g_finestra ||
 	    !ScreenToClient(g_finestra, &punto) || !GetClientRect(g_finestra, &area) || !PtInRect(&area, punto))
 		return false;
-	Fotogramma* fot = scegli_fotogramma(azione, indice, cursore_sopra_finestre());
+	auto forma = cursore_finestre();
+	if (trascina && forma == PntCursore::Mano)
+		forma = PntCursore::Freccia;
+	Fotogramma* fot = scegli_fotogramma(azione, indice, forma);
 	HCURSOR cursore = fot ? cursore_nativo(*fot, trascina) : nullptr;
 	if (!cursore)
 		return false;

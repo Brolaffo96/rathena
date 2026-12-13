@@ -299,6 +299,15 @@ void annulla()
 	raffina_chiudi();
 }
 
+// Il primo controllo ha la precedenza sulla barra del titolo, sia per la mano sia per il clic.
+const Area* controllo(int x, int y)
+{
+	for (const auto& a : g.aree)
+		if (pnt_dentro(a.r, x, y))
+			return &a;
+	return nullptr;
+}
+
 void clic(Area a, int x, int y)
 {
 	auto& q = g.scelta;
@@ -400,6 +409,12 @@ bool raffina_sopra(int x, int y)
 	return g.trascina || (raffina_rect(r) && pnt_dentro(r, x, y));
 }
 
+bool raffina_mano(int x, int y)
+{
+	const Area* a = g.aperta && !g.trascina ? controllo(x, y) : nullptr;
+	return a && a->azione != Titolo;
+}
+
 bool raffina_mouse(UINT msg, int x, int y, WPARAM wp)
 {
 	if (!g.aperta)
@@ -417,11 +432,11 @@ bool raffina_mouse(UINT msg, int x, int y, WPARAM wp)
 		g.trascina = false;
 	if (msg == WM_LBUTTONDOWN || msg == WM_LBUTTONDBLCLK) {
 		g.fuoco = true;
-		for (auto a : g.aree)
-			if (pnt_dentro(a.r, x, y) && (msg == WM_LBUTTONDOWN || a.azione == Livello)) {
-				clic(a, x, y);
-				return true;
-			}
+		const Area* a = controllo(x, y);
+		if (a && (msg == WM_LBUTTONDOWN || a->azione == Livello)) {
+			clic(*a, x, y);
+			return true;
+		}
 	}
 	if (msg == WM_MOUSEWHEEL && !g.ridotta && !g.inviata && g.esito.empty()) {
 		int delta = GET_WHEEL_DELTA_WPARAM(wp) > 0 ? -1 : 1;
