@@ -11,6 +11,7 @@ using C = PntColore;
 using std::string;
 using std::to_string;
 constexpr int W = 790, H = 540, RIGHE = 9, DETTAGLI = 4;
+constexpr int Y_CORPO = 30; // origine del contenuto nelle coordinate del disegno
 const char* ORE[rete::TIPI] = { "Normal", "HD", "Enriched" };
 
 enum Azione { Titolo, Riduci, Chiudi, Riga, Pagina, Livello, Tipo, Copie, Dettaglio, Raffina, Indietro, Conferma };
@@ -35,12 +36,15 @@ struct Finestra {
 
 float scala()
 {
-	return std::min({ pnt_scala(), pnt_schermo_larghezza() / float(W + 8), pnt_schermo_altezza() / float(H + 8) });
+	return std::min({ pnt_scala(), pnt_schermo_larghezza() / float(W + 8),
+	                  (pnt_schermo_altezza() - PNT_ALTEZZA_TITOLO) / float(H - Y_CORPO + 8) });
 }
 
 RECT box(int x, int y, int w, int h)
 {
-	return { g.x + pnt_s(float(x)), g.y + pnt_s(float(y)), g.x + pnt_s(float(x + w)), g.y + pnt_s(float(y + h)) };
+	int cima = g.y + PNT_ALTEZZA_TITOLO;
+	return { g.x + pnt_s(float(x)), cima + pnt_s(float(y - Y_CORPO)),
+	         g.x + pnt_s(float(x + w)), cima + pnt_s(float(y + h - Y_CORPO)) };
 }
 
 void testo(HDC dc, RECT r, const string& s, C c = C::Testo, int px = 14, bool forte = false, UINT allinea = DT_LEFT)
@@ -233,14 +237,14 @@ void dettagli(HDC dc)
 void disegna(HDC dc)
 {
 	g.aree.clear();
-	tema_finestra(dc, box(0, 0, W, g.ridotta ? 30 : H));
-	RECT titolo = box(0, 0, W, 30), riduci = box(W - 56, 2, 26, 26), chiudi = box(W - 30, 2, 26, 26);
-	tema_barra_titolo(dc, titolo, "Refine");
-	tema_pulsante_titolo(dc, riduci, g.ridotta ? "+" : "-", sopra(riduci), false);
-	tema_pulsante_titolo(dc, chiudi, "x", sopra(chiudi), true);
-	g.aree.push_back({ chiudi, Chiudi });
-	g.aree.push_back({ riduci, Riduci });
-	g.aree.push_back({ titolo, Titolo });
+	RECT f;
+	if (!raffina_rect(f))
+		return;
+	tema_finestra(dc, f);
+	auto t = tema_titolo_classico(dc, f, "Refine", g.mx, g.my, g.ridotta);
+	g.aree.push_back({ t.chiudi, Chiudi });
+	g.aree.push_back({ t.riduci, Riduci });
+	g.aree.push_back({ t.barra, Titolo });
 	if (g.ridotta)
 		return;
 	tema_barra_azioni(dc, box(0, 485, W, H - 485));
@@ -367,7 +371,8 @@ bool raffina_rect(RECT& r)
 {
 	if (!g.aperta || scala() <= 0)
 		return false;
-	int w = int(W * scala() + .5f), h = int((g.ridotta ? 30 : H) * scala() + .5f);
+	int w = int(W * scala() + .5f);
+	int h = PNT_ALTEZZA_TITOLO + (g.ridotta ? 0 : int((H - Y_CORPO) * scala() + .5f));
 	int dx = pnt_schermo_larghezza() - w, dy = pnt_schermo_altezza() - h;
 	if (g.x == -1 && g.y == -1 && !g.trascina) {
 		g.x = dx / 2;

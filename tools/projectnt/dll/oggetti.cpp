@@ -42,6 +42,7 @@ const char CARTELLA_ICONE[] = "data\\texture\\\xc0\xaf\xc0\xfa\xc0\xce\xc5\xcd\x
 
 bool g_ok = false;          // indirizzi controllati
 bool g_file_ok = false;
+bool g_skin_ok = false;
 std::vector<PntOggetto> g_oggetti;
 std::unordered_map<uint32_t, size_t> g_indice;
 std::vector<std::string> g_normalizzati; // stesso ordine di g_oggetti
@@ -57,7 +58,7 @@ bool leggibile(const void* p, size_t n)
 	if (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD))
 		return false;
 	auto fine = reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
-	return reinterpret_cast<uintptr_t>(p) + n <= fine;
+	return n <= fine - reinterpret_cast<uintptr_t>(p);
 }
 
 // std::string di MSVC (32 bit)
@@ -65,12 +66,50 @@ std::string stringa(const uint8_t* s)
 {
 	uint32_t lun = *reinterpret_cast<const uint32_t*>(s + 0x10);
 	uint32_t cap = *reinterpret_cast<const uint32_t*>(s + 0x14);
-	if (lun > 200 || cap < lun)
+	if (!lun || lun > 200 || cap < lun)
 		return {};
 	const char* testo = cap >= 16 ? *reinterpret_cast<const char* const*>(s) : reinterpret_cast<const char*>(s);
 	if (cap >= 16 && !leggibile(testo, lun))
 		return {};
 	return std::string(testo, lun);
+}
+
+// SkinName: verifica sia il gestore passato dal client sia la funzione che sceglie il nome.
+// Non richiamiamo codice del gioco. L'indice attivo cambia prima del salvataggio delle opzioni.
+bool riconosci_skin()
+{
+	const auto* chiamata = reinterpret_cast<const uint8_t*>(0x86df56);
+	const auto* lettura = reinterpret_cast<const uint8_t*>(0x51d830);
+	const uint8_t salva[] = { 0xb9, 0xd0, 0xc1, 0xe8, 0x00, 0xe8, 0xd0, 0xf8, 0xca, 0xff, 0x50, 0x68, 0xa8, 0x7b, 0xd3, 0x00 };
+	const uint8_t nome[] = {
+		0x8b, 0xd1, 0x8b, 0x42, 0x1c, 0x83, 0xf8, 0xff, 0x75, 0x14, 0x83, 0x3d, 0x34, 0xc2, 0xe8, 0x00,
+		0x10, 0xb8, 0x20, 0xc2, 0xe8, 0x00, 0x0f, 0x43, 0x05, 0x20, 0xc2, 0xe8, 0x00, 0xc3, 0x8d, 0x0c,
+		0x40, 0x8b, 0x42, 0x20, 0x83, 0x7c, 0xc8, 0x14, 0x10, 0x8d, 0x04, 0xc8, 0x72, 0x02, 0x8b, 0x00, 0xc3
+	};
+	return leggibile(chiamata, sizeof(salva)) && !memcmp(chiamata, salva, sizeof(salva)) &&
+	       leggibile(lettura, sizeof(nome)) && !memcmp(lettura, nome, sizeof(nome));
+}
+
+bool leggi_skin(const uint8_t* gestore, std::string& nome)
+{
+	if (!leggibile(gestore, 0x2c))
+		return false;
+	const int indice = *reinterpret_cast<const int*>(gestore + 0x1c);
+	if (indice == -1) {
+		nome.clear(); // <Basic Skin> usa i GRF, anche se su disco c'e' ancora un'altra scelta.
+		return true;
+	}
+	const auto* elenco = reinterpret_cast<const uintptr_t*>(gestore + 0x20);
+	const uintptr_t inizio = elenco[0], fine = elenco[1], limite = elenco[2];
+	constexpr size_t passo = 24; // std::string MSVC a 32 bit
+	if (indice < 0 || !inizio || fine < inizio || fine > limite || (fine - inizio) % passo ||
+	    static_cast<size_t>(indice) >= (fine - inizio) / passo)
+		return false;
+	const auto* voce = reinterpret_cast<const uint8_t*>(inizio + indice * passo);
+	if (!leggibile(voce, passo))
+		return false;
+	nome = stringa(voce);
+	return !nome.empty() && nome.find('\0') == std::string::npos;
 }
 
 std::string normalizza(const char* s)
@@ -265,11 +304,22 @@ bool pnt_leggi_file(const char* nome, std::vector<uint8_t>& dati)
 
 void oggetti_avvio()
 {
+	g_skin_ok = riconosci_skin();
+	pnt_log("skin: %s", g_skin_ok ? "selezione del client" : "client non riconosciuto, uso OptionInfo.lua");
 	g_ok = memcmp(reinterpret_cast<void*>(ADD_ITEM), ADD_ITEM_BYTE, sizeof(ADD_ITEM_BYTE)) == 0;
 	g_file_ok = memcmp(reinterpret_cast<void*>(FILE_COSTRUTTORE), FILE_COSTRUTTORE_BYTE, sizeof(FILE_COSTRUTTORE_BYTE)) == 0 &&
 	            memcmp(reinterpret_cast<void*>(FILE_OPEN), FILE_OPEN_BYTE, sizeof(FILE_OPEN_BYTE)) == 0 &&
 	            memcmp(reinterpret_cast<void*>(FILE_DISTRUTTORE), FILE_DISTRUTTORE_BYTE, sizeof(FILE_DISTRUTTORE_BYTE)) == 0;
 	pnt_log("oggetti: tabella %s, file del client %s", g_ok ? "ok" : "NON riconosciuta", g_file_ok ? "ok" : "NON riconosciuti");
+}
+
+bool pnt_skin_client(std::string& nome)
+{
+	__try {
+		return g_skin_ok && leggi_skin(reinterpret_cast<const uint8_t*>(0xe8c1d0), nome);
+	} __except (EXCEPTION_EXECUTE_HANDLER) {
+		return false;
+	}
 }
 
 bool oggetti_pronti()

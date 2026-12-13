@@ -78,6 +78,7 @@ void pacchetti_avvio();        // pacchetti.cpp: pacchetti fra il server e la DL
 void celle_avvio();            // celle.cpp: celle verdi/rosse del mercato sul terreno
 void conferma_avvio();         // conferma.cpp: conferma d'acquisto nei negozi (al posto di quella di Gravity)
 void oggetti_avvio();          // oggetti.cpp: nomi e icone degli oggetti dal client
+bool pnt_skin_client(std::string& nome); // nome vuoto per la skin di base, false se non disponibile
 void impostazioni_avvio();     // impostazioni.cpp: finestra Project NT Settings e voci di base
 
 // Dal server (pacchetti.cpp -> celle.cpp)
@@ -151,6 +152,7 @@ float pnt_scala();
 void pnt_disegna_in_scala(HDC dc, float scala, void (*disegna)(HDC));
 int pnt_s(float v);                       // misura scalata
 HFONT pnt_font(int px, bool grassetto);   // Tahoma, px a scala 1
+HFONT pnt_font_pixel(int px, bool grassetto); // dimensioni fisse del client
 void pnt_riempi(HDC dc, const RECT& r, COLORREF c);
 void pnt_bordo(HDC dc, const RECT& r, COLORREF c);
 void pnt_tondo(HDC dc, const RECT& r, COLORREF pieno, COLORREF bordo, int raggio);
@@ -228,6 +230,9 @@ void tema_icona(HDC dc, const RECT& r, const PntIcona* icona);
 void tema_ombra(HDC dc, const RECT& f);
 void tema_barra_titolo(HDC dc, const RECT& r, const char* titolo, const PntIcona* icona = nullptr); // icona a sinistra
 void tema_pulsante_titolo(HDC dc, const RECT& r, const char* simbolo, bool sopra, bool chiudi);
+constexpr int PNT_ALTEZZA_TITOLO = 17;
+struct PntTitolo { RECT barra, riduci, chiudi; };
+PntTitolo tema_titolo_classico(HDC dc, const RECT& finestra, const char* titolo, int mx, int my, bool ridotta);
 void tema_bottone(HDC dc, const RECT& r, const char* testo, PntStato stato, bool grassetto);
 void tema_campo(HDC dc, const RECT& r, bool fuoco);
 void tema_cursore_testo(HDC dc, int x, const RECT& campo);

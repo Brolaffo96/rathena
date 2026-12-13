@@ -900,7 +900,11 @@ int pnt_s(float v)
 
 HFONT pnt_font(int px, bool grassetto)
 {
-	int h = pnt_s(static_cast<float>(px));
+	return pnt_font_pixel(pnt_s(static_cast<float>(px)), grassetto);
+}
+
+HFONT pnt_font_pixel(int h, bool grassetto)
+{
 	int chiave = h * 2 + (grassetto ? 1 : 0);
 	auto f = g_font.find(chiave);
 	if (f != g_font.end())

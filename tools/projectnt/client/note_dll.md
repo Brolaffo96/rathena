@@ -1094,12 +1094,16 @@ Con la DLL aggiornata si apre **Refine**. Senza DLL o con protocollo precedente 
 
 **Aspetto della finestra**. Refine usa lo stesso sistema di finestre di Project NT Settings e del catalogo.
 Si trascina dalla barra del titolo. Il pulsante di riduzione conserva la scelta e non prolunga la sessione.
-Il tema legge il valore salvato di `SkinName` in `savedata/OptionInfo.lua` e cerca i BMP in
-`skin/<nome>/basic_interface/`. Usa i gruppi titlebar, sys_close, sys_mini, txtbox, btn, btnbar (variante 3)
+Al ridisegno `tema_con_skin` legge la selezione attiva del client. Solo se il codice del client non
+viene riconosciuto o la lettura fallisce usa `SkinName` in `savedata/OptionInfo.lua`.
+Il cambio di skin libera i pezzi della precedente. Con Basic Skin si usano direttamente i GRF.
+`tema_titolo_classico` usa la barra da 17 px, Tahoma normale da 12 px e pulsanti da 11 px
+come le finestre del gioco. La scala di Project NT regola il contenuto sotto la barra.
+Il tema cerca in `skin/<nome>/basic_interface/` i BMP titlebar, sys_base, sys_close, sys_mini, txtbox, btn, btnbar (variante 3)
 e itemwin_mid. Ogni pezzo mancante o illeggibile usa la risorsa dei GRF e poi il disegno di riserva.
 I colori espliciti in `[tema]` di `projectnt.ini` hanno precedenza sulle tinte ricavate dalla barra del titolo.
 Per provare il cambio passa da default a scribbling kid nel gioco e verifica anche la riduzione e il ripristino.
-Se il client salva la scelta solo all'uscita, riaprilo. Dopo aver modificato i BMP della stessa skin riavvia il client.
+Per ricaricare BMP modificati nella stessa cartella, passa a un'altra skin e torna alla prima con Refine aperta.
 
 I formati sono in `src/custom/projectnt_raffina_pacchetti.hpp`. Sul canale 0x0CFE i tipi 50, 51 e 52 portano
 rispettivamente la lista (blocchi da 32 righe), il preventivo e il risultato. Su 0x0CFF gli stessi numeri inviano
