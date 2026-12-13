@@ -33,6 +33,7 @@ struct Finestra {
 	bool ritorno = false;
 	std::vector<rete::Voce> aggiornate;
 	std::vector<Area> aree;
+	bool clic_sospesi = false;
 	int x = -1, y = -1, dx = 0, dy = 0, mx = -1, my = -1;
 	int pagina = 0, dettaglio = 0;
 	bool aperta = false, trascina = false, fuoco = true, conferma = false;
@@ -189,7 +190,7 @@ void scelta(HDC dc, RECT r, const string& s, Azione a, int valore, bool scelto, 
 {
 	bool attivo = valido && !g.conferma;
 	tema_chip(dc, r, s.c_str(), scelto, attivo && sopra(r), valido);
-	if (attivo && !scelto)
+	if (attivo)
 		g.aree.push_back({ r, a, valore });
 }
 
@@ -343,6 +344,7 @@ void risultati(HDC dc)
 void disegna(HDC dc)
 {
 	g.aree.clear();
+	g.clic_sospesi = false;
 	RECT f;
 	if (!raffina_rect(f))
 		return;
@@ -425,6 +427,13 @@ const Area* controllo(int x, int y)
 	return nullptr;
 }
 
+void aggiorna_controlli()
+{
+	// Fino al prossimo disegno le aree visibili servono al cursore, ma non accettano altri clic.
+	g.clic_sospesi = true;
+	pnt_ridisegna();
+}
+
 void clic(Area a, int x, int y)
 {
 	auto& q = g.scelta;
@@ -453,7 +462,12 @@ void clic(Area a, int x, int y)
 			seleziona(a.valore, q.livello);
 			break;
 		case Livello: seleziona(q.riga, q.livello + a.valore); break;
-		case Copie: q.tutte = static_cast<uint8_t>(a.valore); chiedi(); break;
+		case Copie:
+			if (q.tutte == a.valore)
+				return;
+			q.tutte = static_cast<uint8_t>(a.valore);
+			chiedi();
+			break;
 		case Raffina: g.conferma = preventivo_pronto(); break;
 		case Indietro: g.conferma = false; break;
 		case Conferma: {
@@ -466,8 +480,7 @@ void clic(Area a, int x, int y)
 			break;
 		}
 	}
-	g.aree.clear();
-	pnt_ridisegna();
+	aggiorna_controlli();
 }
 } // namespace
 
@@ -575,7 +588,7 @@ bool raffina_mouse(UINT msg, int x, int y, WPARAM wp)
 		g.trascina = false;
 	if (msg == WM_LBUTTONDOWN || msg == WM_LBUTTONDBLCLK) {
 		g.fuoco = true;
-		const Area* a = controllo(x, y);
+		const Area* a = g.clic_sospesi ? nullptr : controllo(x, y);
 		if (a && (msg == WM_LBUTTONDOWN || a->azione == Livello)) {
 			clic(*a, x, y);
 			return true;
@@ -584,16 +597,14 @@ bool raffina_mouse(UINT msg, int x, int y, WPARAM wp)
 	if (msg == WM_MOUSEWHEEL && !g.ridotta && g.risultato.sessione && righe_esito() > RIGHE_ESITO) {
 		int delta = GET_WHEEL_DELTA_WPARAM(wp) > 0 ? -1 : 1;
 		g.pagina_esito = std::clamp(g.pagina_esito + delta, 0, (righe_esito() - 1) / RIGHE_ESITO);
-		g.aree.clear();
-		pnt_ridisegna();
+		aggiorna_controlli();
 	} else if (msg == WM_MOUSEWHEEL && !g.ridotta && !g.inviata && g.esito.empty()) {
 		int delta = GET_WHEEL_DELTA_WPARAM(wp) > 0 ? -1 : 1;
 		if (x < g.x + 330 * scala() && !g.conferma)
 			g.pagina = std::clamp(g.pagina + delta, 0, (int(g.righe.size()) - 1) / RIGHE);
 		else
 			g.dettaglio = std::clamp(g.dettaglio + delta, 0, (g.conto.gruppi + g.conto.materiali - 1) / DETTAGLI);
-		g.aree.clear();
-		pnt_ridisegna();
+		aggiorna_controlli();
 	}
 	return true;
 }
