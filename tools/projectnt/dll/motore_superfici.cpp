@@ -209,11 +209,31 @@ bool gpu_avvia()
 		return false;
 	}
 	g.ctx->QueryInterface(__uuidof(ID3D11DeviceContext1), reinterpret_cast<void**>(&g.ctx1));
-	IDXGIDevice* xd = nullptr;
+	// Riduce il ritardo della scena e, quando manca il cursore nativo, anche della freccia disegnata dal gioco.
+	IDXGIDevice1* dxgi = nullptr;
+	HRESULT latenza = g.dev->QueryInterface(__uuidof(IDXGIDevice1), reinterpret_cast<void**>(&dxgi));
+	if (FAILED(latenza)) {
+		pnt_log("motore: IDXGIDevice1 non disponibile (0x%08lX)", latenza);
+	} else {
+		latenza = dxgi->SetMaximumFrameLatency(1);
+		if (FAILED(latenza)) {
+			pnt_log("motore: SetMaximumFrameLatency non riuscita (0x%08lX)", latenza);
+		} else {
+			UINT fotogrammi = 0;
+			latenza = dxgi->GetMaximumFrameLatency(&fotogrammi);
+			if (SUCCEEDED(latenza))
+				pnt_log("motore: maximum frame latency = %u", fotogrammi);
+			else
+				pnt_log("motore: GetMaximumFrameLatency non riuscita (0x%08lX)", latenza);
+		}
+	}
+	// IDXGIDevice1 espone gia' GetAdapter. Chiedi la versione base solo se manca quella nuova.
+	IDXGIDevice* xd = dxgi;
+	if (!xd)
+		g.dev->QueryInterface(__uuidof(IDXGIDevice), reinterpret_cast<void**>(&xd));
 	IDXGIAdapter* ad = nullptr;
 	DXGI_ADAPTER_DESC ades = {};
-	if (SUCCEEDED(g.dev->QueryInterface(__uuidof(IDXGIDevice), reinterpret_cast<void**>(&xd))) &&
-		SUCCEEDED(xd->GetAdapter(&ad)))
+	if (xd && SUCCEEDED(xd->GetAdapter(&ad)))
 		ad->GetDesc(&ades);
 	if (ad) ad->Release();
 	if (xd) xd->Release();
@@ -1273,6 +1293,7 @@ struct SchermoIntero {
 	DWORD w = 0, h = 0, freq = 0; // modo chiesto dal client (SetDisplayMode)
 	bool modo_cambiato = false;   // il monitor e' su un modo diverso da quello di Windows
 	bool in_primo_piano = true;
+	HWND rientro_classico = nullptr;
 };
 SchermoIntero g_si;
 
@@ -1367,7 +1388,15 @@ HRESULT DirectDraw::SetDisplayMode(DWORD w, DWORD h, DWORD, DWORD freq, DWORD)
 // interfaccia.cpp (procedura della finestra del gioco): Alt+Tab a schermo intero
 void si_messaggio(HWND w, UINT msg, WPARAM wp)
 {
-	if (!::motore_d3d11_acceso() || !g_si.acceso || w != g_si.finestra || msg != WM_ACTIVATEAPP)
+	if (msg != WM_ACTIVATEAPP)
+		return;
+	if (!::motore_d3d11_acceso()) {
+		g_si.rientro_classico = wp ? w : nullptr;
+		if (!wp)
+			si_ripristina_modo();
+		return;
+	}
+	if (!g_si.acceso || w != g_si.finestra)
 		return;
 	bool attivo = wp != FALSE;
 	if (attivo == g_si.in_primo_piano)
@@ -1557,4 +1586,27 @@ void motore_d3d11_fine()
 void motore_messaggio(HWND w, UINT msg, WPARAM wp)
 {
 	motore::si_messaggio(w, msg, wp);
+}
+
+// In Classic, all'avvio o dopo Alt+Tab, dgVoodoo puo' tenere la risoluzione del desktop e ingrandire
+// solo l'immagine. Aspetta il primo fotogramma a schermo intero, quando ha finito il cambio.
+void motore_classico_fotogramma(DWORD larghezza, DWORD altezza)
+{
+	auto& si = motore::g_si;
+	HWND f = si.rientro_classico;
+	if (!f || GetForegroundWindow() != f)
+		return;
+	si.rientro_classico = nullptr;
+	MONITORINFO mi = { sizeof(mi) };
+	RECT r;
+	if (!GetMonitorInfoA(MonitorFromWindow(f, MONITOR_DEFAULTTONULL), &mi) || !(mi.dwFlags & MONITORINFOF_PRIMARY) ||
+	    !GetWindowRect(f, &r) || !EqualRect(&r, &mi.rcMonitor) ||
+	    (larghezza == DWORD(r.right - r.left) && altezza == DWORD(r.bottom - r.top)))
+		return;
+	si.w = larghezza;
+	si.h = altezza;
+	si.freq = 0;
+	motore::si_applica_modo();
+	if (si.modo_cambiato)
+		SetWindowPos(f, nullptr, r.left, r.top, larghezza, altezza, SWP_NOACTIVATE | SWP_NOZORDER);
 }

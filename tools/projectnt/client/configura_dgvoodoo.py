@@ -15,7 +15,9 @@ CLIENT = Path(sys.argv[2] if len(sys.argv) > 2 else "C:/ProjectNT/Client2022")
 
 # (sezione, chiave, valore)
 IMPOSTAZIONI = [
-    ("General", "ScalingMode", "stretched_ar"),          # adatta allo schermo senza deformare
+    # Con stretched_ar dgVoodoo ingrandisce il gioco ma il cursore di Windows resta nelle
+    # coordinate del desktop. Lascia la scala allo schermo o alla scheda video.
+    ("General", "ScalingMode", "unspecified"),
     # Come MyRO (stesso eseguibile 2022-04-06): 4 GB di memoria video, filtro anisotropico 16x,
     # niente antialiasing
     ("DirectX", "VRAM", "4096"),

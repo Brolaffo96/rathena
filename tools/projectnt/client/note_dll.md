@@ -227,6 +227,64 @@ Patch 0056: come sopra le finestre di Gravity, sempre l'azione 0 (freccia normal
 si leggono torna la freccia di Windows (riga "cursore:" in projectnt_dll.log).
 Catalogo: la fee ("Fee N z" / "On this map") ora sta sotto il prezzo, non piu' in fondo alla seconda riga.
 
+## Cursore nativo di Windows e latenza
+
+Il gioco sceglie ancora azione e fotogramma. Sul thread della finestra, dopo l'aggancio della procedura in
+`interfaccia.cpp`, `cursore_avvio` verifica i byte della chiamata a 0x660f60 in 0x660f1b. Se la verifica fallisce,
+il gioco continua a disegnare il cursore. Altrimenti Windows sposta il puntatore anche tra due fotogrammi del gioco.
+
+`cursore.cpp` compone gli strati dello SPR con scala, specchio e alfa dell'ACT. Calcola il riquadro dopo la scala,
+includendo la punta. Conserva al massimo 512 cursori, uno per fotogramma dell'animazione. Se la creazione fallisce,
+usa il disegno originale e riprova quel fotogramma dopo un secondo. Sopra le finestre della DLL entrambi i percorsi
+usano la stessa freccia animata della patch 0056. Alla perdita del fuoco ripristina il cursore precedente e annulla
+le proprie chiamate a `ShowCursor`. Alla chiusura della finestra libera i cursori creati.
+
+### Trascinamento degli oggetti
+
+Prima la freccia si muoveva con Windows e l'icona dell'oggetto aspettava il fotogramma del gioco.
+Per tenerle insieme, la DLL controlla sia la chiamata che disegna l'oggetto (0x779a27) sia quella
+successiva che sceglie il cursore (0x779a55). Legge lo sprite scelto dal client una volta per trascinamento
+e lo compone sotto il puntatore nello stesso cursore di Windows. Il punto di clic rimane quello della freccia.
+Per gli oggetti a uno strato applica la scala dell'ACT una volta per trascinamento. Per esempio, la Cotton Shirt
+usa una scala doppia. Anche a scala normale il gioco campiona lo sprite fra il primo e l'ultimo pixel.
+Per mantenere la trasparenza dei bordi, la DLL riproduce il filtro bilineare della texture A1R5G5B5 e applica
+l'alfa del gioco (250 su 255) solo all'oggetto, prima di comporlo con la freccia.
+Al rilascio libera i cursori combinati. Gli sprite ruotati o a più strati restano al gioco.
+Se Windows non mostra il cursore combinato, il gioco disegna prima l'oggetto e poi il puntatore.
+
+### Classic a schermo intero con risoluzione diversa dal desktop
+
+Per i client esistenti, chiudi il gioco e in `dgVoodoo.conf`, sezione `[General]`, imposta
+`ScalingMode = unspecified`. Per i nuovi client lo fa `configura_dgvoodoo.py`. Lascia `Resolution = unforced`.
+Con `stretched_ar` dgVoodoo ingrandiva il fotogramma lasciando il puntatore di Windows nelle coordinate del
+desktop. Al primo avvio si vedevano anche due cursori. Con `unspecified` la scala dipende dalla scheda video
+o dal monitor. Scegli una risoluzione supportata dallo schermo.
+
+All'avvio e al rientro da Alt+Tab Classic puo' mantenere la risoluzione del desktop. Il primo messaggio
+`WM_ACTIVATEAPP` puo' arrivare prima che la DLL agganci la finestra. Per questo, se il gioco e' gia' in
+primo piano, la DLL controlla la risoluzione anche al fotogramma successivo all'aggancio. Se la superficie
+ha un back buffer, la finestra copre il monitor principale e le dimensioni non coincidono, imposta
+temporaneamente la risoluzione del gioco. Quando si passa a un'altra applicazione o si esce dal gioco
+torna alla risoluzione di Windows.
+
+### Prova locale con `projectnt.dll` (Release / Win32)
+
+- Con Classic, desktop a 1920x1080 e gioco a 1760x990 a schermo intero, avvia il client da zero. Controlla
+  che si veda una sola freccia, che OK si illumini sotto la punta e che si raggiunga l'angolo in basso a destra.
+  Ripeti dopo due passaggi ad altre applicazioni con Alt+Tab. Verifica che il desktop torni a 1920x1080
+  ogni volta che lasci il gioco. Ripeti a 1024x768 (4:3) con due avvii da zero, poi in finestra e a risoluzione nativa.
+- Passa dal terreno a un NPC e poi all'inventario. Verifica che il fumetto cambi dimensione senza spostare la punta.
+- Trascina Cyfar nell'inventario e inverti direzione più volte. L'icona deve seguire la punta senza scia
+  e sparire al rilascio. Ripeti con una Cotton Shirt sia dalla scheda Equip dell'inventario sia dalla finestra
+  dell'equipaggiamento. Su uno sfondo chiaro verifica che i bordi di entrambi gli oggetti siano sfumati
+  e la freccia resti nitida. Controlla la dimensione della maglia e riprova dopo Alt+Tab. Al primo trascinamento riuscito
+  cerca nel log 'cursore: oggetto e puntatore visibili nello stesso cursore nativo'.
+- Apri il catalogo e una conferma. Verifica che appaia una sola freccia, anche sopra un NPC.
+- Passa alla barra del titolo e a un'altra finestra con Alt+Tab, poi torna in gioco. Il puntatore deve restare visibile.
+- In `projectnt_dll.log` cerca `cursore: aggancio nativo installato` e, dopo il primo uso, `cursore: nativo visibile`.
+  Con il motore Direct3D 11, `motore: maximum frame latency = 1` indica che DXGI ha confermato il limite di un
+  fotogramma in coda. In caso di errore il log riporta l'operazione fallita e il codice restituito.
+
 ## Finestre di Gravity: trasparenza, ordine, FPS (patch 0057)
 
 UIWindow (vtable 0xd71958): +0x14 larghezza, +0x18 altezza, +0x1c x, +0x20 y, +0x24 superficie, +0x28 visibile.

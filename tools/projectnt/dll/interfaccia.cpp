@@ -833,8 +833,10 @@ bool gestisci(UINT msg, WPARAM wp, LPARAM lp)
 
 LRESULT CALLBACK mia_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
+	if (cursore_messaggio(hwnd, msg, wp, lp))
+		return TRUE;
 	bool preso = false;
-	motore_messaggio(hwnd, msg, wp); // motore Direct3D 11: Alt+Tab a schermo intero
+	motore_messaggio(hwnd, msg, wp); // Alt+Tab a schermo intero
 	__try {
 		preso = gestisci(msg, wp, lp);
 	} __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -858,6 +860,13 @@ void aggancia_finestra()
 		return;
 	g_hwnd = h;
 	g_proc_gioco = reinterpret_cast<WNDPROC>(SetWindowLongPtrA(h, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(&mia_proc)));
+	if (g_proc_gioco) {
+		// All'avvio WM_ACTIVATEAPP puo' essere gia' passato. In Classic controlla il modo
+		// al prossimo fotogramma come al rientro da Alt+Tab, dopo il rilascio del DC.
+		if (!motore_d3d11_acceso() && GetForegroundWindow() == h)
+			motore_messaggio(h, WM_ACTIVATEAPP, TRUE);
+		cursore_avvio(h);
+	}
 	pnt_log("interfaccia: finestra del gioco agganciata (%s)", g_proc_gioco ? "ok" : "NON riuscito");
 }
 
@@ -1144,11 +1153,17 @@ LONGLONG orologio()
 	return t.QuadPart;
 }
 
+bool cursore_sopra_finestre()
+{
+	return conferma_aperta() || (qualcuna_aperta() && bersaglio(g_mx, g_my) >= 0);
+}
+
 void interfaccia_disegna(HDC dc, int larghezza, int altezza)
 {
 	g_larghezza = larghezza;
 	g_altezza = altezza;
 	aggancia_finestra();
+	bool cursore_nativo = cursore_fine_fotogramma();
 	aggiorna_scala();
 	// Connessione caduta o fuori dalla partita (login, scelta del personaggio): le nostre finestre si chiudono
 	// (prima il catalogo restava aperto sopra il login e la conferma bloccava il clic su "disconnected").
@@ -1246,9 +1261,8 @@ void interfaccia_disegna(HDC dc, int larghezza, int altezza)
 			g_pixel_copia += static_cast<LONGLONG>(n.strato.area.right - n.strato.area.left) * (n.strato.area.bottom - n.strato.area.top);
 	if (g_strato_conf.pieno)
 		g_pixel_copia += static_cast<LONGLONG>(g_strato_conf.area.right - g_strato_conf.area.left) * (g_strato_conf.area.bottom - g_strato_conf.area.top);
-	// Il cursore del gioco e' sotto le nostre finestre: sopra di loro si ridisegna lo stesso sprite (cursore.cpp).
-	bool sopra = conf || bersaglio(g_mx, g_my) >= 0;
-	if (sopra && g_mx >= 0 && g_my >= 0)
+	// Solo il cursore disegnato dal gioco resta sotto le nostre finestre.
+	if (!cursore_nativo && g_mx >= 0 && g_my >= 0 && cursore_sopra_finestre())
 		cursore_disegna(dc, g_mx, g_my);
 }
 

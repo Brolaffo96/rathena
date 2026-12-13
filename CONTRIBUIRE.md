@@ -36,10 +36,11 @@ restano facili).
 | Skill | `db/import/skill_db.yml` |
 | Achievement | `db/import/achievement_db.yml` (i nostri id partono da 800001) |
 | NPC, quest, spawn | `npc/custom/projectnt/` + una riga in `npc/scripts_custom.conf` |
-| C++ nostro | `src/custom/` (file `projectnt_*.hpp` / `.cpp`) |
+| C++ del server | `src/custom/` (file `projectnt_*.hpp` / `.cpp`) |
+| DLL del client (C++) | `tools/projectnt/dll/` |
 | Strumenti (Python) | `tools/projectnt/` |
 
-**C++:** modifiche piccole e isolate. Il codice nuovo va nei file `src/custom/projectnt_*`. Nei file originali
+**C++ del server:** modifiche piccole e isolate. Il codice nuovo va nei file `src/custom/projectnt_*`. Nei file originali
 (`battle.cpp`, `skill.cpp`, `party.cpp`, ...) solo poche righe che chiamano il nostro codice, ognuna con un commento
 `// Project NT: ...` che spiega perché. Le meccaniche del Renewal esistono già nel codice nei blocchi
 `#ifdef RENEWAL`: si parte da lì, non da zero.
@@ -78,7 +79,9 @@ La pull request viene letta tutta. Se c'è da correggere, ricevi commenti: corre
 
 - **YAML e script NPC**: basta un comando in gioco, senza riavviare il server: `@reloaditemdb`, `@reloadmobdb`,
   `@reloadskilldb`, `@reloadscript`, `@reloadbattleconf`. Controlla la console del map-server: gli errori si vedono lì.
-- **C++**: ricompila (Release / x64) e riavvia il server.
+- **C++ del server**: ricompila (Release / x64) e riavvia il server.
+- **DLL del client**: compila `tools/projectnt/dll/projectnt_dll.vcxproj` (Release / Win32) e prova `projectnt.dll`
+  con il client locale. Vedi [gli appunti sulla DLL](tools/projectnt/client/note_dll.md).
 - **Strumenti Python**: si provano da soli; se generano file, confronta prima e dopo.
 - Il gioco si prova sempre **in locale** prima della pull request.
 
@@ -94,9 +97,9 @@ La pull request viene letta tutta. Se c'è da correggere, ricevi commenti: corre
 ## Testo da incollare all'assistente AI
 
 > Sto sviluppando per Project NT, un server privato di Ragnarok Online basato su rAthena (fork aggiornato,
-> modalità Pre-Renewal, client 2022-04-06), su Windows con Visual Studio 2022. Regole: modifiche solo in
-> `conf/import`, `db/import` (YAML), `npc/custom/projectnt` e nei file `src/custom/projectnt_*`; nei file originali
-> di rAthena solo poche righe commentate. Il database degli oggetti, dei mostri e delle skill è in YAML, non nei
-> vecchi `.txt`. Prima di propormi codice, chiedimi di mostrarti com'è fatto oggi il file o la funzione simile nel
-> repository, invece di andare a memoria. Spiegami i passaggi in modo semplice e dimmi sempre quali file cambiano.
+> modalità Pre-Renewal, client 2022-04-06), su Windows con Visual Studio 2022. Segui la sezione
+> "Dove vanno le modifiche" di CONTRIBUIRE.md. Nei file originali di rAthena solo poche righe commentate.
+> Il database degli oggetti, dei mostri e delle skill è in YAML, non nei vecchi `.txt`.
+> Cerca nel repository l'esempio più vicino. Chiedimelo solo se il codice non è disponibile.
+> Spiegami i passaggi in modo semplice e dimmi sempre quali file cambiano.
 > Il lavoro di oggi è: ...
