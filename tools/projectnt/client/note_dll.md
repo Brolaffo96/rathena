@@ -1087,10 +1087,25 @@ tutto quello che il traduttore deve saper fare. Un solo tipo di oggetto per inte
   Da capire chi lo fa (Lock/GetDC sul bersaglio, con chi chiama) e mandare solo i pezzi cambiati, o disegnare quelle
   scritte in un altro modo: potrebbe essere una buona parte della distanza da MyRO (~160 FPS).
 
-## Raffinazione automatica (protocollo 6)
+## Raffinazione automatica (protocollo 7)
 
 Parla con **Auto Refiner** a `prt_in,61,54` con l'oggetto in inventario. Il fabbro classico resta disponibile.
-Con la DLL aggiornata si apre **Refine**. Senza DLL o con protocollo precedente si usano i menu dello stesso NPC.
+Con la DLL aggiornata si apre **Refine**. La versione 6 riceve il riepilogo testuale.
+Senza DLL o con protocollo anteriore alla versione 6 si usano i menu dello stesso NPC.
+
+Auto Refiner usa soltanto i costi **Normal** di `refine_db` per il server pre-renewal.
+Il preventivo richiede il materiale per tutto il percorso e la tariffa completa in Zeny.
+Alla conferma il server estrae un solo numero per copia e lo confronta con le probabilita' cumulative.
+La prima soglia non superata determina il tentativo fallito. Si paga l'intera tariffa in Zeny,
+ma si consumano solo i materiali fino a quel tentativo incluso. Il resto rimane in inventario.
+Non vengono mai assegnati livelli intermedi.
+
+Il risultato mostra i totali dell'ultima operazione. **Refinement history** indica, per ciascun livello
+tentato a rischio, quante copie lo hanno raggiunto e quante si sono rotte nel tentativo. Una copia
+puo' riuscire a un livello e rompersi al successivo. I passaggi al 100% non compaiono nello storico,
+ma restano selezionabili come obiettivi e richiedono materiali e Zeny. Con le tabelle pre-renewal
+lo storico parte da +5 per le armature e da +8, +7, +6 e +5 per le armi di livello 1, 2, 3 e 4.
+**Materials** distingue le quantita' usate da quelle conservate. Per piu' di sette righe usa le frecce o la rotella.
 
 **Aspetto della finestra**. Refine usa lo stesso sistema di finestre di Project NT Settings e del catalogo.
 Si trascina dalla barra del titolo. Il pulsante di riduzione conserva la scelta e non prolunga la sessione.
@@ -1100,7 +1115,7 @@ Il cambio di skin libera i pezzi della precedente. Con Basic Skin si usano diret
 `tema_titolo_classico` usa la barra da 17 px, Tahoma normale da 12 px e pulsanti da 11 px
 come le finestre del gioco. La scala di Project NT regola il contenuto sotto la barra.
 Sui pulsanti attivi, comprese chiusura e riduzione, e sulle righe selezionabili compare la mano
-di `cursors.act` (azione 2). Il cursore nativo e il disegno di riserva usano le stesse aree dei clic.
+di `cursors.act` (azione 2, ferma al primo fotogramma). Il cursore nativo e il disegno di riserva usano le stesse aree dei clic.
 Sulla barra libera, sui controlli disattivati e durante il trascinamento della finestra resta la freccia.
 Il tema cerca in `skin/<nome>/basic_interface/` i BMP titlebar, sys_base, sys_close, sys_mini, txtbox, btn, btnbar (variante 3)
 e itemwin_mid. Ogni pezzo mancante o illeggibile usa la risorsa dei GRF e poi il disegno di riserva.
@@ -1118,10 +1133,13 @@ cambi di copie, costi o probabilita'. La sessione dura cinque minuti e richiede 
 
 1. Con un personaggio di prova usa `@warp prt_in 61 56`. Prepara dieci Knife [3] (1201) a +0, tre a +4,
    una a +10 e una indossata. Porta Phracon (1010) e Zeny. Verifica che ci siano solo due righe, x10 e x3.
-2. Scegli +7 su una copia +0 e **Normal**. Con la tabella pre-renewal attuale servono 7 Phracon e 350 Zeny.
+2. Scegli +7 su una copia +0. Con la tabella pre-renewal attuale servono 7 Phracon e 350 Zeny.
    Premi **Refine**, torna indietro e controlla che sia tutto intatto. Ripeti e conferma una sola volta.
 3. Riapri il fabbro e scegli +9 e **All copies**. Verifica le tre probabilita' per livello di partenza
-   (+0, +4, +7), il totale di 13 copie e il costo di 98 Phracon e 4900 Zeny. Passa ad **Enriched**
-   per verificare i nuovi costi e le percentuali. Senza materiali o Zeny sufficienti non deve partire alcun tiro.
+   (+0, +4, +7), il totale di 13 copie e il costo massimo di 98 Phracon e 4900 Zeny.
+   Senza materiali o Zeny sufficienti non deve partire alcun tiro.
 4. Conferma con materiali sufficienti. La somma di successi e distruzioni deve essere 13. I successi sono a +9,
    le copie indossata e a +10 restano intatte. Ripeti la prova con il dialogo NPC e verifica anche il fabbro classico.
+5. Prova un'armatura da +0 a +7 con 7 Elunium e 14.000 Zeny. La probabilita' cumulativa e' del 9,6%.
+   Se si rompe tentando +5, lo storico indica una distruzione alla riga +5. Devono restare 2 Elunium
+   e la tariffa di 14.000 Zeny viene addebitata per intero.

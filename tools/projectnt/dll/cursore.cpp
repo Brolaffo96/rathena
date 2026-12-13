@@ -279,11 +279,11 @@ Fotogramma* scegli_fotogramma(int azione, int indice, PntCursore forma)
 	if (!g_pronto)
 		return nullptr;
 	if (forma != PntCursore::Gioco) {
-		// Freccia e mano di cursors.act: un fotogramma ogni 4 x 24 ms.
+		// Mano ferma sulla punta del primo fotogramma, freccia animata come nel gioco.
 		azione = forma == PntCursore::Mano ? 2 : 0;
 		if (azione >= static_cast<int>(g_azioni.size()) || g_azioni[azione].empty())
 			return nullptr;
-		indice = static_cast<int>((GetTickCount() / 96) % g_azioni[azione].size());
+		indice = forma == PntCursore::Mano ? 0 : static_cast<int>((GetTickCount() / 96) % g_azioni[azione].size());
 	}
 	if (azione < 0 || azione >= static_cast<int>(g_azioni.size()) ||
 	    indice < 0 || indice >= static_cast<int>(g_azioni[azione].size()))

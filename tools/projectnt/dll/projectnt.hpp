@@ -239,6 +239,7 @@ void tema_campo(HDC dc, const RECT& r, bool fuoco);
 void tema_cursore_testo(HDC dc, int x, const RECT& campo);
 void tema_tendina(HDC dc, const RECT& r);
 void tema_intestazione(HDC dc, const RECT& r);
+void tema_intestazione_apribile(HDC dc, const RECT& r, const char* titolo, const char* dettaglio, bool aperta, bool sopra);
 void tema_riga(HDC dc, const RECT& r, int indice, bool sopra);
 void tema_bollino(HDC dc, const RECT& r, const char* testo, PntColore colore);
 int tema_larghezza_bollino(HDC dc, const char* testo);

@@ -464,6 +464,18 @@ void tema_intestazione(HDC dc, const RECT& r)
 	pnt_riempi(dc, r, tema_colore(PntColore::Titolo));
 }
 
+void tema_intestazione_apribile(HDC dc, const RECT& r, const char* titolo, const char* dettaglio, bool aperta, bool sopra)
+{
+	pnt_riempi(dc, r, tema_colore(sopra ? PntColore::Sopra : PntColore::Titolo));
+	int x = r.left + pnt_s(18), y = (r.top + r.bottom) / 2, d = pnt_s(3) * (aperta ? -1 : 1);
+	auto c = tema_colore(PntColore::Accento);
+	pnt_linea(dc, x - pnt_s(6), y - d, x, y + d, c, pnt_s(2));
+	pnt_linea(dc, x, y + d, x + pnt_s(6), y - d, c, pnt_s(2));
+	int centro = (r.left + r.right) / 2;
+	tema_testo(dc, { r.left + pnt_s(36), r.top, centro, r.bottom }, titolo, PntColore::Testo, 15, true, DT_LEFT);
+	tema_testo(dc, { centro, r.top, r.right - pnt_s(14), r.bottom }, dettaglio, PntColore::Testo, 14, false, DT_RIGHT);
+}
+
 void tema_riga(HDC dc, const RECT& r, int indice, bool sopra)
 {
 	if (sopra)

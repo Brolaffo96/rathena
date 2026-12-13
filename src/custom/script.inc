@@ -158,22 +158,12 @@ BUILDIN_FUNC(pnt_raffina_livelli)
 	return SCRIPT_CMD_SUCCESS;
 }
 
-BUILDIN_FUNC(pnt_raffina_tipi)
-{
-	map_session_data* sd;
-	if (!script_rid2sd(sd))
-		return SCRIPT_CMD_FAILURE;
-	auto risultato = projectnt::raffina::tipi(*sd, script_getnum(st, 2), script_getnum(st, 3));
-	script_pushstrcopy(st, risultato.c_str());
-	return SCRIPT_CMD_SUCCESS;
-}
-
 BUILDIN_FUNC(pnt_raffina_preventivo)
 {
 	map_session_data* sd;
 	if (!script_rid2sd(sd))
 		return SCRIPT_CMD_FAILURE;
-	auto risultato = projectnt::raffina::preventivo(*sd, script_getnum(st, 2), script_getnum(st, 3), script_getnum(st, 4), script_getnum(st, 5));
+	auto risultato = projectnt::raffina::preventivo(*sd, script_getnum(st, 2), script_getnum(st, 3), script_getnum(st, 4));
 	script_pushint(st, risultato);
 	return SCRIPT_CMD_SUCCESS;
 }

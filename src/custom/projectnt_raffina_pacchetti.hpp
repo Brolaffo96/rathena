@@ -7,15 +7,16 @@
 namespace projectnt::raffina::rete {
 
 constexpr uint16_t VERSIONE = 6;
+constexpr uint16_t VERSIONE_STORICO = 7;
 constexpr uint16_t CZ_SCELTA = 50, CZ_CONFERMA = 51, CZ_ANNULLA = 52;
 constexpr uint16_t ZC_LISTA = 50, ZC_PREVENTIVO = 51, ZC_ESITO = 52;
-constexpr int LIVELLI = 20, TIPI = 3, BLOCCO = 32;
+constexpr int LIVELLI = 20, BLOCCO = 32;
 
 #pragma pack(push, 1)
 struct Voce {
 	uint32_t id;
 	uint16_t posizione, numero;
-	uint8_t livello, speciale, massimi[TIPI]; // normale, HD, arricchito
+	uint8_t livello, speciale, massimo, riservati[2]; // solo costo normale, formato compatibile con la versione 6
 	uint32_t carte[4];
 };
 
@@ -28,7 +29,7 @@ struct Lista {
 struct Richiesta {
 	uint32_t sessione;
 	uint16_t riga;
-	uint8_t livello, tipo, tutte;
+	uint8_t livello, tipo, tutte; // tipo sempre zero
 };
 
 struct Conferma {
@@ -58,8 +59,11 @@ struct Riepilogo {
 struct Esito {
 	uint32_t sessione;
 	char testo[128];
+	// Dal protocollo 7. L'indice k descrive il tentativo verso +(k+1). Si omettono i passi garantiti.
+	uint16_t riuscite, rotte[LIVELLI], raggiunte[LIVELLI];
+	uint32_t usati[LIVELLI]; // stesso ordine di Riepilogo::costo
 };
 #pragma pack(pop)
 
-static_assert(sizeof(Lista) <= 2000 && sizeof(Riepilogo) <= 2000);
+static_assert(sizeof(Lista) <= 2000 && sizeof(Riepilogo) <= 2000 && sizeof(Esito) <= 2000);
 } // namespace projectnt::raffina::rete
