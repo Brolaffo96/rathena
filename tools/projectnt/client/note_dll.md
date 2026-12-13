@@ -1086,3 +1086,26 @@ tutto quello che il traduttore deve saper fare. Un solo tipo di oggetto per inte
   le scritte con GDI) e quindi prima la GPU lo rilegge (`leggi_gpu`) e poi lo rimanda: due copie intere a fotogramma.
   Da capire chi lo fa (Lock/GetDC sul bersaglio, con chi chiama) e mandare solo i pezzi cambiati, o disegnare quelle
   scritte in un altro modo: potrebbe essere una buona parte della distanza da MyRO (~160 FPS).
+
+## Raffinazione automatica (protocollo 6)
+
+Parla con **Auto Refiner** a `prt_in,61,54` con l'oggetto in inventario. Il fabbro classico resta disponibile.
+Con la DLL aggiornata si apre **Refine**. Senza DLL o con protocollo precedente si usano i menu dello stesso NPC.
+
+I formati sono in `src/custom/projectnt_raffina_pacchetti.hpp`. Sul canale 0x0CFE i tipi 50, 51 e 52 portano
+rispettivamente la lista (blocchi da 32 righe), il preventivo e il risultato. Su 0x0CFF gli stessi numeri inviano
+la scelta, la conferma e l'annullamento. Il client mostra i dati del server e prende nomi e icone da `oggetti.cpp`.
+Ogni nuova scelta invalida il codice precedente. Il server ricalcola il preventivo alla conferma e respinge
+cambi di copie, costi o probabilita'. La sessione dura cinque minuti e richiede la vicinanza al fabbro.
+
+### Prova in locale
+
+1. Con un personaggio di prova usa `@warp prt_in 61 56`. Prepara dieci Knife [3] (1201) a +0, tre a +4,
+   una a +10 e una indossata. Porta Phracon (1010) e Zeny. Verifica che ci siano solo due righe, x10 e x3.
+2. Scegli +7 su una copia +0 e **Normal**. Con la tabella pre-renewal attuale servono 7 Phracon e 350 Zeny.
+   Premi **Refine**, torna indietro e controlla che sia tutto intatto. Ripeti e conferma una sola volta.
+3. Riapri il fabbro e scegli +9 e **All copies**. Verifica le tre probabilita' per livello di partenza
+   (+0, +4, +7), il totale di 13 copie e il costo di 98 Phracon e 4900 Zeny. Passa ad **Enriched**
+   per verificare i nuovi costi e le percentuali. Senza materiali o Zeny sufficienti non deve partire alcun tiro.
+4. Conferma con materiali sufficienti. La somma di successi e distruzioni deve essere 13. I successi sono a +9,
+   le copie indossata e a +10 restano intatte. Ripeti la prova con il dialogo NPC e verifica anche il fabbro classico.
