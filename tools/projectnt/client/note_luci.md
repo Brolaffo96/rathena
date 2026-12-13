@@ -370,3 +370,12 @@ di 62. Sotto i 62 FPS invece tutti facevano un passo per fotogramma anche con du
 `mio_process` (effetti_opacita.cpp) chiama OnProcess una volta per tick (niente se il fotogramma non ne ha, al massimo
 4): stessa velocita' a ogni FPS, disegno sempre a ogni fotogramma. Gli effetti STR (CEZ2STREffect) avanzavano gia' a
 tick (~62/s misurati).
+
+### 13/12/2026: luci delle skill piu' deboli di giorno (provato da Simone)
+
+Le luci delle skill (Fire Wall, Meteor, Sight, ...: `Luce.unita != 0`) seguono la luminosita' della scena:
+luminanza(Ambient) + luminanza(Diffuse) dell'RSW (`forza_luci_skill` in motore_luci.cpp). Fino a 0,75
+(`SCENA_SCURA`: pay_dun00, orcsdun, gl_sew) piena forza; da 1,30 (`SCENA_CHIARA`: campi e citta') un quarto
+(`FORZA_GIORNO`); in mezzo una via di mezzo (ra_san di Rachel 1,04 = circa 60%, Odin 1,20 = circa 40%).
+All'aperto la notte del server riporta la forza al 100% con la stessa sfumatura; nelle mappe chiuse la notte
+non cambia nulla. Le luci della mappa (fuochi, torce, lampioni) non cambiano.
