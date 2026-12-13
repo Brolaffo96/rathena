@@ -12555,9 +12555,8 @@ static bool status_change_start_post_delay(block_list* src, block_list* bl, sc_t
 		case SC_DONTFORGETME:
 		case SC_FORTUNE:
 		case SC_SERVICE4U:
-			// Display icon as infinite
-			tick_time = tick;
-			tick = INFINITE_TICK;
+			// Project NT (13/12/2026): l'icona mostra la durata vera (quanto resta alla canzone, skill_unit_onplace),
+			// niente piu' icona "infinita"
 			break;
 #endif
 		case SC_EPICLESIS:

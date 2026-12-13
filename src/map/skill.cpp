@@ -6622,20 +6622,24 @@ static int32 skill_unit_onplace(skill_unit *unit, block_list *bl, t_tick tick)
 
 			if (!sc) return 0;
 
-			// Pseudo-infinite duration
-			// In case it is just started, it needs to last one interval longer than the skill unit lasts
-			// This is to ensure the skill unit is removed before the status change ends
+			{
+			// Project NT (13/12/2026): il buff dura quanto resta alla canzone (prima: tutta la durata della canzone
+			// da quando si entra, con l'icona "infinita"), cosi' l'icona mostra il tempo vero. Uscendo dall'area
+			// restano Duration2 secondi (skill_unit_onleft, refresh_song_icon: yes in conf/import/battle_conf.txt).
+			// Un intervallo in piu': l'area sparisce prima del buff (poi skill_unit_onleft lo porta a Duration2).
+			t_tick resto = std::max<t_tick>(sg->limit - DIFF_TICK(tick, sg->tick), 0) + SKILLUNITTIMER_INTERVAL;
 			if (!sce)
-				sc_start4(ss, bl, type, 100, sg->skill_lv, sg->val1, sg->val2, 0, sg->limit + SKILLUNITTIMER_INTERVAL);
+				sc_start4(ss, bl, type, 100, sg->skill_lv, sg->val1, sg->val2, 0, resto);
 			else if (battle_config.refresh_song == 1 && sce->val4 == 1) { //Readjust timers since the effect will not last long.
 				sce->val4 = 0; //remove the mark that we stepped out
 				delete_timer(sce->timer, status_change_timer);
-				sce->timer = add_timer(tick + sg->limit + SKILLUNITTIMER_INTERVAL, status_change_timer, bl->id, type);
+				sce->timer = add_timer(tick + resto, status_change_timer, bl->id, type);
 				// Update icon duration
 				if (battle_config.refresh_song_icon == 1) {
 					if (auto scdb = status_db.find(type); scdb != nullptr)
-						clif_status_change(bl, static_cast<int32>(scdb->icon), 1, INFINITE_TICK, 1, 0, 0);
+						clif_status_change(bl, static_cast<int32>(scdb->icon), 1, resto, 1, 0, 0);
 				}
+			}
 			}
 			break;
 
