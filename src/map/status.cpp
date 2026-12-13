@@ -2164,8 +2164,10 @@ bool status_check_skilluse(const block_list* src, const block_list* target, uint
 				if (skill_id == BD_ENCORE || skill->inf2[INF2_ISSONG] || skill->inf2[INF2_ISENSEMBLE])
 					return false;
 #endif
-			} else if (src->type == BL_PC && projectnt::canzone_ferma_con(skill_id)) {
-				// Project NT: ferma la canzone in corso (projectnt::canzone_prima_della_skill)
+			} else if (src->type == BL_PC) {
+				// Project NT (13/12/2026): il giocatore puo' usare tutte le skill mentre canta; quelle d'attacco
+				// (tranne Musical Strike e Throw Arrow) e le altre canzoni fermano quella in corso
+				// (projectnt::canzone_prima_della_skill)
 			} else if(!skill->inf2[INF2_ALLOWWHENPERFORMING]) // Skills that can be used in dancing state
 				return false;
 #ifndef RENEWAL
@@ -8112,10 +8114,8 @@ static uint16 status_calc_speed(block_list *bl, status_change *sc, int32 speed)
 			if( sc->getSCE(SC_LONGING) )
 				val = max( val, 50 - 10 * sc->getSCE(SC_LONGING)->val1 );
 #endif
-			else
-			if( sd && sc->getSCE(SC_DANCING) )
-				// Project NT: Musical Lesson e Dancing Lesson (13/12/2026) non riducono piu' il rallentamento
-				val = max( val, 500 );
+			// Project NT (13/12/2026): chi canta o danza non e' piu' rallentato (gli ensemble restano fermi:
+			// SC_DANCING con val4 in status_calc_cant)
 
 			if( sc->getSCE(SC_DECREASEAGI) )
 				val = max( val, 25 );
