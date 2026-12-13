@@ -2164,6 +2164,8 @@ bool status_check_skilluse(const block_list* src, const block_list* target, uint
 				if (skill_id == BD_ENCORE || skill->inf2[INF2_ISSONG] || skill->inf2[INF2_ISENSEMBLE])
 					return false;
 #endif
+			} else if (src->type == BL_PC && projectnt::canzone_ferma_con(skill_id)) {
+				// Project NT: ferma la canzone in corso (projectnt::canzone_prima_della_skill)
 			} else if(!skill->inf2[INF2_ALLOWWHENPERFORMING]) // Skills that can be used in dancing state
 				return false;
 #ifndef RENEWAL
@@ -4361,7 +4363,7 @@ int32 status_calc_pc_sub(map_session_data* sd, uint8 opt)
 	// Absolute modifiers from passive skills
 	if((skill=pc_checkskill(sd,BS_HILTBINDING))>0)
 		base_status->batk += 4;
-	// Project NT: Sword, Two-Handed Sword, Spear Mastery e Musical Lesson danno ATK (3 per livello)
+	// Project NT: le mastery delle armi e Weaponry Research danno ATK (projectnt::mastery_arma)
 	base_status->batk += projectnt::mastery_arma(sd);
 #else
 	base_status->watk = status_weapon_atk(base_status->rhw);
@@ -8112,8 +8114,8 @@ static uint16 status_calc_speed(block_list *bl, status_change *sc, int32 speed)
 #endif
 			else
 			if( sd && sc->getSCE(SC_DANCING) )
-				// Project NT: Musical Lesson non riduce piu' il rallentamento del Bard (Dancing Lesson si')
-				val = max( val, 500 - (40 + 10 * (sc->getSCE(SC_SPIRIT) && sc->getSCE(SC_SPIRIT)->val2 == SL_BARDDANCER)) * (sd->status.sex ? 0 : pc_checkskill(sd,DC_DANCINGLESSON)) );
+				// Project NT: Musical Lesson e Dancing Lesson (13/12/2026) non riducono piu' il rallentamento
+				val = max( val, 500 );
 
 			if( sc->getSCE(SC_DECREASEAGI) )
 				val = max( val, 25 );
@@ -12545,15 +12547,13 @@ static bool status_change_start_post_delay(block_list* src, block_list* bl, sc_t
 			if (s_sd)
 				val2 += pc_checkskill(s_sd, BA_MUSICALLESSON) / 2;
 		}
-		// Project NT: queste canzoni sono buff di party (projectnt_song.hpp) con una durata vera
-		break;
+		[[fallthrough]];
 		case SC_WHISTLE:
 		case SC_ASSNCROS:
-		case SC_HUMMING:
-		case SC_FORTUNE:
-			break;
 		case SC_POEMBRAGI:
+		case SC_HUMMING:
 		case SC_DONTFORGETME:
+		case SC_FORTUNE:
 		case SC_SERVICE4U:
 			// Display icon as infinite
 			tick_time = tick;

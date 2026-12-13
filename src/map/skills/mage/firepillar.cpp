@@ -3,6 +3,8 @@
 
 #include "firepillar.hpp"
 
+#include <custom/projectnt_skills.hpp>
+
 #include "map/pc.hpp"
 #include "map/unit.hpp"
 
@@ -18,6 +20,9 @@ void SkillFirePillar::castendPos2(block_list* src, int32 x, int32 y, uint16 skil
 
 void SkillFirePillar::calculateSkillRatio(const Damage* wd, const block_list* src, const block_list* target, uint16 skill_lv, int32& base_skillratio, int32 mflag) const {
 	base_skillratio += -60 + 20 * skill_lv; //20% MATK each hit
+	// Project NT: +25% per i giocatori (13/12/2026)
+	if (projectnt::is_player(src))
+		base_skillratio += base_skillratio * projectnt::FIREPILLAR_BONUS / 100;
 }
 
 void SkillFirePillar::applyAdditionalEffects(block_list* src, block_list* target, uint16 skill_lv, t_tick tick, int32 attack_type, enum damage_lv dmg_lv) const {

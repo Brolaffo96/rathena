@@ -1444,7 +1444,8 @@ int32 skill_additional_effect( block_list* src, block_list *bl, uint16 skill_id,
 #ifndef RENEWAL
 			if( sc )
 			{
-				if(sc->getSCE(SC_OVERTHRUST))
+				// Project NT: Over Thrust non rompe piu' l'arma (13/12/2026)
+				if(sc->getSCE(SC_OVERTHRUST) && src->type != BL_PC)
 					rate += 10;
 				if(sc->getSCE(SC_MAXOVERTHRUST))
 					rate += 10;
@@ -6612,7 +6613,7 @@ static int32 skill_unit_onplace(skill_unit *unit, block_list *bl, t_tick tick)
 		case UNT_DONTFORGETME:
 		case UNT_FORTUNEKISS:
 		case UNT_SERVICEFORYOU:
-			if (sg->src_id==bl->id && !(sc && sc->getSCE(SC_SPIRIT) && sc->getSCE(SC_SPIRIT)->val2 == SL_BARDDANCER))
+			if (sg->src_id==bl->id && !(sc && sc->getSCE(SC_SPIRIT) && sc->getSCE(SC_SPIRIT)->val2 == SL_BARDDANCER) && !projectnt::canzone_su_se_stessi(bl, sg->unit_id)) // Project NT
 				return 0;
 
 			if (!sc) return 0;
@@ -7209,7 +7210,7 @@ int32 skill_unit_onplace_timer(skill_unit *unit, block_list *bl, t_tick tick)
 				if (md && md->mob_id == MOBID_EMPERIUM)
 					break;
 #endif
-				if (sg->src_id == bl->id && !(tsc && tsc->getSCE(SC_SPIRIT) && tsc->getSCE(SC_SPIRIT)->val2 == SL_BARDDANCER))
+				if (sg->src_id == bl->id && !(tsc && tsc->getSCE(SC_SPIRIT) && tsc->getSCE(SC_SPIRIT)->val2 == SL_BARDDANCER) && !projectnt::canzone_su_se_stessi(bl, sg->unit_id)) // Project NT
 					break; // affects self only when soullinked
 				heal = skill_calc_heal(ss,bl,sg->skill_id, sg->skill_lv, true);
 				if (tsc->getSCE(SC_AKAITSUKI) && heal)
@@ -7711,7 +7712,7 @@ int32 skill_unit_onout(skill_unit *src, block_list *bl, t_tick tick)
 		case UNT_DONTFORGETME:
 		case UNT_FORTUNEKISS:
 		case UNT_SERVICEFORYOU:
-			if (sg->src_id==bl->id && !(sc && sc->getSCE(SC_SPIRIT) && sc->getSCE(SC_SPIRIT)->val2 == SL_BARDDANCER))
+			if (sg->src_id==bl->id && !(sc && sc->getSCE(SC_SPIRIT) && sc->getSCE(SC_SPIRIT)->val2 == SL_BARDDANCER) && !projectnt::canzone_su_se_stessi(bl, sg->unit_id)) // Project NT
 				return -1;
 	}
 	return sg->skill_id;
@@ -9912,6 +9913,12 @@ struct s_skill_condition skill_get_requirement(map_session_data* sd, uint16 skil
 	bool level_dependent = skill->require.itemid_level_dependent;
 
 	switch( skill_id ) {
+		// Project NT (13/12/2026): niente Fire Bottle, Acid Bottle e Red Gemstone
+		case AM_DEMONSTRATION:
+		case AM_ACIDTERROR:
+		case AS_VENOMDUST:
+		case AS_SPLASHER:
+			break;
 		/* Skill level-dependent checks */
 		case NC_SHAPESHIFT: // NOTE: Magic_Gear_Fuel must be last in the ItemCost list depending on the skill's max level
 		case NC_REPAIR: // NOTE: Repair_Kit must be last in the ItemCost list depending on the skill's max level
