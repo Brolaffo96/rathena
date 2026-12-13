@@ -209,23 +209,17 @@ bool gpu_avvia()
 		return false;
 	}
 	g.ctx->QueryInterface(__uuidof(ID3D11DeviceContext1), reinterpret_cast<void**>(&g.ctx1));
-	// Riduce il ritardo della scena e, quando manca il cursore nativo, anche della freccia disegnata dal gioco.
+	// Coda dei fotogrammi: resta quella di Windows (3). Con SetMaximumFrameLatency(1) il processore aspettava
+	// la scheda video a ogni fotogramma: a pay_dun00 da 165 FPS a 90-135 instabili (prova di Simone del
+	// 13/12/2026). Il ritardo del mouse lo toglie gia' il cursore nativo (cursore.cpp), mosso da Windows.
 	IDXGIDevice1* dxgi = nullptr;
 	HRESULT latenza = g.dev->QueryInterface(__uuidof(IDXGIDevice1), reinterpret_cast<void**>(&dxgi));
 	if (FAILED(latenza)) {
 		pnt_log("motore: IDXGIDevice1 non disponibile (0x%08lX)", latenza);
 	} else {
-		latenza = dxgi->SetMaximumFrameLatency(1);
-		if (FAILED(latenza)) {
-			pnt_log("motore: SetMaximumFrameLatency non riuscita (0x%08lX)", latenza);
-		} else {
-			UINT fotogrammi = 0;
-			latenza = dxgi->GetMaximumFrameLatency(&fotogrammi);
-			if (SUCCEEDED(latenza))
-				pnt_log("motore: maximum frame latency = %u", fotogrammi);
-			else
-				pnt_log("motore: GetMaximumFrameLatency non riuscita (0x%08lX)", latenza);
-		}
+		UINT fotogrammi = 0;
+		if (SUCCEEDED(dxgi->GetMaximumFrameLatency(&fotogrammi)))
+			pnt_log("motore: maximum frame latency = %u", fotogrammi);
 	}
 	// IDXGIDevice1 espone gia' GetAdapter. Chiedi la versione base solo se manca quella nuova.
 	IDXGIDevice* xd = dxgi;
