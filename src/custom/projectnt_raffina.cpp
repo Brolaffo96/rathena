@@ -172,9 +172,9 @@ static std::string calcola(map_session_data& sd, Scelta scelta, Preventivo& p) {
 	bool inclusa = false;
 	for (int32 i = 0; i < MAX_INVENTORY; ++i) {
 		const item& it = sd.inventory.u.items_inventory[i];
-		if (it.nameid != prima.oggetto.nameid || it.refine >= scelta.livello || !disponibile(sd, i))
+		// "All copies" include solo lo stesso oggetto allo stesso livello di partenza, anche cambiando obiettivo.
+		if (it.nameid != prima.oggetto.nameid || it.refine != prima.oggetto.refine || !disponibile(sd, i))
 			continue;
-		// In "All" le copie possono partire da livelli diversi. Il costo normale deve coprire tutto il percorso.
 		item prova = it;
 		double probabilita = 1;
 		std::array<const s_refine_cost*, MAX_REFINE> costi = {};

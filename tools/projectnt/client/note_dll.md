@@ -1094,6 +1094,8 @@ Con la DLL aggiornata si apre **Refine**. La versione 6 riceve il riepilogo test
 Senza DLL o con protocollo anteriore alla versione 6 si usano i menu dello stesso NPC.
 
 Auto Refiner usa soltanto i costi **Normal** di `refine_db` per il server pre-renewal.
+**All copies** seleziona le copie idonee con lo stesso ID e lo stesso livello di partenza dell'oggetto scelto,
+incluse le copie speciali. Aumentare l'obiettivo non estende la selezione ad altri livelli.
 Il preventivo richiede il materiale per tutto il percorso e la tariffa completa in Zeny.
 Alla conferma il server estrae un solo numero per copia e lo confronta con le probabilita' cumulative.
 La prima soglia non superata determina il tentativo fallito. Si paga l'intera tariffa in Zeny,
@@ -1142,11 +1144,13 @@ cambi di copie, costi o probabilita'. La sessione dura cinque minuti e richiede 
    una a +10 e una indossata. Porta Phracon (1010) e Zeny. Verifica che ci siano solo due righe, x10 e x3.
 2. Scegli +7 su una copia +0. Con la tabella pre-renewal attuale servono 7 Phracon e 350 Zeny.
    Premi **Refine**, torna indietro e controlla che sia tutto intatto. Ripeti e conferma una sola volta.
-3. Premi **Back** nei risultati e scegli +9 e **All copies**. Verifica le tre probabilita' per livello di partenza
-   (+0, +4, +7), il totale di 13 copie e il costo massimo di 98 Phracon e 4900 Zeny.
+3. Premi **Back** nei risultati. Scegli il Knife +7, obiettivo +9 e **All copies**. Verifica che compaia una
+   sola copia, con 2 Phracon e 100 Zeny. Seleziona poi la riga +4 e porta di nuovo l'obiettivo a +9.
+   Verifica che compaiano solo le tre copie +4, con 15 Phracon e 750 Zeny.
    Senza materiali o Zeny sufficienti non deve partire alcun tiro.
-4. Conferma con materiali sufficienti. La somma di successi e distruzioni deve essere 13. I successi sono a +9,
-   le copie indossata e a +10 restano intatte. Ripeti la prova con il dialogo NPC e verifica anche il fabbro classico.
+4. Conferma con materiali sufficienti. La somma di successi e distruzioni deve essere 3. I successi sono a +9.
+   Le nove copie +0, quella +7, quella +10 e quella indossata restano intatte.
+   Ripeti la prova con il dialogo NPC e verifica anche il fabbro classico.
 5. Prova un'armatura da +0 a +7 con 7 Elunium e 14.000 Zeny. La probabilita' cumulativa e' del 9,6%.
    Se si rompe tentando +5, verifica insieme la distruzione a +5 e i 2 Elunium conservati.
    La tariffa di 14.000 Zeny viene addebitata per intero. Premi **Back** e verifica che l'armatura non compaia piu'.

@@ -41,7 +41,7 @@ prt_in,61,54,3	script	Auto Refiner	4_F_JOB_BLACKSMITH,{
 	if (.@menu$ == "")
 		close;
 	.@liv = select(.@menu$);
-	mes "All copies includes different starting levels and special items.";
+	mes "All copies selects this item at its current refine level, including special copies.";
 	.@tutte = select("Single:All compatible copies") == 2;
 	next;
 	mes "[Auto Refiner]";
