@@ -195,6 +195,8 @@ Nostra NOSTRE[] = {
 	  catalogo_clic_fuori, catalogo_tasto, catalogo_chiudi },
 	{ "impostazioni", impostazioni_aperta, impostazioni_rect, impostazioni_trascinata, impostazioni_disegna, impostazioni_sopra,
 	  impostazioni_mouse, impostazioni_clic_fuori, impostazioni_tasto, impostazioni_chiudi },
+	{ "raffina", raffina_aperta, raffina_rect, raffina_trascinata, raffina_disegna, raffina_sopra,
+	  raffina_mouse, raffina_clic_fuori, raffina_tasto, raffina_chiudi },
 };
 const int N_NOSTRE = static_cast<int>(sizeof(NOSTRE) / sizeof(NOSTRE[0]));
 int g_ordine[N_NOSTRE]; // indici in NOSTRE dal basso verso l'alto (l'ultima e' sopra)
@@ -873,6 +875,18 @@ void aggancia_finestra()
 } // namespace
 
 // --- Strumenti di disegno ------------------------------------------------------------------------------------------
+
+// Limita la scala di una finestra fissa allo spazio sullo schermo, anche con scala manuale.
+void pnt_disegna_in_scala(HDC dc, float scala, void (*disegna)(HDC))
+{
+	float prima = g_scala;
+	__try {
+		g_scala = scala;
+		disegna(dc);
+	} __finally {
+		g_scala = prima;
+	}
+}
 
 float pnt_scala()
 {

@@ -1,0 +1,443 @@
+// Project NT: Refine. L'NPC apre la lista. Solo il server decide costi, percentuali ed esito.
+#include "projectnt.hpp"
+#include "../../../src/custom/projectnt_raffina_pacchetti.hpp"
+
+#include <algorithm>
+#include <cstring>
+
+namespace {
+namespace rete = projectnt::raffina::rete;
+using C = PntColore;
+using std::string;
+using std::to_string;
+constexpr int W = 790, H = 540, RIGHE = 9, DETTAGLI = 4;
+const char* ORE[rete::TIPI] = { "Normal", "HD", "Enriched" };
+
+enum Azione { Titolo, Chiudi, Riga, Pagina, Livello, Tipo, Copie, Dettaglio, Raffina, Indietro, Conferma };
+struct Area {
+	RECT r;
+	Azione azione;
+	int valore;
+};
+
+struct Finestra {
+	std::vector<rete::Voce> righe;
+	rete::Richiesta scelta = {};
+	rete::Riepilogo conto = {};
+	std::vector<Area> aree;
+	int x = -1, y = -1, dx = 0, dy = 0, mx = -1, my = -1;
+	int pagina = 0, dettaglio = 0;
+	bool aperta = false, trascina = false, fuoco = true, conferma = false;
+	bool attesa = false, aggiorna = false, inviata = false;
+	string esito;
+} g;
+
+float scala()
+{
+	return std::min({ pnt_scala(), pnt_schermo_larghezza() / float(W + 8), pnt_schermo_altezza() / float(H + 8) });
+}
+
+RECT box(int x, int y, int w, int h)
+{
+	return { g.x + pnt_s(float(x)), g.y + pnt_s(float(y)), g.x + pnt_s(float(x + w)), g.y + pnt_s(float(y + h)) };
+}
+
+void testo(HDC dc, RECT r, const string& s, C c = C::Testo, int px = 14, bool forte = false, UINT allinea = DT_LEFT)
+{
+	tema_testo(dc, r, s.c_str(), c, px, forte, allinea);
+}
+
+string nome(uint32_t id)
+{
+	const PntOggetto* o = oggetto(id);
+	if (!o)
+		return "#" + to_string(id);
+	return o->slot > 0 ? o->nome + " [" + to_string(o->slot) + "]" : o->nome;
+}
+
+string etichetta(const rete::Voce& v)
+{
+	return "+" + to_string(v.livello) + " " + nome(v.id);
+}
+
+string note(const rete::Voce& v)
+{
+	string s;
+	for (auto id : v.carte)
+		if (id)
+			s += (s.empty() ? "" : ", ") + nome(id);
+	if (s.empty() && v.speciale)
+		s = "Special item";
+	return s.empty() ? s : "#" + to_string(v.posizione) + "   " + s;
+}
+
+int massimo(const rete::Voce& v)
+{
+	return *std::max_element(std::begin(v.massimi), std::end(v.massimi));
+}
+
+// Una sola richiesta in volo. Se il giocatore cambia scelta, scarta la risposta e chiedi l'ultima.
+void chiedi()
+{
+	g.conto = {};
+	g.dettaglio = 0;
+	g.conferma = false;
+	if (g.attesa) {
+		g.aggiorna = true;
+		return;
+	}
+	g.aggiorna = false;
+	g.attesa = pnt_manda(rete::CZ_SCELTA, &g.scelta, sizeof(g.scelta));
+	if (!g.attesa)
+		g.esito = "Connection lost. Talk to the refiner again.";
+}
+
+void seleziona(int indice, int livello)
+{
+	const auto& v = g.righe[indice];
+	auto& q = g.scelta;
+	q.riga = static_cast<uint16_t>(indice);
+	q.livello = static_cast<uint8_t>(std::clamp(livello, v.livello + 1, massimo(v)));
+	if (v.massimi[q.tipo] < q.livello) {
+		q.tipo = 0;
+		while (v.massimi[q.tipo] < q.livello)
+			++q.tipo;
+	}
+	chiedi();
+}
+
+void lista(const char* dati, int n)
+{
+	constexpr int base = offsetof(rete::Lista, voci);
+	if (n < base || n > sizeof(rete::Lista) || (n - base) % sizeof(rete::Voce))
+		return;
+	rete::Lista l = {};
+	memcpy(&l, dati, n);
+	int quanti = (n - base) / sizeof(rete::Voce);
+	if (!l.sessione || l.inizio + quanti > l.totale || (!quanti && l.totale))
+		return;
+	for (int i = 0; i < quanti; ++i) {
+		const auto& v = l.voci[i];
+		if (!v.id || !v.numero || massimo(v) <= v.livello || massimo(v) > rete::LIVELLI)
+			return;
+	}
+	if (!l.inizio) {
+		g = {};
+		g.scelta.sessione = l.sessione;
+	}
+	if (g.aperta || g.scelta.sessione != l.sessione || l.inizio != g.righe.size())
+		return;
+	g.righe.insert(g.righe.end(), l.voci, l.voci + quanti);
+	if (g.righe.size() == l.totale) {
+		g.aperta = true;
+		if (l.totale)
+			seleziona(0, 0);
+		else
+			g.esito = "No eligible equipment. Unequip the item first.";
+	}
+}
+
+bool sopra(RECT r)
+{
+	return pnt_dentro(r, g.mx, g.my);
+}
+
+void tasto(HDC dc, RECT r, const string& s, Azione a, int valore = 0, bool attivo = true, bool forte = false)
+{
+	auto stato = !attivo ? PntStato::Spento : sopra(r) ? PntStato::Sopra : PntStato::Normale;
+	tema_bottone(dc, r, s.c_str(), stato, forte);
+	if (attivo)
+		g.aree.push_back({ r, a, valore });
+}
+
+void scelta(HDC dc, RECT r, const string& s, Azione a, int valore, bool scelto, bool valido)
+{
+	bool attivo = valido && !g.conferma;
+	tema_chip(dc, r, s.c_str(), scelto, attivo && sopra(r), valido);
+	if (attivo && !scelto)
+		g.aree.push_back({ r, a, valore });
+}
+
+void pagine(HDC dc, int x, int y, int pagina, int pagine, Azione a)
+{
+	if (pagine < 2)
+		return;
+	tasto(dc, box(x, y, 30, 24), "<", a, pagina - 1, pagina > 0);
+	testo(dc, box(x + 30, y, 70, 24), to_string(pagina + 1) + " / " + to_string(pagine), C::Debole, 13, true, DT_CENTER);
+	tasto(dc, box(x + 100, y, 30, 24), ">", a, pagina + 1, pagina + 1 < pagine);
+}
+
+void inventario(HDC dc)
+{
+	tema_intestazione(dc, box(14, 44, 308, 30));
+	testo(dc, box(24, 44, 282, 30), "Inventory", C::Testo, 14, true);
+	testo(dc, box(228, 44, 84, 30), "Copies", C::Debole, 13, false, DT_RIGHT);
+	tema_campo(dc, box(14, 76, 308, 408), false);
+	for (int j = 0; j < RIGHE; ++j) {
+		int i = g.pagina * RIGHE + j;
+		if (i >= static_cast<int>(g.righe.size()))
+			break;
+		const auto& v = g.righe[i];
+		int y = 78 + 45 * j;
+		RECT r = box(16, y, 304, 45);
+		bool selezionato = i == g.scelta.riga;
+		tema_riga(dc, r, j, selezionato || (sopra(r) && !g.conferma));
+		tema_icona(dc, box(24, y + 9, 27, 27), oggetto_icona(v.id));
+		string info = note(v);
+		testo(dc, box(60, y, 210, info.empty() ? 45 : 25), etichetta(v), selezionato ? C::Accento : C::Testo, 14, selezionato);
+		testo(dc, box(60, y + 22, 245, 20), info, C::Arancio, 12);
+		testo(dc, box(269, y, 43, info.empty() ? 45 : 25), "x" + to_string(v.numero), C::Debole, 13, true, DT_RIGHT);
+		if (!g.conferma)
+			g.aree.push_back({ r, Riga, i });
+	}
+	pagine(dc, 100, 496, g.pagina, (static_cast<int>(g.righe.size()) + RIGHE - 1) / RIGHE, Pagina);
+}
+
+void dettagli(HDC dc)
+{
+	const auto& p = g.conto;
+	tema_campo(dc, box(340, 200, 436, 187), false);
+	testo(dc, box(352, 204, 265, 26), "Success per item and total materials", C::Debole, 13, true);
+	int n = p.gruppi + p.materiali;
+	pagine(dc, 636, 204, g.dettaglio, (n + DETTAGLI - 1) / DETTAGLI, Dettaglio);
+	if (g.attesa) {
+		testo(dc, box(348, 253, 420, 45), "Checking inventory...", C::Debole, 15, false, DT_CENTER);
+		return;
+	}
+	for (int j = 0; j < DETTAGLI; ++j) {
+		int i = g.dettaglio * DETTAGLI + j;
+		if (i >= n)
+			break;
+		int y = 235 + j * 36;
+		tema_riga(dc, box(344, y, 428, 36), j, false);
+		if (i < p.gruppi) {
+			const auto& a = p.da[i];
+			testo(dc, box(355, y, 217, 36), to_string(a.numero) + (a.numero == 1 ? " item   +" : " items   +") + to_string(a.da) + "  to +" + to_string(g.scelta.livello));
+			testo(dc, box(575, y, 185, 36), a.probabilita, C::Accento, 19, true, DT_RIGHT);
+		} else {
+			const auto& m = p.costo[i - p.gruppi];
+			tema_icona(dc, box(354, y + 6, 24, 24), oggetto_icona(m.id));
+			testo(dc, box(388, y, 278, 36), nome(m.id));
+			testo(dc, box(674, y, 86, 36), "x" + to_string(m.numero), C::Testo, 15, true, DT_RIGHT);
+		}
+	}
+	testo(dc, box(345, 390, 188, 31), "Items at risk   " + to_string(p.totale), C::Rosso, 15, true);
+	testo(dc, box(530, 390, 240, 31), to_string(p.zeny) + " Zeny", C::Testo, 16, true, DT_RIGHT);
+	testo(dc, box(345, 422, 431, 22), "Failure destroys the item and its cards.", C::Rosso, 14, true);
+	if (p.speciali)
+		testo(dc, box(345, 444, 431, 20), to_string(p.speciali) + " with cards, options, grade, binding or favorite status.", C::Rosso, 13);
+	testo(dc, box(345, 464, 431, 21), p.errore, C::Rosso, 14, true);
+}
+
+void disegna(HDC dc)
+{
+	g.aree.clear();
+	tema_finestra(dc, box(0, 0, W, H));
+	RECT titolo = box(0, 0, W, 30), chiudi = box(W - 30, 2, 26, 26);
+	tema_barra_titolo(dc, titolo, "Refine");
+	tema_pulsante_titolo(dc, chiudi, "x", sopra(chiudi), true);
+	g.aree.push_back({ chiudi, Chiudi });
+	g.aree.push_back({ titolo, Titolo });
+
+	if (!g.esito.empty() || g.inviata) {
+		bool attesa = g.esito.empty();
+		string s = attesa ? "Refining..." : g.esito;
+		size_t a = s.find('\n');
+		if (!g.righe.empty())
+			testo(dc, box(40, 120, 710, 40), nome(g.righe[g.scelta.riga].id), C::Accento, 20, true, DT_CENTER);
+		tema_campo(dc, box(60, 185, 670, 145), false);
+		testo(dc, box(70, a == string::npos ? 235 : 210, 650, 44), s.substr(0, a), C::Testo, 18, true, DT_CENTER);
+		if (a != string::npos)
+			testo(dc, box(70, 260, 650, 44), s.substr(a + 1), C::Testo, 18, true, DT_CENTER);
+		tasto(dc, box(325, 365, 140, 32), "Close", Chiudi);
+		return;
+	}
+
+	inventario(dc);
+	const auto& q = g.scelta;
+	const auto& v = g.righe[q.riga];
+	tema_intestazione(dc, box(340, 44, 436, 30));
+	testo(dc, box(350, 44, 414, 30), etichetta(v), C::Testo, 15, true);
+	testo(dc, box(346, 80, 99, 32), "Target", C::Debole, 14, true);
+	tasto(dc, box(450, 80, 38, 32), "-", Livello, -1, !g.conferma && q.livello > v.livello + 1);
+	tema_campo(dc, box(494, 80, 94, 32), false);
+	testo(dc, box(494, 80, 94, 32), "+" + to_string(q.livello), C::Accento, 18, true, DT_CENTER);
+	tasto(dc, box(594, 80, 38, 32), "+", Livello, 1, !g.conferma && q.livello < massimo(v));
+	testo(dc, box(638, 80, 132, 32), "Max +" + to_string(massimo(v)), C::Debole, 14, false, DT_RIGHT);
+	testo(dc, box(346, 119, 99, 30), "Ore", C::Debole, 14, true);
+	for (int t = 0; t < rete::TIPI; ++t)
+		scelta(dc, box(450 + 110 * t, 119, 104, 30), ORE[t], Tipo, t, q.tipo == t, v.massimi[t] >= q.livello);
+	string tutte = g.attesa ? "All copies (...)" : "All copies (" + to_string(g.conto.compatibili) + ")";
+	testo(dc, box(346, 157, 99, 30), "Apply to", C::Debole, 14, true);
+	scelta(dc, box(450, 157, 104, 30), "Single", Copie, 0, !q.tutte, true);
+	scelta(dc, box(560, 157, 214, 30), tutte, Copie, 1, q.tutte, g.conto.compatibili > 0);
+	dettagli(dc);
+	if (g.conferma) {
+		// In posizione diversa da Refine: un doppio clic non deve confermare.
+		tasto(dc, box(340, 492, 220, 34), "Confirm " + to_string(g.conto.totale) + (g.conto.totale == 1 ? " item" : " items"), Conferma, 0, true, true);
+		tasto(dc, box(630, 492, 146, 34), "Back", Indietro);
+	} else {
+		tasto(dc, box(474, 492, 140, 34), "Cancel", Chiudi);
+		tasto(dc, box(630, 492, 146, 34), "Refine", Raffina, 0, g.conto.codice != 0, true);
+	}
+}
+
+void annulla()
+{
+	if (!g.inviata)
+		pnt_manda(rete::CZ_ANNULLA, &g.scelta.sessione, sizeof(g.scelta.sessione));
+	raffina_chiudi();
+}
+
+void clic(Area a, int x, int y)
+{
+	auto& q = g.scelta;
+	switch (a.azione) {
+		case Titolo:
+			g.trascina = true;
+			g.dx = x - g.x;
+			g.dy = y - g.y;
+			return;
+		case Chiudi: annulla(); return;
+		case Pagina: g.pagina = a.valore; break;
+		case Dettaglio: g.dettaglio = a.valore; break;
+		case Riga:
+			q.tutte = 0;
+			seleziona(a.valore, q.livello);
+			break;
+		case Livello: seleziona(q.riga, q.livello + a.valore); break;
+		case Tipo: q.tipo = static_cast<uint8_t>(a.valore); chiedi(); break;
+		case Copie: q.tutte = static_cast<uint8_t>(a.valore); chiedi(); break;
+		case Raffina: g.conferma = g.conto.codice != 0; break;
+		case Indietro: g.conferma = false; break;
+		case Conferma: {
+			if (!g.conferma || !g.conto.codice || g.inviata)
+				return;
+			rete::Conferma c{ q.sessione, g.conto.codice };
+			g.inviata = true;
+			if (!pnt_manda(rete::CZ_CONFERMA, &c, sizeof(c)))
+				g.esito = "Unable to send confirmation. Check your inventory.";
+			break;
+		}
+	}
+	g.aree.clear();
+	pnt_ridisegna();
+}
+} // namespace
+
+void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
+{
+	if (tipo == rete::ZC_LISTA) {
+		lista(dati, n);
+	} else if (tipo == rete::ZC_PREVENTIVO && g.attesa && n == sizeof(rete::Riepilogo)) {
+		rete::Riepilogo p;
+		memcpy(&p, dati, n);
+		if (p.sessione != g.scelta.sessione || p.gruppi > rete::LIVELLI || p.materiali > rete::LIVELLI)
+			return;
+		p.errore[sizeof(p.errore) - 1] = 0;
+		for (auto& a : p.da)
+			a.probabilita[sizeof(a.probabilita) - 1] = 0;
+		g.attesa = false;
+		if (g.aggiorna)
+			chiedi();
+		else
+			g.conto = p;
+	} else if (tipo == rete::ZC_ESITO && g.inviata && n == sizeof(rete::Esito)) {
+		rete::Esito e;
+		memcpy(&e, dati, n);
+		if (e.sessione != g.scelta.sessione)
+			return;
+		e.testo[sizeof(e.testo) - 1] = 0;
+		g.esito = e.testo;
+	}
+	pnt_ridisegna();
+}
+
+bool raffina_aperta() { return g.aperta; }
+bool raffina_trascinata() { return g.trascina; }
+
+bool raffina_rect(RECT& r)
+{
+	if (!g.aperta || scala() <= 0)
+		return false;
+	int w = int(W * scala() + .5f), h = int(H * scala() + .5f);
+	int dx = pnt_schermo_larghezza() - w, dy = pnt_schermo_altezza() - h;
+	if (g.x == -1 && g.y == -1 && !g.trascina) {
+		g.x = dx / 2;
+		g.y = dy / 2;
+	}
+	g.x = std::clamp(g.x, 0, dx);
+	g.y = std::clamp(g.y, 0, dy);
+	r = { g.x, g.y, g.x + w, g.y + h };
+	return true;
+}
+
+void raffina_disegna(HDC dc)
+{
+	__try {
+		if (g.aperta)
+			pnt_disegna_in_scala(dc, scala(), disegna);
+	} __except (EXCEPTION_EXECUTE_HANDLER) {
+		raffina_chiudi();
+	}
+}
+
+bool raffina_sopra(int x, int y)
+{
+	RECT r;
+	return g.trascina || (raffina_rect(r) && pnt_dentro(r, x, y));
+}
+
+bool raffina_mouse(UINT msg, int x, int y, WPARAM wp)
+{
+	if (!g.aperta)
+		return false;
+	if (msg == WM_MOUSEMOVE) {
+		g.mx = x;
+		g.my = y;
+		if (g.trascina) {
+			g.x = x - g.dx;
+			g.y = y - g.dy;
+		}
+		return false;
+	}
+	if (msg == WM_LBUTTONUP)
+		g.trascina = false;
+	if (msg == WM_LBUTTONDOWN || msg == WM_LBUTTONDBLCLK) {
+		g.fuoco = true;
+		for (auto a : g.aree)
+			if (pnt_dentro(a.r, x, y) && (msg == WM_LBUTTONDOWN || a.azione == Livello)) {
+				clic(a, x, y);
+				return true;
+			}
+	}
+	if (msg == WM_MOUSEWHEEL && !g.inviata && g.esito.empty()) {
+		int delta = GET_WHEEL_DELTA_WPARAM(wp) > 0 ? -1 : 1;
+		if (x < g.x + 330 * scala() && !g.conferma)
+			g.pagina = std::clamp(g.pagina + delta, 0, (int(g.righe.size()) - 1) / RIGHE);
+		else
+			g.dettaglio = std::clamp(g.dettaglio + delta, 0, (g.conto.gruppi + g.conto.materiali - 1) / DETTAGLI);
+		g.aree.clear();
+		pnt_ridisegna();
+	}
+	return true;
+}
+
+void raffina_clic_fuori(UINT) { g.fuoco = false; }
+
+bool raffina_tasto(UINT msg, WPARAM wp, LPARAM)
+{
+	if (!g.aperta || !g.fuoco || msg != WM_KEYDOWN || wp != VK_ESCAPE)
+		return false;
+	if (g.conferma && !g.inviata)
+		clic({ {}, Indietro }, 0, 0);
+	else
+		annulla();
+	return true;
+}
+
+void raffina_chiudi()
+{
+	g = {};
+	pnt_ridisegna();
+}

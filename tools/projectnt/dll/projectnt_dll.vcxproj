@@ -76,6 +76,7 @@
     <ClCompile Include="ombre_modelli.cpp" />
     <ClCompile Include="ridisegno.cpp" />
     <ClCompile Include="impostazioni.cpp" />
+    <ClCompile Include="raffina.cpp" />
     <ClCompile Include="voci_buff.cpp" />
     <ClCompile Include="effetti_opacita.cpp" />
     <ClCompile Include="ombre_attori.cpp" />

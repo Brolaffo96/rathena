@@ -143,6 +143,7 @@ void tema_tratteggio(HDC dc, int x0, int x1, int y); // linea tratteggiata (come
 // --- Finestre nostre (interfaccia.cpp): disegno GDI scalato, mouse e tastiera dalla finestra del gioco ---
 void interfaccia_disegna(HDC dc, int larghezza, int altezza); // a ogni fotogramma (dllmain.cpp)
 float pnt_scala();
+void pnt_disegna_in_scala(HDC dc, float scala, void (*disegna)(HDC));
 int pnt_s(float v);                       // misura scalata
 HFONT pnt_font(int px, bool grassetto);   // Tahoma, px a scala 1
 void pnt_riempi(HDC dc, const RECT& r, COLORREF c);
@@ -217,6 +218,8 @@ enum class PntColore { Sfondo, Pannello, Titolo, RigaAlt, Sopra, Bordo, Testo, D
 enum class PntStato { Normale, Sopra, Acceso, AccesoSopra, Spento };
 COLORREF tema_colore(PntColore c);
 void tema_finestra(HDC dc, const RECT& f);
+void tema_testo(HDC dc, const RECT& r, const char* testo, PntColore colore, int px, bool grassetto, UINT allinea);
+void tema_icona(HDC dc, const RECT& r, const PntIcona* icona);
 void tema_ombra(HDC dc, const RECT& f);
 void tema_barra_titolo(HDC dc, const RECT& r, const char* titolo, const PntIcona* icona = nullptr); // icona a sinistra
 void tema_pulsante_titolo(HDC dc, const RECT& r, const char* simbolo, bool sopra, bool chiudi);
@@ -326,3 +329,15 @@ bool impostazioni_mouse(UINT msg, int x, int y, WPARAM wp);
 void impostazioni_clic_fuori(UINT msg);
 bool impostazioni_tasto(UINT msg, WPARAM wp, LPARAM lp);
 void impostazioni_chiudi();
+
+// raffina.cpp: finestra aperta dall'NPC Auto Refiner
+void raffina_pacchetto(uint16_t tipo, const char* dati, int n);
+bool raffina_aperta();
+bool raffina_rect(RECT& r);
+bool raffina_trascinata();
+void raffina_disegna(HDC dc);
+bool raffina_sopra(int x, int y);
+bool raffina_mouse(UINT msg, int x, int y, WPARAM wp);
+void raffina_clic_fuori(UINT msg);
+bool raffina_tasto(UINT msg, WPARAM wp, LPARAM lp);
+void raffina_chiudi();
