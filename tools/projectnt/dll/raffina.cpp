@@ -218,7 +218,7 @@ void inventario(HDC dc)
 		RECT r = box(20, y, 296, 44);
 		bool selezionato = i == g.scelta.riga;
 		tema_riga(dc, r, j, selezionato || (sopra(r) && !g.conferma));
-		tema_slot(dc, box(22, y + 6, 32, 32), oggetto_icona(v.id));
+		tema_icona(dc, box(26, y + 10, 24, 24), oggetto_icona(v.id));
 		string info = note(v);
 		testo(dc, box(60, y, 210, info.empty() ? 44 : 25), etichetta(v), selezionato ? C::Accento : C::Testo, 14, selezionato);
 		testo(dc, box(60, y + 22, 245, 20), info, C::Arancio, 12);
@@ -254,7 +254,7 @@ void dettagli(HDC dc)
 			testo(dc, box(575, y, 185, 36), a.probabilita, C::Accento, 19, true, DT_RIGHT);
 		} else {
 			const auto& m = p.costo[i - p.gruppi];
-			tema_slot(dc, box(350, y + 2, 32, 32), oggetto_icona(m.id));
+			tema_icona(dc, box(354, y + 6, 24, 24), oggetto_icona(m.id));
 			testo(dc, box(388, y, 278, 36), nome(m.id));
 			testo(dc, box(674, y, 86, 36), "x" + to_string(m.numero), C::Testo, 15, true, DT_RIGHT);
 		}
