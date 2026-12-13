@@ -459,7 +459,7 @@ void clic(Area a, int x, int y)
 		case PaginaEsito: g.pagina_esito = a.valore; break;
 		case Riga:
 			q.tutte = 0;
-			seleziona(a.valore, q.livello);
+			seleziona(a.valore, g.righe[a.valore].livello + 1);
 			break;
 		case Livello: seleziona(q.riga, q.livello + a.valore); break;
 		case Copie:
