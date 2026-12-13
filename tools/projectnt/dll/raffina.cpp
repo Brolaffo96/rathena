@@ -26,6 +26,8 @@ struct Finestra {
 	std::vector<rete::Voce> righe;
 	rete::Richiesta scelta = {};
 	rete::Riepilogo conto = {};
+	rete::Richiesta scelta_conto = {};
+	DWORD inizio_attesa = 0;
 	rete::Esito risultato = {};
 	std::vector<int> livelli; // indici dei soli tentativi a rischio
 	int pannello = Storico, pagina_esito = 0;
@@ -83,13 +85,15 @@ string note(const rete::Voce& v)
 // Una sola richiesta in volo. Se il giocatore cambia scelta, scarta la risposta e chiedi l'ultima.
 void chiedi()
 {
-	g.conto = {};
-	g.dettaglio = 0;
+	// Invalida subito la conferma, ma lascia visibile il preventivo fino alla risposta.
+	g.conto.codice = 0;
 	g.conferma = false;
 	if (g.attesa) {
 		g.aggiorna = true;
 		return;
 	}
+	if (!g.aggiorna)
+		g.inizio_attesa = GetTickCount();
 	g.aggiorna = false;
 	g.attesa = pnt_manda(rete::CZ_SCELTA, &g.scelta, sizeof(g.scelta));
 	if (!g.attesa)
@@ -196,10 +200,12 @@ void dettagli(HDC dc)
 {
 	const auto& p = g.conto;
 	tema_campo(dc, box(340, 162, 436, 225), false);
-	testo(dc, box(352, 166, 265, 26), "Success per item and maximum ore", C::Debole, 13, true);
+	bool aggiorna = g.attesa && p.sessione &&
+	                (g.scelta_conto.riga != g.scelta.riga || GetTickCount() - g.inizio_attesa >= 150);
+	testo(dc, box(352, 166, 265, 26), aggiorna ? "Updating... showing previous quote" : "Success per item and maximum ore", C::Debole, 13, true);
 	int n = p.gruppi + p.materiali;
 	pagine(dc, 636, 166, g.dettaglio, (n + DETTAGLI - 1) / DETTAGLI, Dettaglio);
-	if (g.attesa) {
+	if (g.attesa && !p.sessione) {
 		testo(dc, box(348, 253, 420, 45), "Checking inventory...", C::Debole, 15, false, DT_CENTER);
 		return;
 	}
@@ -211,7 +217,7 @@ void dettagli(HDC dc)
 		tema_riga(dc, box(346, y, 424, 36), j, false);
 		if (i < p.gruppi) {
 			const auto& a = p.da[i];
-			testo(dc, box(355, y, 217, 36), to_string(a.numero) + (a.numero == 1 ? " item   +" : " items   +") + to_string(a.da) + "  to +" + to_string(g.scelta.livello));
+			testo(dc, box(355, y, 217, 36), to_string(a.numero) + (a.numero == 1 ? " item   +" : " items   +") + to_string(a.da) + "  to +" + to_string(g.scelta_conto.livello));
 			testo(dc, box(575, y, 185, 36), a.probabilita, C::Accento, 19, true, DT_RIGHT);
 		} else {
 			const auto& m = p.costo[i - p.gruppi];
@@ -319,9 +325,8 @@ void disegna(HDC dc)
 		return;
 	}
 
-	if (!g.esito.empty() || g.inviata) {
-		bool attesa = g.esito.empty();
-		string s = attesa ? "Refining..." : g.esito;
+	if (!g.esito.empty()) {
+		const auto& s = g.esito;
 		size_t a = s.find('\n');
 		if (!g.righe.empty())
 			testo(dc, box(40, 120, 710, 40), nome(g.righe[g.scelta.riga].id), C::Accento, 20, true, DT_CENTER);
@@ -344,12 +349,16 @@ void disegna(HDC dc)
 	testo(dc, box(494, 80, 94, 32), "+" + to_string(q.livello), C::Accento, 18, true, DT_CENTER);
 	tasto(dc, box(594, 80, 38, 32), "+", Livello, 1, !g.conferma && q.livello < v.massimo);
 	testo(dc, box(638, 80, 132, 32), "Max +" + to_string(v.massimo), C::Debole, 14, false, DT_RIGHT);
-	string tutte = g.attesa ? "All copies (...)" : "All copies (" + to_string(g.conto.compatibili) + ")";
+	bool conteggio = g.conto.sessione && g.scelta_conto.riga == q.riga;
+	string tutte = conteggio ? "All copies (" + to_string(g.conto.compatibili) + ")" : "All copies (...)";
 	testo(dc, box(346, 119, 99, 30), "Apply to", C::Debole, 14, true);
 	scelta(dc, box(450, 119, 104, 30), "Single", Copie, 0, !q.tutte, true);
-	scelta(dc, box(560, 119, 214, 30), tutte, Copie, 1, q.tutte, g.conto.compatibili > 0);
+	scelta(dc, box(560, 119, 214, 30), tutte, Copie, 1, q.tutte, conteggio && g.conto.compatibili > 0);
 	dettagli(dc);
-	if (g.conferma) {
+	if (g.inviata) {
+		tasto(dc, box(340, 492, 220, 34), "Refining...", Conferma, 0, false, true);
+		tasto(dc, box(630, 492, 146, 34), "Close", Chiudi);
+	} else if (g.conferma) {
 		// In posizione diversa da Refine: un doppio clic non deve confermare.
 		tasto(dc, box(340, 492, 220, 34), "Confirm " + to_string(g.conto.totale) + (g.conto.totale == 1 ? " item" : " items"), Conferma, 0, true, true);
 		tasto(dc, box(630, 492, 146, 34), "Back", Indietro);
@@ -431,8 +440,11 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 		g.attesa = false;
 		if (g.aggiorna)
 			chiedi();
-		else
+		else {
 			g.conto = p;
+			g.scelta_conto = g.scelta;
+			g.dettaglio = 0;
+		}
 	} else if (tipo == rete::ZC_ESITO && g.inviata && g.esito.empty() &&
 	           (n == sizeof(rete::Esito) || n == offsetof(rete::Esito, riuscite))) {
 		rete::Esito e = {};
