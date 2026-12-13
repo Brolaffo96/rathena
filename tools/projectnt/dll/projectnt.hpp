@@ -117,6 +117,8 @@ std::vector<const PntOggetto*> oggetti_cerca(const char* testo, size_t massimo);
 const PntIcona* oggetto_icona(uint32_t id);  // nullptr se non c'e'
 // Pezzo dell'interfaccia di Gravity: data/texture/(interfaccia utente)/basic_interface/<nome>.bmp (nullptr se non c'e')
 const PntIcona* pnt_pezzo_ui(const char* nome); // "^nome": nella cartella dell'interfaccia, non in basic_interface
+bool pnt_bmp_locale(const std::string& percorso, PntIcona& icona);
+void pnt_libera_bitmap(const PntIcona* icona);
 bool pnt_leggi_file(const char* nome, std::vector<uint8_t>& dati); // file dei GRF o di data (come il gioco)
 
 // cursore.cpp: puntatore nativo e disegno di riserva sulle finestre della DLL
@@ -137,6 +139,9 @@ int pnt_k(); // scala intera dei pezzi di Gravity (1 fino a ~1,5, poi 2, ...): p
 bool tema_riquadro(HDC dc, const RECT& r, const char* base);
 // Slot dell'inventario (ombra azzurrina, itemwin_mid) con l'icona sopra; lato = 32 * pnt_k()
 void tema_slot(HDC dc, int x, int y, const PntIcona* icona);
+void tema_slot(HDC dc, const RECT& r, const PntIcona* icona);
+void tema_con_skin(HDC dc, void (*disegna)(HDC));
+void tema_barra_azioni(HDC dc, const RECT& r);
 void tema_suggerimento(HDC dc, int x, int y, const char* testo); // riquadretto vicino al mouse
 void tema_tratteggio(HDC dc, int x0, int x1, int y); // linea tratteggiata (come le righe della posta)
 

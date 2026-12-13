@@ -21,6 +21,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
+#include <unordered_map>
 
 namespace {
 
@@ -49,6 +51,7 @@ const COLORREF PREDEFINITI[] = {
 };
 
 COLORREF g_colori[N_COLORI];
+bool g_personale[N_COLORI];
 bool g_pronti = false;
 DWORD g_letto = 0;
 FILETIME g_data_ini = {};
@@ -91,6 +94,7 @@ void carica()
 		return;
 	g_data_ini = att.ftLastWriteTime;
 	memcpy(g_colori, PREDEFINITI, sizeof(g_colori));
+	std::fill_n(g_personale, N_COLORI, false);
 	g_pronti = true;
 	if (!c_e)
 		return;
@@ -102,9 +106,97 @@ void carica()
 		g_colori[static_cast<int>(PntColore::Bordo)] = mescola(fondo, tinta, 55);
 		g_colori[static_cast<int>(PntColore::Sopra)] = mescola(fondo, tinta, 25);
 		g_colori[static_cast<int>(PntColore::Accento)] = tinta;
+		for (auto c : { PntColore::Titolo, PntColore::Bordo, PntColore::Sopra, PntColore::Accento })
+			g_personale[static_cast<int>(c)] = true;
 	}
 	for (int k = 0; k < N_COLORI; ++k)
-		leggi_colore(percorso, NOMI[k], g_colori[k]);
+		if (leggi_colore(percorso, NOMI[k], g_colori[k]))
+			g_personale[k] = true;
+}
+
+// Solo durante il disegno delle finestre che seguono la skin. Mai eseguire il Lua del client.
+bool g_usa_skin = false;
+std::string g_cartella_skin;
+std::unordered_map<std::string, PntIcona> g_pezzi_skin;
+
+const PntIcona* pezzo_skin(const char* nome)
+{
+	if (g_cartella_skin.empty())
+		return nullptr;
+	auto [i, nuovo] = g_pezzi_skin.try_emplace(nome);
+	if (nuovo)
+		pnt_bmp_locale(g_cartella_skin + nome + ".bmp", i->second);
+	return i->second.w ? &i->second : nullptr;
+}
+
+const PntIcona* pezzo(const char* nome)
+{
+	if (g_usa_skin) {
+		if (const auto* t = pezzo_skin(nome))
+			return t;
+	}
+	return pnt_pezzo_ui(nome);
+}
+
+void aggiorna_skin()
+{
+	static DWORD ultimo = 0;
+	static FILETIME data = {};
+	DWORD ora = GetTickCount();
+	if (ultimo && ora - ultimo < 1000)
+		return;
+	ultimo = ora;
+	char exe[MAX_PATH];
+	DWORD n = GetModuleFileNameA(nullptr, exe, MAX_PATH);
+	if (!n || n >= MAX_PATH)
+		return;
+	std::string base(exe, n);
+	base.resize(base.find_last_of("\\/") + 1);
+	std::string opzioni = base + "savedata\\OptionInfo.lua";
+	WIN32_FILE_ATTRIBUTE_DATA info = {};
+	bool esiste = GetFileAttributesExA(opzioni.c_str(), GetFileExInfoStandard, &info) != 0;
+	if (CompareFileTime(&info.ftLastWriteTime, &data) == 0)
+		return;
+	std::string cartella;
+	if (esiste && !info.nFileSizeHigh && info.nFileSizeLow <= 256 * 1024) {
+		std::ifstream file(opzioni);
+		if (!file)
+			return; // il client lo sta salvando, riprova al prossimo controllo
+		std::string riga;
+		while (std::getline(file, riga)) {
+			char nome[MAX_PATH] = {};
+			char fine = 0;
+			if (sscanf_s(riga.c_str(), " OptionInfoList [ \"SkinName\" ] = \"%259[^\"]%c",
+			             nome, static_cast<unsigned>(sizeof(nome)), &fine, 1u) != 2 || fine != '"')
+				continue;
+			std::string s(nome);
+			if (!s.empty() && s.find_first_of("\\/:*?<>|") == std::string::npos && s.back() != '.' && s.back() != ' ')
+				cartella = base + "skin\\" + s + "\\basic_interface\\";
+			break;
+		}
+	}
+	data = info.ftLastWriteTime;
+	if (cartella == g_cartella_skin)
+		return;
+	for (const auto& p : g_pezzi_skin)
+		pnt_libera_bitmap(&p.second);
+	g_pezzi_skin.clear();
+	g_cartella_skin = cartella;
+}
+
+// Riprende la tinta della barra per intestazioni e selezione. [tema] ha sempre la precedenza.
+COLORREF colore_skin(PntColore c, COLORREF normale)
+{
+	if (c != PntColore::Titolo && c != PntColore::Sopra && c != PntColore::Bordo && c != PntColore::RigaAlt)
+		return normale;
+	const auto* t = pezzo_skin("titlebar_mid");
+	if (!t)
+		return normale;
+	uint32_t p = t->pixel[(t->h / 2) * t->w + t->w / 2];
+	if (!(p >> 24))
+		return normale;
+	int peso = c == PntColore::Bordo ? 85 : c == PntColore::Sopra ? 55 : c == PntColore::Titolo ? 36 : 12;
+	return mescola(g_colori[static_cast<int>(PntColore::Sfondo)], RGB(p >> 16, p >> 8, p), peso);
 }
 
 // Tre pezzi di Gravity in orizzontale (sinistra, centro, destra): bordi larghi in proporzione all'altezza del
@@ -127,11 +219,11 @@ void pezzo_alto(HDC dc, int x, int y, int w, int h, const PntIcona* t)
 
 // Tre pezzi di Gravity in orizzontale (sinistra, centro, destra): bordi a scala intera (pnt_k), centro stirato.
 // false se un pezzo non c'e' (si disegna allora con i colori).
-bool tre_pezzi(HDC dc, const RECT& r, const char* sx, const char* mx, const char* dx)
+bool tre_pezzi(HDC dc, const RECT& r, const char* sx, const char* mx, const char* dx, bool ripeti = false)
 {
-	const PntIcona* a = pnt_pezzo_ui(sx);
-	const PntIcona* m = pnt_pezzo_ui(mx);
-	const PntIcona* b = pnt_pezzo_ui(dx);
+	const PntIcona* a = pezzo(sx);
+	const PntIcona* m = pezzo(mx);
+	const PntIcona* b = pezzo(dx);
 	if (a == nullptr || m == nullptr || b == nullptr)
 		return false;
 	int w = r.right - r.left, h = r.bottom - r.top;
@@ -142,8 +234,15 @@ bool tre_pezzi(HDC dc, const RECT& r, const char* sx, const char* mx, const char
 	int wb = std::min(b->w * k, w - wa);
 	pezzo_alto(dc, r.left, r.top, wa, h, a);
 	pezzo_alto(dc, r.right - wb, r.top, wb, h, b);
-	if (w - wa - wb > 0)
-		pezzo_alto(dc, r.left + wa, r.top, w - wa - wb, h, m);
+	// Nelle skin il centro delle barre puo' avere un tratteggio. Ripetilo a scala intera.
+	int centro = w - wa - wb;
+	if (centro > 0) {
+		int passo = centro;
+		if (ripeti && g_usa_skin && m->w > 1 && m == pezzo_skin(mx))
+			passo = m->w * k;
+		for (int x = 0; x < centro; x += passo)
+			pezzo_alto(dc, r.left + wa + x, r.top, std::min(passo, centro - x), h, m);
+	}
 	return true;
 }
 
@@ -160,11 +259,25 @@ bool pulsante_gravity(HDC dc, const RECT& r, PntStato stato)
 
 } // namespace
 
+void tema_con_skin(HDC dc, void (*disegna)(HDC))
+{
+	aggiorna_skin();
+	bool prima = g_usa_skin;
+	__try {
+		g_usa_skin = true;
+		disegna(dc);
+	} __finally {
+		g_usa_skin = prima;
+	}
+}
+
 COLORREF tema_colore(PntColore c)
 {
 	carica();
 	int k = static_cast<int>(c);
-	return (k >= 0 && k < N_COLORI) ? g_colori[k] : RGB(255, 0, 255);
+	if (k < 0 || k >= N_COLORI)
+		return RGB(255, 0, 255);
+	return g_usa_skin && !g_personale[k] ? colore_skin(c, g_colori[k]) : g_colori[k];
 }
 
 // --- Pezzi delle finestre ------------------------------------------------------------------------------------------
@@ -199,7 +312,7 @@ void tema_ombra(HDC dc, const RECT& f)
 
 void tema_barra_titolo(HDC dc, const RECT& r, const char* titolo, const PntIcona* icona)
 {
-	if (!tre_pezzi(dc, r, "titlebar_left", "titlebar_mid", "titlebar_right")) {
+	if (!tre_pezzi(dc, r, "titlebar_left", "titlebar_mid", "titlebar_right", true)) {
 		pnt_riempi(dc, r, tema_colore(PntColore::Titolo));
 		pnt_bordo(dc, r, tema_colore(PntColore::Bordo));
 	}
@@ -215,16 +328,22 @@ void tema_barra_titolo(HDC dc, const RECT& r, const char* titolo, const PntIcona
 void tema_pulsante_titolo(HDC dc, const RECT& r, const char* simbolo, bool sopra, bool chiudi)
 {
 	// pulsanti tondi di Gravity: x = chiudi, - = riduci (anche per "+", la finestra ridotta)
-	const PntIcona* t = pnt_pezzo_ui(chiudi ? (sopra ? "sys_close_on" : "sys_close_off") : (sopra ? "sys_mini_on" : "sys_mini_off"));
+	const PntIcona* t = pezzo(chiudi ? (sopra ? "sys_close_on" : "sys_close_off") : (sopra ? "sys_mini_on" : "sys_mini_off"));
 	if (t != nullptr) {
 		// lato a scala intera (11, 22, 33 pixel...): nitido
 		int k = std::max<int>(1, std::min<int>(r.right - r.left, r.bottom - r.top) * 85 / 100 / t->w);
-		int lato = t->w * k;
+		int lato = std::min<int>(t->w * k, std::min(r.right - r.left, r.bottom - r.top));
 		pnt_disegna_pezzo(dc, (r.left + r.right - lato) / 2, (r.top + r.bottom - lato) / 2, lato, lato, t);
 		return;
 	}
 	COLORREF c = !sopra ? tema_colore(PntColore::Testo) : chiudi ? tema_colore(PntColore::Rosso) : tema_colore(PntColore::Accento);
 	pnt_scrivi(dc, r, simbolo, c, pnt_font(16, true), DT_CENTER | DT_VCENTER);
+}
+
+void tema_barra_azioni(HDC dc, const RECT& r)
+{
+	if (!tre_pezzi(dc, r, "btnbar_left3", "btnbar_mid3", "btnbar_right3", true))
+		tema_separatore(dc, r.left, r.right, r.top);
 }
 
 void tema_bottone(HDC dc, const RECT& r, const char* testo, PntStato stato, bool grassetto)
@@ -450,7 +569,9 @@ void tema_chip(HDC dc, const RECT& r, const char* testo, bool acceso, bool sopra
 		pieno = tema_colore(PntColore::Pannello);
 		scritta = mescola(tema_colore(PntColore::Debole), tema_colore(PntColore::Pannello), 50);
 	} else if (acceso) {
-		pieno = sopra ? mescola(tema_colore(PntColore::Accento), RGB(255, 255, 255), 20) : tema_colore(PntColore::Accento);
+		pieno = g_usa_skin ? tema_colore(PntColore::Sopra) : tema_colore(PntColore::Accento);
+		if (sopra)
+			pieno = mescola(pieno, RGB(255, 255, 255), 20);
 		scritta = tema_colore(PntColore::TestoAcceso);
 	} else {
 		pieno = sopra ? tema_colore(PntColore::Sopra) : tema_colore(PntColore::Titolo);
@@ -540,11 +661,17 @@ bool tema_riquadro(HDC dc, const RECT& r, const char* base)
 
 void tema_slot(HDC dc, int x, int y, const PntIcona* icona)
 {
-	int k = pnt_k(), lato = 32 * k;
-	if (const PntIcona* ombra = pnt_pezzo_ui("itemwin_mid"))
-		pnt_disegna_pezzo(dc, x, y, lato, lato, ombra);
-	if (icona != nullptr) // icona 24x24 al centro, a scala intera come nell'inventario
-		pnt_disegna_icona(dc, x + 4 * k, y + 4 * k, 24 * k, icona);
+	int lato = 32 * pnt_k();
+	tema_slot(dc, { x, y, x + lato, y + lato }, icona);
+}
+
+void tema_slot(HDC dc, const RECT& r, const PntIcona* icona)
+{
+	int lato = std::min(r.right - r.left, r.bottom - r.top), bordo = lato / 8;
+	if (const PntIcona* ombra = pezzo("itemwin_mid"))
+		pnt_disegna_pezzo(dc, r.left, r.top, lato, lato, ombra);
+	if (icona != nullptr)
+		pnt_disegna_icona(dc, r.left + bordo, r.top + bordo, lato - 2 * bordo, icona);
 }
 
 void tema_suggerimento(HDC dc, int x, int y, const char* testo)

@@ -13,7 +13,7 @@ using std::to_string;
 constexpr int W = 790, H = 540, RIGHE = 9, DETTAGLI = 4;
 const char* ORE[rete::TIPI] = { "Normal", "HD", "Enriched" };
 
-enum Azione { Titolo, Chiudi, Riga, Pagina, Livello, Tipo, Copie, Dettaglio, Raffina, Indietro, Conferma };
+enum Azione { Titolo, Riduci, Chiudi, Riga, Pagina, Livello, Tipo, Copie, Dettaglio, Raffina, Indietro, Conferma };
 struct Area {
 	RECT r;
 	Azione azione;
@@ -29,6 +29,7 @@ struct Finestra {
 	int pagina = 0, dettaglio = 0;
 	bool aperta = false, trascina = false, fuoco = true, conferma = false;
 	bool attesa = false, aggiorna = false, inviata = false;
+	bool ridotta = false;
 	string esito;
 } g;
 
@@ -178,15 +179,15 @@ void inventario(HDC dc)
 		if (i >= static_cast<int>(g.righe.size()))
 			break;
 		const auto& v = g.righe[i];
-		int y = 78 + 45 * j;
-		RECT r = box(16, y, 304, 45);
+		int y = 82 + 44 * j;
+		RECT r = box(20, y, 296, 44);
 		bool selezionato = i == g.scelta.riga;
 		tema_riga(dc, r, j, selezionato || (sopra(r) && !g.conferma));
-		tema_icona(dc, box(24, y + 9, 27, 27), oggetto_icona(v.id));
+		tema_slot(dc, box(22, y + 6, 32, 32), oggetto_icona(v.id));
 		string info = note(v);
-		testo(dc, box(60, y, 210, info.empty() ? 45 : 25), etichetta(v), selezionato ? C::Accento : C::Testo, 14, selezionato);
+		testo(dc, box(60, y, 210, info.empty() ? 44 : 25), etichetta(v), selezionato ? C::Accento : C::Testo, 14, selezionato);
 		testo(dc, box(60, y + 22, 245, 20), info, C::Arancio, 12);
-		testo(dc, box(269, y, 43, info.empty() ? 45 : 25), "x" + to_string(v.numero), C::Debole, 13, true, DT_RIGHT);
+		testo(dc, box(269, y, 43, info.empty() ? 44 : 25), "x" + to_string(v.numero), C::Debole, 13, true, DT_RIGHT);
 		if (!g.conferma)
 			g.aree.push_back({ r, Riga, i });
 	}
@@ -209,14 +210,14 @@ void dettagli(HDC dc)
 		if (i >= n)
 			break;
 		int y = 235 + j * 36;
-		tema_riga(dc, box(344, y, 428, 36), j, false);
+		tema_riga(dc, box(346, y, 424, 36), j, false);
 		if (i < p.gruppi) {
 			const auto& a = p.da[i];
 			testo(dc, box(355, y, 217, 36), to_string(a.numero) + (a.numero == 1 ? " item   +" : " items   +") + to_string(a.da) + "  to +" + to_string(g.scelta.livello));
 			testo(dc, box(575, y, 185, 36), a.probabilita, C::Accento, 19, true, DT_RIGHT);
 		} else {
 			const auto& m = p.costo[i - p.gruppi];
-			tema_icona(dc, box(354, y + 6, 24, 24), oggetto_icona(m.id));
+			tema_slot(dc, box(350, y + 2, 32, 32), oggetto_icona(m.id));
 			testo(dc, box(388, y, 278, 36), nome(m.id));
 			testo(dc, box(674, y, 86, 36), "x" + to_string(m.numero), C::Testo, 15, true, DT_RIGHT);
 		}
@@ -232,12 +233,17 @@ void dettagli(HDC dc)
 void disegna(HDC dc)
 {
 	g.aree.clear();
-	tema_finestra(dc, box(0, 0, W, H));
-	RECT titolo = box(0, 0, W, 30), chiudi = box(W - 30, 2, 26, 26);
+	tema_finestra(dc, box(0, 0, W, g.ridotta ? 30 : H));
+	RECT titolo = box(0, 0, W, 30), riduci = box(W - 56, 2, 26, 26), chiudi = box(W - 30, 2, 26, 26);
 	tema_barra_titolo(dc, titolo, "Refine");
+	tema_pulsante_titolo(dc, riduci, g.ridotta ? "+" : "-", sopra(riduci), false);
 	tema_pulsante_titolo(dc, chiudi, "x", sopra(chiudi), true);
 	g.aree.push_back({ chiudi, Chiudi });
+	g.aree.push_back({ riduci, Riduci });
 	g.aree.push_back({ titolo, Titolo });
+	if (g.ridotta)
+		return;
+	tema_barra_azioni(dc, box(0, 485, W, H - 485));
 
 	if (!g.esito.empty() || g.inviata) {
 		bool attesa = g.esito.empty();
@@ -249,7 +255,7 @@ void disegna(HDC dc)
 		testo(dc, box(70, a == string::npos ? 235 : 210, 650, 44), s.substr(0, a), C::Testo, 18, true, DT_CENTER);
 		if (a != string::npos)
 			testo(dc, box(70, 260, 650, 44), s.substr(a + 1), C::Testo, 18, true, DT_CENTER);
-		tasto(dc, box(325, 365, 140, 32), "Close", Chiudi);
+		tasto(dc, box(630, 492, 146, 34), "Close", Chiudi);
 		return;
 	}
 
@@ -298,6 +304,7 @@ void clic(Area a, int x, int y)
 			g.dx = x - g.x;
 			g.dy = y - g.y;
 			return;
+		case Riduci: g.ridotta = !g.ridotta; break;
 		case Chiudi: annulla(); return;
 		case Pagina: g.pagina = a.valore; break;
 		case Dettaglio: g.dettaglio = a.valore; break;
@@ -360,7 +367,7 @@ bool raffina_rect(RECT& r)
 {
 	if (!g.aperta || scala() <= 0)
 		return false;
-	int w = int(W * scala() + .5f), h = int(H * scala() + .5f);
+	int w = int(W * scala() + .5f), h = int((g.ridotta ? 30 : H) * scala() + .5f);
 	int dx = pnt_schermo_larghezza() - w, dy = pnt_schermo_altezza() - h;
 	if (g.x == -1 && g.y == -1 && !g.trascina) {
 		g.x = dx / 2;
@@ -376,7 +383,7 @@ void raffina_disegna(HDC dc)
 {
 	__try {
 		if (g.aperta)
-			pnt_disegna_in_scala(dc, scala(), disegna);
+			pnt_disegna_in_scala(dc, scala(), [](HDC d) { tema_con_skin(d, disegna); });
 	} __except (EXCEPTION_EXECUTE_HANDLER) {
 		raffina_chiudi();
 	}
@@ -411,7 +418,7 @@ bool raffina_mouse(UINT msg, int x, int y, WPARAM wp)
 				return true;
 			}
 	}
-	if (msg == WM_MOUSEWHEEL && !g.inviata && g.esito.empty()) {
+	if (msg == WM_MOUSEWHEEL && !g.ridotta && !g.inviata && g.esito.empty()) {
 		int delta = GET_WHEEL_DELTA_WPARAM(wp) > 0 ? -1 : 1;
 		if (x < g.x + 330 * scala() && !g.conferma)
 			g.pagina = std::clamp(g.pagina + delta, 0, (int(g.righe.size()) - 1) / RIGHE);

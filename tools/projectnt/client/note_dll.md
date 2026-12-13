@@ -1092,6 +1092,15 @@ tutto quello che il traduttore deve saper fare. Un solo tipo di oggetto per inte
 Parla con **Auto Refiner** a `prt_in,61,54` con l'oggetto in inventario. Il fabbro classico resta disponibile.
 Con la DLL aggiornata si apre **Refine**. Senza DLL o con protocollo precedente si usano i menu dello stesso NPC.
 
+**Aspetto della finestra**. Refine usa lo stesso sistema di finestre di Project NT Settings e del catalogo.
+Si trascina dalla barra del titolo. Il pulsante di riduzione conserva la scelta e non prolunga la sessione.
+Il tema legge il valore salvato di `SkinName` in `savedata/OptionInfo.lua` e cerca i BMP in
+`skin/<nome>/basic_interface/`. Usa i gruppi titlebar, sys_close, sys_mini, txtbox, btn, btnbar (variante 3)
+e itemwin_mid. Ogni pezzo mancante o illeggibile usa la risorsa dei GRF e poi il disegno di riserva.
+I colori espliciti in `[tema]` di `projectnt.ini` hanno precedenza sulle tinte ricavate dalla barra del titolo.
+Per provare il cambio passa da default a scribbling kid nel gioco e verifica anche la riduzione e il ripristino.
+Se il client salva la scelta solo all'uscita, riaprilo. Dopo aver modificato i BMP della stessa skin riavvia il client.
+
 I formati sono in `src/custom/projectnt_raffina_pacchetti.hpp`. Sul canale 0x0CFE i tipi 50, 51 e 52 portano
 rispettivamente la lista (blocchi da 32 righe), il preventivo e il risultato. Su 0x0CFF gli stessi numeri inviano
 la scelta, la conferma e l'annullamento. Il client mostra i dati del server e prende nomi e icone da `oggetti.cpp`.

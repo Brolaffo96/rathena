@@ -1040,6 +1040,15 @@ void pnt_ritaglio(const RECT* r)
 		g_ritaglio = *r;
 }
 
+void pnt_libera_bitmap(const PntIcona* icona)
+{
+	auto i = g_bitmap_icone.find(icona);
+	if (i != g_bitmap_icone.end()) {
+		DeleteObject(i->second);
+		g_bitmap_icone.erase(i);
+	}
+}
+
 void pnt_disegna_pezzo(HDC dc, int x, int y, int w, int h, const PntIcona* icona, int sx, int sy, int sw, int sh)
 {
 	if (icona == nullptr || icona->w <= 0 || w <= 0 || h <= 0)

@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstring>
+#include <fstream>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -165,7 +166,11 @@ bool decodifica_bmp(const uint8_t* d, size_t n, PntIcona& out)
 		return false;
 	uint32_t inizio = *reinterpret_cast<const uint32_t*>(d + 10);
 	auto bi = reinterpret_cast<const BITMAPINFOHEADER*>(d + 14);
+	if (bi->biSize < sizeof(*bi) || bi->biSize > n - 14 || inizio < 14 + bi->biSize || inizio > n || bi->biPlanes != 1)
+		return false;
 	int w = bi->biWidth, h = bi->biHeight;
+	if (h < -256)
+		return false;
 	bool dal_basso = h > 0;
 	if (h < 0)
 		h = -h;
@@ -173,11 +178,11 @@ bool decodifica_bmp(const uint8_t* d, size_t n, PntIcona& out)
 	if (w <= 0 || h <= 0 || w > 256 || h > 256 || bi->biCompression != BI_RGB || (bit != 8 && bit != 24 && bit != 32))
 		return false;
 	size_t riga = ((static_cast<size_t>(w) * bit + 31) / 32) * 4;
-	if (inizio + riga * h > n)
+	if (riga * h > n - inizio)
 		return false;
 	const uint8_t* tavolozza = d + 14 + bi->biSize;
 	uint32_t colori = bi->biClrUsed ? bi->biClrUsed : 256;
-	if (bit == 8 && tavolozza + colori * 4 > d + n)
+	if (bit == 8 && (colori > 256 || colori * 4 > inizio - 14 - bi->biSize))
 		return false;
 	out.w = w;
 	out.h = h;
@@ -239,6 +244,19 @@ bool costruisci_protetto()
 }
 
 } // namespace
+
+bool pnt_bmp_locale(const std::string& percorso, PntIcona& icona)
+{
+	std::ifstream file(percorso, std::ios::binary | std::ios::ate);
+	if (!file)
+		return false;
+	std::streamoff n = file.tellg();
+	if (n < 54 || n > 512 * 1024)
+		return false;
+	std::vector<uint8_t> dati(static_cast<size_t>(n));
+	return file.seekg(0).read(reinterpret_cast<char*>(dati.data()), dati.size()) &&
+	       decodifica_bmp(dati.data(), dati.size(), icona);
+}
 
 bool pnt_leggi_file(const char* nome, std::vector<uint8_t>& dati)
 {
