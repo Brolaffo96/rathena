@@ -6249,6 +6249,10 @@ std::shared_ptr<s_skill_unit_group> skill_unitsetting(block_list *src, uint16 sk
 			sd && group->state.song_dance&2 && skill_id != CG_HERMODE //Hermod is a encore with a warp!
 		)
 			skill_check_pc_partner(sd, skill_id, &skill_lv, 1, 1);
+		// Project NT (13/12/2026): il client 2022 non disegna le aree delle canzoni; animazione e musica le fa
+		// quando riceve "skill usata" (ZC_USE_SKILL), come per le canzoni Renewal
+		if (sd != nullptr)
+			clif_skill_nodamage(src, *src, skill_id, skill_lv);
 	}
 
 	// Set skill unit

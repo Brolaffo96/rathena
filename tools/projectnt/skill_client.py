@@ -78,8 +78,8 @@ def _lv(valori, testo):
 
 
 # Canzoni classiche (13/12/2026): area che segue chi canta, 9x9 (una cella in piu'), 180 s, effetto che resta 60 s
-_SONG_FINE = ("To stop it, use the same song again, start another song or use an attack skill (Musical Strike "
-              "and Throw Arrow do not stop it).")
+_SONG_FINE = ("While performing you walk at normal speed and can use any skill. To stop it, use the same song "
+              "again, start another song or use an attack skill (Musical Strike and Throw Arrow do not stop it).")
 SONG_AIUTO = ("Project NT: the song covers a 9x9 area around you that moves with you, and it affects you too. It "
               "plays for 180 seconds; whoever leaves the area keeps the effect for 60 more seconds. " + _SONG_FINE)
 SONG_NEMICI = ("Project NT: the song covers a 9x9 area around you that moves with you and plays for 180 "
@@ -305,8 +305,8 @@ DESCRIZIONI = {
     # ----- Bard -----
     "BA_MUSICALLESSON": {
         "desc": "Increases ATK while using a Musical Instrument and improves the effects of the songs. The "
-                "bonus is part of your ATK (shown in the status window). It no longer reduces the walking "
-                "penalty while performing.",
+                "bonus is part of your ATK (shown in the status window). There is no walking penalty while "
+                "performing anymore.",
         "lv": _lv(range(3, 31, 3), "ATK +{}"),
     },
     "BA_MUSICALSTRIKE": {
@@ -495,8 +495,8 @@ DESCRIZIONI.update({
     },
     "BD_ENCORE": {"req": None, "tieni_testo": True},
     "DC_DANCINGLESSON": {
-        "desc": "Increases ATK while using a Whip and improves the effects of the dances. " + _MASTERY + " It no "
-                "longer reduces the walking penalty while performing.",
+        "desc": "Increases ATK while using a Whip and improves the effects of the dances. " + _MASTERY + " There is "
+                "no walking penalty while performing anymore.",
         "lv": _lv(range(3, 31, 3), "ATK +{}"),
     },
     "MO_IRONHAND": {
