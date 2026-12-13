@@ -24,6 +24,7 @@
 
 #include <cstdio>
 #include <algorithm>
+#include <array>
 #include <cstring>
 #include <emmintrin.h>
 #include <intrin.h>
@@ -525,36 +526,8 @@ bool mescola_finestra(Strato& s, const FinG& fin, int a, std::vector<Salvato>& s
 
 void copia(HDC dc, Strato& s, bool con_coperture)
 {
-	if (!s.pieno)
-		return;
 	const RECT& a = s.area;
-	// Motore Direct3D 11 (motore_strato.cpp): se la finestra non e' cambiata (stesso disegno, posto e opacita') lo
-	// strato la tiene e si ridisegnano solo i pezzi coperti il fotogramma prima (il cursore). Con una finestra di
-	// Gravity sopra si ridisegna sempre (la sua immagine puo' cambiare senza che lo sappiamo).
-	unsigned long long versione = (s.versione << 8) | static_cast<unsigned>(s.alfa & 0xff);
-	if (con_coperture)
-		for (int i = 0; i < g_nfin; ++i) {
-			RECT x;
-			if (g_sopra.count(g_fin[i].p) && IntersectRect(&x, &g_fin[i].r, &a))
-				versione = 0;
-		}
-	const RECT* sporchi = nullptr;
-	int n_sporchi = versione != 0 ? pnt_strato_tieni(a.left, a.top, a.right, a.bottom, versione, &sporchi) : -1;
-	if (n_sporchi == 0)
-		return;
-	if (n_sporchi < 0)
-		pnt_strato_area(a.left, a.top, a.right, a.bottom, versione);
 	int salvato = SaveDC(dc);
-	if (n_sporchi > 0) {
-		HRGN rgn = CreateRectRgnIndirect(&sporchi[0]);
-		for (int i = 1; i < n_sporchi; ++i) {
-			HRGN altro = CreateRectRgnIndirect(&sporchi[i]);
-			CombineRgn(rgn, rgn, altro, RGN_OR);
-			DeleteObject(altro);
-		}
-		SelectClipRgn(dc, rgn);
-		DeleteObject(rgn);
-	}
 	std::vector<Salvato> salvati;
 	if (con_coperture)
 		for (int i = 0; i < g_nfin; ++i) {
@@ -581,6 +554,87 @@ void copia(HDC dc, Strato& s, bool con_coperture)
 		int w = it->r.right - it->r.left;
 		for (LONG y = it->r.top; y < it->r.bottom; ++y)
 			memcpy(s.bit + static_cast<size_t>(y) * s.w + it->r.left, &it->pixel[static_cast<size_t>(y - it->r.top) * w], static_cast<size_t>(w) * 4);
+	}
+}
+
+// Con una finestra di Gravity sopra si ridisegna sempre: la sua immagine puo' cambiare senza che lo sappiamo.
+unsigned long long versione_strato(const Strato& s)
+{
+	if (&s != &g_strato_conf)
+		for (int i = 0; i < g_nfin; ++i) {
+			RECT x;
+			if (g_sopra.count(g_fin[i].p) && IntersectRect(&x, &g_fin[i].r, &s.area))
+				return 0;
+		}
+	return (s.versione << 8) | static_cast<unsigned>(s.alfa & 0xff);
+}
+
+void copia_gruppo(HDC dc, Strato* const* strati, int n, const RECT& a, unsigned long long versione)
+{
+	const RECT* sporchi = nullptr;
+	int n_sporchi = pnt_strato_tieni(a.left, a.top, a.right, a.bottom, versione, &sporchi);
+	if (n_sporchi == 0)
+		return;
+	int salvato = 0;
+	if (n_sporchi < 0)
+		pnt_strato_area(a.left, a.top, a.right, a.bottom, versione);
+	else {
+		// Ripristina sotto il vecchio cursore tutti gli strati, nello stesso ordine del disegno completo.
+		salvato = SaveDC(dc);
+		HRGN rgn = CreateRectRgnIndirect(&sporchi[0]);
+		for (int i = 1; i < n_sporchi; ++i) {
+			HRGN altro = CreateRectRgnIndirect(&sporchi[i]);
+			CombineRgn(rgn, rgn, altro, RGN_OR);
+			DeleteObject(altro);
+		}
+		SelectClipRgn(dc, rgn);
+		DeleteObject(rgn);
+	}
+	for (int i = 0; i < n; ++i)
+		copia(dc, *strati[i], strati[i] != &g_strato_conf);
+	if (salvato)
+		RestoreDC(dc, salvato);
+}
+
+void copia_finestre(HDC dc)
+{
+	Strato* strati[N_NOSTRE + 1];
+	int n = 0;
+	for (int k = 0; k < N_NOSTRE; ++k) {
+		Strato& s = NOSTRE[g_ordine[k]].strato;
+		if (s.pieno)
+			strati[n++] = &s;
+	}
+	if (g_strato_conf.pieno)
+		strati[n++] = &g_strato_conf;
+
+	// motore_strato.cpp puo' conservare solo rettangoli disgiunti. Quando le finestre si sovrappongono
+	// conserva l'immagine composta: contano anche l'ordine dal basso verso l'alto e l'opacita' di ciascuna.
+	std::array<unsigned long long, N_NOSTRE + 1> versioni = {};
+	RECT unione = {};
+	bool sovrapposte = false, riusabili = true;
+	for (int i = 0; i < n; ++i) {
+		versioni[i] = versione_strato(*strati[i]);
+		if (!versioni[i])
+			riusabili = false;
+		UnionRect(&unione, &unione, &strati[i]->area);
+		for (int j = 0; j < i; ++j) {
+			RECT x;
+			if (IntersectRect(&x, &strati[i]->area, &strati[j]->area))
+				sovrapposte = true;
+		}
+	}
+	if (sovrapposte && riusabili) {
+		static decltype(versioni) precedenti = {};
+		static unsigned long long gruppo = 0;
+		if (versioni != precedenti) {
+			precedenti = versioni;
+			gruppo = ++g_versioni << 8;
+		}
+		copia_gruppo(dc, strati, n, unione, gruppo);
+	} else {
+		for (int i = 0; i < n; ++i)
+			copia_gruppo(dc, &strati[i], 1, strati[i]->area, versioni[i]);
 	}
 }
 
@@ -1295,9 +1349,7 @@ void interfaccia_disegna(HDC dc, int larghezza, int altezza)
 	aggiorna_alfa(g_strato_conf, conferma_trascinata());
 	LONGLONG t1 = orologio();
 	prepara_ordine();
-	for (int k = 0; k < N_NOSTRE; ++k) // dal basso verso l'alto
-		copia(dc, NOSTRE[g_ordine[k]].strato, true);
-	copia(dc, g_strato_conf, false);
+	copia_finestre(dc);
 	g_t_copia += orologio() - t1;
 	++g_n_copia;
 	for (const Nostra& n : NOSTRE)
