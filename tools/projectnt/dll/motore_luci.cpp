@@ -192,6 +192,29 @@ struct LuceMappa {
 // personaggio dappertutto anche dove la scena e' notturna (Simone, 09/12/2026, Comodo). Niente sole e i lampioni
 // (righe P "solo di notte") sempre accesi; la scena non si scurisce piu' di come l'ha fatta Gravity (lo fa solo la
 // notte del server). Luce dell'RSW: comodo 0,60 0,20 0,30; niflheim 0,60 0,40 0,70; xmas 0,77 0,70 0,84.
+// Forza delle luci delle skill (Simone, 13/12/2026: di giorno nei campi la luce di Meteor & co. "bruciava" la scena;
+// attenzione ai dungeon luminosi come Rachel). Dipende da quanto e' luminosa la scena, non da liste di mappe: luce della
+// mappa = luminanza di ambiente + diffusa dell'RSW (campi e citta' 1,30-1,51; ra_san 1,04, odin_tem 1,20; dungeon scuri
+// 0,42-0,75, letto il 13/12/2026). Fino a SCENA_SCURA piena forza, da SCENA_CHIARA in su FORZA_GIORNO (un bagliore),
+// in mezzo una via di mezzo (Rachel ~60%). La notte del server porta piano verso la piena forza (al chiuso non arriva).
+const float SCENA_SCURA = 0.75f, SCENA_CHIARA = 1.30f, FORZA_GIORNO = 0.25f;
+float luminanza(const float c[3])
+{
+	return 0.299f * c[0] + 0.587f * c[1] + 0.114f * c[2];
+}
+float forza_luci_skill(float notte)
+{
+	if (!g_luce_mappa.valida)
+		return 1.0f;
+	float scena = luminanza(g_luce_mappa.amb) + luminanza(g_luce_mappa.diff);
+	float t = (scena - SCENA_SCURA) / (SCENA_CHIARA - SCENA_SCURA);
+	t = (std::max)(0.0f, (std::min)(1.0f, t));
+	float giorno = 1.0f + (FORZA_GIORNO - 1.0f) * t;
+	if (g_luce_mappa.chiuso)
+		return giorno;
+	return giorno + (1.0f - giorno) * notte;
+}
+
 bool notte_di_gravity(const std::string& m)
 {
 	static const char* const mappe[] = { "comodo", "niflheim", "nif_fild01", "nif_fild02", "xmas" };
@@ -1247,6 +1270,7 @@ bool luci_mondo(Mondo& m)
 			}
 		n = tot;
 	}
+	float forza_skill = forza_luci_skill(notte);
 	for (size_t i = 0; i < n; ++i) {
 		const Luce& l = *vicine[i].second;
 		g_luci_senza_ombra[i] = !l.ombra || l.fuoco < 0.0f; // di Gravity: come le luci piccole (solo con g_ombre_gravita)
@@ -1262,6 +1286,8 @@ bool luci_mondo(Mondo& m)
 		m.luci_pos[i][3] = l.raggio;
 		// i lampioni si accendono e si spengono con la notte (sempre accesi nelle mappe notturne di Gravity)
 		float k = (l.notte && !g_luce_mappa.notte ? notte : 1.0f) * l.peso;
+		if (l.unita != 0) // skill (aree, effetti, spiriti): piu' tenui dove la scena e' gia' luminosa
+			k *= forza_skill;
 		m.luci_col[i][0] = l.r * k;
 		m.luci_col[i][1] = l.g * k;
 		m.luci_col[i][2] = l.b * k;
