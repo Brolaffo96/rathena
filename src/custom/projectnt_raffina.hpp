@@ -14,5 +14,6 @@ std::string livelli(map_session_data& sd, int32 indice);
 std::string tipi(map_session_data& sd, int32 indice, int32 livello);
 int32 preventivo(map_session_data& sd, int32 indice, int32 livello, int32 tipo, bool tutte);
 std::string conferma(map_session_data& sd);
+void ricevi(map_session_data& sd, uint16 tipo, const void* dati, size_t n);
 
 } // namespace projectnt::raffina

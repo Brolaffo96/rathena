@@ -1,0 +1,65 @@
+// Project NT: dati di 0x0CFE e 0x0CFF condivisi dal map-server e da projectnt.dll.
+// Interi little endian, nessun puntatore. La DLL rimanda solo scelte e il codice del preventivo.
+#pragma once
+
+#include <cstdint>
+
+namespace projectnt::raffina::rete {
+
+constexpr uint16_t VERSIONE = 6;
+constexpr uint16_t CZ_SCELTA = 50, CZ_CONFERMA = 51, CZ_ANNULLA = 52;
+constexpr uint16_t ZC_LISTA = 50, ZC_PREVENTIVO = 51, ZC_ESITO = 52;
+constexpr int LIVELLI = 20, TIPI = 3, BLOCCO = 32;
+
+#pragma pack(push, 1)
+struct Voce {
+	uint32_t id;
+	uint16_t posizione, numero;
+	uint8_t livello, speciale, massimi[TIPI]; // normale, HD, arricchito
+	uint32_t carte[4];
+};
+
+struct Lista {
+	uint32_t sessione;
+	uint16_t inizio, totale;
+	Voce voci[BLOCCO]; // si inviano solo le voci presenti
+};
+
+struct Richiesta {
+	uint32_t sessione;
+	uint16_t riga;
+	uint8_t livello, tipo, tutte;
+};
+
+struct Conferma {
+	uint32_t sessione, codice;
+};
+
+struct Gruppo {
+	uint16_t numero;
+	uint8_t da;
+	char probabilita[24];
+};
+
+struct Materiale {
+	uint32_t id, numero;
+};
+
+struct Riepilogo {
+	uint32_t sessione, codice; // zero se non si puo' procedere
+	uint16_t compatibili, totale, speciali;
+	int64_t zeny;
+	uint8_t gruppi, materiali;
+	Gruppo da[LIVELLI];
+	Materiale costo[LIVELLI];
+	char errore[96];
+};
+
+struct Esito {
+	uint32_t sessione;
+	char testo[128];
+};
+#pragma pack(pop)
+
+static_assert(sizeof(Lista) <= 2000 && sizeof(Riepilogo) <= 2000);
+} // namespace projectnt::raffina::rete

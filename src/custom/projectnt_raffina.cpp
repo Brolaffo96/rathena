@@ -13,12 +13,14 @@
 #include "common/random.hpp"
 #include "common/timer.hpp"
 #include "map/achievement.hpp"
+#include "map/battle.hpp"
 #include "map/clif.hpp"
 #include "map/itemdb.hpp"
 #include "map/log.hpp"
 #include "map/npc.hpp"
 #include "map/pc.hpp"
 #include "map/status.hpp"
+#include "projectnt_dll.hpp"
 
 namespace projectnt::raffina {
 
@@ -64,6 +66,7 @@ struct Preventivo {
 struct Sessione {
 	int32 npc;
 	t_tick apertura;
+	uint32 id = 0, codice = 0; // id zero per il dialogo senza DLL
 	std::vector<Riga> righe;
 	Preventivo preventivo;
 };
@@ -250,6 +253,40 @@ static std::string esegui(map_session_data& sd) {
 	       "\nDestroyed " + to_string(p.copie.size() - riuscite) + "    Final level +" + to_string(p.scelta.livello);
 }
 
+static uint32 nuovo_id() {
+	static uint32 ultimo = 0;
+	if (++ultimo == 0)
+		++ultimo;
+	return ultimo;
+}
+
+static bool invia_lista(map_session_data& sd, Sessione& s) {
+	static_assert(MAX_REFINE <= rete::LIVELLI && REFINE_COST_MAX == rete::TIPI && MAX_SLOTS == 4);
+	s.id = nuovo_id();
+	rete::Lista lista = {};
+	lista.sessione = s.id;
+	lista.totale = static_cast<uint16>(s.righe.size());
+	do {
+		int32 n = std::min<int32>(rete::BLOCCO, lista.totale - lista.inizio);
+		for (int32 j = 0; j < n; ++j) {
+			const Riga& r = s.righe[lista.inizio + j];
+			const item& it = r.prima.oggetto;
+			auto& v = lista.voci[j];
+			v.id = it.nameid;
+			v.posizione = r.prima.indice + 1;
+			v.numero = r.numero;
+			v.livello = it.refine;
+			v.speciale = speciale(it);
+			std::copy(r.massimi.begin(), r.massimi.end(), v.massimi);
+			memcpy(v.carte, it.card, sizeof(v.carte));
+		}
+		if (!dll::manda(sd, rete::ZC_LISTA, &lista, offsetof(rete::Lista, voci) + n * sizeof(rete::Voce)))
+			return false;
+		lista.inizio += n;
+	} while (lista.inizio < lista.totale);
+	return true;
+}
+
 int32 apri(map_session_data& sd, int32 npc) {
 	sd.pnt_raffina.reset();
 	if (!vicino(sd, npc))
@@ -259,6 +296,11 @@ int32 apri(map_session_data& sd, int32 npc) {
 	s->apertura = gettick();
 	s->righe = inventario(sd);
 	sd.pnt_raffina = s;
+	if (sd.pnt_dll >= rete::VERSIONE) {
+		if (invia_lista(sd, *s))
+			return -1;
+		s->id = 0;
+	}
 	return static_cast<int32>(s->righe.size());
 }
 
@@ -337,7 +379,60 @@ int32 preventivo(map_session_data& sd, int32 indice, int32 livello, int32 tipo, 
 }
 
 std::string conferma(map_session_data& sd) {
-	return esegui(sd);
+	return sd.pnt_raffina && !sd.pnt_raffina->id ? esegui(sd) : SCADUTO;
+}
+
+static void invia_preventivo(map_session_data& sd, Sessione& s, const rete::Richiesta& q) {
+	s.codice = 0;
+	auto& p = s.preventivo;
+	p = {};
+	p.errore = calcola(sd, { q.riga, q.livello, q.tipo, q.tutte != 0 }, p);
+
+	rete::Riepilogo r = {};
+	r.sessione = s.id;
+	r.compatibili = p.compatibili;
+	r.totale = static_cast<uint16>(p.copie.size());
+	r.speciali = p.speciali;
+	r.zeny = p.zeny;
+	for (auto [livello, gruppo] : p.probabilita) {
+		auto& g = r.da[r.gruppi++];
+		g.da = livello;
+		g.numero = gruppo.first;
+		safestrncpy(g.probabilita, percentuale(gruppo.second).c_str(), sizeof(g.probabilita));
+	}
+	for (auto [id, numero] : p.materiali)
+		r.costo[r.materiali++] = { id, static_cast<uint32>(numero) };
+	if (p.errore.empty())
+		r.codice = s.codice = nuovo_id();
+	else
+		safestrncpy(r.errore, p.errore.c_str(), sizeof(r.errore));
+	dll::manda(sd, rete::ZC_PREVENTIVO, &r, sizeof(r));
+}
+
+void ricevi(map_session_data& sd, uint16 tipo, const void* dati, size_t n) {
+	const auto& s = sd.pnt_raffina;
+	if (!s || !s->id || sd.pnt_dll < rete::VERSIONE)
+		return;
+	if (tipo == rete::CZ_SCELTA && n == sizeof(rete::Richiesta)) {
+		rete::Richiesta q;
+		memcpy(&q, dati, n);
+		if (q.sessione == s->id && q.tutte <= 1)
+			invia_preventivo(sd, *s, q);
+	} else if (tipo == rete::CZ_CONFERMA && n == sizeof(rete::Conferma)) {
+		rete::Conferma c;
+		memcpy(&c, dati, n);
+		if (c.sessione != s->id || !s->codice || c.codice != s->codice)
+			return;
+		rete::Esito e = {};
+		e.sessione = c.sessione;
+		safestrncpy(e.testo, esegui(sd).c_str(), sizeof(e.testo));
+		dll::manda(sd, rete::ZC_ESITO, &e, sizeof(e));
+	} else if (tipo == rete::CZ_ANNULLA && n == sizeof(uint32)) {
+		uint32 id;
+		memcpy(&id, dati, n);
+		if (id == s->id)
+			sd.pnt_raffina.reset();
+	}
 }
 
 } // namespace projectnt::raffina
