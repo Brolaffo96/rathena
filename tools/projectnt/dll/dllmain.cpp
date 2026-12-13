@@ -483,6 +483,7 @@ BOOL APIENTRY DllMain(HMODULE modulo, DWORD motivo, LPVOID)
 		motore_d3d11_avvio(); // motore_superfici.cpp: motore Direct3D 11 (Interface > Graphics engine)
 		dll_disegno_avvio();
 		schede_skill_avvio();
+		menu_esc_avvio();
 		pacchetti_avvio();
 		celle_avvio();
 		oggetti_avvio();

@@ -1,4 +1,4 @@
-// Project NT: voci della scheda "Ignore list" (sezione Social) della finestra Project NT Settings (gruppo G di
+// Project NT: voci della scheda "Ignore List" (sezione Social) della finestra Project NT Settings (gruppo G di
 // tools/projectnt/client/impostazioni_piano.md). Le usa solo il server (src/custom/projectnt_social.hpp): qui si
 // registrano e basta, la DLL non fa altro. Tutte salvate sull'account.
 #include "projectnt.hpp"
@@ -6,7 +6,7 @@
 void voci_social_avvio()
 {
 	PntVoce v;
-	v.scheda = "Ignore list";
+	v.scheda = "Ignore List";
 	v.gruppo = "Ignored players";
 	v.dove = PntSalva::Account;
 
@@ -18,7 +18,7 @@ void voci_social_avvio()
 	pnt_voce(v);
 
 	v = PntVoce();
-	v.scheda = "Ignore list";
+	v.scheda = "Ignore List";
 	v.gruppo = "Ignored players";
 	v.dove = PntSalva::Account;
 

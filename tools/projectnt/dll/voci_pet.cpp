@@ -10,7 +10,7 @@
 void voci_pet_avvio()
 {
 	PntVoce v;
-	v.scheda = "Monsters";
+	v.scheda = "Monsters & Pets";
 	v.gruppo = "Pets";
 	v.dove = PntSalva::Account;
 	v.chiave = "pet_vista";
@@ -21,7 +21,7 @@ void voci_pet_avvio()
 	pnt_voce(v);
 
 	v = PntVoce();
-	v.scheda = "Monsters";
+	v.scheda = "Monsters & Pets";
 	v.gruppo = "Pets";
 	v.dove = PntSalva::Account;
 	v.chiave = "pet_frasi";
@@ -30,7 +30,7 @@ void voci_pet_avvio()
 	pnt_voce(v);
 
 	v = PntVoce();
-	v.scheda = "Monsters";
+	v.scheda = "Monsters & Pets";
 	v.gruppo = "Pets";
 	v.dove = PntSalva::Account;
 	v.chiave = "pet_dim";
@@ -40,7 +40,7 @@ void voci_pet_avvio()
 	pnt_voce(v);
 
 	v = PntVoce();
-	v.scheda = "Monsters";
+	v.scheda = "Monsters & Pets";
 	v.gruppo = "Monster size";
 	v.dove = PntSalva::Account;
 	v.chiave = "mostri_dim";

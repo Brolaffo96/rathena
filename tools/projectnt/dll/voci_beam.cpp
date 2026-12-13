@@ -418,7 +418,7 @@ void beam_pacchetto(uint16_t tipo, const char* d, int n)
 void voci_beam_avvio()
 {
 	PntVoce v;
-	v.scheda = "Beams";
+	v.scheda = "Drop Beams";
 	v.dove = PntSalva::Account;
 
 	v.gruppo = "Drop beams";
@@ -431,7 +431,7 @@ void voci_beam_avvio()
 	// Per tipo: una Scelta di colori ciascuno (stessi predefiniti di projectnt_beam.hpp)
 	const std::vector<std::string> COLORI(NOMI, NOMI + N_COLORI);
 	v = PntVoce();
-	v.scheda = "Beams";
+	v.scheda = "Drop Beams";
 	v.dove = PntSalva::Account;
 	v.gruppo = "Beams by type";
 	v.genitore = "beam_on";
@@ -475,7 +475,7 @@ void voci_beam_avvio()
 	}
 
 	v = PntVoce();
-	v.scheda = "Beams";
+	v.scheda = "Drop Beams";
 	v.gruppo = "My items";
 	v.chiave = "beam_mia";
 	v.titolo = "My beam list";
