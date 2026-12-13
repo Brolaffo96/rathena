@@ -7,8 +7,10 @@
 
 #include <custom/projectnt_skills.hpp>
 
+#include "map/clif.hpp"
 #include "map/pc.hpp"
 #include "map/status.hpp"
+#include "map/unit.hpp"
 
 SkillBackStab::SkillBackStab() : SkillImpl(RG_BACKSTAP) {
 }
@@ -61,8 +63,27 @@ void SkillBackStab::castendDamageId(block_list *src, block_list *target, uint16 
 
 	uint8 dir = map_calc_dir(src, target->x, target->y), t_dir = unit_getdir(target);
 
-	// Project NT: i giocatori possono colpire da qualsiasi direzione
-	if (projectnt::is_player(src) || !map_check_dir(dir, t_dir) || target->type == BL_SKILL) {
+	// Project NT (13/12/2026): il giocatore si sposta dietro al bersaglio (la cella oltre il bersaglio, come
+	// in Renewal) e lo colpisce sempre da dietro, da qualsiasi direzione arrivi
+	if (projectnt::is_player(src) && target->type != BL_SKILL) {
+		int16 x = (dir > 0 && dir < 4) ? -1 : (dir > 4 ? 1 : 0);
+		int16 y = (dir > 2 && dir < 6) ? -1 : ((dir == 7 || dir < 2) ? 1 : 0);
+		if (battle_check_target(src, target, BCT_ENEMY) <= 0 || !unit_movepos(src, target->x + x, target->y + y, 2, true)) {
+			if (sd)
+				clif_skill_fail( *sd, getSkillId() );
+			return;
+		}
+		status_change_end(src, SC_HIDING);
+		// ora si e' oltre il bersaglio: il bersaglio guarda dall'altra parte, il giocatore guarda il bersaglio
+		uint8 opposta = dir < 4 ? dir + 4 : dir - 4;
+		unit_setdir(target, opposta);
+		unit_setdir(src, opposta);
+		clif_blown(src);
+		skill_attack(BF_WEAPON, src, src, target, getSkillId(), skill_lv, tick, flag);
+		return;
+	}
+
+	if (!map_check_dir(dir, t_dir) || target->type == BL_SKILL) {
 #endif
 		status_change_end(src, SC_HIDING);
 		dir = dir < 4 ? dir+4 : dir-4; // change direction [Celest]

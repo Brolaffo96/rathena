@@ -5,6 +5,8 @@
 
 #include <config/core.hpp>
 
+#include <custom/projectnt_skills.hpp>
+
 #include "map/clif.hpp"
 #include "map/pc.hpp"
 #include "map/status.hpp"
@@ -20,6 +22,11 @@ void SkillAcidTerror::calculateSkillRatio(const Damage* wd, const block_list* sr
 	if (sd && pc_checkskill(sd, AM_LEARNINGPOTION))
 		base_skillratio += 100; // !TODO: What's this bonus increase?
 #else
+	// Project NT: parte fisica o magica della skill ibrida (battle_calc_attack le somma)
+	if (projectnt::is_player(src)) {
+		base_skillratio += projectnt::by_level((wd->flag & BF_MAGIC) ? projectnt::ACIDTERROR_MATK : projectnt::ACIDTERROR_ATK, skill_lv) - 100;
+		return;
+	}
 	base_skillratio += -50 + 50 * skill_lv;
 #endif
 }

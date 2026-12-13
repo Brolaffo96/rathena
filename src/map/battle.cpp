@@ -1828,9 +1828,6 @@ int64 battle_calc_damage(block_list *src,block_list *bl,struct Damage *d,int64 d
 				damage /= 2; //Receive 50% damage
 		}
 
-		// Project NT: Angelus riduce tutti i danni subiti
-		if( ( sce = tsc->getSCE( SC_ANGELUS ) ) != nullptr )
-			damage -= damage * std::min<int32>( sce->val1 * projectnt::ANGELUS_REDUCTION_PER_LV, projectnt::ANGELUS_REDUCTION_MAX ) / 100;
 #endif
 
 		if( tsc->getSCE( SC_SHADOW_CLOCK ) != nullptr && ( flag&(BF_WEAPON|BF_MAGIC) ) ){
@@ -2378,8 +2375,10 @@ int64 battle_addmastery(map_session_data *sd,block_list *target,int64 dmg,int32 
 			break;
 		case W_1HAXE:
 		case W_2HAXE:
+#ifdef RENEWAL // Project NT: ATK in status_calc_pc
 			if((skill = pc_checkskill(sd,AM_AXEMASTERY)) > 0)
 				damage += (skill * 3);
+#endif
 			if((skill = pc_checkskill(sd,NC_TRAININGAXE)) > 0)
 				damage += (skill * 5);
 			break;
@@ -2395,8 +2394,10 @@ int64 battle_addmastery(map_session_data *sd,block_list *target,int64 dmg,int32 
 				damage += (skill * 10);
 			[[fallthrough]];
 		case W_KNUCKLE:
+#ifdef RENEWAL // Project NT: ATK in status_calc_pc
 			if((skill = pc_checkskill(sd,MO_IRONHAND)) > 0)
 				damage += (skill * 3);
+#endif
 			break;
 		case W_MUSICAL:
 #ifdef RENEWAL // Project NT: ATK in status_calc_pc
@@ -2405,16 +2406,20 @@ int64 battle_addmastery(map_session_data *sd,block_list *target,int64 dmg,int32 
 #endif
 			break;
 		case W_WHIP:
+#ifdef RENEWAL // Project NT: ATK in status_calc_pc
 			if((skill = pc_checkskill(sd,DC_DANCINGLESSON)) > 0)
 				damage += (skill * 3);
+#endif
 			break;
 		case W_BOOK:
 			if((skill = pc_checkskill(sd,SA_ADVANCEDBOOK)) > 0)
 				damage += (skill * 3);
 			break;
 		case W_KATAR:
+#ifdef RENEWAL // Project NT: ATK in status_calc_pc
 			if((skill = pc_checkskill(sd,AS_KATAR)) > 0)
 				damage += (skill * 3);
+#endif
 			break;
 	}
 
@@ -4775,8 +4780,8 @@ static void battle_calc_defense_reduction( Damage* wd, block_list* src, block_li
 			def2 -= def2 * i / 100;
 		}
 
-		// Project NT: Musical Strike ignora il 10% della DEF per livello
-		if (skill_id == BA_MUSICALSTRIKE) {
+		// Project NT: Musical Strike e Throw Arrow ignorano il 5% della DEF per livello
+		if (skill_id == BA_MUSICALSTRIKE || skill_id == DC_THROWARROW) {
 			int32 ign = min(100, projectnt::MUSICALSTRIKE_IGNOREDEF_PER_LV * skill_lv);
 			def1 -= def1 * ign / 100;
 			def2 -= def2 * ign / 100;
@@ -5760,10 +5765,7 @@ static struct Damage battle_calc_weapon_attack(block_list *src, block_list *targ
 
 	if(sd) {
 #ifndef RENEWAL
-		uint16 skill;
-
-		if ((skill = pc_checkskill(sd, BS_WEAPONRESEARCH)) > 0)
-			ATK_ADD(wd.damage, wd.damage2, skill * 2);
+		// Project NT: Weaponry Research nell'ATK del personaggio (status_calc_pc), non piu' qui
 		if (skill_id == GS_GROUNDDRIFT)
 			ATK_ADD(wd.damage, wd.damage2, 50 * skill_lv);
 		if (skill_id != MC_CARTREVOLUTION && pc_checkskill(sd, BS_HILTBINDING) > 0)
@@ -6805,6 +6807,12 @@ struct Damage battle_calc_attack(int32 attack_type,block_list *bl,block_list *ta
 			memset(&d,0,sizeof(d));
 			break;
 		}
+	// Project NT: Demonstration e Acid Terror dei giocatori sono ibride, alla parte fisica si somma quella magica
+	if (attack_type == BF_WEAPON && bl->type == BL_PC && projectnt::skill_ibrida(skill_id)) {
+		Damage md = battle_calc_magic_attack(bl, target, skill_id, skill_lv, flag);
+		if (md.damage > 0)
+			d.damage += md.damage;
+	}
 	if( d.damage + d.damage2 < 1 )
 	{	//Miss/Absorbed
 		//Weapon attacks should go through to cause additional effects.
