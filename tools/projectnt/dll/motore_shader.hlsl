@@ -274,10 +274,14 @@ float impacchetta(float tipo, float3 n) {
 	return tipo * 65536.0 + e.x * 256.0 + e.y;
 }
 // y della seconda immagine -> tipo (0 niente, 1 terreno, 2 modello, 3 sprite) e normale
-float tipo_di(float y) { return floor(y / 65536.0 + 1e-4); }
+// Valori interi: si aggiunge mezza unita' e si divide (13/12/2026). Prima floor(y / 65536 + 1e-4): con la normale in
+// fondo alla tabella (e.x = 255, e.y >= 250, cioe' le facce girate verso -z, a puntini secondo la normale) il tipo
+// diventava quello dopo, e il basamento e gli stendardi dei lampioni di Prontera erano in parte "sprite": ombre e luci a
+// grana che tremava muovendo la telecamera (Simone, vista luci_debug = 6)
+float tipo_di(float y) { return floor((y + 0.5) / 65536.0); }
 float3 normale_di(float y) {
 	float r = y - tipo_di(y) * 65536.0;
-	float ex = floor(r / 256.0 + 1e-4);
+	float ex = floor((r + 0.5) / 256.0);
 	return da_ottaedro(float2(ex, r - ex * 256.0) / 255.0);
 }
 
@@ -290,7 +294,7 @@ float3 nel_mondo(float2 xy, float cz) {
 // sprite come un cilindro ritto: s = 0..1 da un lato all'altro; al centro guarda la telecamera, ai lati di fianco
 // (destra dello schermo = inv[0]), un po' verso l'alto (y negativa)
 float3 normale_sprite(float y, float3 w) {
-	float s = floor((y - 3.0 * 65536.0) / 256.0 + 1e-4) / 255.0;
+	float s = floor((y - 3.0 * 65536.0 + 0.5) / 256.0) / 255.0;
 	float3 verso_cam = telecamera() - w;
 	verso_cam.y = 0;
 	verso_cam = normalize(verso_cam + float3(1e-4, 0, 0));

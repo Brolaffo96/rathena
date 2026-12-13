@@ -73,6 +73,7 @@ void pnt_strato_area(int sinistra, int sopra, int destra, int sotto, unsigned lo
 int pnt_strato_tieni(int sinistra, int sopra, int destra, int sotto, unsigned long long versione, const RECT** sporchi);
 HDC motore_strato_inizio(int larghezza, int altezza);
 void motore_strato_fine();
+void menu_esc_avvio();         // menu_esc.cpp: pulsante "Project NT Settings" nel menu di ESC
 void schede_skill_avvio();     // schede_skill.cpp: schede della finestra delle skill al cambio di classe
 void pacchetti_avvio();        // pacchetti.cpp: pacchetti fra il server e la DLL
 void celle_avvio();            // celle.cpp: celle verdi/rosse del mercato sul terreno
@@ -272,6 +273,8 @@ enum class PntVoceTipo {
 };
 enum class PntSalva { PC, Account, Personaggio };
 enum class PntLista { Testo, Oggetti }; // Oggetti: id degli oggetti (si scrive l'id o il nome), mostrati con icona e nome
+// Motore grafico per cui una voce vale (Graphics > Graphics engine): con l'altro motore la voce e' spenta, in grigio
+enum class PntMotore { Tutti, Nuovo, Classico };
 struct PntVoce {
 	const char* chiave = nullptr;  // [a-z0-9_], al massimo 24 caratteri, unica
 	const char* scheda = nullptr;  // "Interface", "Chat", ... (SCHEDE in impostazioni.cpp: ordine e sezione)
@@ -287,8 +290,10 @@ struct PntVoce {
 	std::vector<int> tacche;                // Cursore: si ferma solo su questi valori (crescenti), a distanze uguali
 	std::vector<std::string> scelte;        // Scelta: valore = indice; Pulsante: scelte[0] = testo del pulsante
 	const char* genitore = nullptr;         // chiave della voce sopra: questa e' rientrata e attiva solo se quella e' != 0
+	bool rientrata = true;                  // false: dipende dal genitore ma sta a sinistra, in grassetto (Graphics)
 	bool accanto = false;                   // Spunta senza aiuto: nella seconda colonna della riga della Spunta prima
 	PntLista lista = PntLista::Testo;       // Lista: cosa contiene
+	PntMotore motore = PntMotore::Tutti;    // solo con il motore New o Classic (il titoletto del gruppo lo dice)
 	const char* (*avviso)() = nullptr;      // riga in rosso sotto la voce (nullptr = niente), es. "riavvia il gioco"
 	void (*cambiata)(int valore) = nullptr; // dopo ogni cambio (anche ai valori dal server); Pulsante: clic; Lista: elementi
 	// Pezzo: disegna da y fra x0 e x1 e restituisce il fondo (aree cliccabili con pnt_pezzo_area); clic su un'area
@@ -315,6 +320,7 @@ void impostazioni_benvenuto(uint16_t protocollo, uint32_t char_id); // pacchetti
 void impostazioni_pacchetto(uint16_t tipo, const char* dati, int n);
 void loot_mostri_pacchetto(uint16_t tipo, const char* dati, int n); // loot_mostri.cpp: ZC_LOOT_MOSTRI / ZC_LOOT_DROP
 bool impostazioni_tasto_apri(UINT msg, WPARAM wp, LPARAM lp); // tasto per aprire/chiudere la finestra (true = preso)
+void impostazioni_apri(const char* scheda); // apre la finestra (scheda = nullptr: l'ultima vista); menu_esc.cpp
 void impostazioni_ogni_fotogramma();
 bool impostazioni_aperta();
 bool impostazioni_rect(RECT& r);
@@ -326,3 +332,8 @@ bool impostazioni_mouse(UINT msg, int x, int y, WPARAM wp);
 void impostazioni_clic_fuori(UINT msg);
 bool impostazioni_tasto(UINT msg, WPARAM wp, LPARAM lp);
 void impostazioni_chiudi();
+
+// caricamenti.cpp (solo diagnosi, [diagnosi] caricamenti = 1): tempi di CFile::Open per fotogramma
+double caricamenti_inizio();
+void caricamenti_fine(double inizio, const char* nome);
+void caricamenti_fotogramma();

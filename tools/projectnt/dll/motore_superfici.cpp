@@ -330,7 +330,7 @@ void presenta_su(Superficie* src, HWND w)
 		// scheda video persa (driver riavviato, scheda tolta): il gioco non mostrerebbe piu' niente
 		pnt_log("motore: scheda video persa (0x%08lX, motivo 0x%08lX): chiudo il gioco", hr, g.dev->GetDeviceRemovedReason());
 		MessageBoxA(w, "The graphics card stopped responding (driver reset).\nThe game will close: please start it again.\n\n"
-			"If it happens often, choose Settings > Interface > Graphics engine > Classic.", "Project NT", MB_OK | MB_ICONWARNING);
+			"If it happens often, choose Settings > Graphics > Graphics engine > Classic.", "Project NT", MB_OK | MB_ICONWARNING);
 		ExitProcess(0);
 	}
 	if (FAILED(hr))
@@ -1513,7 +1513,7 @@ void motore_d3d11_avvio()
 
 	PntVoce v;
 	v.chiave = "motore";
-	v.scheda = "Interface";
+	v.scheda = "Graphics";
 	v.gruppo = "Graphics engine";
 	v.titolo = "Graphics engine";
 	v.aiuto = "New: Direct3D 11, more FPS. Classic: the old one, if the new one gives problems. Restart the game to apply.";
@@ -1542,7 +1542,7 @@ void motore_d3d11_avvio()
 		segna_avvio(false);
 		pnt_imposta("motore", 0);
 		pnt_log("motore: l'ultimo avvio col motore nuovo non e' finito (gioco chiuso o bloccato): torno al classico");
-		pnt_avviso("The new graphics engine had a problem last time: back to Classic (Settings > Interface).", 20000);
+		pnt_avviso("The new graphics engine had a problem last time: back to Classic (Settings > Graphics).", 20000);
 	} else {
 		g_motore_acceso = true;
 		pnt_log("motore: Direct3D 11 (vsync %d)", motore::g.vsync);
@@ -1562,6 +1562,7 @@ void motore_d3d11_in_gioco()
 // presenta_su: il motore nuovo mostra fotogrammi, l'avvio e' riuscito
 void motore_d3d11_fotogramma()
 {
+	caricamenti_fotogramma();
 	if (g_avvio_segnato && g_in_gioco && ++g_fotogrammi >= CONFERMA_FOTOGRAMMI) {
 		segna_avvio(false);
 		pnt_log("motore: avvio confermato (%d fotogrammi)", g_fotogrammi);

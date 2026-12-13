@@ -234,12 +234,12 @@ inline uint8 ex_nome(map_session_data& sd, const char* nome, uint8 tipo) {
 		if (nome_in_lista(acc, nome))
 			return 0;
 		if (impostazioni::lista(acc, CHIAVE_LISTA).size() >= LISTA_MASSIMO) {
-			clif_displaymessage(sd.fd, "Your ignore list is full (50). Remove someone in @settings > Ignore list.");
+			clif_displaymessage(sd.fd, "Your ignore list is full (50). Remove someone in @settings > Ignore List.");
 			return 2;
 		}
 		if (!impostazioni::cambia_lista(acc, 1, CHIAVE_LISTA, nome))
 			return 1;
-		safesnprintf(msg, sizeof(msg), "%s is now in your ignore list (@settings > Ignore list).", nome);
+		safesnprintf(msg, sizeof(msg), "%s is now in your ignore list (@settings > Ignore List).", nome);
 	} else {
 		if (!impostazioni::cambia_lista(acc, 2, CHIAVE_LISTA, nome))
 			return 0; // non c'era: per il client e' comunque "non bloccato"
@@ -252,7 +252,7 @@ inline uint8 ex_nome(map_session_data& sd, const char* nome, uint8 tipo) {
 
 // /exall e /inall: spenti (la lista non ha un "ignora tutti")
 inline bool ex_spento(map_session_data& sd) {
-	clif_displaymessage(sd.fd, "/exall and /inall are disabled. Use @settings > Ignore list (Social) to ignore players.");
+	clif_displaymessage(sd.fd, "/exall and /inall are disabled. Use @settings > Ignore List (Social) to ignore players.");
 	return true;
 }
 

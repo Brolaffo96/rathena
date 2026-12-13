@@ -14,7 +14,7 @@ void voci_loot_mostri_avvio(); // loot_mostri.cpp: gruppo Monster drops (fra i t
 void voci_loot_avvio()
 {
 	PntVoce v;
-	v.scheda = "Loot";
+	v.scheda = "Auto Loot";
 	v.dove = PntSalva::Account; // sul server, del personaggio (chiavi "pg_")
 
 	v.gruppo = "Auto loot";
@@ -38,7 +38,7 @@ void voci_loot_avvio()
 
 	// Tipi: sempre raccolti, anche con Auto loot spento e qualunque sia la soglia (come @autoloottype). Due per riga.
 	v = PntVoce();
-	v.scheda = "Loot";
+	v.scheda = "Auto Loot";
 	v.dove = PntSalva::Account;
 	v.gruppo = "Always loot these types";
 	const struct { const char* chiave; const char* titolo; } TIPI[] = {
@@ -57,7 +57,7 @@ void voci_loot_avvio()
 	voci_loot_mostri_avvio(); // Monster drops sopra Always loot (scelta di Simone)
 
 	v = PntVoce();
-	v.scheda = "Loot";
+	v.scheda = "Auto Loot";
 	v.dove = PntSalva::Account;
 	v.tipo = PntVoceTipo::Lista;
 	v.lista = PntLista::Oggetti;
