@@ -649,12 +649,22 @@ void aggiorna_ordine()
 		vis.insert(g_fin[i].p);
 	if (nostre && !g_nostre_prima)
 		g_sopra.clear(); // il catalogo si apre sopra a tutte
-	else if (nostre)
-		for (uintptr_t p : vis)
-			// una finestra di Gravity aperta dal giocatore (subito dopo un clic o un tasto dato al gioco) va sopra;
-			// quelle che compaiono da sole (nomi sotto il mouse, fumetti) no
-			if (!g_visibili_prima.count(p) && GetTickCount() - g_input_gioco < 1000 && g_sopra.insert(p).second)
+	else if (nostre) {
+		bool input_recente = GetTickCount() - g_input_gioco < 1000;
+		for (int i = 0; i < g_nfin; ++i) {
+			const auto& f = g_fin[i];
+			if (g_visibili_prima.count(f.p))
+				continue;
+			// Anche senza un clic recente (Alt o apertura dal server), una nuova finestra
+			// sovrapposta a Raffina deve ricevere il mouse ed Esc. leggi_finestre esclude nomi e barre.
+			RECT r, intersezione;
+			bool copre_raffina = raffina_rect(r) && IntersectRect(&intersezione, &r, &f.r);
+			if (copre_raffina)
+				raffina_clic_fuori(WM_KILLFOCUS);
+			if ((input_recente || copre_raffina) && g_sopra.insert(f.p).second)
 				g_sporco = true;
+		}
+	}
 	for (auto it = g_sopra.begin(); it != g_sopra.end();)
 		it = vis.count(*it) ? std::next(it) : g_sopra.erase(it);
 	g_visibili_prima = std::move(vis);
