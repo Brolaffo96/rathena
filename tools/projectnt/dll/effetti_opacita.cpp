@@ -363,6 +363,138 @@ struct NelPacchetto {
 	}
 };
 
+// Luci delle skill (Simone, 12/12/2026): gli effetti nati per una skill con luce (pnt_skill_luce: Meteor Storm, LoV,
+// Fire Bolt...) accendono una luce dove stanno finche' vivono (motore_luci.cpp, luci_effetto). Cosi' la luce dura
+// quanto l'animazione vera, a qualunque FPS. Come per l'opacita': la skill la mettono i gestori dei pacchetti
+// (0x117, 0x115, 0x1de, 0x9cb) mentre lavorano, il CDummyEffectLauncher la prende quando nasce e la rimette quando
+// lavora, un effetto la passa ai figli che crea.
+uint16_t g_luce_ctx = 0;                           // skill della luce in questo momento (0 = nessuna)
+std::unordered_map<void*, uint16_t> g_eff_luce;    // effetto -> skill della sua luce
+std::unordered_map<void*, uint16_t> g_lanc_luce;   // CDummyEffectLauncher -> skill
+struct LuceCtx {
+	uint16_t prima;
+	explicit LuceCtx(uint16_t skill) : prima(g_luce_ctx)
+	{
+		g_luce_ctx = skill;
+	}
+	~LuceCtx()
+	{
+		g_luce_ctx = prima;
+	}
+};
+uint16_t luce_per(uint16_t skid)
+{
+	return pnt_skill_luce(skid) ? skid : 0;
+}
+uint16_t luce_di(void* oggetto, const std::unordered_map<void*, uint16_t>& m)
+{
+	if (m.empty())
+		return 0;
+	auto it = m.find(oggetto);
+	return it == m.end() ? 0 : it->second;
+}
+// Skill con luce recenti di ogni personaggio (chi lancia e bersaglio, 0x1de / 0x9cb): gli effetti creati mentre il
+// personaggio elabora un messaggio (CGameActor::SendMsg) poco dopo sono di quella skill (Holy Light)
+struct LuceRecente { uint16_t skill; ULONGLONG quando; };
+std::unordered_map<uint32_t, LuceRecente> g_luce_recente;
+const ULONGLONG LUCE_RECENTE = 1500;
+void luce_ricorda(uint16_t skill, uint32_t src, uint32_t bersaglio)
+{
+	if (skill == 0)
+		return;
+	if (g_luce_recente.size() > 2000)
+		g_luce_recente.clear();
+	ULONGLONG ora = GetTickCount64();
+	if (src != 0)
+		g_luce_recente[src] = { skill, ora };
+	if (bersaglio != 0)
+		g_luce_recente[bersaglio] = { skill, ora };
+}
+uint16_t luce_recente(uint32_t gid)
+{
+	if (g_luce_recente.empty() || gid == 0)
+		return 0;
+	auto it = g_luce_recente.find(gid);
+	return it != g_luce_recente.end() && GetTickCount64() - it->second.quando < LUCE_RECENTE ? it->second.skill : 0;
+}
+
+// Luce degli effetti creati da un'area a terra (CSkill): quella della sua skill. Le aree invisibili (Dummyskill)
+// di Thunderstorm, Exploding Dragon, Meteor... sono della skill a terra appena lanciata dal creatore (g_terra_di):
+// sono loro, una per cella, a creare i fulmini e le fiamme (log del 13/12/2026)
+uint16_t luce_cskill(void* cs)
+{
+	uint32_t creatore = 0;
+	uint32_t u = unita_di(cs, &creatore);
+	if (u == 0)
+		return 0;
+	auto it = g_unita.find(u);
+	if (it != g_unita.end() && it->second.skill != 0)
+		return luce_per(it->second.skill);
+	auto t = g_terra_di.find(creatore);
+	return t == g_terra_di.end() ? 0 : luce_per(t->second);
+}
+
+uint32_t g_nati_con_luce = 0; // effetti nati con una luce (per tenere viva la luce recente di un personaggio)
+void luce_nasce(void* eff)
+{
+	if (eff == nullptr)
+		return;
+	if (g_luce_ctx != 0) {
+		if (g_eff_luce.size() > 5000)
+			g_eff_luce.clear(); // distrutti senza passare dagli agganci: non si cresce all'infinito
+		g_eff_luce[eff] = g_luce_ctx;
+		++g_nati_con_luce;
+	} else {
+		if (!g_eff_luce.empty())
+			g_eff_luce.erase(eff); // indirizzo riusato
+	}
+}
+// Dove sta la luce: dove l'effetto si disegna davvero. Mentre un effetto con luce si disegna (CEZ2STREffect metodo 4,
+// o i CEffectPrim di un CRagEffect), AddRP raccoglie i suoi vertici del mondo visibili (alfa >= ALFA_MIN) e il centro,
+// riportato nel mondo, va al motore. La posizione scritta nell'oggetto non serve: negli effetti STR (Meteor, LoV) non
+// e' a +0x10, e quella del CRagEffect di Jupitel e' di chi lancia mentre il fulmine e' sul bersaglio (prova di
+// Simone, 12/12/2026). Un effetto ancora vivo ma trasparente non fa luce (Grand Cross restava acceso ~10 s).
+const int ALFA_MIN = 16;
+struct RaccoltaLuce { bool attiva; int n; double x, y, rhw; };
+RaccoltaLuce g_rl = {};
+void raccogli_luce(const void* rp)
+{
+	const uint8_t* v = *reinterpret_cast<const uint8_t* const*>(rp);
+	int n = *reinterpret_cast<const int*>(static_cast<const uint8_t*>(rp) + 4);
+	for (int i = 0; v != nullptr && i < n && i < 4096; ++i) {
+		const float* f = reinterpret_cast<const float*>(v + i * 0x20);
+		if (f[3] > 0.0f && f[3] < 0.05f && reinterpret_cast<const uint8_t*>(f + 4)[3] >= ALFA_MIN) {
+			g_rl.x += f[0];
+			g_rl.y += f[1];
+			g_rl.rhw += f[3];
+			++g_rl.n;
+		}
+	}
+}
+// prima e dopo il disegno di un oggetto (chiave = l'oggetto che si disegna) con la luce di quella skill
+struct DisegnoLuce {
+	uint16_t skill;
+	const void* chiave;
+	RaccoltaLuce prima;
+	DisegnoLuce(uint16_t s, const void* k) : skill(s), chiave(k), prima(g_rl)
+	{
+		if (skill != 0)
+			g_rl = { true, 0, 0, 0, 0 };
+	}
+	~DisegnoLuce()
+	{
+		if (skill == 0)
+			return;
+		RaccoltaLuce r = g_rl;
+		g_rl = prima;
+		float w[3];
+		if (r.n > 0 && pnt_schermo_mondo(static_cast<float>(r.x / r.n), static_cast<float>(r.y / r.n),
+		                                 static_cast<float>(r.rhw / r.n), w)) {
+			pnt_luce_effetto(skill, chiave, w);
+		}
+	}
+};
+
 // Solo g_contesto (per i gestori dei pacchetti: non disegnano)
 struct Contesto {
 	uint8_t c;
@@ -386,11 +518,167 @@ void marca(void* eff, uint8_t op)
 		g_effetti[eff] = op;
 }
 
+
+// Spiriti che girano intorno al personaggio (Sight, Ruwach). Ricerca del 12/12/2026 (log di due prove):
+// - il client non tiene la posizione dello spirito in un campo: e' un'animazione (CRagEffect) che lancia di continuo
+//   con LaunchEffect finche' dura lo stato: Sight = effetto 22, nuova ogni ~1,6 s, dura 270 fotogrammi (4,3 s);
+//   Ruwach = 33, nuova ogni ~1,2 s, dura 200 (3,2 s). Cosi' a schermo ci sono 2-3 spiriti insieme;
+// - contatore dei fotogrammi a +0x178, durata a +0x17c; i primi ~22 fotogrammi lo spirito compare fermo, poi gira
+//   (Sight torna nello stesso punto ogni 72 fotogrammi, Ruwach ogni ~93,5);
+// - i pezzi li disegnano i CEffectPrim figli, non il CRagEffect.
+// Uno spirito solo (Simone, 12/12/2026): la prima animazione resta e, prima della fine, il contatore torna indietro
+// di un numero intero di giri (stesso punto: niente salti); le animazioni nuove dello stesso personaggio finiscono
+// subito (OnProcess restituisce 0, come alla fine naturale) e servono solo a dire che lo stato c'e' ancora: senza
+// rilanci per SPIRITO_RILANCIO ms l'animazione arriva alla sua fine e sparisce.
+// Una luce segue lo spirito (pnt_spirito -> motore_luci.cpp): mentre un pezzo si disegna, AddRP raccoglie i vertici
+// (gia' sullo schermo: x, y, rhw) e il loro centro va al motore.
+const int EFFETTO_SIGHT = 22, EFFETTO_RUWACH = 33;
+const int SPIRITO_CONTATORE = 0x178, SPIRITO_DURATA = 0x17c;
+struct GiroSpirito { int id, durata, indietro_da, giro; };
+const GiroSpirito GIRI[] = {
+	{ EFFETTO_SIGHT, 270, 230, 144 },  // 2 giri da 72: da 230 a 86
+	{ EFFETTO_RUWACH, 200, 185, 94 },  // 1 giro (~93,5): da 185 a 91
+};
+const ULONGLONG SPIRITO_RILANCIO = 2500; // il client rilancia ogni 1,2-1,6 s finche' dura lo stato
+// alti: altezza sopra i piedi dei pezzi del fotogramma (lo spirito ha due pezzi: lui e, piu' in basso, la sua ombra
+// disegnata da Gravity); soglia = a meta' fra i due nel fotogramma prima (NAN = non ancora nota)
+struct Spirito { int id; void* attore; unsigned foto; float basso, alto, soglia; };
+std::unordered_map<void*, Spirito> g_spiriti; // CRagEffect -> spirito (solo quelli che restano)
+std::unordered_set<void*> g_spiriti_doppi;     // animazioni nuove di uno spirito gia' a schermo: finiscono subito
+struct SpiritoVivo { void* eff; ULONGLONG rilancio; };
+std::unordered_map<uint64_t, SpiritoVivo> g_spirito_vivo; // personaggio + effetto -> animazione che resta
+uint64_t chiave_spirito(void* attore, int id)
+{
+	return (static_cast<uint64_t>(reinterpret_cast<uintptr_t>(attore)) << 8) | static_cast<uint8_t>(id);
+}
+const GiroSpirito* giro_di(int id)
+{
+	for (const GiroSpirito& g : GIRI)
+		if (g.id == id)
+			return &g;
+	return nullptr;
+}
+void spirito_via(void* eff)
+{
+	if (!g_spiriti_doppi.empty())
+		g_spiriti_doppi.erase(eff);
+	if (g_spiriti.empty())
+		return;
+	auto it = g_spiriti.find(eff);
+	if (it == g_spiriti.end())
+		return;
+	auto v = g_spirito_vivo.find(chiave_spirito(it->second.attore, it->second.id));
+	if (v != g_spirito_vivo.end() && v->second.eff == eff)
+		g_spirito_vivo.erase(v);
+	g_spiriti.erase(it);
+}
+// OnProcess dello spirito che resta: finche' il client lo rilancia, prima della fine torna indietro di giri interi.
+// Il contatore e la durata si controllano: con valori diversi da quelli misurati (un altro client) non si tocca niente
+void spirito_avanti(void* eff, const Spirito& sp)
+{
+	const GiroSpirito* g = giro_di(sp.id);
+	auto v = g_spirito_vivo.find(chiave_spirito(sp.attore, sp.id));
+	if (g == nullptr || v == g_spirito_vivo.end() || GetTickCount64() - v->second.rilancio > SPIRITO_RILANCIO)
+		return;
+	__try {
+		int* contatore = reinterpret_cast<int*>(static_cast<char*>(eff) + SPIRITO_CONTATORE);
+		int durata = *reinterpret_cast<const int*>(static_cast<const char*>(eff) + SPIRITO_DURATA);
+		if (durata == g->durata && *contatore >= g->indietro_da && *contatore < durata)
+			*contatore -= g->giro;
+	} __except (EXCEPTION_EXECUTE_HANDLER) {
+	}
+}
+unsigned g_foto = 0; // fotogrammi (DrawScene)
+const uintptr_t TICK_FOTOGRAMMA = 0x113bd44; // tick di gioco passati in questo fotogramma (0x90d4b0)
+const int TICK_MAX = 4;                       // dopo un blocco lungo non si recupera tutto in un fotogramma
+int leggi_tick()
+{
+	__try {
+		return *reinterpret_cast<const int*>(TICK_FOTOGRAMMA);
+	} __except (EXCEPTION_EXECUTE_HANDLER) {
+		return 1;
+	}
+}
+// Pezzi dello spirito in disegno (AddRP): il centro va alla luce. L'ombra che Gravity disegna sotto lo spirito (log
+// del 12/12/2026: secondo pezzo, stesso blend, ~10-20 unita' piu' in basso) non conta per la luce e, con le luci del
+// motore accese, non si disegna: sotto una cosa che fa luce non ci va un'ombra scura (Simone, 12/12/2026).
+struct Raccolta { bool attiva; int n; double x, y, rhw; Spirito* sp; float piedi_y; };
+Raccolta g_racc = {};
+// true = il pezzo e' l'ombra dello spirito
+bool raccogli(const void* rp)
+{
+	const uint8_t* v = *reinterpret_cast<const uint8_t* const*>(rp);
+	int n = *reinterpret_cast<const int*>(static_cast<const uint8_t*>(rp) + 4);
+	double x = 0, y = 0, rhw = 0;
+	int k = 0;
+	for (int i = 0; v != nullptr && i < n && i < 4096; ++i) {
+		const float* f = reinterpret_cast<const float*>(v + i * 0x20);
+		if (f[3] > 0.0f && f[3] < 0.05f) { // vertici del mondo (rhw come nel motore)
+			x += f[0];
+			y += f[1];
+			rhw += f[3];
+			++k;
+		}
+	}
+	float w[3];
+	if (k == 0 || !pnt_schermo_mondo(static_cast<float>(x / k), static_cast<float>(y / k), static_cast<float>(rhw / k), w))
+		return false;
+	Spirito& sp = *g_racc.sp;
+	float h = g_racc.piedi_y - w[1]; // altezza sopra i piedi (y del mondo verso il basso)
+	if (sp.foto != g_foto) {
+		if (sp.foto != 0 && sp.alto - sp.basso > 3.0f)
+			sp.soglia = (sp.alto + sp.basso) * 0.5f;
+		sp.foto = g_foto;
+		sp.basso = sp.alto = h;
+	} else {
+		sp.basso = (std::min)(sp.basso, h);
+		sp.alto = (std::max)(sp.alto, h);
+	}
+	if (!std::isnan(sp.soglia) && h < sp.soglia)
+		return true;
+	g_racc.x += x;
+	g_racc.y += y;
+	g_racc.rhw += rhw;
+	g_racc.n += k;
+	return false;
+}
+// posizione del personaggio nel mondo (CGameActor + 0x10)
+bool leggi_piedi(const void* attore, float* piedi)
+{
+	__try {
+		memcpy(piedi, static_cast<const char*>(attore) + 0x10, 3 * sizeof(float));
+		return true;
+	} __except (EXCEPTION_EXECUTE_HANDLER) {
+		return false;
+	}
+}
+Spirito* spirito_di(void* eff)
+{
+	if (g_spiriti.empty())
+		return nullptr;
+	auto it = g_spiriti.find(eff);
+	return it == g_spiriti.end() ? nullptr : &it->second;
+}
+
 void* __fastcall mio_launch(void* attore, void*, int id, uint32_t a, uint32_t b, uint32_t c, uint32_t d)
 {
+	LuceCtx lc(g_luce_ctx != 0 || attore == nullptr ? g_luce_ctx : luce_cskill(attore)); // effetto di un'area a terra
 	void* eff = g_launch(attore, id, a, b, c, d);
 	if (eff != nullptr)
 		marca(eff, op_attore(attore));
+	luce_nasce(eff);
+	if (eff != nullptr && (id == EFFETTO_SIGHT || id == EFFETTO_RUWACH)) {
+		spirito_via(eff); // indirizzo riusato
+		uint64_t k = chiave_spirito(attore, id);
+		auto v = g_spirito_vivo.find(k);
+		if (v != g_spirito_vivo.end()) {
+			v->second.rilancio = GetTickCount64(); // lo stato c'e' ancora
+			g_spiriti_doppi.insert(eff);
+		} else {
+			g_spiriti[eff] = { id, attore, 0, 0, 0, NAN };
+			g_spirito_vivo[k] = { eff, GetTickCount64() };
+		}
+	}
 	return eff;
 }
 
@@ -405,6 +693,7 @@ void* __fastcall mio_crea(void* mgr, void*, uint32_t gid, int tipo, uint32_t a, 
 	}
 	if (eff != nullptr)
 		marca(eff, op);
+	luce_nasce(eff);
 	return eff;
 }
 
@@ -420,6 +709,9 @@ void* __fastcall mio_dtor(void* eff, void*, int flag)
 {
 	if (!g_effetti.empty())
 		g_effetti.erase(eff);
+	spirito_via(eff);
+	if (!g_eff_luce.empty())
+		g_eff_luce.erase(eff);
 	return g_dtor(eff, flag);
 }
 
@@ -438,6 +730,7 @@ void __fastcall mio_gestore_117(void* modo, void*, const char* p)
 	memcpy(&skid, p + 2, 2);
 	memcpy(&src, p + 4, 4);
 	NelPacchetto np;
+	LuceCtx lc(luce_per(skid));
 	Contesto c(op_lancio(skid, src, 0));
 	g_gestore_117(modo, p);
 }
@@ -451,6 +744,7 @@ void __fastcall mio_gestore_115(void* modo, void*, const char* p)
 	memcpy(&src, p + 4, 4);
 	memcpy(&bersaglio, p + 8, 4);
 	NelPacchetto np;
+	LuceCtx lc(luce_per(skid));
 	Contesto c(op_lancio(skid, src, bersaglio));
 	g_gestore_115(modo, p);
 }
@@ -471,6 +765,8 @@ void __fastcall mio_gestore_1de(void* modo, void*, const char* p)
 	memcpy(&src, p + 4, 4);
 	memcpy(&bersaglio, p + 8, 4);
 	NelPacchetto np;
+	luce_ricorda(luce_per(skid), src, bersaglio);
+	LuceCtx lc(luce_per(skid));
 	Contesto c(op_lancio(skid, src, bersaglio));
 	g_gestore_1de(modo, p);
 }
@@ -479,6 +775,8 @@ uint32_t __fastcall mio_gestore_9cb(void* modo, void*, uint32_t skid, uint32_t l
                                     uint32_t esito)
 {
 	NelPacchetto np;
+	luce_ricorda(luce_per(static_cast<uint16_t>(skid)), src, bersaglio);
+	LuceCtx lc(luce_per(static_cast<uint16_t>(skid)));
 	Contesto c(op_lancio(static_cast<uint16_t>(skid), src, bersaglio));
 	return g_gestore_9cb(modo, skid, lv, src, bersaglio, esito);
 }
@@ -488,6 +786,14 @@ uint32_t __fastcall mio_msg_attore(void* att, void*, uint32_t a1, uint32_t a2, u
                                    uint32_t a6, uint32_t a7, uint32_t a8, uint32_t a9, uint32_t a10, uint32_t a11)
 {
 	Contesto c(op_attore(att));
+	uint32_t gid = g_luce_ctx != 0 ? 0 : gid_di(att);
+	uint16_t recente = luce_recente(gid);
+	LuceCtx lc(g_luce_ctx != 0 ? g_luce_ctx : recente);
+	uint32_t nati = g_nati_con_luce;
+	struct Rinnova { // i colpi a raffica (Lightning Bolt, uno ogni 0,2 s) tengono viva la luce finche' arrivano
+		uint32_t gid; uint16_t skill; uint32_t nati;
+		~Rinnova() { if (skill != 0 && g_nati_con_luce != nati) g_luce_recente[gid] = { skill, GetTickCount64() }; }
+	} rinnova{ gid, recente, nati };
 	return g_msg_attore(att, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11);
 }
 
@@ -513,6 +819,7 @@ uint8_t op_cskill(void* cs)
 uint32_t __fastcall cskill_1(void* cs, void*)
 {
 	Contesto c(g_unita.empty() ? 100 : op_cskill(cs));
+	LuceCtx lc(luce_cskill(cs));
 	return reinterpret_cast<uint32_t(__thiscall*)(void*)>(g_cskill_1)(cs);
 }
 
@@ -520,6 +827,7 @@ uint32_t __fastcall cskill_2(void* cs, void*, uint32_t a1, uint32_t a2, uint32_t
                              uint32_t a6, uint32_t a7, uint32_t a8, uint32_t a9, uint32_t a10, uint32_t a11)
 {
 	Contesto c(g_unita.empty() ? 100 : op_cskill(cs));
+	LuceCtx lc(luce_cskill(cs));
 	return reinterpret_cast<tMsg>(g_cskill_2)(cs, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11);
 }
 
@@ -534,12 +842,15 @@ uint8_t op_lanciatore(void* l)
 void* __fastcall lanc_0(void* l, void*, int flag)
 {
 	g_lanciatori.erase(l);
+	if (!g_lanc_luce.empty())
+		g_lanc_luce.erase(l);
 	return reinterpret_cast<void*(__thiscall*)(void*, int)>(g_lanc_0)(l, flag);
 }
 
 uint32_t __fastcall lanc_1(void* l, void*)
 {
 	Contesto c(op_lanciatore(l));
+	LuceCtx lc(luce_di(l, g_lanc_luce));
 	return reinterpret_cast<uint32_t(__thiscall*)(void*)>(g_lanc_1)(l);
 }
 
@@ -553,8 +864,15 @@ uint32_t __fastcall lanc_2(void* l, void*, uint32_t a1, uint32_t a2, uint32_t a3
 			g_lanciatori[l] = g_contesto;
 		else
 			g_lanciatori.erase(l);
+		if (g_lanc_luce.size() > 5000)
+			g_lanc_luce.clear();
+		if (g_luce_ctx != 0)
+			g_lanc_luce[l] = g_luce_ctx;
+		else
+			g_lanc_luce.erase(l);
 	}
 	Contesto c(op_lanciatore(l));
+	LuceCtx lc(luce_di(l, g_lanc_luce));
 	return reinterpret_cast<tMsg>(g_lanc_2)(l, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11);
 }
 
@@ -585,19 +903,54 @@ uint8_t eredita(uint8_t op)
 void __fastcall mio_render_eff(void* eff, void*, void* arg)
 {
 	Dentro d(eredita(fattore_di(eff)));
+	uint16_t luce = luce_di(eff, g_eff_luce);
+	LuceCtx lc(luce);
+	DisegnoLuce dl(luce, eff);
 	g_render_eff(eff, arg);
 }
 
 uint32_t __fastcall mio_process(void* eff, void*)
 {
 	Dentro d(eredita(fattore_di(eff)));
-	return g_process(eff);
+	LuceCtx lc(luce_di(eff, g_eff_luce)); // i figli che crea hanno la sua luce
+	if (!g_spiriti_doppi.empty() && g_spiriti_doppi.count(eff))
+		return 0; // copia di uno spirito gia' a schermo: finita (il client la toglie come alla fine naturale)
+	// Velocita' delle animazioni uguale a ogni FPS (Simone, 13/12/2026: Heal piu' corto a 165 FPS). Il client conta i
+	// tick di gioco del fotogramma (~62 al secondo, [TICK_FOTOGRAMMA], scritto a 0x7796c8) e OnProcess fa avanzare
+	// quasi tutti gli effetti solo se ce n'e' almeno uno; una parte dei tipi (salti a 0x6f86a6 dell'interruttore sul
+	// tipo, Heal compreso) avanza invece a ogni fotogramma: a 165 FPS 2,6 volte piu' veloce del previsto (sotto i 62
+	// FPS gli altri rallentano: un passo per fotogramma anche con due tick). Qui ogni effetto avanza una volta per tick.
+	int tick = leggi_tick();
+	if (tick <= 0)
+		return 1; // nessun tick in questo fotogramma: l'effetto resta com'e' (come fa il client per gli altri tipi)
+	if (tick > TICK_MAX)
+		tick = TICK_MAX;
+	uint32_t r = 1;
+	for (int i = 0; i < tick && r != 0; ++i) {
+		if (Spirito* sp = spirito_di(eff))
+			spirito_avanti(eff, *sp);
+		r = g_process(eff); // 0 = effetto finito (il client lo toglie)
+	}
+	return r;
 }
 
 void __fastcall mio_render_prim(void* prim, void*, void* arg)
 {
-	Dentro d(eredita(g_effetti.empty() ? 100 : fattore_di(*reinterpret_cast<void**>(static_cast<char*>(prim) + PRIM_PADRE))));
+	void* padre = *reinterpret_cast<void**>(static_cast<char*>(prim) + PRIM_PADRE);
+	Dentro d(eredita(g_effetti.empty() ? 100 : fattore_di(padre)));
+	DisegnoLuce dl(luce_di(padre, g_eff_luce), prim);
+	Spirito* sp = spirito_di(padre);
+	float piedi[3]; // posizione del personaggio: altezza dei pezzi e centro del giro della luce
+	if (sp == nullptr || !leggi_piedi(sp->attore, piedi)) {
+		g_render_prim(prim, arg);
+		return;
+	}
+	g_racc = { true, 0, 0, 0, 0, sp, piedi[1] };
 	g_render_prim(prim, arg);
+	g_racc.attiva = false;
+	if (g_racc.n > 0)
+		pnt_spirito(sp->id, sp->attore, piedi, static_cast<float>(g_racc.x / g_racc.n),
+			static_cast<float>(g_racc.y / g_racc.n), static_cast<float>(g_racc.rhw / g_racc.n));
 }
 
 void __fastcall mio_render_cskill(void* cs, void*, void* arg)
@@ -612,6 +965,10 @@ void __fastcall mio_render_cskill(void* cs, void*, void* arg)
 		}
 	}
 	Dentro d(op);
+	// aree che disegnano da sole il fuoco o i fulmini (Exploding Dragon): la luce sta dove si disegnano
+	uint16_t luce = luce_cskill(cs);
+	LuceCtx lc(luce);
+	DisegnoLuce dl(luce, cs);
 	g_render_cskill(cs, arg);
 }
 
@@ -637,6 +994,7 @@ void __fastcall cefx_3(void* obj, void*)
 	if (o == nullptr)
 		return;
 	Dentro d(o->info ? 100 : eredita(fattore_di(obj)));
+	LuceCtx lc(luce_di(obj, g_eff_luce)); // i figli che crea hanno la sua luce
 	reinterpret_cast<void(__thiscall*)(void*)>(o->m3)(obj);
 }
 
@@ -646,6 +1004,7 @@ void __fastcall cefx_4(void* obj, void*)
 	if (o == nullptr)
 		return;
 	Dentro d(o->info ? 100 : eredita(fattore_di(obj)));
+	DisegnoLuce dl(luce_di(obj, g_eff_luce), obj);
 	reinterpret_cast<void(__thiscall*)(void*)>(o->m4)(obj);
 }
 
@@ -655,6 +1014,9 @@ void* __fastcall cefx_24(void* obj, void*, int flag)
 	void* m24 = o != nullptr ? o->m24 : nullptr;
 	if (!g_effetti.empty())
 		g_effetti.erase(obj);
+	spirito_via(obj);
+	if (!g_eff_luce.empty())
+		g_eff_luce.erase(obj);
 	return m24 != nullptr ? reinterpret_cast<void*(__thiscall*)(void*, int)>(m24)(obj, flag) : obj;
 }
 
@@ -799,6 +1161,21 @@ void scala(void* rp, int flag)
 void __fastcall mio_add_rp(void* renderer, void*, void* rp, int flag)
 {
 	ombre_attori_add_rp(rp); // di quale attore e' questo pezzo (ombre dei personaggi, ombre_attori.cpp)
+	if (g_rl.attiva && rp != nullptr) {
+		__try {
+			raccogli_luce(rp);
+		} __except (EXCEPTION_EXECUTE_HANDLER) {
+		}
+	}
+	if (g_racc.attiva && rp != nullptr) {
+		bool ombra = false;
+		__try {
+			ombra = raccogli(rp);
+		} __except (EXCEPTION_EXECUTE_HANDLER) {
+		}
+		if (ombra && pnt_luci_accese())
+			return;
+	}
 	if (g_fattore < 100 && rp != nullptr) {
 		__try {
 			scala(rp, flag);
@@ -810,6 +1187,7 @@ void __fastcall mio_add_rp(void* renderer, void*, void* rp, int flag)
 
 bool __fastcall mio_draw_scene(void* renderer, void*)
 {
+	++g_foto;
 	bool r = g_draw(renderer);
 	if (!g_salvati.empty())
 		rimetti_colori();

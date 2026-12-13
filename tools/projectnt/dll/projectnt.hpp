@@ -90,6 +90,12 @@ void ombre_attori_classi(const uintptr_t* attori, int n);
 void ombre_attori_add_rp(void* rp);
 uintptr_t ombre_attore_di(float x, float y, bool* noto);
 void ombre_attori_svuota();
+// tipi delle luci delle skill (motore_luci.cpp, TIPI_AREA): PNT_LUCE_SKILL | id della skill
+const uint32_t PNT_LUCE_SKILL = 0x20000;
+// motore_luci.cpp: la skill ha una luce sui suoi effetti (tabella TIPI_AREA, PNT_LUCE_SKILL | id)
+bool pnt_skill_luce(uint16_t skill);
+// effetti_opacita.cpp -> motore: un effetto della skill con luce disegnato in questo fotogramma, a pos (mondo)
+void pnt_luce_effetto(uint16_t skill, const void* effetto, const float* pos);
 const uintptr_t PNT_PEZZO_EFFETTO = 1; // ombre_attore_di: il pezzo e' di un effetto (luce propria)
 int ombre_effetto_entra();
 void ombre_effetto_esce(int prima);
@@ -183,6 +189,11 @@ void catalogo_chiedi_abituali(const std::vector<std::pair<uint32_t, uint8_t>>& o
 void conferma_visto(const char* buf, int n);       // ogni pacchetto del server che il gioco riceve
 void opacita_pacchetto(const char* buf, int n);    // effetti_opacita.cpp: pacchetti delle skill (opacita' delle animazioni)
 void opacita_avvio();                              // effetti_opacita.cpp: ganci del disegno degli effetti
+// effetti_opacita.cpp -> motore: un pezzo dello spirito (Sight 22, Ruwach 33) di quel personaggio disegnato a x, y
+// sullo schermo con quell'rhw; piedi = posizione del personaggio nel mondo (CGameActor + 0x10)
+bool pnt_schermo_mondo(float x, float y, float rhw, float* w); // motore: punto dello schermo (con rhw) nel mondo
+bool pnt_luci_accese(); // motore New acceso e voce Display > Map lights accesa
+void pnt_spirito(int effetto, const void* attore, const float* piedi, float x, float y, float rhw);
 uint32_t pnt_unita_tipo(uint32_t uid);           // effetti_opacita.cpp: UNT_* dell'area a terra (0 = non vista)
 int pnt_skill_di_unita(int unita);                 // voci_buff.cpp: skill di un'area a terra (UNT_*), 0 se non e' in elenco
 bool conferma_intercetta(const char* buf, int len); // ogni pacchetto che il gioco manda: true = fermato

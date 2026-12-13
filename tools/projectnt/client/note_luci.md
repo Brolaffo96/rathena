@@ -320,3 +320,53 @@ mappa delle ombre; costo della mappa delle ombre (si misura, voce di qualita'); 
     propria nell'ACT: ora e' la mediana di tutti i pezzi di tutti i personaggi (lo zoom e' uguale per tutti);
   - con lo zoom il client allunga gli sprite solo in altezza (misurato: +24% in altezza, larghezza uguale): la scala
     vale solo per l'altezza (prima l'ombra del sole si snelliva zoomando).
+
+### 12/12/2026: Sight e Ruwach (branch `luci-spiriti`, provato da Simone)
+- Gospel e Violent Gale circa il 25% meno forti (`TIPI_AREA`).
+- Lo spirito non e' un'area: e' un'animazione (CRagEffect) che il client lancia di continuo con LaunchEffect finche'
+  dura lo stato. Sight = effetto 22, nuova ogni ~1,6 s, dura 270 fotogrammi (4,3 s); Ruwach = 33, ogni ~1,2 s,
+  200 fotogrammi. Contatore a +0x178, durata a +0x17c. Fotogrammi 0-22 fermo, poi gira; Sight torna nello stesso
+  punto ogni 72 fotogrammi, Ruwach ogni ~93,5. Il giro e' centrato ~10 unita' davanti ai piedi (raggio ~14).
+- Uno spirito solo (`effetti_opacita.cpp`, `GIRI`): resta la prima animazione e prima della fine il contatore torna
+  indietro di giri interi; le copie finiscono subito (OnProcess = 0) e dicono solo che lo stato c'e' ancora.
+- I pezzi li disegnano i CEffectPrim figli (+0x140 = CRagEffect), non il Render del CRagEffect. Mentre ne disegnano
+  uno, AddRP raccoglie i vertici: il centro, riportato nel mondo, va a `luci_spirito` (motore_luci.cpp).
+- Due pezzi per spirito, stesso blend (5/6): lo spirito e, 10-20 unita' piu' in basso, la sua ombra di Gravity. Con
+  il motore New e Map lights accese l'ombra non si disegna (sotto una luce non ci va un'ombra scura).
+- Luce: una per personaggio e skill, una cella piu' vicina al centro del giro (media lenta della posizione dello
+  spirito rispetto ai piedi: tirandola verso i piedi si fermava a ogni giro). Niente ombre dei personaggi (luce troppo
+  vicina e sempre in movimento: ombre enormi che ruotano, e la mappa delle ombre da rifare a ogni fotogramma).
+- Scartato: seguire tutte le animazioni (la luce saltava fra le copie e lampeggiava forte: pericoloso).
+
+### 13/12/2026: luci delle skill che non lasciano un'area a terra (branch `luci-spiriti`, provato da Simone)
+
+Fire Bolt, Lightning Bolt, Thunderstorm, Sightrasher, Meteor Storm, Jupitel Thunder, Lord of Vermilion, Holy Light,
+Grand Cross, Exploding Dragon e Lightning Jolt del Ninja (`PNT_LUCE_SKILL | id` in `TIPI_AREA` di motore_luci.cpp;
+tolte su richiesta di Simone Storm Gust, Ice Wall, Heaven's Drive, Cold Bolt, Magnum Break e Fire Ball).
+- Gli effetti nati per una di queste skill prendono la sua luce (`g_luce_ctx` in effetti_opacita.cpp): gestori dei
+  pacchetti 0x117/0x115/0x1de/0x9cb, CDummyEffectLauncher, OnProcess del padre (figli), aree a terra (CSkill),
+  CGameActor::SendMsg del personaggio che ha usato o subito la skill da poco (Holy Light, i fulmini di Lightning Bolt
+  sul mostro: ogni colpo con la luce la tiene viva per altri 1,5 s).
+- La luce sta **dove l'effetto si disegna**: mentre l'oggetto si disegna (CRagEffect::Render, CEffectPrim, metodo 4
+  dei CEffect/CEZ2STREffect, CSkill::Render) AddRP raccoglie i vertici del mondo con alfa >= 16 e il centro torna nel
+  mondo con `pnt_schermo_mondo`. La posizione scritta negli oggetti non serve: negli STR (Meteor, LoV) +0x10 non e'
+  la posizione, e il CRagEffect di Jupitel sta su chi lancia. Gli effetti vivi ma trasparenti non fanno luce
+  (Grand Cross restava acceso ~10 s).
+- Thunderstorm, Lightning Bolt ed Exploding Dragon creano un effetto "lanciatore" che disegna da solo dentro
+  CRagEffect::Render (non coi CEffectPrim): per questo anche li' c'e' la raccolta.
+- La luce di un effetto si toglie nel distruttore (~CRagEffect), altrimenti un effetto nuovo allo stesso indirizzo
+  la ereditava.
+- Tutti gli effetti di tipo CRagEffect nascono in LaunchEffect (0x74bf80): il costruttore 0x6d7b70 ha due chiamate,
+  entrambe li' dentro.
+- Niente ombre per queste luci (si muovono e durano poco: ombre che saltano e costo per fotogramma).
+
+### 13/12/2026: velocita' delle animazioni uguale a ogni FPS (branch `luci-spiriti`, provato da Simone)
+
+A 165 FPS Heal (e altri) duravano meno. Il client conta i tick di gioco del fotogramma (~62 al secondo: 0x90d4b0,
+risultato scritto in [0x113bd44] a 0x7796c8). CRagEffect::OnProcess (0x6f85c0) fa avanzare quasi tutti i tipi di
+effetto solo con almeno un tick (0x6f8625), ma i tipi che l'interruttore su [effetto + 0x168] manda a 0x6f86a6
+avanzano a ogni fotogramma (+1 al contatore +0x178 a 0x6f8a79): misura del 13/12/2026, 165 passi al secondo invece
+di 62. Sotto i 62 FPS invece tutti facevano un passo per fotogramma anche con due tick (piu' lenti).
+`mio_process` (effetti_opacita.cpp) chiama OnProcess una volta per tick (niente se il fotogramma non ne ha, al massimo
+4): stessa velocita' a ogni FPS, disegno sempre a ogni fotogramma. Gli effetti STR (CEZ2STREffect) avanzavano gia' a
+tick (~62/s misurati).
