@@ -914,6 +914,24 @@ Come il client crea e disegna gli effetti delle skill, e cosa fa la DLL per ognu
 - Da provare: colpi che il client fa partire in ritardo (fuori dal gestore), per es. le hit di Storm Gust o di
   Jupitel Thunder: se restano piene, servira' seguire la coda dei messaggi dei personaggi.
 
+## Gravitation Field (13/12/2026)
+
+Il client crea EF_GRAVITATION (522) per il lancio e per le 25 unita' a terra di HW_GRAVITATION (484).
+Al primo aggiornamento di ogni effetto, `0x6f2bb1` chiama `0x71eca0`. Per ciascuno dei 25 punti della
+griglia nascono quattro particelle di tipo 0x75, due con `stone.bmp` e due con `ice.tga`. Il disegno
+in `0x6ab850` mette in coda quattro triangoli per particella. A Prontera, con un solo lancio di livello 5,
+si arriva a 26 x 25 x 4 x 4 = 10.400 triangoli per fotogramma.
+
+`riduci_particelle_gravitation` in `effetti_opacita.cpp` controlla la chiamata e le quattro istruzioni
+prima di cambiare gli operandi in memoria all'avvio. Il passo passa da 5 a 10 su entrambi gli assi
+(restano -10, 0 e 10) e in ogni punto resta una particella per trama. Le griglie sovrapposte coprono
+ancora le stesse 81 posizioni complessive, con 26 x 9 x 2 x 4 = 1.872 triangoli. L'effetto e' meno
+fitto. La trasparenza delle singole particelle, la durata e le unita' del server restano invariate.
+
+Prova locale a Prontera con VSync e minimappa spenti, stessa visuale e chat aperta. Confrontare i tempi
+per fotogramma a riposo, durante `@useskill 484 5 self` e alla fine. Verificare che il campo resti visibile
+anche ai bordi. Con `@displayskill 484 5 4` si vede il solo effetto del lancio (72 triangoli anziche' 400).
+
 ## Project NT Settings, scheda Chat (gruppo K, 08/12/2026, provata da Simone)
 
 Tutto in `tools/projectnt/dll/chat.cpp`, voci della scheda Chat salvate per PC. Finestra UINewChatWnd (vtable

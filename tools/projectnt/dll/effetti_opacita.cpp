@@ -1196,6 +1196,49 @@ bool __fastcall mio_draw_scene(void* renderer, void*)
 
 bool g_attivo = false;
 
+// EF_GRAVITATION (522): il lancio e ciascuna delle 25 unita' a terra generano
+// una griglia sovrapposta. Mantieni centro ed estremi (-10, 0, 10) e una
+// particella per trama in ogni punto. Nessun controllo nel ciclo di disegno.
+void riduci_particelle_gravitation()
+{
+	const uint8_t chiamata[] = { 0xe8, 0xea, 0xc0, 0x02, 0x00 }; // call 0x71eca0
+	if (memcmp(reinterpret_cast<const void*>(0x6f2bb1), chiamata, sizeof(chiamata)) != 0) {
+		pnt_log("Gravitation Field: chiamata inattesa, resta l'effetto originale");
+		return;
+	}
+
+	const struct {
+		uintptr_t indirizzo;
+		uint8_t istruzione[3];
+		uint8_t valore;
+	} modifiche[] = {
+		{ 0x71ef7c, { 0x83, 0xff, 2 }, 1 },  // cmp edi, 2: da stone.bmp a ice.tga
+		{ 0x71efa1, { 0x83, 0xff, 4 }, 2 },  // cmp edi, 4: particelle per punto
+		{ 0x71efaa, { 0x83, 0xc6, 5 }, 10 }, // add esi, 5: passo della griglia
+		{ 0x71efbc, { 0x83, 0xc1, 5 }, 10 }, // add ecx, 5: passo sull'altro asse
+	};
+	for (const auto& m : modifiche) {
+		if (memcmp(reinterpret_cast<const void*>(m.indirizzo), m.istruzione, sizeof(m.istruzione)) != 0) {
+			pnt_log("Gravitation Field: byte inattesi a %p, resta l'effetto originale", reinterpret_cast<void*>(m.indirizzo));
+			return;
+		}
+	}
+
+	auto inizio = reinterpret_cast<void*>(modifiche[0].indirizzo);
+	const size_t n = modifiche[_countof(modifiche) - 1].indirizzo + 3 - modifiche[0].indirizzo;
+	DWORD vecchia;
+	if (!VirtualProtect(inizio, n, PAGE_EXECUTE_READWRITE, &vecchia)) {
+		pnt_log("Gravitation Field: VirtualProtect non riuscita (errore %lu)", GetLastError());
+		return;
+	}
+	for (const auto& m : modifiche)
+		*reinterpret_cast<uint8_t*>(m.indirizzo + 2) = m.valore;
+	if (!VirtualProtect(inizio, n, vecchia, &vecchia))
+		pnt_log("Gravitation Field: ripristino della protezione non riuscito (errore %lu)", GetLastError());
+	if (!FlushInstructionCache(GetCurrentProcess(), inizio, n))
+		pnt_log("Gravitation Field: FlushInstructionCache non riuscita (errore %lu)", GetLastError());
+}
+
 } // namespace
 
 // Tipo (UNT_*) dell'area a terra con quell'id, 0 se non vista (luci delle aree, motore_luci.cpp)
@@ -1276,6 +1319,8 @@ void opacita_pacchetto(const char* buf, int n)
 
 void opacita_avvio()
 {
+	riduci_particelle_gravitation();
+
 	// Prima il ripristino dei colori: senza di lui niente scala
 	g_draw = reinterpret_cast<tDrawScene>(pnt_aggancia(DRAW_SCENE, DRAW_SCENE_BYTE, sizeof(DRAW_SCENE_BYTE),
 	                                                   reinterpret_cast<void*>(&mio_draw_scene), "opacita' (DrawScene)"));
