@@ -6244,15 +6244,15 @@ std::shared_ptr<s_skill_unit_group> skill_unitsetting(block_list *src, uint16 sk
 			sd->skill_id_dance = skill_id;
 			sd->skill_lv_dance = skill_lv;
 		}
+		// Project NT (13/12/2026): "skill usata" (animazione e musica nel client 2022) prima di SC_DANCING. Le aree
+		// a terra delle canzoni le disegna la DLL (effetti_opacita.cpp, canzone_processa): il client 2022 non le ha piu'.
+		if (sd != nullptr)
+			clif_skill_nodamage(src, *src, skill_id, skill_lv);
 		if (
 			sc_start4(src, src, SC_DANCING, 100, skill_id, group->group_id, skill_lv, (group->state.song_dance&2?BCT_SELF:0), limit+1000) &&
 			sd && group->state.song_dance&2 && skill_id != CG_HERMODE //Hermod is a encore with a warp!
 		)
 			skill_check_pc_partner(sd, skill_id, &skill_lv, 1, 1);
-		// Project NT (13/12/2026): il client 2022 non disegna le aree delle canzoni; animazione e musica le fa
-		// quando riceve "skill usata" (ZC_USE_SKILL), come per le canzoni Renewal
-		if (sd != nullptr)
-			clif_skill_nodamage(src, *src, skill_id, skill_lv);
 	}
 
 	// Set skill unit

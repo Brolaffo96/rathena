@@ -165,13 +165,13 @@ def togli_voci_mancanti(files, dati_client):
 
 
 # Descrizioni delle icone di stato che la traduzione non ha (il kRO le ha, ma il suo file viene dopo).
-# Senza, l'icona mostra un riquadro vuoto senza tempo. Canzoni come buff di party (projectnt_song.hpp).
+# Senza, l'icona mostra un riquadro vuoto senza tempo. Canzoni classiche: Bragi e Service for You sono separate.
 ICONE_NOSTRE = {
     "EFST_WHISTLE": ("A Whistle", ["Increases FLEE and Perfect Dodge"]),
     "EFST_ASSASSINCROSS": ("Assassin Cross of Sunset", ["Increases ASPD"]),
     "EFST_APPLEIDUN": ("Apple of Idun", ["Increases Max HP"]),
-    "EFST_POEMBRAGI": ("Poem of Bragi / Service for You", ["Reduces cast time", "Reduces after-cast delay"]),
-    "EFST_SERVICEFORYOU": ("Service for You / Poem of Bragi", ["Increases Max SP", "Reduces SP consumption"]),
+    "EFST_POEMBRAGI": ("Poem of Bragi", ["Reduces cast time", "Reduces after-cast delay"]),
+    "EFST_SERVICEFORYOU": ("Service for You", ["Increases Max SP", "Reduces SP consumption"]),
     "EFST_HUMMING": ("Humming", ["Increases HIT"]),
     "EFST_FORTUNEKISS": ("Fortune's Kiss", ["Increases CRIT"]),
     "EFST_DRUMBATTLEFIELD": ("Drum on the Battlefield", ["Increases ATK and DEF"]),
