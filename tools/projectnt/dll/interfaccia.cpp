@@ -451,12 +451,12 @@ bool prepara_tmp(int w, int h)
 	return true;
 }
 
-// Opacita' di una finestra di Gravity (1-254) se va rimescolata sopra il catalogo, altrimenti -1
+// Opacita' della superficie di Gravity, oppure -1 se non la possiamo leggere.
 int alfa_finestra(uintptr_t f)
 {
 	__try {
 		int a = *reinterpret_cast<int*>(f + 0x40);
-		if (a <= 0 || a >= 255 || *reinterpret_cast<uint8_t*>(f + 0x78) == 1 || *reinterpret_cast<uintptr_t*>(f + 0x24) < 0x10000)
+		if (a <= 0 || a > 255 || *reinterpret_cast<uint8_t*>(f + 0x78) == 1 || *reinterpret_cast<uintptr_t*>(f + 0x24) < 0x10000)
 			return -1;
 		return a;
 	} __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -490,9 +490,24 @@ struct Salvato {
 	std::vector<uint32_t> pixel;
 };
 
+uint32_t mescola_pixel(uint32_t d, uint32_t g, uint32_t a)
+{
+	uint32_t inv = 255 - a;
+	uint32_t rb = ((g & 0x00ff00ff) * a + (d & 0x00ff00ff) * inv + 0x00800080);
+	uint32_t v = ((g >> 8) & 0xff) * a + ((d >> 8) & 0xff) * inv + 0x80;
+	// Divisione per 255 con arrotondamento, senza scurire il bianco.
+	rb = ((rb + ((rb >> 8) & 0x00ff00ff)) >> 8) & 0x00ff00ff;
+	return 0xff000000u | rb | ((v + (v >> 8)) & 0xff00);
+}
+
 // Rimescola la finestra di Gravity sopra i pixel opachi dello strato (salva quelli originali in `salvati`)
 bool mescola_finestra(Strato& s, const FinG& fin, int a, std::vector<Salvato>& salvati)
 {
+	// Anche a opacita' 255 la chat ha lo sfondo traslucido. Per le altre finestre
+	// opache basta lasciare visibile il rettangolo gia' disegnato da Gravity.
+	std::vector<PntSfondoChat> sfondi;
+	if (!chat_sfondi(fin.p, sfondi) && a == 255)
+		return false;
 	RECT i;
 	if (!IntersectRect(&i, &fin.r, &s.area))
 		return true;
@@ -502,11 +517,24 @@ bool mescola_finestra(Strato& s, const FinG& fin, int a, std::vector<Salvato>& s
 	Salvato sv;
 	sv.r = i;
 	sv.pixel.resize(static_cast<size_t>(w) * h);
-	const uint32_t ua = static_cast<uint32_t>(a), inv = 255 - ua;
+	for (int y = 0; y < h; ++y) {
+		uint32_t* dst = s.bit + static_cast<size_t>(i.top + y) * s.w + i.left;
+		memcpy(&sv.pixel[static_cast<size_t>(y) * w], dst, static_cast<size_t>(w) * 4);
+	}
+	for (const auto& sf : sfondi) {
+		RECT r;
+		if (!IntersectRect(&r, &sf.area, &i))
+			continue;
+		for (int y = r.top; y < r.bottom; ++y) {
+			uint32_t* dst = s.bit + static_cast<size_t>(y) * s.w;
+			for (int x = r.left; x < r.right; ++x)
+				if (dst[x])
+					dst[x] = mescola_pixel(dst[x], sf.argb, sf.argb >> 24);
+		}
+	}
 	for (int y = 0; y < h; ++y) {
 		uint32_t* dst = s.bit + static_cast<size_t>(i.top + y) * s.w + i.left;
 		const uint32_t* src = g_tmp_fin.bit + static_cast<size_t>(y) * g_tmp_fin.w;
-		memcpy(&sv.pixel[static_cast<size_t>(y) * w], dst, static_cast<size_t>(w) * 4);
 		for (int x = 0; x < w; ++x) {
 			uint32_t d = dst[x];
 			if (d == 0)
@@ -515,9 +543,7 @@ bool mescola_finestra(Strato& s, const FinG& fin, int a, std::vector<Salvato>& s
 			uint32_t r = (g >> 16) & 0xff, gg = (g >> 8) & 0xff, b = g & 0xff;
 			if (r >= 0xf0 && gg <= 0x10 && b >= 0xf0)
 				continue; // magenta: trasparente
-			uint32_t rb = (((g & 0x00ff00ff) * ua + (d & 0x00ff00ff) * inv + 0x00800080) >> 8) & 0x00ff00ff;
-			uint32_t gv = ((((g >> 8) & 0xff) * ua + ((d >> 8) & 0xff) * inv + 0x80) >> 8) & 0xff;
-			dst[x] = 0xff000000u | rb | (gv << 8);
+			dst[x] = a == 255 ? (0xff000000u | g) : mescola_pixel(d, g, a);
 		}
 	}
 	salvati.push_back(std::move(sv));
@@ -550,6 +576,8 @@ void copia(HDC dc, Strato& s, bool con_coperture)
 	}
 	RestoreDC(dc, salvato);
 	// pixel originali dello strato (al prossimo fotogramma la finestra di Gravity puo' essere altrove)
+	if (!salvati.empty())
+		GdiFlush();
 	for (auto it = salvati.rbegin(); it != salvati.rend(); ++it) {
 		int w = it->r.right - it->r.left;
 		for (LONG y = it->r.top; y < it->r.bottom; ++y)

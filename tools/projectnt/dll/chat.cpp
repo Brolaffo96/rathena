@@ -1306,6 +1306,51 @@ void aggancia_battaglia()
 
 } // namespace
 
+// La superficie della chat contiene solo testo, bordi e pulsanti. Il gestore disegna prima
+// gli sfondi separatamente (UINewChatWnd, vtable +0xa0). Riproduciamo i suoi rettangoli
+// quando c'e' una finestra nostra sotto, anche dopo uno spostamento o un cambio di scala.
+bool chat_sfondi(uintptr_t f, std::vector<PntSfondoChat>& sfondi)
+{
+	if (!e_chat(reinterpret_cast<void*>(f)))
+		return false;
+	__try {
+		const auto disegna = reinterpret_cast<const uint8_t* const*>(CHAT_VTABLE)[0xa0 / 4];
+		const uint8_t inizio[] = { 0x55, 0x8b, 0xec, 0x83, 0xec, 0x08, 0x56, 0x8d, 0x45, 0xfc };
+		const uint8_t storico[] = { 0xff, 0xb6, 0xb8, 0, 0, 0, 0x8b, 0x86, 0xb0, 0, 0, 0, 0x48, 0x50 };
+		if (!disegna || memcmp(disegna, inizio, sizeof(inizio)) != 0 ||
+			memcmp(disegna + 0xce, storico, sizeof(storico)) != 0)
+			return false;
+		const int* c = reinterpret_cast<const int*>(f);
+		if (!c[0x30 / 4]) // chat ridotta alla riga di scrittura
+			return true;
+		const int x = c[0x1c / 4], y = c[0x20 / 4], passo = c[0x100 / 4], alto = c[0xfc / 4];
+		const uintptr_t schede = *reinterpret_cast<const uintptr_t*>(f + 0x118);
+		int w = c[0x14 / 4], h = c[0x18 / 4];
+		if (schede < 0x10000 || passo <= 0 || passo > w || alto <= 0 || alto > h)
+			return false;
+		const uintptr_t primo = *reinterpret_cast<const uintptr_t*>(schede + 0xb4);
+		const uintptr_t fine = *reinterpret_cast<const uintptr_t*>(schede + 0xb8);
+		// Una voce per scheda (24 byte). Bastano quelle visibili nella finestra.
+		if (fine < primo || (fine - primo) % 24 != 0)
+			return false;
+		const int n = std::min<int>((fine - primo) / 24, (w + passo - 1) / passo);
+		sfondi.reserve(n + 1);
+		for (int i = 0; i < n; ++i) {
+			bool attiva = i == c[0xf4 / 4];
+			int sx = x + 4 + i * passo;
+			sfondi.push_back({ { sx, y + (attiva ? 1 : 2), sx + passo - 1, y + alto + 1 },
+				attiva ? 0x66000000u : 0x99000000u });
+		}
+		int sx = c[0xa4 / 4], su = c[0xa8 / 4];
+		sfondi.push_back({ { sx + 1, su + 1, sx + c[0xac / 4] - 1, su + c[0xb0 / 4] },
+			static_cast<uint32_t>(c[0xb8 / 4]) });
+		return true;
+	} __except (EXCEPTION_EXECUTE_HANDLER) {
+		sfondi.clear();
+		return false;
+	}
+}
+
 bool chat_mouse(UINT msg, int, int)
 {
 	if (msg == WM_LBUTTONUP && g_cursore_in_sospeso) { // cursore delle impostazioni lasciato

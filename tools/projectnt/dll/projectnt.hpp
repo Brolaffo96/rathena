@@ -190,6 +190,11 @@ void chi_vende_avvio();
 // --- Finestra della chat: impostazioni gruppo K (chat.cpp) ---
 void chat_avvio();
 bool chat_mouse(UINT msg, int x, int y); // bordo destro della chat trascinabile (interfaccia.cpp; true = preso)
+struct PntSfondoChat {
+	RECT area; // coordinate dello schermo
+	uint32_t argb;
+};
+bool chat_sfondi(uintptr_t finestra, std::vector<PntSfondoChat>& sfondi);
 uint32_t catalogo_prezzo_abituale(uint32_t nameid, int refine); // mediana delle vendite (senza carte), 0 se non la conosce
 // chiede al server la mediana delle vendite di questi oggetti (id, raffinamento): per l'avviso della conferma d'acquisto
 void catalogo_chiedi_abituali(const std::vector<std::pair<uint32_t, uint8_t>>& oggetti);
