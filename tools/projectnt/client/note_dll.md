@@ -1087,7 +1087,7 @@ tutto quello che il traduttore deve saper fare. Un solo tipo di oggetto per inte
   Da capire chi lo fa (Lock/GetDC sul bersaglio, con chi chiama) e mandare solo i pezzi cambiati, o disegnare quelle
   scritte in un altro modo: potrebbe essere una buona parte della distanza da MyRO (~160 FPS).
 
-## Raffinazione automatica (protocollo 7)
+## Raffinazione automatica (protocollo 8)
 
 Parla con **Auto Refiner** a `prt_in,61,54` con l'oggetto in inventario. Il fabbro classico resta disponibile.
 Con la DLL aggiornata si apre **Refine**. La versione 6 riceve il riepilogo testuale.
@@ -1105,7 +1105,11 @@ tentato a rischio, quante copie lo hanno raggiunto e quante si sono rotte nel te
 puo' riuscire a un livello e rompersi al successivo. I passaggi al 100% non compaiono nello storico,
 ma restano selezionabili come obiettivi e richiedono materiali e Zeny. Con le tabelle pre-renewal
 lo storico parte da +5 per le armature e da +8, +7, +6 e +5 per le armi di livello 1, 2, 3 e 4.
-**Materials** distingue le quantita' usate da quelle conservate. Per piu' di sette righe usa le frecce o la rotella.
+**Materials** affianca lo storico e distingue le quantita' usate da quelle conservate. Le due colonne
+mostrano fino a dieci righe ciascuna. Solo per tabelle piu' lunghe servono le frecce o la rotella.
+**Back** accanto a **Close** ricarica l'inventario dal fabbro. La finestra resta nella stessa posizione
+e riparte in modalita' singola. Se non restano oggetti idonei lo segnala. Il protocollo 7 mostra i risultati
+senza il pulsante di ritorno.
 
 **Aspetto della finestra**. Refine usa lo stesso sistema di finestre di Project NT Settings e del catalogo.
 Si trascina dalla barra del titolo. Il pulsante di riduzione conserva la scelta e non prolunga la sessione.
@@ -1126,6 +1130,9 @@ Per ricaricare BMP modificati nella stessa cartella, passa a un'altra skin e tor
 I formati sono in `src/custom/projectnt_raffina_pacchetti.hpp`. Sul canale 0x0CFE i tipi 50, 51 e 52 portano
 rispettivamente la lista (blocchi da 32 righe), il preventivo e il risultato. Su 0x0CFF gli stessi numeri inviano
 la scelta, la conferma e l'annullamento. Il client mostra i dati del server e prende nomi e icone da `oggetti.cpp`.
+Dal protocollo 8 un risultato completato include l'id della nuova sessione. **Back** invia questo id
+col tipo 53. Il server ricontrolla distanza e scadenza e risponde col tipo 53 usando i blocchi della lista
+oppure il solo id se la sessione e' scaduta. La conferma precedente non si puo' riutilizzare.
 Ogni nuova scelta invalida il codice precedente. Il server ricalcola il preventivo alla conferma e respinge
 cambi di copie, costi o probabilita'. La sessione dura cinque minuti e richiede la vicinanza al fabbro.
 
@@ -1135,11 +1142,11 @@ cambi di copie, costi o probabilita'. La sessione dura cinque minuti e richiede 
    una a +10 e una indossata. Porta Phracon (1010) e Zeny. Verifica che ci siano solo due righe, x10 e x3.
 2. Scegli +7 su una copia +0. Con la tabella pre-renewal attuale servono 7 Phracon e 350 Zeny.
    Premi **Refine**, torna indietro e controlla che sia tutto intatto. Ripeti e conferma una sola volta.
-3. Riapri il fabbro e scegli +9 e **All copies**. Verifica le tre probabilita' per livello di partenza
+3. Premi **Back** nei risultati e scegli +9 e **All copies**. Verifica le tre probabilita' per livello di partenza
    (+0, +4, +7), il totale di 13 copie e il costo massimo di 98 Phracon e 4900 Zeny.
    Senza materiali o Zeny sufficienti non deve partire alcun tiro.
 4. Conferma con materiali sufficienti. La somma di successi e distruzioni deve essere 13. I successi sono a +9,
    le copie indossata e a +10 restano intatte. Ripeti la prova con il dialogo NPC e verifica anche il fabbro classico.
 5. Prova un'armatura da +0 a +7 con 7 Elunium e 14.000 Zeny. La probabilita' cumulativa e' del 9,6%.
-   Se si rompe tentando +5, lo storico indica una distruzione alla riga +5. Devono restare 2 Elunium
-   e la tariffa di 14.000 Zeny viene addebitata per intero.
+   Se si rompe tentando +5, verifica insieme la distruzione a +5 e i 2 Elunium conservati.
+   La tariffa di 14.000 Zeny viene addebitata per intero. Premi **Back** e verifica che l'armatura non compaia piu'.

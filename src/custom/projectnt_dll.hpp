@@ -37,8 +37,8 @@ namespace projectnt::dll {
 
 inline constexpr uint16 PACCHETTO_ZC = 0x0CFE; // server -> DLL
 inline constexpr uint16 PACCHETTO_CZ = 0x0CFF; // DLL -> server
-inline constexpr uint16 PROTOCOLLO = 7;        // 2: catalogo, 3: costo a distanza, 4: impostazioni,
-                                               // 5: liste e voci, 6: raffinazione, 7: storico e materiali usati
+inline constexpr uint16 PROTOCOLLO = 8;        // 2: catalogo, 3: costo a distanza, 4: impostazioni,
+                                               // 5: liste e voci, 6: raffinazione, 7: storico, 8: ritorno alla lista
 
 // Tipi DLL -> server
 inline constexpr uint16 CZ_CIAO = 1; // <protocollo>.W <versione della DLL>.?B (testo)
@@ -178,6 +178,7 @@ inline void ricevi(int32 fd, map_session_data* sd) {
 		case raffina::rete::CZ_SCELTA:
 		case raffina::rete::CZ_CONFERMA:
 		case raffina::rete::CZ_ANNULLA:
+		case raffina::rete::CZ_RITORNO:
 			if (sd->state.active && sd->pnt_dll >= raffina::rete::VERSIONE)
 				raffina::ricevi(*sd, tipo, RFIFOP(fd, 6), len - 6);
 			break;

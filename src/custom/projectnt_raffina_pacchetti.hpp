@@ -8,8 +8,9 @@ namespace projectnt::raffina::rete {
 
 constexpr uint16_t VERSIONE = 6;
 constexpr uint16_t VERSIONE_STORICO = 7;
-constexpr uint16_t CZ_SCELTA = 50, CZ_CONFERMA = 51, CZ_ANNULLA = 52;
-constexpr uint16_t ZC_LISTA = 50, ZC_PREVENTIVO = 51, ZC_ESITO = 52;
+constexpr uint16_t VERSIONE_RITORNO = 8;
+constexpr uint16_t CZ_SCELTA = 50, CZ_CONFERMA = 51, CZ_ANNULLA = 52, CZ_RITORNO = 53;
+constexpr uint16_t ZC_LISTA = 50, ZC_PREVENTIVO = 51, ZC_ESITO = 52, ZC_RITORNO = 53;
 constexpr int LIVELLI = 20, BLOCCO = 32;
 
 #pragma pack(push, 1)
@@ -62,6 +63,7 @@ struct Esito {
 	// Dal protocollo 7. L'indice k descrive il tentativo verso +(k+1). Si omettono i passi garantiti.
 	uint16_t riuscite, rotte[LIVELLI], raggiunte[LIVELLI];
 	uint32_t usati[LIVELLI]; // stesso ordine di Riepilogo::costo
+	uint32_t ritorno; // dal protocollo 8: nuova sessione per tornare alla lista, zero se non disponibile
 };
 #pragma pack(pop)
 

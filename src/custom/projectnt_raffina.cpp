@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <cstring>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <random>
@@ -67,6 +68,7 @@ struct Sessione {
 	int32 npc;
 	t_tick apertura;
 	uint32 id = 0, codice = 0; // id zero per il dialogo senza DLL
+	bool attende_ritorno = false;
 	std::vector<Riga> righe;
 	Preventivo preventivo;
 };
@@ -292,9 +294,8 @@ static uint32 nuovo_id() {
 	return ultimo;
 }
 
-static bool invia_lista(map_session_data& sd, Sessione& s) {
+static bool invia_lista(map_session_data& sd, Sessione& s, uint16 tipo = rete::ZC_LISTA) {
 	static_assert(MAX_REFINE <= rete::LIVELLI && MAX_SLOTS == 4);
-	s.id = nuovo_id();
 	rete::Lista lista = {};
 	lista.sessione = s.id;
 	lista.totale = static_cast<uint16>(s.righe.size());
@@ -312,7 +313,7 @@ static bool invia_lista(map_session_data& sd, Sessione& s) {
 			v.massimo = r.massimo;
 			memcpy(v.carte, it.card, sizeof(v.carte));
 		}
-		if (!dll::manda(sd, rete::ZC_LISTA, &lista, offsetof(rete::Lista, voci) + n * sizeof(rete::Voce)))
+		if (!dll::manda(sd, tipo, &lista, offsetof(rete::Lista, voci) + n * sizeof(rete::Voce)))
 			return false;
 		lista.inizio += n;
 	} while (lista.inizio < lista.totale);
@@ -329,6 +330,7 @@ int32 apri(map_session_data& sd, int32 npc) {
 	s->righe = inventario(sd);
 	sd.pnt_raffina = s;
 	if (sd.pnt_dll >= rete::VERSIONE) {
+		s->id = nuovo_id();
 		if (invia_lista(sd, *s))
 			return -1;
 		s->id = 0;
@@ -445,9 +447,34 @@ static void invia_preventivo(map_session_data& sd, Sessione& s, const rete::Rich
 }
 
 void ricevi(map_session_data& sd, uint16 tipo, const void* dati, size_t n) {
-	const auto& s = sd.pnt_raffina;
+	auto s = sd.pnt_raffina;
 	if (!s || !s->id || sd.pnt_dll < rete::VERSIONE)
 		return;
+	if (tipo == rete::CZ_ANNULLA && n == sizeof(uint32)) {
+		uint32 id;
+		memcpy(&id, dati, n);
+		if (id == s->id)
+			sd.pnt_raffina.reset();
+		return;
+	}
+	if (s->attende_ritorno) {
+		if (tipo != rete::CZ_RITORNO || n != sizeof(uint32) || sd.pnt_dll < rete::VERSIONE_RITORNO)
+			return;
+		uint32 id;
+		memcpy(&id, dati, n);
+		if (id != s->id)
+			return;
+		if (DIFF_TICK(gettick(), s->apertura) > 300000 || !vicino(sd, s->npc)) {
+			sd.pnt_raffina.reset();
+			dll::manda(sd, rete::ZC_RITORNO, &id, sizeof(id)); // solo id: sessione scaduta
+			return;
+		}
+		s->attende_ritorno = false;
+		s->righe = inventario(sd);
+		if (!invia_lista(sd, *s, rete::ZC_RITORNO))
+			sd.pnt_raffina.reset();
+		return;
+	}
 	if (tipo == rete::CZ_SCELTA && n == sizeof(rete::Richiesta)) {
 		rete::Richiesta q;
 		memcpy(&q, dati, n);
@@ -461,13 +488,20 @@ void ricevi(map_session_data& sd, uint16 tipo, const void* dati, size_t n) {
 		rete::Esito e = {};
 		e.sessione = c.sessione;
 		safestrncpy(e.testo, esegui(sd, e).c_str(), sizeof(e.testo));
-		size_t lunghezza = sd.pnt_dll >= rete::VERSIONE_STORICO ? sizeof(e) : offsetof(rete::Esito, riuscite);
+		size_t lunghezza = sd.pnt_dll >= rete::VERSIONE_STORICO ? offsetof(rete::Esito, ritorno) : offsetof(rete::Esito, riuscite);
+		if (sd.pnt_dll >= rete::VERSIONE_RITORNO) {
+			lunghezza = sizeof(e);
+			if (e.riuscite || std::any_of(std::begin(e.rotte), std::end(e.rotte), [](uint16 n) { return n != 0; })) {
+				// La conferma precedente resta consumata. Conserva solo il legame con l'NPC.
+				auto nuova = std::make_shared<Sessione>();
+				nuova->npc = s->npc;
+				nuova->apertura = gettick();
+				nuova->attende_ritorno = true;
+				nuova->id = e.ritorno = nuovo_id();
+				sd.pnt_raffina = nuova;
+			}
+		}
 		dll::manda(sd, rete::ZC_ESITO, &e, lunghezza);
-	} else if (tipo == rete::CZ_ANNULLA && n == sizeof(uint32)) {
-		uint32 id;
-		memcpy(&id, dati, n);
-		if (id == s->id)
-			sd.pnt_raffina.reset();
 	}
 }
 

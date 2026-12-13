@@ -13,9 +13,8 @@ using std::to_string;
 constexpr int W = 790, H = 540, RIGHE = 9, DETTAGLI = 5;
 constexpr int Y_CORPO = 30; // origine del contenuto nelle coordinate del disegno
 
-enum Azione { Titolo, Riduci, Chiudi, Riga, Pagina, Livello, Copie, Dettaglio, Raffina, Indietro, Conferma, Sezione, PaginaEsito };
-enum Pannello { Nessuno, Storico, Materiali };
-constexpr int RIGHE_ESITO = 7;
+enum Azione { Titolo, Riduci, Chiudi, Riga, Pagina, Livello, Copie, Dettaglio, Raffina, Indietro, Conferma, Ritorno, PaginaEsito };
+constexpr int RIGHE_ESITO = 10;
 struct Area {
 	RECT r;
 	Azione azione;
@@ -30,7 +29,9 @@ struct Finestra {
 	DWORD inizio_attesa = 0;
 	rete::Esito risultato = {};
 	std::vector<int> livelli; // indici dei soli tentativi a rischio
-	int pannello = Storico, pagina_esito = 0;
+	int pagina_esito = 0;
+	bool ritorno = false;
+	std::vector<rete::Voce> aggiornate;
 	std::vector<Area> aree;
 	int x = -1, y = -1, dx = 0, dy = 0, mx = -1, my = -1;
 	int pagina = 0, dettaglio = 0;
@@ -112,8 +113,20 @@ void seleziona(int indice, int livello)
 	chiedi();
 }
 
-void lista(const char* dati, int n)
+void lista(const char* dati, int n, bool ritorno)
 {
+	if (ritorno && !g.ritorno)
+		return;
+	if (ritorno && n == sizeof(uint32_t)) {
+		uint32_t id;
+		memcpy(&id, dati, n);
+		if (id == g.risultato.ritorno) {
+			g.risultato = {};
+			g.ritorno = false;
+			g.esito = "Refine session expired. Talk to the refiner again.";
+		}
+		return;
+	}
 	constexpr int base = offsetof(rete::Lista, voci);
 	if (n < base || n > sizeof(rete::Lista) || (n - base) % sizeof(rete::Voce))
 		return;
@@ -127,13 +140,29 @@ void lista(const char* dati, int n)
 		if (!v.id || !v.numero || v.massimo <= v.livello || v.massimo > rete::LIVELLI)
 			return;
 	}
-	if (!l.inizio) {
-		g = {};
-		g.scelta.sessione = l.sessione;
+	if (ritorno) {
+		if (l.sessione != g.risultato.ritorno || l.inizio != g.aggiornate.size())
+			return;
+		// Conserva l'esito a schermo fino all'ultimo blocco della nuova lista.
+		g.aggiornate.insert(g.aggiornate.end(), l.voci, l.voci + quanti);
+		if (g.aggiornate.size() != l.totale)
+			return;
+		Finestra nuova;
+		nuova.x = g.x;
+		nuova.y = g.y;
+		nuova.ridotta = g.ridotta;
+		nuova.scelta.sessione = l.sessione;
+		nuova.righe = std::move(g.aggiornate);
+		g = std::move(nuova);
+	} else {
+		if (!l.inizio) {
+			g = {};
+			g.scelta.sessione = l.sessione;
+		}
+		if (g.aperta || g.scelta.sessione != l.sessione || l.inizio != g.righe.size())
+			return;
+		g.righe.insert(g.righe.end(), l.voci, l.voci + quanti);
 	}
-	if (g.aperta || g.scelta.sessione != l.sessione || l.inizio != g.righe.size())
-		return;
-	g.righe.insert(g.righe.end(), l.voci, l.voci + quanti);
 	if (g.righe.size() == l.totale) {
 		g.aperta = true;
 		if (l.totale)
@@ -240,50 +269,48 @@ void dettagli(HDC dc)
 
 int righe_esito()
 {
-	return g.pannello == Storico ? static_cast<int>(g.livelli.size()) : g.pannello == Materiali ? g.conto.materiali : 0;
+	return std::max<int>(static_cast<int>(g.livelli.size()), g.conto.materiali);
 }
 
-int sezione(HDC dc, int y, Pannello pannello, const char* titolo, const string& dettaglio)
+void tabella_esito(HDC dc, bool storia)
 {
-	bool aperta = g.pannello == pannello;
-	RECT barra = box(16, y, 758, 36);
-	tema_intestazione_apribile(dc, barra, titolo, dettaglio.c_str(), aperta, sopra(barra));
-	g.aree.push_back({ barra, Sezione, pannello });
-	y += 36;
-	if (!aperta)
-		return y + 8;
-
-	bool storia = pannello == Storico;
-	int n = righe_esito(), inizio = g.pagina_esito * RIGHE_ESITO;
-	if (storia && !n) {
-		testo(dc, box(32, y, 720, 36), "All upgrades were guaranteed.", C::Testo, 14);
-		return y + 44;
-	}
+	const int x = storia ? 16 : 400, w = storia ? 372 : 374;
+	int n = storia ? static_cast<int>(g.livelli.size()) : g.conto.materiali;
+	// Nel pre-renewal bastano sempre dieci righe. Non nascondere la tabella corta cambiando pagina.
+	int inizio = n > RIGHE_ESITO ? g.pagina_esito * RIGHE_ESITO : 0;
 	int righe = std::min(RIGHE_ESITO, n - inizio);
-	tema_campo(dc, box(16, y, 758, 36 + righe * 28), false);
-	testo(dc, box(32, y + 3, 255, 28), storia ? "Upgrade attempted" : "Material", C::Debole, 13, true);
-	testo(dc, box(304, y + 3, 184, 28), storia ? "Reached" : "Used", C::Debole, 13, true);
-	testo(dc, box(498, y + 3, 98, 28), storia ? "Destroyed" : "Kept", C::Debole, 13, true, DT_RIGHT);
-	pagine(dc, 630, y + 5, g.pagina_esito, (n + RIGHE_ESITO - 1) / RIGHE_ESITO, PaginaEsito);
-	y += 32;
-	for (int j = 0; j < righe; ++j, y += 28) {
-		int i = inizio + j;
-		tema_riga(dc, box(20, y, 750, 28), j, false);
+	int h = std::min(36, 248 / std::max(1, righe));
+	tema_intestazione(dc, box(x, 158, w, 34));
+	testo(dc, box(x + 12, 158, w - 24, 34), storia ? "Refinement history" : "Materials", C::Testo, 15, true);
+	tema_campo(dc, box(x, 192, w, 288), false);
+	if (!n) {
+		testo(dc, box(x + 12, 202, w - 24, 32), storia ? "All upgrades were guaranteed." : "No materials required.", C::Debole);
+		return;
+	}
+	const int primo = storia ? 120 : 196;
+	const int numero = (w - primo - 24) / 2;
+	testo(dc, box(x + 12, 196, primo, 28), storia ? "Attempted" : "Material", C::Debole, 13, true);
+	testo(dc, box(x + 12 + primo, 196, numero, 28), storia ? "Reached" : "Used", C::Debole, 13, true, DT_RIGHT);
+	testo(dc, box(x + 12 + primo + numero, 196, numero, 28), storia ? "Destroyed" : "Kept", C::Debole, 13, true, DT_RIGHT);
+	for (int j = 0; j < righe; ++j) {
+		int i = inizio + j, y = 226 + j * h;
+		tema_riga(dc, box(x + 4, y, w - 8, h), j, false);
+		uint32_t a, b;
 		if (storia) {
 			int k = g.livelli[i];
-			testo(dc, box(32, y, 250, 28), "+" + to_string(k + 1), C::Testo, 15, true);
-			testo(dc, box(304, y, 184, 28), to_string(g.risultato.raggiunte[k]), C::Verde, 15, true);
-			testo(dc, box(498, y, 98, 28), to_string(g.risultato.rotte[k]), C::Rosso, 15, true, DT_RIGHT);
+			testo(dc, box(x + 12, y, primo, h), "+" + to_string(k + 1), C::Testo, 15, true);
+			a = g.risultato.raggiunte[k];
+			b = g.risultato.rotte[k];
 		} else {
 			const auto& m = g.conto.costo[i];
-			auto usati = g.risultato.usati[i];
-			tema_slot(dc, box(32, y + 2, 24, 24), oggetto_icona(m.id));
-			testo(dc, box(64, y, 234, 28), nome(m.id));
-			testo(dc, box(304, y, 180, 28), to_string(usati));
-			testo(dc, box(498, y, 98, 28), to_string(m.numero - usati), C::Verde, 15, true, DT_RIGHT);
+			tema_slot(dc, box(x + 10, y + (h - 24) / 2, 24, 24), oggetto_icona(m.id));
+			testo(dc, box(x + 42, y, primo - 30, h), nome(m.id));
+			a = g.risultato.usati[i];
+			b = m.numero - a;
 		}
+		testo(dc, box(x + 12 + primo, y, numero, h), to_string(a), storia ? C::Verde : C::Testo, 15, true, DT_RIGHT);
+		testo(dc, box(x + 12 + primo + numero, y, numero, h), to_string(b), storia ? C::Rosso : C::Verde, 15, true, DT_RIGHT);
 	}
-	return y + 12;
 }
 
 void risultati(HDC dc)
@@ -296,16 +323,20 @@ void risultati(HDC dc)
 	tema_casella(dc, box(16, 86, 246, 58), "Total items", to_string(g.conto.totale).c_str(), C::Testo);
 	tema_casella(dc, box(272, 86, 246, 58), ("Succeeded at " + obiettivo).c_str(), to_string(g.risultato.riuscite).c_str(), C::Verde);
 	tema_casella(dc, box(528, 86, 246, 58), "Destroyed", to_string(g.conto.totale - g.risultato.riuscite).c_str(), C::Rosso);
-	int y = sezione(dc, 158, Storico, "Refinement history", "Guaranteed steps hidden");
+	tabella_esito(dc, true);
+	tabella_esito(dc, false);
 	if (g.conto.materiali) {
 		uint64_t usati = 0, rimasti = 0;
 		for (int i = 0; i < g.conto.materiali; ++i) {
 			usati += g.risultato.usati[i];
 			rimasti += g.conto.costo[i].numero - g.risultato.usati[i];
 		}
-		sezione(dc, y, Materiali, "Materials", to_string(usati) + " used    " + to_string(rimasti) + " kept");
+		testo(dc, box(520, 158, 242, 34), to_string(usati) + " used    " + to_string(rimasti) + " kept", C::Testo, 14, false, DT_RIGHT);
 	}
-	testo(dc, box(22, 492, 420, 34), to_string(g.conto.zeny) + " Zeny paid", C::Testo, 15, true);
+	pagine(dc, 314, 497, g.pagina_esito, (righe_esito() + RIGHE_ESITO - 1) / RIGHE_ESITO, PaginaEsito);
+	if (g.risultato.ritorno)
+		tasto(dc, box(474, 492, 140, 34), g.ritorno ? "Loading..." : "Back", Ritorno, 0, !g.ritorno);
+	testo(dc, box(22, 492, 284, 34), to_string(g.conto.zeny) + " Zeny paid", C::Testo, 15, true);
 	tasto(dc, box(630, 492, 146, 34), "Close", Chiudi);
 }
 
@@ -378,7 +409,9 @@ void disegna(HDC dc)
 
 void annulla()
 {
-	if (!g.inviata)
+	if (g.risultato.ritorno)
+		pnt_manda(rete::CZ_ANNULLA, &g.risultato.ritorno, sizeof(g.risultato.ritorno));
+	else if (!g.inviata)
 		pnt_manda(rete::CZ_ANNULLA, &g.scelta.sessione, sizeof(g.scelta.sessione));
 	raffina_chiudi();
 }
@@ -405,9 +438,14 @@ void clic(Area a, int x, int y)
 		case Chiudi: annulla(); return;
 		case Pagina: g.pagina = a.valore; break;
 		case Dettaglio: g.dettaglio = a.valore; break;
-		case Sezione:
-			g.pannello = g.pannello == a.valore ? Nessuno : a.valore;
-			g.pagina_esito = 0;
+		case Ritorno:
+			if (g.ritorno || !g.risultato.ritorno)
+				return;
+			g.ritorno = pnt_manda(rete::CZ_RITORNO, &g.risultato.ritorno, sizeof(g.risultato.ritorno));
+			if (!g.ritorno) {
+				g.risultato = {};
+				g.esito = "Connection lost. Talk to the refiner again.";
+			}
 			break;
 		case PaginaEsito: g.pagina_esito = a.valore; break;
 		case Riga:
@@ -435,8 +473,8 @@ void clic(Area a, int x, int y)
 
 void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 {
-	if (tipo == rete::ZC_LISTA) {
-		lista(dati, n);
+	if (tipo == rete::ZC_LISTA || tipo == rete::ZC_RITORNO) {
+		lista(dati, n, tipo == rete::ZC_RITORNO);
 	} else if (tipo == rete::ZC_PREVENTIVO && g.attesa && n == sizeof(rete::Riepilogo)) {
 		rete::Riepilogo p;
 		memcpy(&p, dati, n);
@@ -454,7 +492,7 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 			g.dettaglio = 0;
 		}
 	} else if (tipo == rete::ZC_ESITO && g.inviata && g.esito.empty() &&
-	           (n == sizeof(rete::Esito) || n == offsetof(rete::Esito, riuscite))) {
+	           (n == sizeof(rete::Esito) || n == offsetof(rete::Esito, ritorno) || n == offsetof(rete::Esito, riuscite))) {
 		rete::Esito e = {};
 		memcpy(&e, dati, n);
 		if (e.sessione != g.scelta.sessione)
@@ -543,7 +581,7 @@ bool raffina_mouse(UINT msg, int x, int y, WPARAM wp)
 			return true;
 		}
 	}
-	if (msg == WM_MOUSEWHEEL && !g.ridotta && !g.livelli.empty() && righe_esito() > RIGHE_ESITO) {
+	if (msg == WM_MOUSEWHEEL && !g.ridotta && g.risultato.sessione && righe_esito() > RIGHE_ESITO) {
 		int delta = GET_WHEEL_DELTA_WPARAM(wp) > 0 ? -1 : 1;
 		g.pagina_esito = std::clamp(g.pagina_esito + delta, 0, (righe_esito() - 1) / RIGHE_ESITO);
 		g.aree.clear();
