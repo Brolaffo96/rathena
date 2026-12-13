@@ -10,10 +10,12 @@ cbuffer Parametri : register(b0) {
 };
 // Mondo (motore_luci.cpp, struct Mondo in motore_d3d11.hpp): telecamera e luci, una volta per fotogramma
 #define MAX_LUCI 64
+#define MAX_VETRI 16
 cbuffer Mondo : register(b1) {
 	float4 inv[3]; float4 trasl; float4 proiez; int4 info; float4 regola; float4 regola2; float4 ambiente;
 	float4 sole[5];
 	float4 luci_pos[MAX_LUCI]; float4 luci_col[MAX_LUCI];
+	float4 vetri[MAX_VETRI]; float4 vetri_col[MAX_VETRI]; int4 info2;
 };
 Texture2D tx0 : register(t0);
 Texture2D tx1 : register(t1);
@@ -383,6 +385,31 @@ float luce_sole(float3 w, float3 n, bool sprite) {
 	return luce;
 }
 
+// vetro di un lampione acceso (13/12/2026): pixel di un modello a meno di VETRO_RAGGIO da una lampada accesa, con la
+// texel chiara e calda (vetro, fiamma; non il ferro scuro). Si guarda la texture, non il colore finale: Gravity
+// ombreggia i modelli col suo sole e un lato del vetro era piu' luminoso degli altri, anche di giorno (Simone,
+// 13/12/2026, Prontera). Tutti i lati prendono il colore della texture, schiarito. quanto = 0 niente, 1 acceso.
+static const float VETRO_RAGGIO = 14.0; // solo texture dei vetri (varie2.w): basta stare vicino a una lampada accesa
+float3 vetro_acceso(float3 tex, float3 w, out float quanto) {
+	quanto = 0.0;
+	float lum = dot(tex, float3(0.299, 0.587, 0.114));
+	float chiaro = smoothstep(0.45, 0.65, lum); // nella texture del vetro: non la cornice (fino a ~0,45; vetro 0,7-0,9)
+	if (chiaro <= 0.0) return tex;
+	float3 col = float3(1, 1, 1);
+	for (int j = 0; j < info2.x; ++j) {
+		// solo in orizzontale: il vetro e' gia' riconosciuto dalla texture, e l'altezza del punto della lampada (dal
+		// modello, righe P) puo' essere spostata di qualche unita' rispetto al vetro disegnato (13/12/2026: con la
+		// distanza in 3D il vetro di Prontera restava spento)
+		float d = length(w.xz - vetri[j].xz);
+		float a = smoothstep(VETRO_RAGGIO, VETRO_RAGGIO * 0.6, d) * vetri[j].w;
+		if (a > quanto) { quanto = a; col = vetri_col[j].rgb; }
+	}
+	quanto = saturate(quanto * chiaro * info2.y / 100.0);
+	// tutti i lati uguali e chiari come il lato al sole di Gravity: il colore della texture portato a luminosita' alta
+	float3 pieno = tex / max(lum, 0.05) * 0.92;
+	return saturate(lerp(pieno, col, 0.2));
+}
+
 PO ps(PI i) {
 	// normale (fase 3b): le derivate vanno prese fuori dai rami e prima del discard
 	float3 n = cross(ddx(i.w.xyz), ddy(i.w.xyz));
@@ -392,9 +419,10 @@ PO ps(PI i) {
 	// "lato" sullo schermo e lo si rigira, cosi' 0 e' sempre a sinistra
 	float lato = ddx(i.lato) < 0.0 ? 1.0 - i.lato : i.lato;
 	float4 c = i.d;
+	float4 t = float4(1, 1, 1, 1);
+	bool con_tex = false;
 	if (f0a.x != 1) {
-		float4 t = float4(1, 1, 1, 1);
-		if (f0b.w != 0) t = tx0.Sample(sm0, f0b.z == 1 ? i.t1 : i.t0);
+		if (f0b.w != 0) { t = tx0.Sample(sm0, f0b.z == 1 ? i.t1 : i.t0); con_tex = true; }
 		c = fase(f0a, f0b, t, i, c);
 		if (f1a.x != 1) {
 			float4 t1 = float4(1, 1, 1, 1);
@@ -438,9 +466,16 @@ PO ps(PI i) {
 	// modelli, e coprono dove si vedono appena: prima erano "sprite" solo dove l'alfa superava 0,5 e l'acqua delle fogne
 	// di Prontera passava fra due luci diverse (Simone, 09/12/2026)
 	bool sprite = varie.z != 0 && varie2.x != 0;
+	// modelli (opachi, mondo) vicino a un lampione acceso: il vetro si accende (tipo 4 nella seconda immagine)
+	float vetro = 0.0;
+	if (info2.x > 0 && varie2.w != 0 && con_tex && i.w.w > 0.5 && varie.w == 0 && !sprite && varie2.z == 0) {
+		float3 acceso = vetro_acceso(t.rgb, i.w.xyz, vetro);
+		c.rgb = lerp(c.rgb, acceso, vetro);
+		o.c.rgb = c.rgb; // o.c e' gia' stato scritto sopra (13/12/2026: senza questa riga il vetro non cambiava mai)
+	}
 	float pieno = varie.z == 0 ? 1.0 : (sprite ? step(0.5, c.a) : step(0.1, c.a));
 	float y = sprite ? 3.0 * 65536.0 + round(saturate(lato) * 255.0) * 256.0
-	                 : impacchetta(varie.w != 0 ? 1.0 : 2.0, n);
+	                 : impacchetta(varie.w != 0 ? 1.0 : (vetro > 0.5 ? 4.0 : 2.0), n);
 	// strato degli effetti (10/12/2026): un effetto va solo li' (blend in stato_blend); tutto il resto copre gli effetti
 	// gia' disegnati sotto di lui quanto e' pieno
 	if (varie2.z != 0)
@@ -463,6 +498,35 @@ static const float3 NOTTE = float3(0.36, 0.40, 0.62);
 Texture2D fotogramma : register(t3);
 Texture2D seconda : register(t4);
 static const float LUCE_TETTO = 1.4; // tetto morbido delle luci sovrapposte (luminosita')
+
+// Lampioni accesi di notte (13/12/2026, Simone: "accendiamo veramente i lampioni"). Il modello resta quello di Gravity
+// (lampada spenta): vetri[] sono i punti delle lampade accese piu' vicine (motore_luci.cpp, righe P "solo di notte").
+// - vetro: i pixel dei modelli a meno di VETRO_RAGGIO dalla lampada, chiari e caldi (vetro, fiamma; non il ferro scuro),
+//   non li scurisce la notte e brillano un po' nel colore della lampada;
+// - alone: un bagliore morbido sullo schermo intorno alla lampada, nascosto da quello che sta davanti.
+// Forza: voce Street lamp glow (info2.y, %).
+static const float ALONE_RAGGIO = 14.0;
+// alone dei lampioni (sopra la scena, prima degli effetti); cz = distanza del pixel dalla telecamera (0 = niente)
+float3 alone_lampade(float2 xy, float cz) {
+	float3 somma = float3(0, 0, 0);
+	for (int j = 0; j < info2.x; ++j) {
+		float3 w = vetri[j].xyz;
+		// contrario di nel_mondo: w = c.x * inv[0] + c.y * inv[1] + c.z * inv[2], c = punto della telecamera - trasl
+		float3 bc = cross(inv[1].xyz, inv[2].xyz), ca = cross(inv[2].xyz, inv[0].xyz), ab = cross(inv[0].xyz, inv[1].xyz);
+		float det = dot(inv[0].xyz, bc);
+		if (abs(det) < 1e-12) continue;
+		float3 v = float3(dot(w, bc), dot(w, ca), dot(w, ab)) / det + trasl.xyz;
+		if (v.z <= 1.0) continue;
+		if (cz > 0.0 && cz < v.z - 6.0) continue; // c'e' qualcosa davanti alla lampada
+		float2 s = float2(v.x * proiez.x / v.z + proiez.z, v.y * proiez.y / v.z + proiez.w);
+		float r = ALONE_RAGGIO * proiez.x / v.z;
+		float2 dd = (xy - s) / max(r, 1.0);
+		float e = dot(dd, dd);
+		if (e > 4.0) continue;
+		somma += vetri_col[j].rgb * vetri[j].w * vetri_col[j].w * (0.30 * exp(-e * 2.5) + 0.25 * exp(-e * 12.0));
+	}
+	return somma * (info2.y / 100.0);
+}
 float4 luce_pixel(float4 p) {
 	int3 q = int3(p.xy, 0);
 	float4 c = fotogramma.Load(q);
@@ -475,6 +539,8 @@ float4 luce_pixel(float4 p) {
 		return tipo < 0.5 ? float4(c.rgb * 0.3, 1) :
 			float4(normale_pixel(tipo, k.y, nel_mondo(p.xy - 0.5, k.x)) * float3(0.5, -0.5, 0.5) + 0.5, 1);
 	float3 base = lerp(float3(1, 1, 1), NOTTE, regola.w);
+	if (tipo > 3.5) // vetro di un lampione acceso (vetro_acceso in ps): ne' notte ne' luci
+		return c;
 	if (tipo < 0.5 || k.x <= 0.0) {
 		if (info.w == 1)
 			c.rgb *= base;
@@ -557,6 +623,12 @@ float4 luce_pixel(float4 p) {
 Texture2D strato_effetti : register(t9); // rgb = luce dell'effetto, a = quanto copre la scena
 float4 ps_luci(float4 p : SV_Position) : SV_Target {
 	float4 c = luce_pixel(p);
+	if (info.x == 2 && info2.x > 0) {
+		float2 k = seconda.Load(int3(p.xy, 0)).xy;
+		// alla presentazione l'interfaccia e' gia' nel fotogramma: l'alone solo sui pixel del mondo
+		if (info.w == 1 || tipo_di(k.y) > 0.5)
+			c.rgb = saturate(c.rgb + alone_lampade(p.xy - 0.5, tipo_di(k.y) > 0.5 ? k.x : 0.0));
+	}
 	float4 e = strato_effetti.Load(int3(p.xy, 0));
 	c.rgb = saturate(c.rgb * (1.0 - e.a) + e.rgb);
 	return c;
