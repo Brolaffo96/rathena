@@ -304,7 +304,7 @@ void tabella_esito(HDC dc, bool storia)
 			b = g.risultato.rotte[k];
 		} else {
 			const auto& m = g.conto.costo[i];
-			tema_slot(dc, box(x + 10, y + (h - 24) / 2, 24, 24), oggetto_icona(m.id));
+			tema_icona(dc, box(x + 10, y + (h - 24) / 2, 24, 24), oggetto_icona(m.id));
 			testo(dc, box(x + 42, y, primo - 30, h), nome(m.id));
 			a = g.risultato.usati[i];
 			b = m.numero - a;
