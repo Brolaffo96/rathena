@@ -282,8 +282,12 @@ torna alla risoluzione di Windows.
 - Apri il catalogo e una conferma. Verifica che appaia una sola freccia, anche sopra un NPC.
 - Passa alla barra del titolo e a un'altra finestra con Alt+Tab, poi torna in gioco. Il puntatore deve restare visibile.
 - In `projectnt_dll.log` cerca `cursore: aggancio nativo installato` e, dopo il primo uso, `cursore: nativo visibile`.
-  Con il motore Direct3D 11, `motore: maximum frame latency = 1` indica che DXGI ha confermato il limite di un
-  fotogramma in coda. In caso di errore il log riporta l'operazione fallita e il codice restituito.
+  In caso di errore il log riporta l'operazione fallita e il codice restituito.
+
+**Limite di un fotogramma in coda: tolto (13/12/2026).** Il branch metteva `SetMaximumFrameLatency(1)` nel motore
+Direct3D 11. Prova di Simone a pay_dun00 (monitor a 165 Hz): senza limite 165 FPS, con il limite 90-135 instabili,
+perche' il processore aspetta la scheda video a ogni fotogramma. Resta la coda di Windows (3, scritta nel log come
+`motore: maximum frame latency = 3`): il mouse resta pronto lo stesso, perche' il cursore nativo lo muove Windows.
 
 ## Finestre di Gravity: trasparenza, ordine, FPS (patch 0057)
 
