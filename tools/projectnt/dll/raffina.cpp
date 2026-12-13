@@ -82,11 +82,14 @@ string note(const rete::Voce& v)
 	return s.empty() ? s : "#" + to_string(v.posizione) + "   " + s;
 }
 
+bool preventivo_pronto()
+{
+	return !g.attesa && g.esito.empty() && g.conto.codice != 0;
+}
+
 // Una sola richiesta in volo. Se il giocatore cambia scelta, scarta la risposta e chiedi l'ultima.
 void chiedi()
 {
-	// Invalida subito la conferma, ma lascia visibile il preventivo fino alla risposta.
-	g.conto.codice = 0;
 	g.conferma = false;
 	if (g.attesa) {
 		g.aggiorna = true;
@@ -364,7 +367,12 @@ void disegna(HDC dc)
 		tasto(dc, box(630, 492, 146, 34), "Back", Indietro);
 	} else {
 		tasto(dc, box(474, 492, 140, 34), "Cancel", Chiudi);
-		tasto(dc, box(630, 492, 146, 34), "Refine", Raffina, 0, g.conto.codice != 0, true);
+		// In attesa conserva l'aspetto del preventivo visibile, senza registrare il clic.
+		RECT r = box(630, 492, 146, 34);
+		if (g.attesa && g.conto.codice)
+			tema_bottone(dc, r, "Refine", PntStato::Normale, true);
+		else
+			tasto(dc, r, "Refine", Raffina, 0, preventivo_pronto(), true);
 	}
 }
 
@@ -408,10 +416,10 @@ void clic(Area a, int x, int y)
 			break;
 		case Livello: seleziona(q.riga, q.livello + a.valore); break;
 		case Copie: q.tutte = static_cast<uint8_t>(a.valore); chiedi(); break;
-		case Raffina: g.conferma = g.conto.codice != 0; break;
+		case Raffina: g.conferma = preventivo_pronto(); break;
 		case Indietro: g.conferma = false; break;
 		case Conferma: {
-			if (!g.conferma || !g.conto.codice || g.inviata)
+			if (!g.conferma || !preventivo_pronto() || g.inviata)
 				return;
 			rete::Conferma c{ q.sessione, g.conto.codice };
 			g.inviata = true;
