@@ -1346,6 +1346,7 @@ std::vector<float> g_sp_nr, g_sp_anc;
 // unita', zoom tutto indietro: misurato 0,1727 unita' per pixel il 09/12/2026). Cosi' allo zoom solito le ombre restano
 // quelle gia' approvate e con lo zoom non cambiano piu'
 std::vector<float> g_sp_scala, g_sp_px;
+std::vector<float> g_sp_basso; // per gruppo: da togliere all'altezza (drop: fondo dello sprite sotto i piedi, < 0)
 const float SPRITE_UNITA = 0.1727f;
 // altezza in pixel della texture di uno sprite (dalla descrizione della texture)
 float sprite_texel_alto(const SpriteOmbra& s)
@@ -1380,6 +1381,28 @@ void ombre_sprite_svuota()
 	g_sprite.clear();
 }
 
+// Pezzi senza attore che non fanno ombra: la fiamma di un braciere o di una torcia e' una luce (Simone, 09/12/2026: a
+// pay_dun00 l'ombra della fiamma girava con la telecamera e arrivava lontanissimo); particelle piccole in aria (fiocchi di
+// neve, scintille): la loro ombra vera e' tutta penombra e non si vede, come ombre piene diventavano dischi scuri sul
+// terreno illuminato dai lampioni (Simone, 09/12/2026, Lutie). Piccola = lato piu' lungo sotto PARTICELLA
+bool pezzo_senza_ombra(const SpriteOmbra& s)
+{
+	for (int k = 0; k < g_mondo.info[1] && k < MAX_LUCI; ++k) {
+		if (g_mondo.luci_col[k][3] <= 0.0f)
+			continue;
+		float dx = s.cx - g_mondo.luci_pos[k][0], dz = s.cz - g_mondo.luci_pos[k][2];
+		if (dx * dx + dz * dz < 8.0f * 8.0f)
+			return true;
+	}
+	float lato = 0.0f;
+	for (int a = 0; a < 4; ++a)
+		for (int b = a + 1; b < 4; ++b) {
+			float dx = s.p[a][0] - s.p[b][0], dy = s.p[a][1] - s.p[b][1], dz = s.p[a][2] - s.p[b][2];
+			lato = (std::max)(lato, dx * dx + dy * dy + dz * dz);
+		}
+	return lato < PARTICELLA * PARTICELLA;
+}
+
 // Personaggi, mostri e NPC del client: CGameMode ([0xe8e300 + 4] se [+0x58] == 1) -> [+0xcc] CWorld -> lista
 // (std::list) a [+0x10]: nodo [+0] successivo, [+8] attore (vedi CWorld::GetActor 0x65c580); [+0x2c] il proprio
 // personaggio. Posizione dei piedi nel mondo in [attore + 0x10/0x14/0x18], come per telecamera.cpp.
@@ -1387,6 +1410,9 @@ const int ATTORI_MAX = 400;
 float g_attori[ATTORI_MAX][3];
 uintptr_t g_attori_ptr[ATTORI_MAX];
 int g_n_attori = 0;
+const uint32_t VT_CITEM = 0xd34fb8; // oggetto a terra (drop)
+unsigned g_diag_vetri = 0, g_diag_vetri_esclusi = 0; // diario 6: disegni con la texture di un vetro dei lampioni
+bool g_attori_drop[ATTORI_MAX]; // l'attore e' un oggetto a terra (letto con la vtable in leggi_attori_seh)
 
 bool pagina_ok(uintptr_t p)
 {
@@ -1396,6 +1422,31 @@ bool pagina_ok(uintptr_t p)
 	if (VirtualQuery(reinterpret_cast<void*>(p), &mbi, sizeof(mbi)) == 0 || mbi.State != MEM_COMMIT)
 		return false;
 	return (mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) == 0;
+}
+
+// posizione dei piedi di un attore ([+0x10/0x14/0x18], come in leggi_attori_seh); false = non leggibile o strana
+bool leggi_posizione_seh(uintptr_t a, float* out)
+{
+	__try {
+		if (a < 0x10000)
+			return false;
+		const float* f = reinterpret_cast<const float*>(a + 0x10);
+		if (!(f[0] == f[0] && f[1] == f[1] && f[2] == f[2] && fabsf(f[0]) < 1e5f && fabsf(f[2]) < 1e5f))
+			return false;
+		out[0] = f[0]; out[1] = f[1]; out[2] = f[2];
+		return true;
+	} __except (EXCEPTION_EXECUTE_HANDLER) {
+		return false;
+	}
+}
+
+uint32_t leggi_vtable_seh(uintptr_t a)
+{
+	__try {
+		return a >= 0x10000 ? *reinterpret_cast<const uint32_t*>(a) : 0;
+	} __except (EXCEPTION_EXECUTE_HANDLER) {
+		return 0;
+	}
 }
 
 int leggi_attori_seh(float (*out)[3], uintptr_t* ptr, int max)
@@ -1429,6 +1480,19 @@ int leggi_attori_seh(float (*out)[3], uintptr_t* ptr, int max)
 		for (int i = 0; i < 1000 && nodo != testa && nodo >= 0x10000; ++i) {
 			metti(*reinterpret_cast<uintptr_t*>(nodo + 8));
 			nodo = *reinterpret_cast<uintptr_t*>(nodo);
+		}
+		// oggetti a terra (CItem, vtable 0xd34fb8): lista a CWorld + 0x18, riempita da 0x7c0d4c insieme a quella di
+		// tutti gli oggetti (+8). Senza, i pezzi di un drop non avevano un attore e la loro ombra era il rettangolo
+		// com'e' nel mondo, spostato verso la telecamera: staccata dall'oggetto (Simone, 13/12/2026, jellopy)
+		uintptr_t oggetti = *reinterpret_cast<uintptr_t*>(mondo + 0x18);
+		if (pagina_ok(oggetti)) {
+			nodo = *reinterpret_cast<uintptr_t*>(oggetti);
+			for (int i = 0; i < 1000 && nodo != oggetti && nodo >= 0x10000; ++i) {
+				uintptr_t a = *reinterpret_cast<uintptr_t*>(nodo + 8);
+				if (a >= 0x10000 && *reinterpret_cast<uint32_t*>(a) == VT_CITEM)
+					metti(a);
+				nodo = *reinterpret_cast<uintptr_t*>(nodo);
+			}
 		}
 	} __except (EXCEPTION_EXECUTE_HANDLER) {
 		// lista che cambia proprio ora: si tiene quello letto
@@ -1540,6 +1604,64 @@ UINT ombre_sprite_costruisci(VOmbra* out, UINT max, const float* luce)
 	// qualche unita' verso la telecamera); i pezzi senza personaggio (fumo, effetti) restano dove sono
 	g_n_attori = leggi_attori_seh(g_attori, g_attori_ptr, ATTORI_MAX);
 	ombre_attori_classi(g_attori_ptr, g_n_attori);
+	// attori che il client disegna ma che non stanno nelle liste lette (Simone, 13/12/2026: mostri morti che svaniscono,
+	// tolti dalla lista dei personaggi ma ancora disegnati): i loro pezzi restavano senza gruppo e l'ombra era il
+	// rettangolo com'e' nel mondo, staccata (sembrava quella dei drop appena caduti). Il Render agganciato dice di chi
+	// sono: diventano un gruppo, con i piedi nella posizione dell'attore
+	for (auto& s : g_sprite) {
+		if (!s.attore_noto || s.attore == 0 || s.attore == PNT_PEZZO_EFFETTO || g_n_attori >= ATTORI_MAX)
+			continue;
+		bool c_e = false;
+		for (int i = 0; i < g_n_attori && !c_e; ++i)
+			c_e = g_attori_ptr[i] == s.attore;
+		if (!c_e && leggi_posizione_seh(s.attore, g_attori[g_n_attori])) {
+			g_attori_ptr[g_n_attori] = s.attore;
+			++g_n_attori;
+		}
+	}
+	// Pezzi che nessun Render di un attore ha disegnato (attore 0 con la tabella del client attiva): i mostri che muoiono
+	// e svaniscono (Simone, 13/12/2026, diario 6: 40-50 pezzi cosi' per qualche secondo dopo ogni uccisione, mentre i
+	// drop erano tutti al loro posto). Restavano rettangoli com'erano nel mondo, con l'ombra staccata. Si raggruppano per
+	// vicinanza (centri entro RAGGIO_PEZZI) e ogni gruppo ha i piedi a meta' del fondo del suo pezzo piu' basso sullo
+	// schermo. Fuori le fiamme dei fuochi e le particelle (stesse regole di ombre_sprite_costruisci).
+	{
+		const float RAGGIO_PEZZI = 6.0f;
+		struct Mucchio { float cx, cz; const SpriteOmbra* basso; };
+		std::vector<Mucchio> mucchi;
+		std::vector<int> di_chi(g_sprite.size(), -1);
+		for (size_t k = 0; k < g_sprite.size(); ++k) {
+			const SpriteOmbra& s = g_sprite[k];
+			if (!s.attore_noto || s.attore != 0 || pezzo_senza_ombra(s))
+				continue;
+			int scelto = -1;
+			for (size_t j = 0; j < mucchi.size() && scelto < 0; ++j) {
+				float dx = s.cx - mucchi[j].cx, dz = s.cz - mucchi[j].cz;
+				if (dx * dx + dz * dz < RAGGIO_PEZZI * RAGGIO_PEZZI)
+					scelto = static_cast<int>(j);
+			}
+			if (scelto < 0) {
+				mucchi.push_back({ s.cx, s.cz, &s });
+				scelto = static_cast<int>(mucchi.size()) - 1;
+			} else if (s.fondo > mucchi[scelto].basso->fondo)
+				mucchi[scelto].basso = &s;
+			di_chi[k] = scelto;
+		}
+		for (size_t j = 0; j < mucchi.size() && g_n_attori < ATTORI_MAX; ++j) {
+			const SpriteOmbra& b = *mucchi[j].basso;
+			int ord[4] = { 0, 1, 2, 3 };
+			std::sort(ord, ord + 4, [&](int x, int y) { return b.sy[x] > b.sy[y]; });
+			for (int c = 0; c < 3; ++c)
+				g_attori[g_n_attori][c] = (b.p[ord[0]][c] + b.p[ord[1]][c]) * 0.5f;
+			const uintptr_t finto = 1 + j; // sotto 0x10000: nessun attore vero
+			g_attori_ptr[g_n_attori] = finto;
+			for (size_t k = 0; k < g_sprite.size(); ++k)
+				if (di_chi[k] == static_cast<int>(j))
+					g_sprite[k].attore = finto;
+			++g_n_attori;
+		}
+	}
+	for (int i = 0; i < g_n_attori; ++i)
+		g_attori_drop[i] = leggi_vtable_seh(g_attori_ptr[i]) == VT_CITEM;
 	const int ngr = g_n_attori;
 	// il cartoncino sta ~4,4 unita' verso la telecamera rispetto al personaggio: si confronta con quel punto
 	// (Simone, 09/12/2026: passando sopra un NPC i suoi pezzi andavano al personaggio davanti e la sua ombra spariva)
@@ -1714,6 +1836,39 @@ UINT ombre_sprite_costruisci(VOmbra* out, UINT max, const float* luce)
 			pnt_log("ombre: texture %p a terra -> %s (%u fotogrammi si', %u no)", x.srv,
 				x.disco ? "ombra a disco, non si disegna" : "non e' un'ombra a disco", x.buoni, x.cattivi);
 	}
+	// [motore] luci_diario = 6 (13/12/2026, ombre dei drop staccate appena caduti): ogni 2 s quanti drop, quanti pezzi
+	// sono di un drop e, per i pezzi senza gruppo, chi li ha disegnati (vtable dell'attore, 0 = nessuno)
+	if (motore_luci_diario_livello() == 6) {
+		static DWORD t_drop = 0;
+		static int righe_drop = 0;
+		if (GetTickCount() - t_drop > 2000 && righe_drop < 200) {
+			t_drop = GetTickCount();
+			++righe_drop;
+			int drop = 0, pezzi_drop = 0, liberi = 0;
+			for (int i = 0; i < ngr; ++i)
+				drop += g_attori_drop[i] ? 1 : 0;
+			std::map<uint32_t, int> chi;
+			for (auto& s : g_sprite) {
+				if (s.gruppo >= 0) {
+					pezzi_drop += g_attori_drop[s.gruppo] ? 1 : 0;
+					continue;
+				}
+				++liberi;
+				++chi[s.attore ? leggi_vtable_seh(s.attore) : 0];
+			}
+			char testo[256] = "";
+			size_t l = 0;
+			for (auto& [vt, q] : chi)
+				if (l < sizeof(testo) - 24)
+					l += snprintf(testo + l, sizeof(testo) - l, " %08x:%d", static_cast<unsigned>(vt), q);
+			pnt_log("ombre drop: %d drop, %d pezzi di drop, %d pezzi senza gruppo (vtable:quanti)%s; tabella %s", drop,
+				pezzi_drop, liberi, testo, g_sprite.empty() || g_sprite[0].attore_noto ? "si'" : "no");
+			pnt_log("vetri: %u disegni col vetro (%u esclusi), %d lampade accese allo shader (prima %.1f %.1f %.1f forza %.2f), "
+				"forza voce %d", g_diag_vetri, g_diag_vetri_esclusi, g_mondo.info2[0], g_mondo.vetri[0][0], g_mondo.vetri[0][1],
+				g_mondo.vetri[0][2], g_mondo.vetri[0][3], g_mondo.info2[1]);
+			g_diag_vetri = g_diag_vetri_esclusi = 0;
+		}
+	}
 	if (diario_ombre()) {
 		pnt_log("ombre: pezzi dal client %u, del client senza attore %u, a stima %u", dal_client, senza,
 			static_cast<unsigned>(g_sprite.size()) - dal_client - senza);
@@ -1743,8 +1898,30 @@ UINT ombre_sprite_costruisci(VOmbra* out, UINT max, const float* luce)
 		// (misurato il 12/12/2026: zoom avanti altezza +24%, larghezza uguale; scalando anche la larghezza l'ombra del
 		// sole si snelliva, Simone)
 		b *= g_sp_scala[s.gruppo];
+		b -= g_sp_basso[s.gruppo];
 	};
 	if (gruppi_nuovi) {
+		// Drop (Simone, 13/12/2026: ombra minuscola, si vedeva solo il collo della Empty Bottle): lo sprite di un
+		// oggetto a terra ha il centro sulla cella, non i piedi, quindi meta' stava "sotto terra" e la sua ombra finiva
+		// sotto il terreno. Per gli oggetti l'altezza parte dal punto piu' basso dello sprite
+		g_sp_basso.assign(g_sp_scala.size(), 0.0f);
+		{
+			std::vector<float> basso(g_sp_scala.size(), 1e30f);
+			for (auto& s : g_sprite)
+				// anche i mucchi di pezzi senza attore (mostri che svaniscono): i piedi stimati dal pezzo piu' basso sullo
+				// schermo possono stare sopra altri pezzi, che finivano "sotto terra" con l'ombra girata verso il sole
+				// (Simone, 13/12/2026: ombre che impazziscono alla morte dei mostri)
+				if (s.gruppo >= 0 && s.gruppo < g_n_attori && (g_attori_drop[s.gruppo] || g_attori_ptr[s.gruppo] < 0x10000))
+					for (int k = 0; k < 4; ++k) {
+						float a, b;
+						sul_cartoncino(s, k, a, b);
+						if (std::isfinite(b))
+							basso[s.gruppo] = (std::min)(basso[s.gruppo], b);
+					}
+			for (size_t gi = 0; gi < basso.size(); ++gi)
+				if (basso[gi] < 0.0f)
+					g_sp_basso[gi] = basso[gi];
+		}
 		g_sp_alto.assign(g_sp_scala.size(), 0.0f);
 		for (auto& s : g_sprite)
 			for (int k = 0; k < 4 && s.gruppo >= 0; ++k) {
@@ -1763,6 +1940,8 @@ UINT ombre_sprite_costruisci(VOmbra* out, UINT max, const float* luce)
 		static std::unordered_map<uintptr_t, AltoStabile> stabili;
 		ULONGLONG ora = GetTickCount64();
 		for (int i = 0; i < static_cast<int>(g_sp_alto.size()) && i < g_n_attori; ++i) {
+			if (g_attori_ptr[i] < 0x10000) // mucchio di pezzi senza attore: cambia numero a ogni fotogramma
+				continue;
 			auto it = stabili.find(g_attori_ptr[i]);
 			if (it == stabili.end()) {
 				stabili[g_attori_ptr[i]] = { g_sp_alto[i], g_sp_alto[i], ora, ora };
@@ -1787,28 +1966,7 @@ UINT ombre_sprite_costruisci(VOmbra* out, UINT max, const float* luce)
 			break;
 		VOmbra q[4];
 		if (s.gruppo < 0) {
-			// la fiamma di un braciere o di una torcia e' una luce: niente ombra (Simone, 09/12/2026: a pay_dun00
-			// l'ombra della fiamma girava con la telecamera e arrivava lontanissimo)
-			bool fiamma = false;
-			for (int k = 0; k < g_mondo.info[1] && k < MAX_LUCI && !fiamma; ++k) {
-				if (g_mondo.luci_col[k][3] <= 0.0f)
-					continue;
-				float dx = s.cx - g_mondo.luci_pos[k][0], dz = s.cz - g_mondo.luci_pos[k][2];
-				fiamma = dx * dx + dz * dz < 8.0f * 8.0f;
-			}
-			// particelle piccole in aria (fiocchi di neve, scintille): la loro ombra vera e' tutta penombra e non si vede;
-			// come ombre piene diventavano dischi scuri sul terreno illuminato dai lampioni (Simone, 09/12/2026, Lutie:
-			// "la neve risulta blu scuro"). Piccola = lato piu' lungo sotto PARTICELLA (le celle sono di 5)
-			if (!fiamma) {
-				float lato = 0.0f;
-				for (int a = 0; a < 4; ++a)
-					for (int b = a + 1; b < 4; ++b) {
-						float dx = s.p[a][0] - s.p[b][0], dy = s.p[a][1] - s.p[b][1], dz = s.p[a][2] - s.p[b][2];
-						lato = (std::max)(lato, dx * dx + dy * dy + dz * dz);
-					}
-				fiamma = lato < PARTICELLA * PARTICELLA;
-			}
-			if (fiamma) { // (anche le particelle) // 6 vertici uguali: niente triangoli, ma l'ordine resta quello di g_sprite
+			if (pezzo_senza_ombra(s)) { // (anche le particelle) // 6 vertici uguali: niente triangoli, ma l'ordine resta quello di g_sprite
 				for (int k = 0; k < 6; ++k)
 					out[n++] = { s.p[0][0], s.p[0][1], s.p[0][2], 0.0f, 0.0f };
 				continue;
@@ -2793,6 +2951,11 @@ bool Dispositivo::prepara_disegno()
 	p.varie2[0] = (rs[D3DRENDERSTATE_ALPHABLENDENABLE] && tipo_ora == D3DPT_TRIANGLESTRIP && n_ora == 4 && ritto_ora) ? 1 : 0;
 	p.varie2[1] = alone_ora;
 	p.varie2[2] = effetto ? 1 : 0;
+	p.varie2[3] = motore_vetro(texture[0]) ? 1 : 0; // vetro di un lampione (si accende di notte)
+	if (p.varie2[3]) {
+		++g_diag_vetri;
+		if (p.varie[3] || p.varie2[0] || p.varie2[2] || !p.f0b[3]) ++g_diag_vetri_esclusi;
+	}
 	if (!par_valido || memcmp(&p, &a_par, sizeof(p)) != 0) {
 		g.ctx->UpdateSubresource(r.cb, 0, nullptr, &p, 0, 0);
 		a_par = p;

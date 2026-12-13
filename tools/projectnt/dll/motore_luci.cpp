@@ -40,6 +40,7 @@ struct Luce {
 	float ombra_y = NAN; // luci di Gravity nelle mappe di ombre_dipinte: y da cui parte l'ombra (sopra le teste)
 	float peso = 0.0f;  // quanto e' accesa nello shader: entra ed esce dalle luci mandate in LUCE_COMPARE secondi
 	bool scelta = false;
+	float quota = 1.0f; // lanterna di un lampione a piu' lanterne (opzione 8): la sua parte di luce e di alone (1 / quante)
 };
 
 // Luci nostre (passo C), da projectnt_luci.txt nella cartella del client (tools/projectnt/client/luci_mappe.py):
@@ -73,7 +74,11 @@ struct SuModello {
 };
 std::map<std::string, SuModello> g_su_modelli; // nome del modello in minuscolo; "mappa|modello" = solo in quella mappa
 // (righe "S mappa|altezza": lo stesso braciere in mappe diverse puo' volere la luce a un'altezza diversa)
+std::set<std::string> g_vetri_nomi; // righe V: texture dei vetri dei lampioni (minuscolo, come le chiama il client)
 std::string g_mappa_analisi; // mappa dell'RSW che analizza() sta leggendo (minuscolo, senza .rsw)
+TerrenoAltezze g_terreno_analisi; // il suo terreno (GND), letto una volta in motore_luci_file
+bool g_terreno_analisi_ok = false;
+bool g_dipinte_analisi = false;   // ha le ombre dipinte (ombre_dipinte)
 
 std::string minuscolo(std::string t)
 {
@@ -127,6 +132,8 @@ void carica_tabella(const std::string& file)
 				g_su_modelli[minuscolo(mappa) + "|" + minuscolo(riga + usati)] = su;
 				++s_n;
 			}
+		} else if (riga[0] == 'V' && riga[1] == ' ' && riga[2] != '\0') {
+			g_vetri_nomi.insert(minuscolo(riga + 2)); // texture del vetro di un lampione (vetri_superfici)
 		} else if (riga[0] == 'L') {
 			char mappa[64] = "";
 			Luce x{};
@@ -139,7 +146,8 @@ void carica_tabella(const std::string& file)
 		}
 	}
 	fclose(f);
-	pnt_log("luci: projectnt_luci.txt, %d punti su modelli, %d effetti, %d fiamme su modelli, %d luci a mano", m, e, s_n, l);
+	pnt_log("luci: projectnt_luci.txt, %d punti su modelli, %d effetti, %d fiamme su modelli, %d luci a mano, %u vetri", m, e,
+		s_n, l, static_cast<unsigned>(g_vetri_nomi.size()));
 }
 
 Luce da_sorgente(const Sorgente& s, float x, float y, float z, size_t indice)
@@ -224,16 +232,23 @@ bool notte_di_gravity(const std::string& m)
 	return false;
 }
 
-// Dungeon in cui Gravity ha dipinto le ombre con la direzione del "sole" dell'RSW (Simone, 12/12/2026: con Painted
-// Shadows sono piu' belli). Li' le nostre ombre del sole tornano, nella stessa direzione di quelle dipinte: scuriscono
-// e basta (non aggiungono luce, quindi sotto terra non sembra giorno). Lista scelta da Simone mappa per mappa.
-bool ombre_dipinte(const std::string& m)
+// Mappe al chiuso in cui Gravity ha dipinto le ombre con la direzione del "sole" dell'RSW (Simone, 12/12/2026: con
+// Painted Shadows sono piu' belli). Li' le nostre ombre del sole tornano, nella stessa direzione di quelle dipinte:
+// scuriscono e basta (non aggiungono luce, quindi sotto terra non sembra giorno).
+// Prima era una lista (gef_dun01, moc_pryd03); Simone, 13/12/2026: "a tutti i dungeon che le hanno". Quasi tutti le
+// hanno (immagini dall'alto della lightmap di 190 dungeon): si riconoscono dal GND, dalla parte del terreno in ombra
+// (TerrenoAltezze::ombra). Sotto OMBRE_DIPINTE_MIN ci sono solo muri sottili o puntini (mag_dun01 0%, pay_dun01 0,5%,
+// alde_dun01 1,1%, pay_dun02 1,3%); gef_dun01 32%, pay_dun00 6,7%, moc_pryd03 100%.
+const float OMBRE_DIPINTE_MIN = 0.02f;
+bool al_chiuso(const std::string& m);
+bool ombre_dipinte(const std::string& m, const TerrenoAltezze& t, bool letto)
 {
-	static const char* const mappe[] = { "gef_dun01", "moc_pryd03" };
-	for (const char* x : mappe)
-		if (m == x)
-			return true;
-	return false;
+	// mappe da tenere senza anche se le hanno (da riempire con le prove di Simone)
+	static const char* const no[] = { "" };
+	for (const char* x : no)
+		if (*x && m == x)
+			return false;
+	return letto && al_chiuso(m) && t.ombra >= OMBRE_DIPINTE_MIN;
 }
 
 // Luci di Gravity (RSW) da fare bianche: l'arancione stonava con la luce verde della mappa (Simone, 12/12/2026, nave
@@ -418,6 +433,11 @@ bool analizza(const uint8_t* d, size_t n, std::vector<Luce>& luci, int& oggetti)
 					sc[k] = leggi<float>(d, p + 236 + e + 4 * k);
 					ok = ok && std::isfinite(pos[k]) && std::isfinite(rot[k]) && std::isfinite(sc[k]);
 				}
+				// opzione 8 (luci_mappe.py, lampioni divisi in lanterne): tutto il lampione fa la luce di prima, ogni
+				// lanterna la sua parte (Simone, 13/12/2026: con tre luci piene il lampione della fontana era troppo luminoso)
+				int lanterne = 0;
+				for (auto it = da.first; it != da.second; ++it)
+					lanterne += (it->second.opzioni & 8) ? 1 : 0;
 				for (auto it = da.first; ok && it != da.second; ++it) {
 					float w[3];
 					punto_del_modello(it->second, rot, sc, w);
@@ -434,6 +454,8 @@ bool analizza(const uint8_t* d, size_t n, std::vector<Luce>& luci, int& oggetti)
 					l.notte = (pm.opzioni & 2) != 0;
 					l.ombra = (pm.opzioni & 4) == 0;
 					l.oggetto = i;
+					if ((pm.opzioni & 8) && lanterne > 1)
+						l.quota = 1.0f / static_cast<float>(lanterne);
 					if (std::isfinite(l.x) && std::isfinite(l.y) && std::isfinite(l.z))
 						luci.push_back(l);
 				}
@@ -487,9 +509,9 @@ bool analizza(const uint8_t* d, size_t n, std::vector<Luce>& luci, int& oggetti)
 	// fiamme appoggiate un po' sotto il pavimento (que_ba: 87 su 110): la loro luce finiva sotto il terreno, che la
 	// copriva tutta (Simone, 10/12/2026). Si rimette alla sua altezza sopra il terreno; quelle molto piu' sotto stanno
 	// dentro un muro o sotto un altro piano e restano dove sono
-	TerrenoAltezze t;
-	bool dipinte = ombre_dipinte(g_mappa_analisi);
-	if ((!fiamme.empty() || dipinte) && terreno_altezze_da_rsw(d, n, t)) {
+	const TerrenoAltezze& t = g_terreno_analisi;
+	bool dipinte = g_dipinte_analisi;
+	if ((!fiamme.empty() || dipinte) && g_terreno_analisi_ok) {
 		// luci di Gravity nelle mappe di ombre_dipinte: spesso stanno a 10 unita' dal pavimento, sotto le ginocchia. Come
 		// luce va bene (la pozza dipinta e' quella), ma l'ombra di un personaggio da li' e' lunghissima e, camminando,
 		// cresceva e calava di continuo (Simone, 12/12/2026, piramide). L'ombra parte almeno OMBRA_GRAVITA_ALTA sopra il
@@ -630,6 +652,11 @@ void motore_luci_avvio(bool prova, const std::string& cartella)
 	v.aiuto = "Braziers, torches and street lamps cast shadows of buildings and objects around them.";
 	v.predefinito = 100; // fase 4d, 09/12/2026
 	pnt_voce(v);
+	v.chiave = "luci_lampioni";
+	v.titolo = "Street lamp glow";
+	v.aiuto = "At night the glass of street lamps lights up, with a soft halo around it.";
+	v.predefinito = 100; // 13/12/2026
+	pnt_voce(v);
 	{
 		// 11/12/2026: cosa cambia lo dice QUALITA in motore_dispositivo.cpp; High = tutto come prima
 		PntVoce q;
@@ -749,6 +776,10 @@ void motore_luci_file(const char* nome, const void* dati, size_t n)
 	breve = breve ? breve + 1 : nome;
 	std::string chiave = minuscolo(std::string(breve, strlen(breve) - 4));
 	g_mappa_analisi = chiave;
+	g_terreno_analisi_ok = terreno_altezze_da_rsw(static_cast<const uint8_t*>(dati), n, g_terreno_analisi);
+	g_dipinte_analisi = ombre_dipinte(chiave, g_terreno_analisi, g_terreno_analisi_ok);
+	pnt_log("luci: %s, terreno in ombra nella lightmap %.1f%%%s", chiave.c_str(), g_terreno_analisi.ombra * 100.0f,
+		g_dipinte_analisi ? ": ombre dipinte (torna il sole)" : "");
 	bool ok = analizza_sicuro(static_cast<const uint8_t*>(dati), n, luci, oggetti);
 	auto mano = g_a_mano.equal_range(chiave);
 	for (auto it = mano.first; it != mano.second; ++it) {
@@ -759,7 +790,7 @@ void motore_luci_file(const char* nome, const void* dati, size_t n)
 	}
 	LuceMappa lm = leggi_luce_mappa_sicuro(static_cast<const uint8_t*>(dati), n);
 	lm.chiuso = al_chiuso(chiave);
-	lm.dipinte = ombre_dipinte(chiave);
+	lm.dipinte = g_dipinte_analisi;
 	lm.notte = notte_di_gravity(chiave);
 	// al chiuso i lampioni sono sempre accesi: la notte li' non arriva (ra_san05, Simone, 10/12/2026). Juperos e' una
 	// citta' in rovina: lampioni spenti
@@ -793,6 +824,102 @@ float g_luci_ombra_y[MAX_LUCI] = {};
 int g_luci_oggetto[MAX_LUCI] = {};
 bool g_luci_area[MAX_LUCI] = {};
 bool g_luci_mobile[MAX_LUCI] = {};
+
+// --- Vetri dei lampioni (13/12/2026) --------------------------------------------------------------------------------
+// Il disegno deve sapere quale texture e' il vetro di un lampione (motore_shader.hlsl, vetro_acceso): il palo e la
+// traversa di Prontera sono chiari quanto il vetro e stanno a pochi passi, la sola distanza non basta. Gestore delle
+// texture del client (0xee5d28, vedi celle.cpp): std::map nome -> CTexture (GetTexture 0x4eb3e0: testa in [gestore],
+// nodo [+0] sinistra, [+4] padre, [+8] destra, [+0xd] foglia finta, [+0x14] CTexture). CTexture (ctor 0x4cdaa0):
+// [+0xc] la superficie DirectDraw (quella che arriva a SetTexture), [+0x20] il nome (char[], come in data\texture\).
+// Ogni secondo si guarda l'albero: le texture si caricano quando servono.
+std::set<const void*> g_vetri_sup;
+struct TextureClient { char nome[96]; const void* sup; };
+// tutte le texture caricate (nome e superficie), sotto __try: l'albero puo' cambiare mentre lo si legge
+int raccogli_texture_seh(TextureClient* out, int max)
+{
+	int n = 0;
+	__try {
+		uintptr_t testa = *reinterpret_cast<const uintptr_t*>(0xee5d28);
+		if (testa < 0x10000)
+			return 0;
+		// visita senza pila: dal piu' piccolo, poi il successivo (destra -> tutto a sinistra, se no su finche' si
+		// arriva da sinistra)
+		auto foglia = [](uintptr_t x) { return *reinterpret_cast<const uint8_t*>(x + 0xd) != 0; };
+		uintptr_t x = *reinterpret_cast<const uintptr_t*>(testa); // [testa + 0] = il piu' piccolo
+		for (int passi = 0; passi < 200000 && n < max && x >= 0x10000 && x != testa && !foglia(x); ++passi) {
+			uintptr_t tex = *reinterpret_cast<const uintptr_t*>(x + 0x14);
+			if (tex >= 0x10000) {
+				const char* nome = reinterpret_cast<const char*>(tex + 0x20);
+				size_t l = strnlen(nome, sizeof(out[n].nome) - 1);
+				memcpy(out[n].nome, nome, l);
+				out[n].nome[l] = '\0';
+				out[n].sup = *reinterpret_cast<const void* const*>(tex + 0xc);
+				++n;
+			}
+			uintptr_t d = *reinterpret_cast<const uintptr_t*>(x + 8);
+			if (!foglia(d)) {
+				x = d;
+				for (int i = 0; i < 64; ++i) {
+					uintptr_t sx = *reinterpret_cast<const uintptr_t*>(x);
+					if (foglia(sx)) break;
+					x = sx;
+				}
+			} else {
+				uintptr_t p = *reinterpret_cast<const uintptr_t*>(x + 4);
+				for (int i = 0; i < 64 && !foglia(p) && x == *reinterpret_cast<const uintptr_t*>(p + 8); ++i) {
+					x = p;
+					p = *reinterpret_cast<const uintptr_t*>(x + 4);
+				}
+				x = p;
+			}
+		}
+	} __except (EXCEPTION_EXECUTE_HANDLER) {
+	}
+	return n;
+}
+unsigned texture_client_quante_seh()
+{
+	__try {
+		return *reinterpret_cast<const unsigned*>(0xee5d28 + 4);
+	} __except (EXCEPTION_EXECUTE_HANDLER) {
+		return 0;
+	}
+}
+void aggiorna_vetri()
+{
+	static DWORD ultimo = 0;
+	if (g_vetri_nomi.empty() || GetTickCount() - ultimo < 1000)
+		return;
+	ultimo = GetTickCount();
+	// solo quando il client ha caricato o tolto texture ([gestore + 4] = quante), o ogni 10 s: l'albero ha migliaia di voci
+	static unsigned quante_prima = ~0u;
+	static DWORD giro = 0;
+	unsigned quante = texture_client_quante_seh();
+	if (quante == quante_prima && GetTickCount() - giro < 10000)
+		return;
+	quante_prima = quante;
+	giro = GetTickCount();
+	static std::vector<TextureClient> tutte(20000);
+	int n = raccogli_texture_seh(tutte.data(), static_cast<int>(tutte.size()));
+	std::set<const void*> nuove;
+	const std::string dt = "data\\texture\\";
+	for (int i = 0; i < n; ++i) {
+		std::string k = minuscolo(tutte[i].nome);
+		if (k.compare(0, dt.size(), dt) == 0)
+			k.erase(0, dt.size());
+		if (tutte[i].sup != nullptr && g_vetri_nomi.count(k))
+			nuove.insert(tutte[i].sup);
+	}
+	if (nuove != g_vetri_sup) {
+		g_vetri_sup.swap(nuove);
+		pnt_log("luci: %u texture di vetri dei lampioni caricate (su %d texture del client)",
+			static_cast<unsigned>(g_vetri_sup.size()), n);
+	}
+}
+bool motore_vetro(const void* superficie)
+{
+	return superficie != nullptr && g_vetri_sup.count(superficie) != 0;
+}
 
 // Una volta per fotogramma (Dispositivo::BeginScene): telecamera e luci vicine per lo shader. false = niente mondo
 // Ombre del sole (fase 4): proiezione ortografica dal sole, centrata sul punto guardato dalla telecamera, larga
@@ -1271,6 +1398,7 @@ bool luci_mondo(Mondo& m)
 		n = tot;
 	}
 	float forza_skill = forza_luci_skill(notte);
+	int vetri = 0;
 	for (size_t i = 0; i < n; ++i) {
 		const Luce& l = *vicine[i].second;
 		g_luci_senza_ombra[i] = !l.ombra || l.fuoco < 0.0f; // di Gravity: come le luci piccole (solo con g_ombre_gravita)
@@ -1288,11 +1416,29 @@ bool luci_mondo(Mondo& m)
 		float k = (l.notte && !g_luce_mappa.notte ? notte : 1.0f) * l.peso;
 		if (l.unita != 0) // skill (aree, effetti, spiriti): piu' tenui dove la scena e' gia' luminosa
 			k *= forza_skill;
-		m.luci_col[i][0] = l.r * k;
-		m.luci_col[i][1] = l.g * k;
-		m.luci_col[i][2] = l.b * k;
+		m.luci_col[i][0] = l.r * k * l.quota;
+		m.luci_col[i][1] = l.g * k * l.quota;
+		m.luci_col[i][2] = l.b * k * l.quota;
 		m.luci_col[i][3] = l.fuoco;
+		// lampioni accesi (Simone, 13/12/2026: "accendiamo veramente i lampioni"): il vetro e l'alone li fa la passata
+		// finale (motore_shader.hlsl, vetro_acceso / alone_lampade). Le luci sono gia' in ordine di distanza: i piu' vicini
+		if (l.notte && k > 0.01f && vetri < MAX_VETRI) {
+			float mx = (std::max)(l.r, (std::max)(l.g, l.b));
+			float s = mx > 1e-3f ? 1.0f / mx : 1.0f;
+			m.vetri[vetri][0] = l.x;
+			m.vetri[vetri][1] = l.y;
+			m.vetri[vetri][2] = l.z;
+			m.vetri[vetri][3] = k;
+			m.vetri_col[vetri][0] = l.r * s;
+			m.vetri_col[vetri][1] = l.g * s;
+			m.vetri_col[vetri][2] = l.b * s;
+			m.vetri_col[vetri][3] = l.quota; // parte dell'alone (il vetro resta pieno)
+			++vetri;
+		}
 	}
+	aggiorna_vetri();
+	m.info2[0] = pnt_impostazione("luci_lampioni") > 0 ? vetri : 0;
+	m.info2[1] = pnt_impostazione("luci_lampioni"); // forza in %
 	m.info[0] = g_prova ? 1 : 2; // 1 = prova A (griglia), 2 = luci vere (passata finale, motore_dispositivo.cpp)
 	m.info[1] = static_cast<int>(n);
 	// mappe di ombre_dipinte (Simone, 12/12/2026, piramide): le luci invisibili di Gravity colorano personaggi e mostri,

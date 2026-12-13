@@ -782,22 +782,38 @@ bool altezze_da_gnd(const std::vector<uint8_t>& dati, TerrenoAltezze& t)
 	l.salta(4);
 	if (!l.ok || nl < 0 || cx < 0 || cy < 0 || cx > 64 || cy > 64)
 		return false;
-	l.salta(static_cast<size_t>(nl) * cx * cy * 4);
+	const size_t lm0 = l.p, lm_dim = static_cast<size_t>(cx) * cy * 4; // lightmap: cx * cy di ombra, poi i colori
+	l.salta(static_cast<size_t>(nl) * lm_dim);
 	int ntile = l.i32();
 	if (!l.ok || ntile < 0)
 		return false;
+	const size_t sup0 = l.p; // superfici: 40 byte, lightmap (int16) a +34
 	l.salta(static_cast<size_t>(ntile) * 40);
 	const size_t nc = static_cast<size_t>(t.w) * t.h;
 	if (!l.ok || !l.serve(nc * 28))
 		return false;
 	t.alto.resize(nc);
+	size_t texel = 0, in_ombra = 0;
 	for (size_t i = 0; i < nc; ++i) {
 		float a[4];
 		int32_t su;
 		memcpy(a, dati.data() + l.p + i * 28, 16);
 		memcpy(&su, dati.data() + l.p + i * 28 + 16, 4);
 		t.alto[i] = su < 0 ? NAN : (std::min)((std::min)(a[0], a[1]), (std::min)(a[2], a[3]));
+		if (su < 0 || su >= ntile || cx != 8 || cy != 8)
+			continue;
+		int16_t lid;
+		memcpy(&lid, dati.data() + sup0 + static_cast<size_t>(su) * 40 + 34, 2);
+		if (lid < 0 || lid >= nl)
+			continue;
+		const uint8_t* om = dati.data() + lm0 + static_cast<size_t>(lid) * lm_dim;
+		for (int y = 1; y < 7; ++y) // il bordo di 1 texel e' quello delle celle vicine
+			for (int x = 1; x < 7; ++x) {
+				++texel;
+				in_ombra += om[y * 8 + x] < 200;
+			}
 	}
+	t.ombra = texel ? static_cast<float>(in_ombra) / static_cast<float>(texel) : 0.0f;
 	return true;
 }
 bool altezze_sicuro(const std::vector<uint8_t>& dati, TerrenoAltezze& t)
