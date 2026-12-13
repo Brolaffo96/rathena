@@ -1,0 +1,343 @@
+// Project NT: un solo tiro per copia, dal livello attuale a quello scelto.
+// L'NPC e la finestra usano lo stesso preventivo. Nessun dato economico arriva dal client.
+#include "projectnt_raffina.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cstring>
+#include <map>
+#include <memory>
+#include <random>
+#include <vector>
+
+#include "common/random.hpp"
+#include "common/timer.hpp"
+#include "map/achievement.hpp"
+#include "map/clif.hpp"
+#include "map/itemdb.hpp"
+#include "map/log.hpp"
+#include "map/npc.hpp"
+#include "map/pc.hpp"
+#include "map/status.hpp"
+
+namespace projectnt::raffina {
+
+using std::to_string;
+static const char* CAMBIATO = "Inventory or rates changed. Talk to the refiner again.";
+static const char* SCADUTO = "Refine session expired. Talk to the refiner again.";
+static const char* TIPI[] = { "Normal", "HD", "Enriched" };
+static_assert(std::size(TIPI) == REFINE_COST_MAX);
+
+struct Copia {
+	int32 indice;
+	item oggetto;
+	bool operator==(const Copia& altra) const {
+		return indice == altra.indice && memcmp(&oggetto, &altra.oggetto, sizeof(item)) == 0;
+	}
+};
+
+struct Riga {
+	Copia prima;
+	int32 numero = 1;
+	std::array<int32, REFINE_COST_MAX> massimi = {};
+	int32 massimo() const { return *std::max_element(massimi.begin(), massimi.end()); }
+};
+
+struct Scelta {
+	int32 riga, livello, tipo;
+	bool tutte;
+};
+
+struct Preventivo {
+	Scelta scelta = {};
+	std::vector<Copia> copie;
+	std::map<int32, std::pair<int32, double>> probabilita; // livello iniziale -> numero, probabilita' per copia
+	std::map<t_itemid, int32> materiali;
+	int64 zeny = 0;
+	int32 speciali = 0;
+	int32 compatibili = 0;
+	// I prelievi si ricalcolano alla conferma, anche se il materiale ha cambiato posto.
+	std::vector<std::pair<int32, int32>> prelievi;
+	std::string errore;
+};
+
+struct Sessione {
+	int32 npc;
+	t_tick apertura;
+	std::vector<Riga> righe;
+	Preventivo preventivo;
+};
+
+static bool vicino(map_session_data& sd, int32 npc) {
+	return sd.state.active && !pc_isdead(&sd) && !pc_cant_act2(&sd) && !sd.state.mail_writing && !sd.chatID &&
+	       (!sd.npc_id || sd.npc_id == npc) && npc_checknear(&sd, map_id2nd(npc)) != nullptr;
+}
+
+static const Riga* cerca(map_session_data& sd, int32 indice) {
+	auto& s = sd.pnt_raffina;
+	if (!s || indice < 0 || indice >= s->righe.size() || DIFF_TICK(gettick(), s->apertura) > 300000 || !vicino(sd, s->npc))
+		return nullptr;
+	return &s->righe[indice];
+}
+
+static bool disponibile(const map_session_data& sd, int32 i) {
+	const item& it = sd.inventory.u.items_inventory[i];
+	return it.nameid && sd.inventory_data[i] && it.amount == 1 && it.identify && !it.equip && !it.equipSwitch &&
+	       !it.attribute && !it.expire_time && it.refine >= 0 && it.refine < MAX_REFINE;
+}
+
+// La chiave della tabella e' il livello di partenza. findLevelInfo controlla anche tipo, livello e no_refine.
+static const s_refine_cost* passo(const item_data& dati, item& prova, int32 tipo) {
+	auto info = refine_db.findLevelInfo(dati, prova);
+	if (!info)
+		return nullptr;
+	auto it = info->costs.find(tipo);
+	return it == info->costs.end() ? nullptr : it->second.get();
+}
+
+static bool identiche(item a, item b) {
+	// item e' packed (mmo.hpp). A parita' di carte, opzioni, vincoli, preferito ecc. cambia solo l'identita'.
+	a.id = b.id = 0;
+	a.unique_id = b.unique_id = 0;
+	return memcmp(&a, &b, sizeof(item)) == 0;
+}
+
+static bool speciale(const item& it) {
+	for (auto carta : it.card)
+		if (carta)
+			return true;
+	for (const auto& op : it.option)
+		if (op.id)
+			return true;
+	return it.favorite || it.bound || it.enchantgrade;
+}
+
+static std::vector<Riga> inventario(map_session_data& sd) {
+	std::vector<Riga> righe;
+	for (int32 i = 0; i < MAX_INVENTORY; ++i) {
+		if (!disponibile(sd, i))
+			continue;
+		const item& it = sd.inventory.u.items_inventory[i];
+		auto uguale = std::find_if(righe.begin(), righe.end(), [&](const Riga& r) { return identiche(it, r.prima.oggetto); });
+		if (uguale != righe.end()) {
+			++uguale->numero;
+			continue;
+		}
+		Riga r{ { i, it } };
+		for (int32 t = 0; t < REFINE_COST_MAX; ++t) {
+			item prova = it;
+			while (prova.refine < MAX_REFINE && passo(*sd.inventory_data[i], prova, t))
+				r.massimi[t] = ++prova.refine;
+		}
+		if (r.massimo() > it.refine)
+			righe.push_back(r);
+	}
+	return righe;
+}
+
+// Nessun consumo fino alla verifica di TUTTE le pile e di tutti gli zeny. pc_delitem non sposta gli altri indici.
+static std::string verifica_costi(map_session_data& sd, Preventivo& p) {
+	if (p.zeny > MAX_ZENY || p.zeny > sd.status.zeny)
+		return "Not enough zeny.";
+	for (auto [id, quanti] : p.materiali) {
+		for (int32 i = 0; i < MAX_INVENTORY && quanti > 0; ++i) {
+			const item& it = sd.inventory.u.items_inventory[i];
+			if (it.nameid != id || !sd.inventory_data[i] || it.amount <= 0 || it.equip || it.equipSwitch || it.expire_time ||
+			    !itemdb_isstackable2(sd.inventory_data[i]))
+				continue;
+			int32 n = std::min<int32>(quanti, it.amount);
+			p.prelievi.emplace_back(i, n);
+			quanti -= n;
+		}
+		if (quanti)
+			return "Not enough materials.";
+	}
+	return "";
+}
+
+static std::string calcola(map_session_data& sd, Scelta scelta, Preventivo& p) {
+	const Riga* r = cerca(sd, scelta.riga);
+	if (!r)
+		return SCADUTO;
+	const Copia& prima = r->prima;
+	if (scelta.tipo < 0 || scelta.tipo >= REFINE_COST_MAX || scelta.livello <= prima.oggetto.refine ||
+	    scelta.livello > r->massimi[scelta.tipo] || !disponibile(sd, prima.indice) ||
+	    !(prima == Copia{ prima.indice, sd.inventory.u.items_inventory[prima.indice] }))
+		return CAMBIATO;
+
+	p.scelta = scelta;
+	bool inclusa = false;
+	for (int32 i = 0; i < MAX_INVENTORY; ++i) {
+		const item& it = sd.inventory.u.items_inventory[i];
+		if (it.nameid != prima.oggetto.nameid || it.refine >= scelta.livello || !disponibile(sd, i))
+			continue;
+		// In "All" le copie possono partire da livelli diversi. Un tipo di costo deve coprire tutto il percorso.
+		item prova = it;
+		double probabilita = 1;
+		std::array<const s_refine_cost*, MAX_REFINE> costi = {};
+		for (; prova.refine < scelta.livello; ++prova.refine) {
+			auto costo = passo(*sd.inventory_data[i], prova, scelta.tipo);
+			if (!costo)
+				break;
+			costi[prova.refine] = costo;
+			probabilita *= costo->chance / 10000.0;
+		}
+		if (prova.refine != scelta.livello)
+			continue;
+		++p.compatibili;
+		if (i != prima.indice && !scelta.tutte)
+			continue;
+		inclusa |= i == prima.indice;
+		p.copie.push_back({ i, it });
+		p.speciali += speciale(it);
+		auto& gruppo = p.probabilita[it.refine];
+		++gruppo.first;
+		gruppo.second = probabilita;
+		for (int32 k = it.refine; k < scelta.livello; ++k) {
+			p.zeny += costi[k]->zeny;
+			if (costi[k]->nameid)
+				++p.materiali[costi[k]->nameid];
+		}
+	}
+	return inclusa ? verifica_costi(sd, p) : CAMBIATO;
+}
+
+static std::string percentuale(double probabilita) {
+	char testo[32];
+	safesnprintf(testo, sizeof(testo), "%.8g%%", probabilita * 100);
+	return testo;
+}
+
+static std::string esegui(map_session_data& sd) {
+	auto s = sd.pnt_raffina;
+	if (!s || s->preventivo.copie.empty() || !s->preventivo.errore.empty())
+		return SCADUTO;
+	const Preventivo& prima = s->preventivo;
+	Preventivo p;
+	std::string errore = calcola(sd, prima.scelta, p);
+	sd.pnt_raffina.reset(); // conferma monouso, anche in caso di errore
+	if (!errore.empty())
+		return errore;
+	if (p.copie != prima.copie || p.materiali != prima.materiali || p.zeny != prima.zeny || p.probabilita != prima.probabilita)
+		return CAMBIATO;
+
+	if (pc_payzeny(&sd, static_cast<int32>(p.zeny), LOG_TYPE_CONSUME))
+		return "Not enough zeny.";
+	for (auto [i, n] : p.prelievi)
+		pc_delitem(&sd, i, n, 0, 0, LOG_TYPE_CONSUME);
+
+	int32 riuscite = 0;
+	for (const Copia& c : p.copie) {
+		int32 i = c.indice;
+		item& it = sd.inventory.u.items_inventory[i];
+		const auto& dati = *sd.inventory_data[i];
+		// Stesso generatore di rAthena. Un solo tiro, senza arrotondare il prodotto alla precisione del singolo passo.
+		if (std::bernoulli_distribution(p.probabilita.at(it.refine).second)(generator)) {
+			log_pick_pc(&sd, LOG_TYPE_OTHER, -1, &it);
+			it.refine = static_cast<char>(p.scelta.livello);
+			log_pick_pc(&sd, LOG_TYPE_OTHER, 1, &it);
+			clif_refine(sd, i, ITEMREFINING_SUCCESS);
+			if (dati.type == IT_WEAPON)
+				achievement_update_objective(&sd, AG_ENCHANT_SUCCESS, 2, dati.weapon_level, it.refine);
+			++riuscite;
+		} else {
+			clif_refine(sd, i, ITEMREFINING_FAILURE);
+			pc_delitem(&sd, i, 1, 0, 2, LOG_TYPE_CONSUME);
+			achievement_update_objective(&sd, AG_ENCHANT_FAIL, 1, 1);
+		}
+	}
+	return "Total " + to_string(p.copie.size()) + "    Succeeded " + to_string(riuscite) +
+	       "\nDestroyed " + to_string(p.copie.size() - riuscite) + "    Final level +" + to_string(p.scelta.livello);
+}
+
+int32 apri(map_session_data& sd, int32 npc) {
+	sd.pnt_raffina.reset();
+	if (!vicino(sd, npc))
+		return 0;
+	auto s = std::make_shared<Sessione>();
+	s->npc = npc;
+	s->apertura = gettick();
+	s->righe = inventario(sd);
+	sd.pnt_raffina = s;
+	return static_cast<int32>(s->righe.size());
+}
+
+std::string voce(map_session_data& sd, int32 indice) {
+	const Riga* r = cerca(sd, indice);
+	if (!r)
+		return "";
+	const item& it = r->prima.oggetto;
+	const auto dati = item_db.find(it.nameid);
+	if (!dati)
+		return "";
+	std::string nome = "+" + to_string(it.refine) + " " + dati->ename;
+	if (dati->slots)
+		nome += " [" + to_string(dati->slots) + "]";
+	nome += " x" + to_string(r->numero);
+	if (speciale(it))
+		nome += " * #" + to_string(r->prima.indice + 1);
+	std::replace(nome.begin(), nome.end(), ':', ' ');
+	return nome;
+}
+
+std::string livelli(map_session_data& sd, int32 indice) {
+	const Riga* r = cerca(sd, indice);
+	std::string menu;
+	if (r)
+		for (int32 l = r->prima.oggetto.refine + 1; l <= r->massimo(); ++l)
+			menu += (menu.empty() ? "+" : ":+") + to_string(l);
+	return menu;
+}
+
+std::string tipi(map_session_data& sd, int32 indice, int32 livello) {
+	const Riga* r = cerca(sd, indice);
+	std::string menu;
+	if (r && livello > 0 && livello <= MAX_REFINE)
+		for (int32 t = 0; t < REFINE_COST_MAX; ++t)
+			if (r->massimi[t] >= r->prima.oggetto.refine + livello) {
+				if (!menu.empty())
+					menu += ":";
+				menu += TIPI[t];
+			}
+	return menu;
+}
+
+// select() restituisce posizioni da 1. Il menu dei materiali omette i percorsi incompleti.
+int32 preventivo(map_session_data& sd, int32 indice, int32 livello, int32 tipo, bool tutte) {
+	const Riga* r = cerca(sd, indice);
+	if (!r || livello <= 0 || livello > MAX_REFINE || tipo <= 0)
+		return 0;
+	livello += r->prima.oggetto.refine;
+	int32 t = 0;
+	for (; t < REFINE_COST_MAX; ++t)
+		if (r->massimi[t] >= livello && --tipo == 0)
+			break;
+
+	auto& s = *sd.pnt_raffina;
+	auto& p = s.preventivo;
+	p = {};
+	p.errore = calcola(sd, { indice, livello, t, tutte }, p);
+	auto mes = [&](const std::string& testo) { clif_scriptmes(sd, s.npc, testo.c_str()); };
+	if (!p.copie.empty()) {
+		mes(std::string(itemdb_ename(r->prima.oggetto.nameid)) + " to +" + to_string(livello) + " (" + TIPI[t] + ")");
+		for (auto [da, gruppo] : p.probabilita)
+			mes(to_string(gruppo.first) + " from +" + to_string(da) + " at " + percentuale(gruppo.second) + " each");
+		for (auto [id, n] : p.materiali)
+			mes(to_string(n) + " x " + itemdb_ename(id));
+		mes(to_string(p.zeny) + " Zeny");
+		if (p.speciali)
+			mes("^CC0000Special items included (cards, options, grade, bound or favorite) x" + to_string(p.speciali) + "^000000");
+		mes("^CC0000Items at risk: " + to_string(p.copie.size()) + ". Failure destroys the item and its cards!^000000");
+	}
+	if (!p.errore.empty()) {
+		mes(p.errore);
+		return 0;
+	}
+	return static_cast<int32>(p.copie.size());
+}
+
+std::string conferma(map_session_data& sd) {
+	return esegui(sd);
+}
+
+} // namespace projectnt::raffina

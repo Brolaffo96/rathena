@@ -124,3 +124,66 @@ BUILDIN_FUNC(pnt_negozio_modifica)
 	script_pushint(st, projectnt::mercato::modifica_dal_proprietario(*sd, st->oid) ? 1 : 0);
 	return SCRIPT_CMD_SUCCESS;
 }
+
+#include <custom/projectnt_raffina.hpp>
+
+// Project NT: dialogo di raffinazione automatica (npc/custom/projectnt/raffina.txt).
+BUILDIN_FUNC(pnt_raffina_apri)
+{
+	map_session_data* sd;
+	if (!script_rid2sd(sd))
+		return SCRIPT_CMD_FAILURE;
+	auto risultato = projectnt::raffina::apri(*sd, st->oid);
+	script_pushint(st, risultato);
+	return SCRIPT_CMD_SUCCESS;
+}
+
+BUILDIN_FUNC(pnt_raffina_voce)
+{
+	map_session_data* sd;
+	if (!script_rid2sd(sd))
+		return SCRIPT_CMD_FAILURE;
+	auto risultato = projectnt::raffina::voce(*sd, script_getnum(st, 2));
+	script_pushstrcopy(st, risultato.c_str());
+	return SCRIPT_CMD_SUCCESS;
+}
+
+BUILDIN_FUNC(pnt_raffina_livelli)
+{
+	map_session_data* sd;
+	if (!script_rid2sd(sd))
+		return SCRIPT_CMD_FAILURE;
+	auto risultato = projectnt::raffina::livelli(*sd, script_getnum(st, 2));
+	script_pushstrcopy(st, risultato.c_str());
+	return SCRIPT_CMD_SUCCESS;
+}
+
+BUILDIN_FUNC(pnt_raffina_tipi)
+{
+	map_session_data* sd;
+	if (!script_rid2sd(sd))
+		return SCRIPT_CMD_FAILURE;
+	auto risultato = projectnt::raffina::tipi(*sd, script_getnum(st, 2), script_getnum(st, 3));
+	script_pushstrcopy(st, risultato.c_str());
+	return SCRIPT_CMD_SUCCESS;
+}
+
+BUILDIN_FUNC(pnt_raffina_preventivo)
+{
+	map_session_data* sd;
+	if (!script_rid2sd(sd))
+		return SCRIPT_CMD_FAILURE;
+	auto risultato = projectnt::raffina::preventivo(*sd, script_getnum(st, 2), script_getnum(st, 3), script_getnum(st, 4), script_getnum(st, 5));
+	script_pushint(st, risultato);
+	return SCRIPT_CMD_SUCCESS;
+}
+
+BUILDIN_FUNC(pnt_raffina_conferma)
+{
+	map_session_data* sd;
+	if (!script_rid2sd(sd))
+		return SCRIPT_CMD_FAILURE;
+	auto risultato = projectnt::raffina::conferma(*sd);
+	script_pushstrcopy(st, risultato.c_str());
+	return SCRIPT_CMD_SUCCESS;
+}

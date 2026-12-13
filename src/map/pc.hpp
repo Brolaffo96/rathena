@@ -36,6 +36,7 @@ enum e_log_pick_type : uint32;
 enum sc_type : int16;
 
 class MapGuild;
+namespace projectnt::raffina { struct Sessione; } // Project NT: preventivo di raffinazione dell'NPC
 
 #define MAX_PC_BONUS 50 /// Max bonus, usually used by item bonus
 #define MAX_PC_FEELHATE 3 /// Max feel hate info
@@ -937,6 +938,7 @@ public:
 
 	projectnt::MonkState pnt_monk; // Project NT: Combo Save, Combo Repeat, Relocation Target Attack
 	uint16 pnt_dll; // Project NT: protocollo dell'estensione del client (0 = senza DLL), src/custom/projectnt_dll.hpp
+	std::shared_ptr<projectnt::raffina::Sessione> pnt_raffina; // Project NT: inventario e conferma legati alla sessione
 
 	struct {
 		std::shared_ptr<s_captcha_data> cd;

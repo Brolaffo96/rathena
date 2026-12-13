@@ -17,3 +17,9 @@ BUILDIN_DEF(pnt_negozio_chiudi,""), // Project NT: mercato
 BUILDIN_DEF(pnt_negozio_stato,""), // Project NT: mercato
 BUILDIN_DEF(pnt_negozio_modifica,""), // Project NT: mercato
 BUILDIN_DEF(pnt_catalogo,"?"), // Project NT: mercato
+BUILDIN_DEF(pnt_raffina_apri,""), // Project NT: raffinazione
+BUILDIN_DEF(pnt_raffina_voce,"i"), // Project NT: raffinazione
+BUILDIN_DEF(pnt_raffina_livelli,"i"), // Project NT: raffinazione
+BUILDIN_DEF(pnt_raffina_tipi,"ii"), // Project NT: raffinazione
+BUILDIN_DEF(pnt_raffina_preventivo,"iiii"), // Project NT: raffinazione
+BUILDIN_DEF(pnt_raffina_conferma,""), // Project NT: raffinazione

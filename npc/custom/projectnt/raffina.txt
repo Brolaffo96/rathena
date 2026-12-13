@@ -1,0 +1,63 @@
+// Project NT: raffinazione automatica. L'NPC classico resta indipendente.
+prt_in,61,54,3	script	Auto Refiner	4_F_JOB_BLACKSMITH,{
+	.@n = pnt_raffina_apri();
+	if (.@n < 0)
+		end; // finestra della DLL
+	mes "[Auto Refiner]";
+	if (!.@n) {
+		mes "No eligible equipment. Unequip the item first.";
+		close;
+	}
+	mes "Choose an inventory item. * marks special items such as carded or favorite gear.";
+	while (1) {
+		.@menu$ = "";
+		.@fine = min(.@inizio + 6, .@n);
+		for (.@i = .@inizio; .@i < .@fine; ++.@i) {
+			.@voce$ = pnt_raffina_voce(.@i);
+			if (.@voce$ == "")
+				close;
+			.@menu$ += .@voce$ + ":";
+		}
+		if (.@fine < .@n)
+			.@menu$ += "Next page:";
+		if (.@inizio)
+			.@menu$ += "Previous page:";
+		.@scelta = select(.@menu$ + "Cancel") - 1;
+		.@r = .@inizio + .@scelta;
+		if (.@r < .@fine)
+			break;
+		if (.@r == .@fine && .@fine < .@n)
+			.@inizio += 6;
+		else if (.@inizio && .@r == .@fine + (.@fine < .@n))
+			.@inizio -= 6;
+		else
+			close;
+	}
+	next;
+	mes "[Auto Refiner]";
+	mes pnt_raffina_voce(.@r);
+	mes "Choose the target level.";
+	.@menu$ = pnt_raffina_livelli(.@r);
+	if (.@menu$ == "")
+		close;
+	.@liv = select(.@menu$);
+	mes "Choose the ore type.";
+	.@menu$ = pnt_raffina_tipi(.@r, .@liv);
+	if (.@menu$ == "")
+		close;
+	.@tipo = select(.@menu$);
+	mes "All copies includes different starting levels and special items.";
+	.@tutte = select("Single:All compatible copies") == 2;
+	next;
+	mes "[Auto Refiner]";
+	.@num = pnt_raffina_preventivo(.@r, .@liv, .@tipo, .@tutte);
+	if (!.@num)
+		close;
+	if (select("Cancel:Refine " + .@num + " item(s)") != 2)
+		close;
+	.@risultato$ = pnt_raffina_conferma();
+	next;
+	mes "[Auto Refiner]";
+	mes .@risultato$;
+	close;
+}
