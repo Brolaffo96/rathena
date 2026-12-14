@@ -401,7 +401,6 @@ void controlli(HDC dc)
 	pnt_riempi(dc, divisore, RGB(198, 198, 198));
 	scelta(dc, box(10, Y_COPIE, 88, 34), "Single", Copie, 0, !q.tutte, true);
 	scelta(dc, box(98, Y_COPIE, 178, 34), tutte, Copie, 1, q.tutte, conteggio && g.conto.compatibili > 1);
-	testo(dc, box(10, Y_COPIE + 34, 268, 21), "You keep unused ore and Zeny.", C::Testo, 13);
 }
 
 RECT pannello(int x, int y, int w, int h)
@@ -589,6 +588,8 @@ void dettagli(HDC dc)
 		while (px > 9 && pnt_larghezza_testo(dc, avviso, pnt_font(px, false)) > r.right - r.left)
 			--px;
 		pnt_scrivi(dc, r, avviso, RGB(24, 41, 198), pnt_font(px, false), DT_SINGLELINE | DT_VCENTER);
+	} else if (!*p.errore) {
+		testo(dc, box(10, 406, 348, 24), "You keep unused ore and Zeny.", C::Testo, 13);
 	}
 	if (g.conferma && !g.inviata && g.con_carte) {
 		RECT r = box(10, Y_COPIE + 60, 266, 27);
