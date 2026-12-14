@@ -494,14 +494,16 @@ void dettagli(HDC dc)
 	else if (!rischio && p.gruppi)
 		testo(dc, stato, "Guaranteed success. No items will break.", C::Verde, 13);
 	else if (rischio)
-		testo(dc, stato, "Items at risk: " + to_string(p.totale) + ". Inserted cards will also be lost on failure.", C::Rosso, 13, true);
+		testo(dc, stato, "Items at risk: " + to_string(p.totale), C::Rosso, 13, true);
 	testo(dc, box(9, 365, 530, 21), "You keep unused ore and Zeny.", C::Testo, 13);
 	if (rischio) {
-		grafica_fornace(dc, "^refining_renewal\\ico_notice", box(6, 407, 14, 13));
-		const auto blu = RGB(24, 41, 198);
-		const auto font = pnt_font(12, false);
-		pnt_scrivi(dc, box(24, 404, 230, 14), "Equipment will disappear", blu, font, DT_SINGLELINE | DT_VCENTER);
-		pnt_scrivi(dc, box(24, 416, 230, 14), "when refine fails.", blu, font, DT_SINGLELINE | DT_VCENTER);
+		grafica_fornace(dc, "^refining_renewal\\ico_notice", box(6, 412, 14, 13));
+		const char* avviso = "Equipment and slotted cards will disappear when refine fails.";
+		const RECT r = box(24, 406, 334, 24);
+		int px = 12;
+		while (px > 9 && pnt_larghezza_testo(dc, avviso, pnt_font(px, false)) > r.right - r.left)
+			--px;
+		pnt_scrivi(dc, r, avviso, RGB(24, 41, 198), pnt_font(px, false), DT_SINGLELINE | DT_VCENTER);
 	}
 	if (g.conferma && !g.inviata && g.con_carte) {
 		RECT r = box(275, 362, 266, 27);
@@ -674,9 +676,9 @@ void disegna(HDC dc)
 	dettagli(dc);
 	if (g.conferma) {
 		// Posizione distinta dal pulsante sulla fornace, anche con un doppio clic.
-		string conferma = "Confirm +" + to_string(g.scelta.livello) + " (x" + to_string(g.conto.totale) + ")";
-		tasto(dc, box(275, 406, 172, 24), conferma, Conferma, 0, conferma_pronta());
-		tasto(dc, box(454, 406, 86, 24), "Back", Indietro);
+		string conferma = "Confirm +" + to_string(g.scelta.livello);
+		tasto(dc, box(364, 406, 110, 24), conferma, Conferma, 0, conferma_pronta());
+		tasto(dc, box(481, 406, 59, 24), "Back", Indietro);
 	} else
 		tasto(dc, box(454, 406, 86, 24), "Cancel", Chiudi);
 }
