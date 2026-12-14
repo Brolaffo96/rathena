@@ -403,24 +403,47 @@ void icona_inventario(HDC dc, int x, int y, uint32_t id)
 
 constexpr int X_LIVELLO = 224;
 
-void livello_riga(HDC dc, int i, int y, bool esito)
+void livello_riga(HDC dc, int i, int y, bool esito, RECT riga)
 {
 	const auto& v = g.righe[i];
 	const bool scelta = i == g.scelta.riga;
 	const int target = scelta ? g.scelta.livello : v.livello + 1;
-	string livelli = "+" + to_string(v.livello);
-	if (scelta || !esito)
-		livelli += (target >= 10 ? "/+" : " / +") + to_string(target);
-	testo(dc, box(X_LIVELLO - 31, y, 62, 37), livelli, C::Testo, 13, scelta, DT_CENTER);
+	const bool mostra_target = scelta || !esito;
+	const bool forte = target > v.livello + 1;
+	const string attuale = "+" + to_string(v.livello) + (mostra_target ? "/" : "");
+	const string obiettivo = mostra_target ? "+" + to_string(target) : "";
+	const int sx = pnt_larghezza_testo(dc, attuale.c_str(), pnt_font(13, false));
+	const int dx = pnt_larghezza_testo(dc, obiettivo.c_str(), pnt_font(13, forte));
+	RECT testo_livello = box(X_LIVELLO, y, 0, 37);
+	const int centro = testo_livello.left;
+	testo_livello.left -= (sx + dx) / 2;
+	testo_livello.right = testo_livello.left + sx;
+	testo(dc, testo_livello, attuale, C::Testo, 13);
+	testo_livello.left = testo_livello.right;
+	testo_livello.right += dx;
+	if (mostra_target)
+		testo(dc, testo_livello, obiettivo, C::Testo, 13, forte);
 	if (esito)
 		return;
+	const int mezzo = pnt_s(9);
+	const int distanza = (sx + dx + 1) / 2 + mezzo;
 	for (int verso : { -1, 1 }) {
 		const bool destra = verso > 0;
 		const bool attiva = !g.conferma && !g.inviata && (destra ? target < v.massimo : target > v.livello + 1);
-		RECT area = box(X_LIVELLO + verso * 36 - 9, y + 6, 18, 25);
+		RECT area = box(X_LIVELLO, y + 6, 0, 25);
+		area.left = centro + verso * distanza - mezzo;
+		area.right = centro + verso * distanza + mezzo;
 		tema_freccia(dc, area, destra, attiva);
 		if (attiva)
 			g.aree.push_back({ area, Livello, verso, i });
+	}
+	if (!g.conferma && !g.inviata) {
+		// Le frecce disabilitate non devono reimpostare la riga.
+		riga.right = centro - distanza - mezzo;
+		g.aree.push_back({ riga, Riga, i });
+		riga.left = centro - distanza + mezzo;
+		riga.right = centro + distanza - mezzo;
+		g.aree.push_back({ riga, Riga, i });
 	}
 }
 
@@ -455,12 +478,7 @@ void inventario(HDC dc, int fondo)
 		tema_riga(dc, r, j, selezionato || (sopra(r) && !g.conferma));
 		icona_inventario(dc, 5, y + 6, v.id);
 		nome_riga(dc, box(32, y, X_LIVELLO - 41 - 32, 37), to_string(v.numero) + "x " + nome_inventario(v), selezionato);
-		livello_riga(dc, i, y, esito);
-		if (!g.conferma && !g.inviata && !esito) {
-			// Una freccia disabilitata non deve reimpostare il livello della riga.
-			g.aree.push_back({ box(1, cima, X_LIVELLO - 46, altezza), Riga, i });
-			g.aree.push_back({ box(X_LIVELLO - 27, cima, 54, altezza), Riga, i });
-		}
+		livello_riga(dc, i, y, esito, r);
 	}
 }
 
