@@ -14,7 +14,9 @@ using std::string;
 using std::to_string;
 constexpr int W = 548, H = 436, RIGHE = 6, DETTAGLI = 5;
 constexpr int Y_CORPO = 30, X_FORNACE = W - 1 - 262; // origine del contenuto nelle coordinate del disegno
-constexpr int Y_FORNACE = Y_CORPO + 26 + 28; // livello e scelta delle copie
+constexpr int Y_AZIONI = H - 36;
+constexpr int Y_FORNACE = Y_AZIONI - 301; // la fornace termina sul bordo della barra
+constexpr int Y_COPIE = Y_CORPO + 26;
 
 enum Azione { Titolo, Riduci, Chiudi, Riga, Pagina, Livello, Copie, Dettaglio, Raffina, Indietro, AccettaCarte, Conferma, Ritorno, PaginaEsito };
 constexpr int RIGHE_ESITO = 6;
@@ -332,6 +334,12 @@ void probabilita(HDC dc, RECT r, const rete::Gruppo& a, UINT allinea)
 	pnt_scrivi(dc, r, a.probabilita, colore, pnt_font(13, true), DT_VCENTER | DT_SINGLELINE | allinea);
 }
 
+int cima_fornace()
+{
+	// Con piu' materiali riserviamo anche lo spazio per i pulsanti di pagina.
+	return g.conto.materiali > 1 ? Y_FORNACE - 15 : Y_FORNACE;
+}
+
 void controlli(HDC dc)
 {
 	const auto& q = g.scelta;
@@ -342,13 +350,14 @@ void controlli(HDC dc)
 	testo(dc, box(X_FORNACE + 9, Y_CORPO, 65, 26), "Target", C::Testo, 13, true);
 	contatore(dc, box(X_FORNACE + 74, Y_CORPO, 114, 26), "+" + to_string(q.livello), 15, Livello, 0,
 	          !g.conferma && q.livello > v.livello + 1, !g.conferma && q.livello < v.massimo);
-	scelta(dc, box(X_FORNACE + 9, Y_CORPO + 26, 88, 28), "Single", Copie, 0, !q.tutte, true);
-	scelta(dc, box(X_FORNACE + 97, Y_CORPO + 26, 158, 28), tutte, Copie, 1, q.tutte, conteggio && g.conto.compatibili > 1);
+	scelta(dc, box(X_FORNACE + 9, Y_COPIE, 88, cima_fornace() - Y_COPIE), "Single", Copie, 0, !q.tutte, true);
+	scelta(dc, box(X_FORNACE + 97, Y_COPIE, 158, cima_fornace() - Y_COPIE), tutte, Copie, 1, q.tutte, conteggio && g.conto.compatibili > 1);
 }
 
 RECT pannello(int x, int y, int w, int h)
 {
-	return box(X_FORNACE + x, Y_FORNACE + y, w, h);
+	const int cima = cima_fornace();
+	return box(X_FORNACE + x, cima + y, w, h);
 }
 
 bool fornace(HDC dc, bool manca_materiale)
@@ -456,7 +465,7 @@ void tabella_costi(HDC dc, bool manca_materiale)
 			testo(dc, pannello(188, y, 67, 37), "x" + to_string(m.numero), c, 13, true, DT_RIGHT);
 		}
 	}
-	pagine(dc, X_FORNACE + 65, Y_FORNACE + 215, g.dettaglio, (n + DETTAGLI - 1) / DETTAGLI, Dettaglio);
+	pagine(dc, X_FORNACE + 65, cima_fornace() + 215, g.dettaglio, (n + DETTAGLI - 1) / DETTAGLI, Dettaglio);
 	testo(dc, pannello(6, 242, 250, 22), "Cost: " + to_string(p.zeny) + " Zeny", C::Testo, 13, true, DT_CENTER);
 	if (!g.conferma)
 		tasto(dc, pannello(66, 268, 130, 24), "Refine +" + to_string(g.scelta.livello), Raffina, 0, preventivo_pronto());
@@ -593,18 +602,19 @@ void risultati(HDC dc)
 	tema_intestazione(dc, box(X_FORNACE, Y_CORPO, 262, 25));
 	testo(dc, box(X_FORNACE + 7, Y_CORPO, 106, 25), "Total " + to_string(p.totale), C::Testo, 13, true);
 	testo(dc, box(X_FORNACE + 112, Y_CORPO, 142, 25), "Target +" + to_string(g.scelta.livello), C::Testo, 13, true, DT_RIGHT);
-	testo(dc, box(X_FORNACE + 7, Y_CORPO + 25, 125, 25), "Succeeded " + to_string(e.riuscite), C::Verde, 13, true);
-	testo(dc, box(X_FORNACE + 132, Y_CORPO + 25, 122, 25), "Destroyed " + to_string(p.totale - e.riuscite), C::Rosso, 13, true, DT_RIGHT);
+	testo(dc, box(X_FORNACE + 7, Y_CORPO + 25, 125, cima_fornace() - Y_CORPO - 25), "Succeeded " + to_string(e.riuscite), C::Verde, 13, true);
+	testo(dc, box(X_FORNACE + 132, Y_CORPO + 25, 122, cima_fornace() - Y_CORPO - 25), "Destroyed " + to_string(p.totale - e.riuscite), C::Rosso, 13, true, DT_RIGHT);
+	const int y_materiale = cima_fornace() + 301 + (p.materiali > 1 ? 0 : 6);
 	if (g.dettaglio < p.materiali) {
 		const int i = g.dettaglio;
 		const auto& m = p.costo[i];
-		tema_icona(dc, box(X_FORNACE + 6, Y_FORNACE + 301, 24, 24), oggetto_icona(m.id));
-		testo(dc, box(X_FORNACE + 33, Y_FORNACE + 301, 97, 24), nome(m.id), C::Testo, 13);
-		testo(dc, box(X_FORNACE + 130, Y_FORNACE + 301, 125, 24), to_string(e.usati[i]) + " used   " + to_string(m.numero - e.usati[i]) + " kept",
+		tema_icona(dc, box(X_FORNACE + 6, y_materiale, 24, 24), oggetto_icona(m.id));
+		testo(dc, box(X_FORNACE + 33, y_materiale, 97, 24), nome(m.id), C::Testo, 13);
+		testo(dc, box(X_FORNACE + 130, y_materiale, 125, 24), to_string(e.usati[i]) + " used   " + to_string(m.numero - e.usati[i]) + " kept",
 		      C::Testo, 12, false, DT_RIGHT);
 	} else
-		testo(dc, box(X_FORNACE + 7, Y_FORNACE + 301, 248, 24), "No materials required.", C::Debole, 13);
-	pagine(dc, X_FORNACE + 130, Y_FORNACE + 325, g.dettaglio, p.materiali, Dettaglio);
+		testo(dc, box(X_FORNACE + 7, y_materiale, 248, 24), "No materials required.", C::Debole, 13);
+	pagine(dc, X_FORNACE + 130, y_materiale + 24, g.dettaglio, p.materiali, Dettaglio);
 
 	// Storico sotto la lista, riepilogo sopra la fornace.
 	const int n = static_cast<int>(g.livelli.size());
@@ -654,12 +664,12 @@ void disegna(HDC dc)
 		colpo(dc);
 		controlli(dc);
 		testo(dc, box(8, 307, 270, 28), "Refining " + to_string(g.conto.totale) + " to +" + to_string(g.scelta.livello) + "...", C::Testo, 13, true, DT_CENTER);
-		tema_barra_azioni(dc, box(0, 400, W, H - 400));
+		tema_barra_azioni(dc, box(0, Y_AZIONI, W, H - Y_AZIONI));
 		tasto(dc, box(454, 406, 86, 24), "Close", Chiudi);
 		return;
 	}
 
-	tema_barra_azioni(dc, box(0, 400, W, H - 400));
+	tema_barra_azioni(dc, box(0, Y_AZIONI, W, H - Y_AZIONI));
 	if (!g.esito.empty()) {
 		const auto& s = g.esito;
 		size_t a = s.find('\n');
