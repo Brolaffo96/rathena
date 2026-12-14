@@ -30,7 +30,6 @@ struct Area {
 	RECT r;
 	Azione azione;
 	int valore;
-	int riga;
 };
 
 struct Finestra {
@@ -405,8 +404,7 @@ void icona_inventario(HDC dc, int x, int y, uint32_t id)
 	tema_icona(dc, box(x, y, 24, 24), icona);
 }
 
-constexpr int X_LIVELLO = 224;
-constexpr int DISTANZA_FRECCE = 30;
+constexpr int X_LIVELLO = 231;
 
 void livello_riga(HDC dc, int i, int y, RECT riga)
 {
@@ -419,34 +417,14 @@ void livello_riga(HDC dc, int i, int y, RECT riga)
 	const int sx = pnt_larghezza_testo(dc, attuale.c_str(), pnt_font(13, false));
 	const int dx = pnt_larghezza_testo(dc, obiettivo.c_str(), pnt_font(13, forte));
 	RECT testo_livello = box(X_LIVELLO, y, 0, 37);
-	const int centro = testo_livello.left;
 	testo_livello.left -= (sx + dx) / 2;
 	testo_livello.right = testo_livello.left + sx;
 	testo(dc, testo_livello, attuale, C::Testo, 13);
 	testo_livello.left = testo_livello.right;
 	testo_livello.right += dx;
 	testo(dc, testo_livello, obiettivo, C::Testo, 13, forte);
-	const int mezzo = pnt_s(9);
-	// Spazio fisso anche per +10 in grassetto, senza spostare le aree cliccabili.
-	const int distanza = pnt_s(DISTANZA_FRECCE);
-	for (int verso : { -1, 1 }) {
-		const bool destra = verso > 0;
-		const bool attiva = !g.conferma && !g.inviata && (destra ? target < v.massimo : target > v.livello + 1);
-		RECT area = box(X_LIVELLO, y + 6, 0, 25);
-		area.left = centro + verso * distanza - mezzo;
-		area.right = centro + verso * distanza + mezzo;
-		tema_freccia(dc, area, destra, attiva);
-		if (attiva)
-			g.aree.push_back({ area, Livello, verso, i });
-	}
-	if (!g.conferma && !g.inviata) {
-		// Le frecce disabilitate non devono reimpostare la riga.
-		riga.right = centro - distanza - mezzo;
+	if (!g.conferma && !g.inviata)
 		g.aree.push_back({ riga, Riga, i });
-		riga.left = centro - distanza + mezzo;
-		riga.right = centro + distanza - mezzo;
-		g.aree.push_back({ riga, Riga, i });
-	}
 }
 
 void imbuto(HDC dc)
@@ -476,7 +454,7 @@ void inventario(HDC dc, int fondo)
 	scheda(dc, rete::Mantello, 108, 2503, "G");
 	scheda(dc, rete::Scudo,    135, 2101, "Sh");
 	scheda(dc, rete::Scarpe,   162, 2403, "S");
-	testo(dc, box(X_LIVELLO - DISTANZA_FRECCE - 2, Y_CORPO, 140, 25), "Refine Level", C::Testo, 13, true);
+	testo(dc, box(X_LIVELLO - 45, Y_CORPO, 90, 25), "Refine Level", C::Testo, 13, true, DT_CENTER);
 	const int dx = limite_inventario() ? 14 : 0;
 	for (int j = 0; j < RIGHE; ++j) {
 		int posizione = g.prima + j;
@@ -553,6 +531,24 @@ void percentuale_fornace(HDC dc, const rete::Gruppo& a)
 	probabilita(dc, titolo, a, DT_CENTER);
 }
 
+void frecce_livello(HDC dc, const RECT& riferimento)
+{
+	if (g.conferma || g.inviata)
+		return;
+	const auto& q = g.scelta;
+	const auto& voce = g.righe[q.riga];
+	const int centro = (riferimento.top + riferimento.bottom) / 2;
+	for (int verso : { -1, 1 }) {
+		const bool destra = verso > 0;
+		const bool attiva = destra ? q.livello < voce.massimo : q.livello > voce.livello + 1;
+		const int x = (destra ? riferimento.right : riferimento.left) + verso * pnt_s(15);
+		RECT area = { x - pnt_s(13), centro - pnt_s(15), x + pnt_s(13), centro + pnt_s(15) };
+		tema_freccia(dc, area, destra, attiva);
+		if (attiva)
+			g.aree.push_back({ area, Livello, verso });
+	}
+}
+
 const PntIcona* esagono_materiale(const PntIcona* base)
 {
 	// Il bordo esterno della bitmap originale include pezzi dello sfondo.
@@ -617,6 +613,7 @@ bool fornace(HDC dc, bool manca_materiale)
 	};
 	pezzo(fuoco, 0, 0, 262, 301);
 	pezzo(esagono_materiale(selezione), 108, 36, 46, 53);
+	frecce_livello(dc, pannello(108, 36, 46, 53));
 	const auto& m = p.costo[0];
 	percentuale_fornace(dc, p.da[0]);
 	tema_icona(dc, pannello(119, 51, 24, 24), oggetto_icona(m.id));
@@ -698,6 +695,7 @@ void tabella_costi(HDC dc, bool manca_materiale)
 	pagine(dc, X_FORNACE + 65, Y_CORPO + 215, g.dettaglio, (n + DETTAGLI - 1) / DETTAGLI, Dettaglio);
 	testo(dc, pannello(6, 242, 250, 22), "Cost: " + to_string(p.zeny) + " Zeny", C::Testo, 13, true, DT_CENTER);
 	if (!g.conferma) {
+		frecce_livello(dc, pannello(56, 242, 150, 22));
 		const RECT pulsante = pannello(66, 268, 130, 24);
 		tasto(dc, pulsante, "Refine to +" + to_string(g.scelta.livello), Raffina, 0, preventivo_pronto());
 	}
@@ -1114,11 +1112,7 @@ void clic(Area a, int x, int y)
 		case Riga:
 			seleziona(a.valore, g.righe[a.valore].livello + 1);
 			break;
-		case Livello: {
-			const int target = a.riga == q.riga ? q.livello : g.righe[a.riga].livello + 1;
-			seleziona(a.riga, target + a.valore);
-			break;
-		}
+		case Livello: seleziona(q.riga, q.livello + a.valore); break;
 		case Copie:
 			q.tutte = !q.tutte;
 			chiedi();
