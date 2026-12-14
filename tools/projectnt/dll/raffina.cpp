@@ -352,7 +352,6 @@ bool fornace(HDC dc, bool manca_materiale)
 		"^refining_renewal\\bg_refining_wait_02", "^refining_renewal\\bg_refining_wait_03"
 	};
 	const auto* base = pnt_pezzo_ui(fotogrammi[0]);
-	const auto* fascia = pnt_pezzo_ui("^refining_renewal\\bg_refiningB_ready_01");
 	const auto* selezione = pnt_pezzo_ui("^refining_renewal\\slot_select_blue0");
 	const RECT pulsante = pannello(83, 246, 96, 48);
 	const bool attivo = !g.conferma && !g.inviata && preventivo_pronto();
@@ -360,22 +359,20 @@ bool fornace(HDC dc, bool manca_materiale)
 	const auto* bottone = pnt_pezzo_ui(spento ? "^refining_renewal\\bt_refining_disable" :
 	                                  attivo && sopra(pulsante) ? "^refining_renewal\\bt_refining_press" :
 	                                  "^refining_renewal\\bt_refining_normal");
-	if (!base || !fascia || !selezione || !bottone || base->w != 262 || base->h != 301 || fascia->w != 262 || fascia->h != 301)
+	if (!base || !selezione || !bottone || base->w != 262 || base->h != 301)
 		return false;
 	if (!g.inviata)
 		g.fotogramma_fornace = (GetTickCount() / 250) % 4;
 	const auto* fuoco = pnt_pezzo_ui(fotogrammi[g.fotogramma_fornace]);
 	if (!fuoco || fuoco->w != base->w || fuoco->h != base->h)
 		fuoco = base;
-	// Coordinate native del pannello 262 x 301. La fascia resta ferma sopra il fuoco.
-	auto pezzo = [&](const PntIcona* immagine, int x, int y, int w, int h, int sx = 0, int sy = 0) {
+	// Lo sfondo a riposo non contiene gli slot per i materiali alternativi.
+	auto pezzo = [&](const PntIcona* immagine, int x, int y, int w, int h) {
 		RECT r = pannello(x, y, w, h);
-		pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, immagine, sx, sy, w, h);
+		pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, immagine);
 	};
-	pezzo(fuoco, 0, 109, 262, 192, 0, 109);
-	pezzo(fascia, 0, 0, 262, 109);
-	pezzo(fascia, 110, 109, 42, 17, 110, 109);
-	pezzo(selezione, 10, 39, 46, 53);
+	pezzo(fuoco, 0, 0, 262, 301);
+	pezzo(selezione, 108, 36, 46, 53);
 	const auto& a = p.da[0];
 	const auto& m = p.costo[0];
 	RECT titolo = pannello(63, 10, 136, 21);
@@ -389,24 +386,19 @@ bool fornace(HDC dc, bool manca_materiale)
 	}
 	testo(dc, titolo, a.probabilita, colore_probabilita(a), 13, true, DT_CENTER);
 	const C colore = manca_materiale ? C::Rosso : C::Testo;
-	tema_icona(dc, pannello(21, 54, 24, 24), oggetto_icona(m.id));
-	testo(dc, pannello(7, 91, 52, 16), to_string(m.numero), colore, 13, false, DT_CENTER);
-	const auto* slot = pnt_pezzo_ui("^refining_renewal\\bg_refiningB_ready_02");
-	if (slot && slot->w == 262 && slot->h == 301) {
-		pezzo(slot, 71, 122, 42, 46, 71, 122);
-		tema_icona(dc, pannello(80, 133, 24, 24), oggetto_icona(m.id));
-	}
+	tema_icona(dc, pannello(119, 51, 24, 24), oggetto_icona(m.id));
 	const auto id = g.righe[g.scelta_conto.riga].id;
 	tema_icona(dc, pannello(119, 195, 24, 24), oggetto_icona(id));
-	// Targhetta sfumata, per leggere il nome anche sui bordi scuri dell'incudine.
+	// Targhette sfumate per la quantita' e il nome sui bordi scuri della fornace.
 	static const PntIcona targhetta = [] {
 		PntIcona t{ 246, 1, {} };
 		for (int i = 0; i < t.w; ++i)
 			t.pixel.push_back(0x01010101u * std::min({ 200, i * 4, (t.w - 1 - i) * 4 }));
 		return t;
 	}();
-	const RECT t = pannello(8, 230, 246, 13);
-	pnt_disegna_pezzo(dc, t.left, t.top, t.right - t.left, t.bottom - t.top, &targhetta);
+	pezzo(&targhetta, 91, 89, 80, 15);
+	testo(dc, pannello(91, 88, 80, 17), "x" + to_string(m.numero), colore, 13, true, DT_CENTER);
+	pezzo(&targhetta, 8, 230, 246, 13);
 	testo(dc, pannello(8, 228, 246, 17), nome(id), C::Testo, 13, true, DT_CENTER);
 
 	pezzo(bottone, 83, 246, 96, 48);
