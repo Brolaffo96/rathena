@@ -861,10 +861,19 @@ Body:
       Splash: true
       SplashSplit: true
     SplashArea: 1
-  # Venom Splasher: danno di elemento Poison
+  # Venom Splasher: danno di elemento Poison; (14/12/2026) valgono le carte come per gli altri attacchi fisici
+  # Poison React (14/12/2026): dura 3 minuti a ogni livello (o finche' non finiscono i contrattacchi, livello = numero)
+  - Id: 139
+    Duration1: 180000
   - Id: 141
     Element: Poison
+    DamageFlags:
+      IgnoreAtkCard: false
   # Acid Terror: prende i bonus delle carte come un attacco fisico a distanza (parte magica in battle.cpp)
+  # (14/12/2026) raffinamento, buff e mastery in battle.cpp; l'elemento resta neutro (scelta di Simone)
   - Id: 230
     DamageFlags:
       IgnoreAtkCard: false
+  # Demonstration (14/12/2026): al massimo 4 aree attive insieme per giocatore (la quinta non parte)
+  - Id: 229
+    ActiveInstance: 4

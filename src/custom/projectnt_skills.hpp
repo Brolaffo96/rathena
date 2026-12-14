@@ -167,8 +167,18 @@ namespace projectnt {
 		return skill_id == AM_DEMONSTRATION || skill_id == AM_ACIDTERROR;
 	}
 
-	// Venom Splasher: probabilita' (% per livello) che un nemico colpito sparga il veleno nel 3x3 (venomsplasher.cpp)
+	// Venom Splasher: probabilita' (% per livello) che un nemico che esplode sparga il veleno nel 3x3 (venomsplasher.cpp)
 	inline constexpr int32 SPLASHER_SPARGE_PER_LV = 4;
+	// Venom Splasher (14/12/2026): ogni nemico avvelenato esplode nel 3x3; un nemico prende un colpo per esplosione
+	// che lo tocca, al massimo SPLASHER_COLPI_MAX. Danno per colpo in centesimi di %: base + per livello + per livello
+	// di Poison React, solo con il buff di Poison React attivo, al livello con cui e' stato lanciato
+	// (Lv 10 + Poison React 10 = 312,5% a colpo, 1250% con 4 colpi).
+	inline constexpr int32 SPLASHER_COLPI_MAX = 4;
+	inline constexpr int32 SPLASHER_BASE = 20000;
+	inline constexpr int32 SPLASHER_PER_LV = 1000;
+	inline constexpr int32 SPLASHER_PER_POISONREACT = 125;
+	// Poison React (14/12/2026): contrattacchi con Envenom = livello (1..10; in rAthena livello / 2). Durata in skill_db.
+	inline constexpr int32 POISONREACT_CONTATORI_PER_LV = 1;
 	// Napalm Beat: % MATK per livello, +50% contro i non morti (come Soul Strike)
 	inline constexpr int32 NAPALMBEAT_RATIO[10] = { 210, 220, 230, 240, 250, 260, 270, 280, 290, 300 };
 	inline constexpr int32 NAPALMBEAT_UNDEAD_BONUS = 50;

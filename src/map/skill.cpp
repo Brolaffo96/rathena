@@ -3043,7 +3043,10 @@ int64 skill_attack (int32 attack_type, block_list* src, block_list *dsrc, block_
 			break;
 
 		case AS_SPLASHER:
-			if( flag&SD_ANIMATION ) // the surrounding targets
+			// Project NT (14/12/2026): piu' esplosioni sullo stesso nemico = combo (il tipo "splash" non la mostra)
+			if (src->type == BL_PC && dmg.div_ > 1)
+				clif_skill_damage( *dsrc, *bl, tick, dmg.amotion, dmg.dmotion, damage, dmg.div_, skill_id, -1, DMG_MULTI_HIT ); // -1: esplosione visibile
+			else if( flag&SD_ANIMATION ) // the surrounding targets
 				clif_skill_damage( *dsrc, *bl, tick, dmg.amotion, dmg.dmotion, damage, dmg.div_, skill_id, -1, DMG_SPLASH ); // needs -1 as skill level
 			else // the central target doesn't display an animation
 				clif_skill_damage( *dsrc, *bl, tick, dmg.amotion, dmg.dmotion, damage, dmg.div_, skill_id, -2, DMG_SPLASH ); // needs -2(!) as skill level
