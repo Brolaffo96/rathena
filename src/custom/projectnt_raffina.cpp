@@ -9,6 +9,7 @@
 #include <map>
 #include <memory>
 #include <random>
+#include <tuple>
 #include <vector>
 
 #include "common/random.hpp"
@@ -54,7 +55,7 @@ struct Preventivo {
 	std::map<int32, std::pair<int32, double>> probabilita; // livello iniziale -> numero, probabilita' per copia
 	std::map<t_itemid, int32> materiali;
 	// Stesso oggetto e tipo di costo per tutte le copie. Conserva anche le soglie dei singoli livelli.
-	std::array<std::pair<uint16, t_itemid>, MAX_REFINE> passi = {}; // probabilita' su 10000, materiale
+	std::array<std::tuple<uint16, t_itemid, uint32>, MAX_REFINE> passi = {}; // probabilita' su 10000, materiale, Zeny
 	int64 zeny = 0;
 	int32 speciali = 0;
 	int32 compatibili = 0;
@@ -201,7 +202,7 @@ static std::string calcola(map_session_data& sd, Scelta scelta, Preventivo& p) {
 		++gruppo.first;
 		gruppo.second = probabilita;
 		for (int32 k = it.refine; k < scelta.livello; ++k) {
-			p.passi[k] = { costi[k]->chance, costi[k]->nameid };
+			p.passi[k] = { costi[k]->chance, costi[k]->nameid, costi[k]->zeny };
 			p.zeny += costi[k]->zeny;
 			if (costi[k]->nameid)
 				++p.materiali[costi[k]->nameid];
@@ -216,14 +217,19 @@ static std::string percentuale(double probabilita) {
 	return testo;
 }
 
-// Un solo numero uniforme per copia. La prima soglia cumulativa non superata individua
-// la rottura, senza assegnare livelli intermedi. Si consuma anche il materiale del tentativo fallito.
-static bool risolvi(const Preventivo& p, int32 da, double tiro, std::map<t_itemid, int32>& usati, rete::Esito& esito) {
+struct Consumo {
+	std::map<t_itemid, int32> materiali;
+	int64 zeny = 0;
+};
+
+// Un solo tiro per copia. Il costo comprende il passo fallito e si ferma alla prima rottura.
+static bool risolvi(const Preventivo& p, int32 da, double tiro, Consumo& consumo, rete::Esito& esito) {
 	double soglia = 1;
 	for (int32 k = da; k < p.scelta.livello; ++k) {
-		auto [probabilita, materiale] = p.passi[k];
+		auto [probabilita, materiale, zeny] = p.passi[k];
+		consumo.zeny += zeny;
 		if (materiale)
-			++usati[materiale];
+			++consumo.materiali[materiale];
 		soglia *= probabilita / 10000.0;
 		if (tiro >= soglia) {
 			++esito.rotte[k];
@@ -249,14 +255,17 @@ static std::string esegui(map_session_data& sd, rete::Esito& esito) {
 	if (p.copie != prima.copie || p.materiali != prima.materiali || p.zeny != prima.zeny || p.passi != prima.passi)
 		return CAMBIATO;
 
-	if (pc_payzeny(&sd, static_cast<int32>(p.zeny), LOG_TYPE_CONSUME))
-		return "Not enough zeny.";
 	std::uniform_real_distribution<double> tiro(0.0, 1.0);
-	std::map<t_itemid, int32> usati;
+	Consumo consumo;
+	rete::Esito risultato = esito;
 	std::vector<bool> successi;
 	for (const Copia& c : p.copie)
-		successi.push_back(risolvi(p, c.oggetto.refine, tiro(generator), usati, esito));
+		successi.push_back(risolvi(p, c.oggetto.refine, tiro(generator), consumo, risultato));
 
+	if (pc_payzeny(&sd, static_cast<int32>(consumo.zeny), LOG_TYPE_CONSUME))
+		return "Not enough zeny.";
+	esito = risultato;
+	auto& usati = consumo.materiali;
 	size_t m = 0;
 	for (const auto& costo : p.materiali)
 		esito.usati[m++] = usati[costo.first];
@@ -386,8 +395,8 @@ int32 preventivo(map_session_data& sd, int32 indice, int32 livello, bool tutte) 
 			mes(to_string(gruppo.first) + " from +" + to_string(da) + " at " + percentuale(gruppo.second) + " each");
 		for (auto [id, n] : p.materiali)
 			mes(to_string(n) + " x " + itemdb_ename(id));
-		mes(to_string(p.zeny) + " Zeny");
-		mes("Bring all listed ore. Unused ore is kept on failure. The full Zeny fee applies.");
+		mes("Maximum cost: " + to_string(p.zeny) + " Zeny");
+		mes("Bring the full amount. You keep unused ore and Zeny.");
 		if (p.speciali)
 			mes("^CC0000Special items included (cards, options, grade, bound or favorite) x" + to_string(p.speciali) + "^000000");
 		mes("^CC0000Items at risk: " + to_string(p.copie.size()) + ". Failure destroys the item and its cards!^000000");

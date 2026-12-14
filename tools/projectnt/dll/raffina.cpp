@@ -493,7 +493,7 @@ void dettagli(HDC dc)
 		testo(dc, box(9, 356, 530, 21), "Guaranteed success. No items will break.", C::Verde, 13);
 	else
 		testo(dc, box(9, 356, 530, 21), "At risk: " + to_string(p.totale) + ". Failure destroys the item and its cards.", C::Rosso, 13, true);
-	testo(dc, box(9, 377, 530, 21), "You keep unused ore. The full Zeny fee applies.", C::Testo, 13);
+	testo(dc, box(9, 377, 530, 21), "You keep unused ore and Zeny.", C::Testo, 13);
 	if (g.conferma && !g.inviata && g.con_carte) {
 		RECT r = box(8, 404, 266, 27);
 		tema_spunta(dc, r, "", g.carte_accettate, sopra(r));
