@@ -516,7 +516,12 @@ void tema_radio(HDC dc, const RECT& r, const char* testo, bool scelto, bool sopr
 	const int lato = pnt_s(12);
 	const int y = (r.top + r.bottom - lato) / 2;
 	const auto colore = !attivo ? PntColore::Debole : sopra ? PntColore::Accento : PntColore::Testo;
-	if (const auto* icona = pezzo(scelto ? "radiobtn_on" : "radiobtn_off"))
+	// Nei GRF i radio sono alla radice dell'interfaccia, nelle skin accanto agli altri pulsanti.
+	const char* nome = scelto ? "radiobtn_on" : "radiobtn_off";
+	const auto* icona = g_usa_skin ? pezzo_skin(nome) : nullptr;
+	if (!icona)
+		icona = pnt_pezzo_ui(scelto ? "^radiobtn_on" : "^radiobtn_off");
+	if (icona)
 		pnt_disegna_pezzo(dc, r.left, y, lato, lato, icona);
 	else {
 		RECT cerchio = { r.left, y, r.left + lato, y + lato };
@@ -527,7 +532,7 @@ void tema_radio(HDC dc, const RECT& r, const char* testo, bool scelto, bool sopr
 			pnt_tondo(dc, cerchio, c, c, lato);
 		}
 	}
-	tema_testo(dc, { r.left + lato + pnt_s(4), r.top, r.right, r.bottom }, testo, colore, 13, false, DT_LEFT);
+	tema_testo(dc, { r.left + lato, r.top, r.right, r.bottom }, testo, colore, 13, false, DT_LEFT);
 }
 
 void tema_spunta(HDC dc, const RECT& r, const char* testo, bool acceso, bool sopra)
