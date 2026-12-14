@@ -446,13 +446,7 @@ void frecce_livello(HDC dc, const RECT& pulsante)
 		const bool attiva = destra ? q.livello < voce.massimo : q.livello > voce.livello + 1;
 		const int x = (destra ? pulsante.right : pulsante.left) + verso * pnt_s(15);
 		RECT area = { x - pnt_s(13), centro - pnt_s(15), x + pnt_s(13), centro + pnt_s(15) };
-		const int lato = pnt_s(9);
-		pnt_tondo(dc, { x - lato, centro - lato, x + lato, centro + lato },
-		          tema_colore(C::Titolo), tema_colore(C::Bordo), pnt_s(5));
-		// Le icone da 11 px hanno margini trasparenti asimmetrici.
-		RECT icona = area;
-		OffsetRect(&icona, destra ? pnt_s(2) : -pnt_s(1), 0);
-		tema_freccia(dc, icona, destra, attiva);
+		tema_freccia(dc, area, destra, attiva);
 		if (attiva)
 			g.aree.push_back({ area, Livello, verso });
 	}

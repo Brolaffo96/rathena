@@ -551,27 +551,30 @@ void tema_angolo(HDC dc, const RECT& f)
 
 void tema_freccia(HDC dc, const RECT& r, bool destra, bool attiva)
 {
-	const int lato = pnt_s(11);
-	const int x = (r.left + r.right - lato) / 2, y = (r.top + r.bottom - lato) / 2;
-	if (attiva) {
-		if (const auto* icona = pezzo(destra ? "arw_right" : "arw_left")) {
-			// La finestra delle abilità mostra le frecce nella tavolozza RGB555.
-			static PntIcona originali[2], frecce[2];
-			auto& originale = originali[destra];
-			auto& freccia = frecce[destra];
-			if (originale.w != icona->w || originale.h != icona->h || originale.pixel != icona->pixel) {
-				pnt_libera_bitmap(&freccia);
-				originale = freccia = *icona;
-				for (auto& p : freccia.pixel) {
-					if ((p >> 24) == 255)
-						p = (p & 0xfff8f8f8u) | ((p >> 5) & 0x00070707u);
-				}
+	const auto* icona = pezzo(destra ? "^select_character\\chr_arrow_r_out" : "^select_character\\chr_arrow_l_out");
+	if (!icona)
+		icona = pezzo(destra ? "arw_right" : "arw_left");
+	if (icona && !attiva) {
+		static PntIcona originali[2], grigie[2];
+		auto& originale = originali[destra];
+		auto& grigia = grigie[destra];
+		if (originale.w != icona->w || originale.h != icona->h || originale.pixel != icona->pixel) {
+			pnt_libera_bitmap(&grigia);
+			originale = grigia = *icona;
+			for (auto& p : grigia.pixel) {
+				const unsigned tono = (77 * GetBValue(p) + 150 * GetGValue(p) + 29 * GetRValue(p)) >> 8;
+				p = (p & 0xff000000u) | (tono * 0x010101u);
 			}
-			pnt_disegna_pezzo(dc, x, y, lato, lato, &freccia);
-			return;
 		}
+		icona = &grigia;
 	}
-	// Il client non fornisce la variante disabilitata. Mantieni la sagoma della freccia.
+	const int w = pnt_s(float(icona ? icona->w : 11));
+	const int h = pnt_s(float(icona ? icona->h : 11));
+	const int x = (r.left + r.right - w) / 2, y = (r.top + r.bottom - h) / 2;
+	if (icona) {
+		pnt_disegna_pezzo(dc, x, y, w, h, icona);
+		return;
+	}
 	const auto colore = tema_colore(attiva ? PntColore::Accento : PntColore::Debole);
 	for (int i = 1; i <= 9; ++i) {
 		const int punta = 7 - std::abs(5 - i);
