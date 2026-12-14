@@ -14,8 +14,9 @@ using std::to_string;
 constexpr int W = 548, H = 436, RIGHE = 6, DETTAGLI = 5;
 constexpr int Y_CORPO = 30, X_FORNACE = W - 1 - 262; // origine del contenuto nelle coordinate del disegno
 constexpr int Y_AZIONI = H - 36;
-constexpr int Y_FORNACE = Y_AZIONI - 301; // la fornace termina sul bordo della barra
-constexpr int Y_COPIE = Y_CORPO + 26;
+constexpr int Y_RIEPILOGO = Y_CORPO + 301;
+constexpr int Y_TARGET = 55 + 37 * RIGHE;
+constexpr int Y_COPIE = Y_TARGET + 26;
 
 enum Azione { Titolo, Riduci, Chiudi, Riga, Categoria, Scorri, Cursore, Livello, Copie, Dettaglio, Raffina, Indietro, AccettaCarte, Conferma, Ritorno, PaginaEsito };
 constexpr int RIGHE_ESITO = 6;
@@ -414,30 +415,24 @@ void probabilita(HDC dc, RECT r, const rete::Gruppo& a, UINT allinea)
 	pnt_scrivi(dc, r, a.probabilita, colore, pnt_font(13, true), DT_VCENTER | DT_SINGLELINE | allinea);
 }
 
-int cima_fornace()
-{
-	// Con piu' materiali riserviamo anche lo spazio per i pulsanti di pagina.
-	return g.conto.materiali > 1 ? Y_FORNACE - 15 : Y_FORNACE;
-}
-
 void controlli(HDC dc)
 {
 	const auto& q = g.scelta;
 	const auto& v = g.righe[q.riga];
 	const bool conteggio = g.conto.sessione && g.scelta_conto.riga == q.riga;
 	const string tutte = conteggio ? "All copies (" + to_string(g.conto.compatibili) + ")" : "All copies (...)";
-	tema_intestazione(dc, box(X_FORNACE, Y_CORPO, 262, 26));
-	testo(dc, box(X_FORNACE + 9, Y_CORPO, 65, 26), "Target", C::Testo, 13, true);
-	contatore(dc, box(X_FORNACE + 74, Y_CORPO, 114, 26), "+" + to_string(q.livello), 15, Livello, 0,
+	tema_intestazione(dc, box(1, Y_TARGET, 284, 26));
+	testo(dc, box(10, Y_TARGET, 65, 26), "Target", C::Testo, 13, true);
+	contatore(dc, box(75, Y_TARGET, 114, 26), "+" + to_string(q.livello), 15, Livello, 0,
 	          !g.conferma && q.livello > v.livello + 1, !g.conferma && q.livello < v.massimo);
-	scelta(dc, box(X_FORNACE + 9, Y_COPIE, 88, cima_fornace() - Y_COPIE), "Single", Copie, 0, !q.tutte, true);
-	scelta(dc, box(X_FORNACE + 97, Y_COPIE, 158, cima_fornace() - Y_COPIE), tutte, Copie, 1, q.tutte, conteggio && g.conto.compatibili > 1);
+	scelta(dc, box(10, Y_COPIE, 88, 34), "Single", Copie, 0, !q.tutte, true);
+	scelta(dc, box(98, Y_COPIE, 178, 34), tutte, Copie, 1, q.tutte, conteggio && g.conto.compatibili > 1);
+	testo(dc, box(10, Y_COPIE + 34, 268, 21), "You keep unused ore and Zeny.", C::Testo, 13);
 }
 
 RECT pannello(int x, int y, int w, int h)
 {
-	const int cima = cima_fornace();
-	return box(X_FORNACE + x, cima + y, w, h);
+	return box(X_FORNACE + x, Y_CORPO + y, w, h);
 }
 
 int riposo(DWORD ora)
@@ -554,7 +549,7 @@ void tabella_costi(HDC dc, bool manca_materiale)
 			testo(dc, pannello(188, y, 67, 37), "x" + to_string(m.numero), c, 13, true, DT_RIGHT);
 		}
 	}
-	pagine(dc, X_FORNACE + 65, cima_fornace() + 215, g.dettaglio, (n + DETTAGLI - 1) / DETTAGLI, Dettaglio);
+	pagine(dc, X_FORNACE + 65, Y_CORPO + 215, g.dettaglio, (n + DETTAGLI - 1) / DETTAGLI, Dettaglio);
 	testo(dc, pannello(6, 242, 250, 22), "Cost: " + to_string(p.zeny) + " Zeny", C::Testo, 13, true, DT_CENTER);
 	if (!g.conferma)
 		tasto(dc, pannello(66, 268, 130, 24), "Refine +" + to_string(g.scelta.livello), Raffina, 0, preventivo_pronto());
@@ -581,18 +576,12 @@ void dettagli(HDC dc)
 	if (!fornace(dc, manca_materiale))
 		tabella_costi(dc, manca_materiale);
 
-	const RECT linea = box(1, 277, X_FORNACE - 1, 1);
-	tema_separatore(dc, linea.left, linea.right, linea.top);
-	const RECT stato = box(9, 293, 268, 26);
+	const RECT stato = box(X_FORNACE + 8, Y_RIEPILOGO, 246, Y_AZIONI - Y_RIEPILOGO);
 	const bool rischio = std::any_of(p.da, p.da + p.gruppi, [](const auto& a) { return !garantito(a); });
 	if (aggiorna)
-		testo(dc, stato, "Updating quote...", C::Debole, 13);
+		testo(dc, stato, "Updating quote...", C::Debole, 13, false, DT_CENTER);
 	else if (*p.errore)
-		pnt_scrivi(dc, box(9, 287, 268, 32), p.errore, tema_colore(C::Rosso), pnt_font(14, true), DT_WORDBREAK);
-	else if (!rischio && p.gruppi)
-		testo(dc, stato, "Guaranteed success. No items will break.", C::Verde, 13);
-	const int y = rischio && !aggiorna && !*p.errore ? 303 : 319;
-	testo(dc, box(9, y, 260, 21), "You keep unused ore and Zeny.", C::Testo, 13);
+		pnt_scrivi(dc, box(X_FORNACE + 8, Y_RIEPILOGO + 12, 246, 54), p.errore, tema_colore(C::Rosso), pnt_font(14, true), DT_CENTER | DT_WORDBREAK);
 	if (rischio) {
 		grafica_fornace(dc, "^refining_renewal\\ico_notice", box(6, 412, 14, 13));
 		const char* avviso = "Equipment and slotted cards will disappear when refine fails.";
@@ -603,9 +592,9 @@ void dettagli(HDC dc)
 		pnt_scrivi(dc, r, avviso, RGB(24, 41, 198), pnt_font(px, false), DT_SINGLELINE | DT_VCENTER);
 	}
 	if (g.conferma && !g.inviata && g.con_carte) {
-		RECT r = box(9, 352, 266, 27);
+		RECT r = box(10, 363, 266, 27);
 		tema_spunta(dc, r, "", g.carte_accettate, false);
-		testo(dc, box(30, 352, 241, 27), "I agree to refine carded items.", C::Testo, 13, true);
+		testo(dc, box(31, 363, 241, 27), "I agree to refine carded items.", C::Testo, 13, true);
 		g.aree.push_back({ r, AccettaCarte });
 	}
 }
@@ -689,12 +678,13 @@ void risultati(HDC dc)
 	esito_fornace(dc);
 	const auto& p = g.conto;
 	const auto& e = g.risultato;
-	tema_intestazione(dc, box(X_FORNACE, Y_CORPO, 262, 25));
-	testo(dc, box(X_FORNACE + 7, Y_CORPO, 106, 25), "Total " + to_string(p.totale), C::Testo, 13, true);
-	testo(dc, box(X_FORNACE + 112, Y_CORPO, 142, 25), "Target +" + to_string(g.scelta.livello), C::Testo, 13, true, DT_RIGHT);
-	testo(dc, box(X_FORNACE + 7, Y_CORPO + 25, 125, cima_fornace() - Y_CORPO - 25), "Succeeded " + to_string(e.riuscite), C::Verde, 13, true);
-	testo(dc, box(X_FORNACE + 132, Y_CORPO + 25, 122, cima_fornace() - Y_CORPO - 25), "Destroyed " + to_string(p.totale - e.riuscite), C::Rosso, 13, true, DT_RIGHT);
-	const int y_materiale = cima_fornace() + 301 + (p.materiali > 1 ? 0 : 6);
+	tema_intestazione(dc, box(X_FORNACE, Y_RIEPILOGO, 262, 25));
+	testo(dc, box(X_FORNACE + 7, Y_RIEPILOGO, 106, 25), "Total " + to_string(p.totale), C::Testo, 13, true);
+	testo(dc, box(X_FORNACE + 112, Y_RIEPILOGO, 142, 25), "Target +" + to_string(g.scelta.livello), C::Testo, 13, true, DT_RIGHT);
+	const int h = p.materiali > 1 ? 25 : 37;
+	testo(dc, box(X_FORNACE + 7, Y_RIEPILOGO + 25, 125, h), "Succeeded " + to_string(e.riuscite), C::Verde, 13, true);
+	testo(dc, box(X_FORNACE + 132, Y_RIEPILOGO + 25, 122, h), "Destroyed " + to_string(p.totale - e.riuscite), C::Rosso, 13, true, DT_RIGHT);
+	const int y_materiale = Y_RIEPILOGO + 25 + h;
 	if (g.dettaglio < p.materiali) {
 		const int i = g.dettaglio;
 		const auto& m = p.costo[i];
@@ -706,7 +696,7 @@ void risultati(HDC dc)
 		testo(dc, box(X_FORNACE + 7, y_materiale, 248, 24), "No materials required.", C::Debole, 13);
 	pagine(dc, X_FORNACE + 130, y_materiale + 24, g.dettaglio, p.materiali, Dettaglio);
 
-	// Storico sotto la lista, riepilogo sopra la fornace.
+	// Storico sotto la lista, riepilogo sotto la fornace.
 	const int n = static_cast<int>(g.livelli.size());
 	tema_intestazione(dc, box(1, 277, 284, 26));
 	testo(dc, box(9, 277, 138, 26), "Refinement history", C::Testo, 13, true);
@@ -754,7 +744,7 @@ void disegna(HDC dc)
 		}
 		colpo(dc);
 		controlli(dc);
-		testo(dc, box(8, 307, 270, 28), "Refining " + to_string(g.conto.totale) + " to +" + to_string(g.scelta.livello) + "...", C::Testo, 13, true, DT_CENTER);
+		testo(dc, box(X_FORNACE, Y_RIEPILOGO, 262, Y_AZIONI - Y_RIEPILOGO), "Refining " + to_string(g.conto.totale) + " to +" + to_string(g.scelta.livello) + "...", C::Testo, 13, true, DT_CENTER);
 		tema_barra_azioni(dc, box(0, Y_AZIONI, W, H - Y_AZIONI));
 		tasto(dc, box(454, 406, 86, 24), "Close", Chiudi);
 		return;
