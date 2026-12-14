@@ -233,7 +233,7 @@ bool sopra(RECT r)
 void tasto(HDC dc, RECT r, const string& s, Azione a, int valore = 0, bool attivo = true)
 {
 	auto stato = !attivo ? PntStato::Spento : sopra(r) ? PntStato::Sopra : PntStato::Normale;
-	tema_bottone(dc, r, s.c_str(), stato, false);
+	tema_bottone(dc, r, s.c_str(), stato, a == Raffina || a == Conferma);
 	if (attivo)
 		g.aree.push_back({ r, a, valore });
 }
@@ -482,7 +482,7 @@ void disegna(HDC dc)
 		RECT r = box(646, 490, 130, 24);
 		const string raffina = "Refine to " + obiettivo;
 		if (g.attesa && g.conto.codice)
-			tema_bottone(dc, r, raffina.c_str(), PntStato::Normale, false);
+			tema_bottone(dc, r, raffina.c_str(), PntStato::Normale, true);
 		else
 			tasto(dc, r, raffina, Raffina, 0, preventivo_pronto());
 	}
