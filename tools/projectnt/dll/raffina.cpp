@@ -934,16 +934,19 @@ void colpo(HDC dc)
 
 void azione_esito(HDC dc, bool indietro, bool successo)
 {
-	const RECT r = pannello(indietro ? 18 : 140, 250, 101, 38);
-	const bool attivo = !indietro || (g.risultato.ritorno && !g.ritorno);
-	const char* etichetta = !indietro ? "Close" : g.ritorno ? "Loading..." : "Back";
+	// Il pulsante "again" lascia una fascia per il costo. Usa la faccia
+	// continua di "return" su tutta l'altezza dell'incavo destro.
+	const RECT r = pannello(indietro ? 18 : 140, 250, 101, indietro ? 38 : 51);
+	const bool attivo = indietro ? (g.risultato.ritorno && !g.ritorno) : successo;
+	const char* etichetta = indietro ? (g.ritorno ? "Loading..." : "Back") : (successo ? "Close" : "Refine");
 	const Azione azione = indietro ? Ritorno : Chiudi;
 	char file[96];
 	std::snprintf(file, sizeof(file), "^refining_renewal\\bt_refining_return_%s_%s",
 	              successo ? "success" : "fail", indietro && g.ritorno ? "press" : "normal");
-	if (grafica_fornace(dc, file, r))
-		testo(dc, r, etichetta, attivo ? C::Testo : C::Debole, 13, true, DT_CENTER);
-	else
+	if (grafica_fornace(dc, file, r)) {
+		const COLORREF colore = attivo ? tema_colore(C::Testo) : RGB(42, 56, 87);
+		pnt_scrivi(dc, r, etichetta, colore, pnt_font(13, true), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+	} else
 		tema_bottone(dc, r, etichetta, attivo ? PntStato::Normale : PntStato::Spento, false);
 	if (attivo)
 		g.aree.push_back({ r, azione });
@@ -959,14 +962,13 @@ void esito_fornace(HDC dc)
 	if (!grafica_fornace(dc, file, pannello(0, 0, 262, 301)))
 		grafica_fornace(dc, "^refining_renewal\\bg_refining_wait_00", pannello(0, 0, 262, 301));
 	const string livello = "+" + to_string(g.scelta.livello);
-	testo(dc, pannello(62, 9, 138, 21), misto ? "Mixed results" : riuscite ? "Success " + livello : "Failed",
-	      misto ? C::Testo : riuscite ? C::Verde : C::Rosso, 13, true, DT_CENTER);
+	testo(dc, pannello(62, 9, 138, 21), misto ? "Mixed results" : riuscite ? "Success " + livello : "Upgrade failed!",
+	      riuscite && !misto ? C::Verde : C::Testo, 13, true, DT_CENTER);
 	string descrizione = g.conto.totale == 1 ? "The item has been destroyed." : "All items have been destroyed.";
-	if (riuscite) {
-		const auto id = g.righe[g.scelta.riga].id;
-		tema_icona(dc, pannello(119, 195, 24, 24), oggetto_icona(id));
+	const auto id = g.righe[g.scelta.riga].id;
+	tema_icona(dc, pannello(119, 195, 24, 24), oggetto_icona(id));
+	if (riuscite)
 		descrizione = livello + " " + nome(id) + " (x" + to_string(riuscite) + ")";
-	}
 	testo(dc, pannello(6, 229, 250, 18), descrizione, C::Testo, 13, true, DT_CENTER);
 	azione_esito(dc, true, riuscite != 0);
 	azione_esito(dc, false, riuscite != 0);
@@ -978,6 +980,8 @@ void risultati(HDC dc)
 	const auto& p = g.conto;
 	const auto& e = g.risultato;
 	tema_barra_azioni(dc, box(0, Y_AZIONI, W, H - Y_AZIONI), true);
+	if (!e.riuscite)
+		tasto(dc, box(W - 94, Y_PULSANTI, 86, 24), "Cancel", Chiudi);
 	tema_intestazione(dc, box(1, Y_CORPO, X_FORNACE - 1, 25));
 	testo(dc, box(5, Y_CORPO, 61, 25), "Total " + to_string(p.totale), C::Testo, 12, true);
 	const auto& voce = g.righe[g.scelta.riga];
