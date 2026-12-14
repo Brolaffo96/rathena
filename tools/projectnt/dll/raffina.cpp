@@ -638,7 +638,9 @@ RECT controlli_livello(HDC dc, bool grafica)
 			area.left = area.right - pnt_s(23);
 		else
 			area.right = area.left + pnt_s(23);
-		tema_freccia_orizzontale(dc, area, destra, attiva);
+		RECT icona = area;
+		OffsetRect(&icona, 0, pnt_s(2));
+		tema_freccia_orizzontale(dc, icona, destra, attiva);
 		if (attiva)
 			g.aree.push_back({ area, Livello, verso });
 	}
@@ -665,7 +667,7 @@ const PntIcona* esagono_materiale(const PntIcona* base)
 			for (int x = 0; x < 46; ++x) {
 				auto& pixel = sagoma.pixel[y * 46 + x];
 				const int lato = y < 13 ? x : std::min(x, 45 - x);
-				if (y == 0 || y > 50 || x == 45 || lato < bordo - 1)
+				if (y == 0 || y > 50 || x == 0 || x == 45 || lato < bordo - 1)
 					pixel = 0;
 				else if (distanza && lato <= bordo + 1 && contrasto) {
 					const int a = std::min(255, (255 - int((pixel >> 16) & 255)) * 255 / contrasto);
