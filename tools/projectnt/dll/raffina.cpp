@@ -303,15 +303,15 @@ void dettagli(HDC dc)
 	}
 	testo(dc, box(345, 390, 188, 31), "Items at risk   " + to_string(p.totale), C::Rosso, 15, true);
 	testo(dc, box(530, 390, 240, 31), to_string(p.zeny) + " Zeny", manca_zeny ? C::Rosso : C::Testo, 16, true, DT_RIGHT);
-	testo(dc, box(345, 418, 431, 21), "Failure destroys the item and its cards.", C::Rosso, 14, true);
-	testo(dc, box(345, 438, 431, 17), "You keep unused ore. The full Zeny fee applies.", C::Testo, 13);
+	testo(dc, box(345, 418, 350, 21), "Failure destroys the item and its cards.", C::Rosso, 14, true);
+	testo(dc, box(345, 438, 350, 17), "You keep unused ore. The full Zeny fee applies.", C::Testo, 13);
 	if (g.conferma && !g.inviata && g.con_carte) {
 		RECT r = box(345, 456, 308, 28);
 		tema_spunta(dc, r, "", g.carte_accettate, sopra(r));
-		testo(dc, box(370, 456, 400, 28), "I agree to refine equipment with cards.", sopra(r) ? C::Accento : C::Testo, 13, true);
+		testo(dc, box(370, 456, 325, 28), "I agree to refine equipment with cards.", sopra(r) ? C::Accento : C::Testo, 13, true);
 		g.aree.push_back({ r, AccettaCarte });
 	} else if (p.speciali)
-		testo(dc, box(345, 454, 431, 16), to_string(p.speciali) + " with cards, options, grade, binding or favorite status.", C::Rosso, 13);
+		testo(dc, box(345, 454, 350, 16), to_string(p.speciali) + " special (cards, options, grade, bound, favorite)", C::Rosso, 13);
 	if (!aggiorna && !manca_materiale && !manca_zeny)
 		testo(dc, box(345, 469, 431, 16), p.errore, C::Rosso, 13, true);
 }
@@ -425,12 +425,13 @@ void disegna(HDC dc)
 	inventario(dc);
 	const auto& q = g.scelta;
 	const auto& v = g.righe[q.riga];
+	const string obiettivo = "+" + to_string(q.livello);
 	tema_intestazione(dc, box(340, 44, 436, 30));
 	testo(dc, box(350, 44, 414, 30), etichetta(v), C::Testo, 15, true);
 	testo(dc, box(346, 80, 99, 32), "Target", C::Debole, 14, true);
 	tasto(dc, box(450, 80, 38, 32), "-", Livello, -1, !g.conferma && q.livello > v.livello + 1);
 	tema_campo(dc, box(494, 80, 94, 32), false);
-	testo(dc, box(494, 80, 94, 32), "+" + to_string(q.livello), C::Accento, 18, true, DT_CENTER);
+	testo(dc, box(494, 80, 94, 32), obiettivo, C::Testo, 18, true, DT_CENTER);
 	tasto(dc, box(594, 80, 38, 32), "+", Livello, 1, !g.conferma && q.livello < v.massimo);
 	testo(dc, box(638, 80, 132, 32), "Max +" + to_string(v.massimo), C::Debole, 14, false, DT_RIGHT);
 	bool conteggio = g.conto.sessione && g.scelta_conto.riga == q.riga;
@@ -439,21 +440,25 @@ void disegna(HDC dc)
 	scelta(dc, box(450, 119, 104, 30), "Single", Copie, 0, !q.tutte, true);
 	scelta(dc, box(560, 119, 214, 30), tutte, Copie, 1, q.tutte, conteggio && g.conto.compatibili > 0);
 	dettagli(dc);
+	testo(dc, box(700, 419, 76, 18), "Target", C::Debole, 13, true, DT_CENTER);
+	testo(dc, box(700, 437, 76, 32), obiettivo, C::Testo, 26, true, DT_CENTER);
 	if (g.inviata) {
-		tasto(dc, box(340, 492, 220, 34), "Refining...", Conferma, 0, false, true);
+		tasto(dc, box(340, 492, 220, 34), "Refining to " + obiettivo + "...", Conferma, 0, false, true);
 		tasto(dc, box(630, 492, 146, 34), "Close", Chiudi);
 	} else if (g.conferma) {
 		// In posizione diversa da Refine: un doppio clic non deve confermare.
-		tasto(dc, box(340, 492, 220, 34), "Confirm " + to_string(g.conto.totale) + (g.conto.totale == 1 ? " item" : " items"), Conferma, 0, conferma_pronta(), true);
+		const string conferma = "Confirm " + obiettivo + " for " + to_string(g.conto.totale) + (g.conto.totale == 1 ? " item" : " items");
+		tasto(dc, box(340, 492, 220, 34), conferma, Conferma, 0, conferma_pronta(), true);
 		tasto(dc, box(630, 492, 146, 34), "Back", Indietro);
 	} else {
 		tasto(dc, box(474, 492, 140, 34), "Cancel", Chiudi);
 		// In attesa conserva l'aspetto del preventivo visibile, senza registrare il clic.
 		RECT r = box(630, 492, 146, 34);
+		const string raffina = "Refine to " + obiettivo;
 		if (g.attesa && g.conto.codice)
-			tema_bottone(dc, r, "Refine", PntStato::Normale, true);
+			tema_bottone(dc, r, raffina.c_str(), PntStato::Normale, true);
 		else
-			tasto(dc, r, "Refine", Raffina, 0, preventivo_pronto(), true);
+			tasto(dc, r, raffina, Raffina, 0, preventivo_pronto(), true);
 	}
 }
 
