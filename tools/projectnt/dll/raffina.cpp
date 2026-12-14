@@ -13,7 +13,7 @@ using std::to_string;
 constexpr int W = 790, H = 540, RIGHE = 9, DETTAGLI = 5;
 constexpr int Y_CORPO = 30; // origine del contenuto nelle coordinate del disegno
 
-enum Azione { Titolo, Riduci, Chiudi, Riga, Pagina, Livello, Copie, Dettaglio, Raffina, Indietro, Conferma, Ritorno, PaginaEsito };
+enum Azione { Titolo, Riduci, Chiudi, Riga, Pagina, Livello, Copie, Dettaglio, Raffina, Indietro, AccettaCarte, Conferma, Ritorno, PaginaEsito };
 constexpr int RIGHE_ESITO = 10;
 struct Area {
 	RECT r;
@@ -37,6 +37,7 @@ struct Finestra {
 	int x = -1, y = -1, dx = 0, dy = 0, mx = -1, my = -1;
 	int pagina = 0, dettaglio = 0;
 	bool aperta = false, trascina = false, fuoco = true, conferma = false;
+	bool con_carte = false, carte_accettate = false;
 	bool attesa = false, aggiorna = false, inviata = false;
 	bool ridotta = false;
 	string esito;
@@ -73,13 +74,36 @@ string etichetta(const rete::Voce& v)
 	return "+" + to_string(v.livello) + " " + nome(v.id);
 }
 
+bool carte_inserite(const rete::Voce& v)
+{
+	// Come nel catalogo, il primo campo distingue i dati di creazione dalle carte inserite.
+	if (v.carte[0] == 254 || v.carte[0] == 255 || v.carte[0] == 256)
+		return false;
+	for (auto id : v.carte)
+		if (id)
+			return true;
+	return false;
+}
+
+bool include_carte()
+{
+	const auto& scelta = g.righe[g.scelta.riga];
+	if (!g.scelta.tutte)
+		return carte_inserite(scelta);
+	// Anche una riga diversa da quella selezionata puo' contenere carte.
+	return std::any_of(g.righe.begin(), g.righe.end(), [&](const rete::Voce& v) {
+		return v.id == scelta.id && v.livello == scelta.livello && v.massimo >= g.scelta.livello && carte_inserite(v);
+	});
+}
+
 string note(const rete::Voce& v)
 {
 	string s;
-	for (auto id : v.carte)
-		if (id)
-			s += (s.empty() ? "" : ", ") + nome(id);
-	if (s.empty() && v.speciale)
+	if (carte_inserite(v)) {
+		for (auto id : v.carte)
+			if (id)
+				s += (s.empty() ? "" : ", ") + nome(id);
+	} else if (v.speciale)
 		s = "Special item";
 	return s.empty() ? s : "#" + to_string(v.posizione) + "   " + s;
 }
@@ -87,6 +111,11 @@ string note(const rete::Voce& v)
 bool preventivo_pronto()
 {
 	return !g.attesa && g.esito.empty() && g.conto.codice != 0;
+}
+
+bool conferma_pronta()
+{
+	return g.conferma && !g.inviata && preventivo_pronto() && (!g.con_carte || g.carte_accettate);
 }
 
 // Una sola richiesta in volo. Se il giocatore cambia scelta, scarta la risposta e chiedi l'ultima.
@@ -276,7 +305,12 @@ void dettagli(HDC dc)
 	testo(dc, box(530, 390, 240, 31), to_string(p.zeny) + " Zeny", manca_zeny ? C::Rosso : C::Testo, 16, true, DT_RIGHT);
 	testo(dc, box(345, 418, 431, 21), "Failure destroys the item and its cards.", C::Rosso, 14, true);
 	testo(dc, box(345, 438, 431, 17), "You keep unused ore. The full Zeny fee applies.", C::Testo, 13);
-	if (p.speciali)
+	if (g.conferma && !g.inviata && g.con_carte) {
+		RECT r = box(345, 456, 308, 28);
+		tema_spunta(dc, r, "", g.carte_accettate, sopra(r));
+		testo(dc, box(370, 456, 400, 28), "I agree to refine equipment with cards.", sopra(r) ? C::Accento : C::Testo, 13, true);
+		g.aree.push_back({ r, AccettaCarte });
+	} else if (p.speciali)
 		testo(dc, box(345, 454, 431, 16), to_string(p.speciali) + " with cards, options, grade, binding or favorite status.", C::Rosso, 13);
 	if (!aggiorna && !manca_materiale && !manca_zeny)
 		testo(dc, box(345, 469, 431, 16), p.errore, C::Rosso, 13, true);
@@ -410,7 +444,7 @@ void disegna(HDC dc)
 		tasto(dc, box(630, 492, 146, 34), "Close", Chiudi);
 	} else if (g.conferma) {
 		// In posizione diversa da Refine: un doppio clic non deve confermare.
-		tasto(dc, box(340, 492, 220, 34), "Confirm " + to_string(g.conto.totale) + (g.conto.totale == 1 ? " item" : " items"), Conferma, 0, true, true);
+		tasto(dc, box(340, 492, 220, 34), "Confirm " + to_string(g.conto.totale) + (g.conto.totale == 1 ? " item" : " items"), Conferma, 0, conferma_pronta(), true);
 		tasto(dc, box(630, 492, 146, 34), "Back", Indietro);
 	} else {
 		tasto(dc, box(474, 492, 140, 34), "Cancel", Chiudi);
@@ -482,10 +516,19 @@ void clic(Area a, int x, int y)
 			q.tutte = static_cast<uint8_t>(a.valore);
 			chiedi();
 			break;
-		case Raffina: g.conferma = preventivo_pronto(); break;
+		case Raffina:
+			if (!preventivo_pronto())
+				return;
+			g.con_carte = include_carte();
+			g.carte_accettate = false;
+			g.conferma = true;
+			break;
 		case Indietro: g.conferma = false; break;
+		case AccettaCarte:
+			g.carte_accettate = !g.carte_accettate;
+			break;
 		case Conferma: {
-			if (!g.conferma || !preventivo_pronto() || g.inviata)
+			if (!conferma_pronta())
 				return;
 			rete::Conferma c{ q.sessione, g.conto.codice };
 			g.inviata = true;
