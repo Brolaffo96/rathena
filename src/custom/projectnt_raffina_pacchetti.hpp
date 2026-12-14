@@ -11,6 +11,7 @@ constexpr uint16_t VERSIONE_STORICO = 7;
 constexpr uint16_t VERSIONE_RITORNO = 8;
 constexpr uint16_t VERSIONE_SCORTE = 9;
 constexpr uint16_t VERSIONE_COPIE = 10;
+constexpr uint16_t VERSIONE_ZENY = 11;
 constexpr uint16_t ZC_COPIE = 54;
 constexpr uint16_t CZ_SCELTA = 50, CZ_CONFERMA = 51, CZ_ANNULLA = 52, CZ_RITORNO = 53;
 constexpr uint16_t ZC_LISTA = 50, ZC_PREVENTIVO = 51, ZC_ESITO = 52, ZC_RITORNO = 53;
@@ -78,6 +79,7 @@ struct Esito {
 	uint16_t riuscite, rotte[LIVELLI], raggiunte[LIVELLI];
 	uint32_t usati[LIVELLI]; // stesso ordine di Riepilogo::costo
 	uint32_t ritorno; // dal protocollo 8: nuova sessione per tornare alla lista, zero se non disponibile
+	uint32_t zeny_spesi; // dal protocollo 11: addebito effettivo, inclusi i tentativi falliti
 };
 #pragma pack(pop)
 

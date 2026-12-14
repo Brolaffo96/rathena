@@ -277,6 +277,7 @@ static std::string esegui(map_session_data& sd, rete::Esito& esito) {
 	if (pc_payzeny(&sd, static_cast<int32>(consumo.zeny), LOG_TYPE_CONSUME))
 		return "Not enough zeny.";
 	esito = risultato;
+	esito.zeny_spesi = static_cast<uint32>(consumo.zeny);
 	auto& usati = consumo.materiali;
 	size_t m = 0;
 	for (const auto& costo : p.materiali)
@@ -554,7 +555,7 @@ void ricevi(map_session_data& sd, uint16 tipo, const void* dati, size_t n) {
 		safestrncpy(e.testo, esegui(sd, e).c_str(), sizeof(e.testo));
 		size_t lunghezza = sd.pnt_dll >= rete::VERSIONE_STORICO ? offsetof(rete::Esito, ritorno) : offsetof(rete::Esito, riuscite);
 		if (sd.pnt_dll >= rete::VERSIONE_RITORNO) {
-			lunghezza = sizeof(e);
+			lunghezza = sd.pnt_dll >= rete::VERSIONE_ZENY ? sizeof(e) : offsetof(rete::Esito, zeny_spesi);
 			if (e.riuscite || std::any_of(std::begin(e.rotte), std::end(e.rotte), [](uint16 n) { return n != 0; })) {
 				// La conferma precedente resta consumata. Conserva solo il legame con l'NPC.
 				auto nuova = std::make_shared<Sessione>();

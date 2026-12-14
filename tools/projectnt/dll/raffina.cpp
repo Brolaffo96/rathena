@@ -20,7 +20,7 @@ constexpr int Y_LISTA = Y_CORPO + 25; // intestazione solo sopra la lista
 constexpr int Y_AZIONI = Y_CORPO + 301;
 constexpr int H = Y_AZIONI + 29;
 constexpr int Y_PULSANTI = Y_AZIONI + 3;
-constexpr int Y_STORICO = Y_LISTA + 80;
+constexpr int Y_STORICO = Y_LISTA + 96;
 constexpr int Y_STATO = Y_AZIONI - 30;
 
 enum Azione { Titolo, Riduci, Chiudi, Riga, Categoria, Scorri, Cursore, Livello, Copie, Dettaglio, Raffina, Indietro, AccettaCarte, Conferma, Ritorno, PaginaEsito };
@@ -43,6 +43,7 @@ struct Finestra {
 	rete::Richiesta scelta_conto = {};
 	DWORD inizio_attesa = 0;
 	rete::Esito risultato = {};
+	bool mostra_zeny = false;
 	std::vector<int> livelli; // indici dei soli tentativi a rischio
 	int pagina_esito = 0;
 	bool ritorno = false;
@@ -1081,10 +1082,10 @@ void risultati(HDC dc)
 	testo(dc, box(5, Y_CORPO, 61, 25), "Total " + to_string(p.totale), C::Testo, 12, true);
 	const auto& voce = g.righe[g.scelta.riga];
 	testo(dc, box(65, Y_CORPO, 119, 25), "Refine +" + to_string(voce.livello) + " to +" + to_string(g.scelta.livello), C::Testo, 13, true, DT_RIGHT);
-	const int h = p.materiali > 1 ? 24 : 33;
-	testo(dc, box(5, Y_LISTA, 91, h), "Succeeded " + to_string(e.riuscite), C::Verde, 12);
-	testo(dc, box(96, Y_LISTA, 88, h), "Destroyed " + to_string(p.totale - e.riuscite), C::Rosso, 12, false, DT_RIGHT);
-	const int y_materiale = Y_LISTA + h;
+	testo(dc, box(6, Y_PULSANTI, 38, 24), "Total:", C::Testo, 12, true);
+	testo(dc, box(46, Y_PULSANTI, 96, 24), "Succeeded " + to_string(e.riuscite), C::Verde, 12);
+	testo(dc, box(142, Y_PULSANTI, 96, 24), "Destroyed " + to_string(p.totale - e.riuscite), C::Rosso, 12);
+	const int y_materiale = Y_LISTA + 4;
 	if (g.dettaglio < p.materiali) {
 		const int i = g.dettaglio;
 		const auto& m = p.costo[i];
@@ -1095,6 +1096,21 @@ void risultati(HDC dc)
 	} else
 		testo(dc, box(5, y_materiale, 179, 24), "No materials required.", C::Debole, 13);
 	pagine(dc, 29, y_materiale + 30, g.dettaglio, p.materiali, Dettaglio);
+	if (g.mostra_zeny) {
+		const int y = y_materiale + (p.materiali > 1 ? 57 : 39);
+		const string spesi = to_string(e.zeny_spesi) + " spent";
+		const string tenuti = to_string(p.zeny - e.zeny_spesi) + " kept";
+		const string totale = spesi + "   " + tenuti;
+		const RECT r = box(35, y + 15, 149, 15);
+		if (pnt_larghezza_testo(dc, totale.c_str(), pnt_font(12, false)) <= r.right - r.left) {
+			testo(dc, box(35, y, 149, 15), "Zeny", C::Testo, 13);
+			testo(dc, r, totale, C::Testo, 12);
+		} else {
+			testo(dc, box(5, y, 48, 15), "Zeny", C::Testo, 13);
+			testo(dc, box(53, y, 131, 15), spesi, C::Testo, 12, false, DT_RIGHT);
+			testo(dc, r, tenuti, C::Testo, 12, false, DT_RIGHT);
+		}
+	}
 
 	constexpr int intestazione = Y_STORICO + 26;
 	constexpr int inizio = intestazione + 26;
@@ -1102,7 +1118,7 @@ void risultati(HDC dc)
 	const int n = static_cast<int>(g.livelli.size());
 	tema_intestazione(dc, box(1, Y_STORICO, X_FORNACE - 1, 26));
 	testo(dc, box(9, Y_STORICO, 138, 26), "Refinement history", C::Testo, 13, true);
-	pagine(dc, 29, Y_PULSANTI, g.pagina_esito, (n + RIGHE_ESITO - 1) / RIGHE_ESITO, PaginaEsito);
+	pagine(dc, 222, Y_PULSANTI, g.pagina_esito, (n + RIGHE_ESITO - 1) / RIGHE_ESITO, PaginaEsito);
 	if (!n) {
 		testo(dc, box(5, intestazione + 3, 179, 26), "All upgrades were successful.", C::Verde, 13);
 		return;
@@ -1333,7 +1349,8 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 			g.dettaglio = 0;
 		}
 	} else if (tipo == rete::ZC_ESITO && g.inviata && g.esito.empty() &&
-	           (n == sizeof(rete::Esito) || n == offsetof(rete::Esito, ritorno) || n == offsetof(rete::Esito, riuscite))) {
+	           (n == sizeof(rete::Esito) || n == offsetof(rete::Esito, zeny_spesi) ||
+	            n == offsetof(rete::Esito, ritorno) || n == offsetof(rete::Esito, riuscite))) {
 		rete::Esito e = {};
 		memcpy(&e, dati, n);
 		if (e.sessione != g.scelta.sessione)
@@ -1358,6 +1375,7 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 			g.dettaglio = 0;
 			ultimo_oggetto = g.righe[g.scelta.riga].id;
 			g.risultato = e;
+			g.mostra_zeny = n == sizeof(e) && e.zeny_spesi <= g.conto.zeny;
 			for (int k = 0; k < g.scelta.livello; ++k)
 				if (e.rotte[k] || e.raggiunte[k])
 					g.livelli.push_back(k);
