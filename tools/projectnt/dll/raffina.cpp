@@ -748,9 +748,9 @@ bool fornace(HDC dc, bool manca_materiale)
 	const bool mostra_scorta = g.scorte && !riposo_senza_costi;
 	const string scorta = mostra_scorta ? to_string(p.disponibili[0]) : "";
 	const string richiesti = riposo_senza_costi ? "--" : (mostra_scorta ? "/" : "x") + to_string(m.numero);
-	pezzo(&targhetta, 3, 285, 72, 15);
-	RECT quantita = pannello(3, 285, 72, 15);
-	int px_ore = 13;
+	pezzo(&targhetta, 3, 286, 72, 15);
+	RECT quantita = pannello(3, 286, 72, 15);
+	int px_ore = 12;
 	const string conteggio = scorta + richiesti;
 	while (px_ore > 10 && pnt_larghezza_testo(dc, conteggio.c_str(), pnt_font(px_ore, false)) > quantita.right - quantita.left)
 		--px_ore;
