@@ -447,6 +447,18 @@ void imbuto(HDC dc)
 	pnt_riempi(dc, box(11, y + 12, 3, 1), bordo);
 }
 
+void quantita_icona(HDC dc, const RECT& numero, const string& quantita)
+{
+	const auto font = pnt_font(11, false);
+	constexpr UINT stile = DT_RIGHT | DT_VCENTER | DT_SINGLELINE;
+	for (POINT spostamento : { POINT{-1, 0}, POINT{1, 0}, POINT{0, -1}, POINT{0, 1} }) {
+		RECT bordo = numero;
+		OffsetRect(&bordo, spostamento.x, spostamento.y);
+		pnt_scrivi(dc, bordo, quantita.c_str(), RGB(255, 255, 255), font, stile);
+	}
+	pnt_scrivi(dc, numero, quantita.c_str(), RGB(0, 0, 0), font, stile);
+}
+
 void inventario(HDC dc, int fondo)
 {
 	tema_intestazione(dc, box(1, Y_CORPO, X_FORNACE - 1, 25));
@@ -475,15 +487,7 @@ void inventario(HDC dc, int fondo)
 			tema_riga(dc, r, 0, true);
 		icona_inventario(dc, x_icona, y + 2, v.id);
 		const string quantita = to_string(v.numero);
-		const RECT numero = box(x_icona - 4, y + 17, 24, 13);
-		const auto font = pnt_font(11, false);
-		constexpr UINT stile = DT_RIGHT | DT_VCENTER | DT_SINGLELINE;
-		for (POINT spostamento : { POINT{-1, 0}, POINT{1, 0}, POINT{0, -1}, POINT{0, 1} }) {
-			RECT bordo = numero;
-			OffsetRect(&bordo, spostamento.x, spostamento.y);
-			pnt_scrivi(dc, bordo, quantita.c_str(), RGB(255, 255, 255), font, stile);
-		}
-		pnt_scrivi(dc, numero, quantita.c_str(), RGB(0, 0, 0), font, stile);
+		quantita_icona(dc, box(x_icona - 4, y + 17, 24, 13), quantita);
 		const string label = "+" + to_string(v.livello) + " " + nome_inventario(v);
 		nome_riga(dc, box(x_nome, y, X_FORNACE - dx - x_nome - 2, 30), label);
 		if (!g.conferma && !g.inviata) {
@@ -610,7 +614,9 @@ void controlli_livello(HDC dc, bool grafica)
 			area.left = area.right - pnt_s(19);
 		else
 			area.right = area.left + pnt_s(19);
-		tema_freccia_orizzontale(dc, area, destra, attiva);
+		RECT icona = area;
+		OffsetRect(&icona, -verso * pnt_s(3), 0);
+		tema_freccia_orizzontale(dc, icona, destra, attiva);
 		if (attiva)
 			g.aree.push_back({ area, Livello, verso });
 	}
@@ -647,6 +653,13 @@ const PntIcona* esagono_materiale(const PntIcona* base)
 		}
 	}
 	return &sagoma;
+}
+
+void oggetto_fornace(HDC dc, uint32_t id, int numero)
+{
+	tema_icona(dc, pannello(119, 195, 24, 24), oggetto_icona(id));
+	if (numero > 0)
+		quantita_icona(dc, pannello(123, 211, 24, 13), to_string(numero));
 }
 
 string etichetta_raffina()
@@ -694,7 +707,7 @@ bool fornace(HDC dc, bool manca_materiale)
 		tema_icona(dc, pannello(119, 51, 24, 24), oggetto_icona(m.id));
 	}
 	const auto& voce = g.righe[g.scelta_conto.riga];
-	tema_icona(dc, pannello(119, 195, 24, 24), oggetto_icona(voce.id));
+	oggetto_fornace(dc, voce.id, p.totale);
 	// Targhette sfumate per la quantita' e il nome sui bordi scuri della fornace.
 	static const PntIcona targhetta = [] {
 		PntIcona t{ 246, 1, {} };
@@ -716,7 +729,7 @@ bool fornace(HDC dc, bool manca_materiale)
 	}
 	testo(dc, quantita, richiesti, !g.scorte && manca_materiale ? C::Rosso : C::Testo, 13);
 	pezzo(&targhetta, 8, 230, 246, 13);
-	testo(dc, pannello(8, 228, 246, 17), etichetta(voce) + " (x" + to_string(p.totale) + ")", C::Testo, 13, true, DT_CENTER);
+	testo(dc, pannello(8, 228, 246, 17), etichetta(voce), C::Testo, 13, true, DT_CENTER);
 
 	pezzo(bottone, 83, 246, 96, 48);
 	testo(dc, pannello(89, 252, 84, 18), etichetta_raffina(), C::Testo, 13, true, DT_CENTER);
@@ -950,7 +963,7 @@ void colpo(HDC dc)
 		copri_esagono(dc, g.fotogramma);
 	if (g.fotogramma < 4 && g.conto.gruppi == 1)
 		percentuale_fornace(dc, g.conto.da[0]);
-	tema_icona(dc, pannello(119, 195, 24, 24), oggetto_icona(g.righe[g.scelta.riga].id));
+	oggetto_fornace(dc, g.righe[g.scelta.riga].id, g.conto.totale);
 	grafica_fornace(dc, "^refining_renewal\\bt_refining_disable", pannello(83, 246, 96, 48));
 	testo(dc, pannello(84, 250, 94, 21), etichetta_raffina(), C::Debole, 13, true, DT_CENTER);
 }
@@ -989,9 +1002,9 @@ void esito_fornace(HDC dc)
 	      riuscite && !misto ? C::Verde : C::Testo, 13, true, DT_CENTER);
 	string descrizione = g.conto.totale == 1 ? "The item has been destroyed." : "All items have been destroyed.";
 	const auto id = g.righe[g.scelta.riga].id;
-	tema_icona(dc, pannello(119, 195, 24, 24), oggetto_icona(id));
+	oggetto_fornace(dc, id, riuscite);
 	if (riuscite)
-		descrizione = livello + " " + nome(id) + " (x" + to_string(riuscite) + ")";
+		descrizione = livello + " " + nome(id);
 	testo(dc, pannello(6, 229, 250, 18), descrizione, C::Testo, 13, true, DT_CENTER);
 	azione_esito(dc, true, riuscite != 0);
 	azione_esito(dc, false, riuscite != 0);
