@@ -225,6 +225,9 @@ bool __fastcall mio_send(void* conn, void* /*edx*/, int len, char* buf)
 {
 	bool fermato = false;
 	__try {
+		// CZ_ITEM_THROW2 (client 2022): termina il trascinamento senza gettare l'oggetto a terra.
+		if (buf && len == 6 && leggi<uint16_t>(buf, 0) == 0x0363 && pnt_annulla_scarto())
+			return true;
 		fermato = buf != nullptr && conferma_intercetta(buf, len);
 	} __except (EXCEPTION_EXECUTE_HANDLER) {
 		fermato = false;

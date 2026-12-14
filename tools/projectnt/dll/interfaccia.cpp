@@ -84,6 +84,7 @@ const uintptr_t GESTORE_FINESTRE = 0xee87c8;
 const int MAX_FIN = 256;
 FinG g_fin[MAX_FIN];
 int g_nfin = 0;
+bool g_scarto_su_raffina = false;
 std::unordered_set<uintptr_t> g_sopra, g_visibili_prima; // finestre di Gravity sopra il catalogo
 bool g_nostre_prima = false;
 DWORD g_input_gioco = 0; // ultimo clic o tasto andato al gioco: le finestre che si aprono subito dopo vanno sopra
@@ -704,6 +705,8 @@ void affianca_inventario(bool in_gioco)
 	};
 	static Stato prima{};
 	const bool aperta = in_gioco && raffina_aperta();
+	if (!aperta)
+		g_scarto_su_raffina = false;
 	if (!aperta && !prima.sessione)
 		return;
 	const bool inizio = aperta && !prima.sessione;
@@ -979,19 +982,37 @@ bool gestisci_dentro(UINT msg, WPARAM wp, LPARAM lp)
 bool g_sinistro_al_gioco = false;
 bool g_destro_al_gioco = false;
 
+// La quantita' puo' essere confermata dopo il rilascio, anche con il mouse altrove.
+// Un nuovo clic nell'inventario invece inizia un'operazione distinta.
+bool clic_inventario(int x, int y)
+{
+	for (int i = g_nfin - 1; i >= 0; --i)
+		if (pnt_dentro(g_fin[i].r, x, y))
+			return g_fin[i].p == *reinterpret_cast<uintptr_t*>(GESTORE_FINESTRE + 0x1bc);
+	return false;
+}
+
 bool gestisci(UINT msg, WPARAM wp, LPARAM lp)
 {
 	bool preso = gestisci_dentro(msg, wp, lp);
 	switch (msg) {
 		case WM_LBUTTONDOWN: case WM_LBUTTONDBLCLK:
 			g_sinistro_al_gioco = !preso;
+			if (g_scarto_su_raffina && !preso && clic_inventario(g_mx, g_my))
+				g_scarto_su_raffina = false;
 			break;
 		case WM_RBUTTONDOWN: case WM_RBUTTONDBLCLK:
 			g_destro_al_gioco = !preso;
 			break;
 		case WM_LBUTTONUP:
-			if (g_sinistro_al_gioco)
+			if (g_sinistro_al_gioco) {
+				if (preso && raffina_aperta() && !conferma_aperta()) {
+					const int i = bersaglio(g_mx, g_my);
+					if (i >= 0 && NOSTRE[i].aperta == raffina_aperta)
+						g_scarto_su_raffina = true;
+				}
 				preso = false;
+			}
 			g_sinistro_al_gioco = false;
 			break;
 		case WM_RBUTTONUP:
@@ -1325,6 +1346,13 @@ int pnt_schermo_larghezza()
 int pnt_schermo_altezza()
 {
 	return g_altezza;
+}
+
+bool pnt_annulla_scarto()
+{
+	const bool annulla = g_scarto_su_raffina && raffina_aperta();
+	g_scarto_su_raffina = false;
+	return annulla;
 }
 
 int pnt_mouse_x()

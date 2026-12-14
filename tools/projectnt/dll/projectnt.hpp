@@ -360,6 +360,7 @@ void impostazioni_chiudi();
 void raffina_benvenuto(uint32_t char_id);
 void raffina_pacchetto(uint16_t tipo, const char* dati, int n);
 bool raffina_aperta();
+bool pnt_annulla_scarto();
 bool raffina_animazione(DWORD ora);
 bool raffina_rect(RECT& r);
 void raffina_spazio_inventario(int larghezza, int altezza);
