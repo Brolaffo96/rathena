@@ -679,17 +679,25 @@ void dettagli(HDC dc, bool aggiorna, bool manca_materiale)
 	const bool stessa_riga = p.sessione && g.scelta_conto.riga == g.scelta.riga;
 	const bool attiva = stessa_riga && p.compatibili > 1 && !g.conferma && !g.inviata;
 	const RECT tutte = pannello(grafica ? 184 : 198, grafica ? 258 : 268, grafica ? 74 : 63, 24);
-	if (grafica)
-		pnt_tondo(dc, tutte, tema_colore(C::Titolo), tema_colore(C::Bordo), pnt_s(4));
-	RECT casella = tutte;
-	casella.left += pnt_s(grafica ? 4.f : 1.f);
-	tema_spunta(dc, casella, "", g.scelta.tutte, false);
-	RECT label = casella;
-	label.left += std::max(pnt_s(16), 14 * pnt_k()) + pnt_s(2);
+	RECT label = tutte;
+	label.left += pnt_s(grafica ? 6.f : 2.f);
+	if (const auto* icona = pnt_pezzo_ui(g.scelta.tutte ? "^tipbox\\checkbox_check" : "^tipbox\\checkbox")) {
+		const int lato = pnt_s(10);
+		pnt_disegna_pezzo(dc, label.left, (label.top + label.bottom - lato) / 2, lato, lato, icona);
+		label.left += lato + pnt_s(3);
+	} else {
+		tema_spunta(dc, label, "", g.scelta.tutte, false);
+		label.left += std::max(pnt_s(16), 14 * pnt_k()) + pnt_s(2);
+	}
 	const string conteggio = stessa_riga ? "All (" + to_string(p.compatibili) + ")" : "All (...)";
 	int px = 13;
 	while (px > 10 && pnt_larghezza_testo(dc, conteggio.c_str(), pnt_font(px, false)) > label.right - label.left)
 		--px;
+	if (grafica) {
+		RECT ombra = label;
+		OffsetRect(&ombra, 1, 1);
+		pnt_scrivi(dc, ombra, conteggio.c_str(), RGB(255, 255, 255), pnt_font(px, false), DT_VCENTER | DT_SINGLELINE);
+	}
 	testo(dc, label, conteggio, attiva || g.scelta.tutte ? C::Testo : C::Debole, px);
 	if (attiva)
 		g.aree.push_back({ tutte, Copie });
