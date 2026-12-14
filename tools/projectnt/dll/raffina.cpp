@@ -509,33 +509,40 @@ void percentuale_fornace(HDC dc, const rete::Gruppo& a)
 	probabilita(dc, titolo, a, DT_CENTER);
 }
 
+RECT cornice_controllo(HDC dc, int x, bool grafica)
+{
+	const RECT area = pannello(x, 251, 64, 38);
+	// Riusa la cornice della percentuale, mantenendo angoli e bordi a misura originale.
+	const auto* base = grafica ? pnt_pezzo_ui("^refining_renewal\\bg_refining_wait_00") : nullptr;
+	if (base) {
+		// I quattro punti restano negli angoli fissi da 10 x 9 pixel.
+		constexpr int sx[] = { 60, 70, 192, 202 }, sy[] = { 8, 17, 22, 31 };
+		constexpr int dx[] = { 0, 10, 54, 64 }, dy[] = { 251, 260, 280, 289 };
+		for (int j = 0; j < 3; ++j) {
+			for (int i = 0; i < 3; ++i) {
+				const RECT r = pannello(x + dx[i], dy[j], dx[i+1] - dx[i], dy[j+1] - dy[j]);
+				pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, base,
+				                  sx[i], sy[j], sx[i+1] - sx[i], sy[j+1] - sy[j]);
+			}
+		}
+	} else {
+		tema_intestazione(dc, area);
+	}
+	return area;
+}
+
 void controlli_livello(HDC dc, bool grafica)
 {
 	if (g.conferma || g.inviata)
 		return;
 	const auto& q = g.scelta;
 	const auto& voce = g.righe[q.riga];
-	// Riusa la cornice della percentuale, mantenendo angoli e bordi a misura originale.
-	const auto* base = grafica ? pnt_pezzo_ui("^refining_renewal\\bg_refining_wait_00") : nullptr;
-	if (base) {
-		// I quattro punti restano negli angoli fissi da 10 x 9 pixel.
-		constexpr int sx[] = { 60, 70, 192, 202 }, sy[] = { 8, 17, 22, 31 };
-		constexpr int dx[] = { 183, 193, 237, 247 }, dy[] = { 247, 256, 284, 293 };
-		for (int j = 0; j < 3; ++j) {
-			for (int i = 0; i < 3; ++i) {
-				const RECT r = pannello(dx[i], dy[j], dx[i+1] - dx[i], dy[j+1] - dy[j]);
-				pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, base,
-				                  sx[i], sy[j], sx[i+1] - sx[i], sy[j+1] - sy[j]);
-			}
-		}
-	} else {
-		tema_intestazione(dc, pannello(183, 247, 64, 46));
-	}
+	cornice_controllo(dc, 183, grafica);
 	testo(dc, pannello(186, 258, 32, 24), "+" + to_string(q.livello), C::Testo, 15, true, DT_CENTER);
 	for (int verso : { 1, -1 }) {
 		const bool su = verso > 0;
 		const bool attiva = su ? q.livello < voce.massimo : q.livello > voce.livello + 1;
-		const RECT area = pannello(218, su ? 250 : 270, 26, 20);
+		const RECT area = pannello(218, su ? 254 : 270, 26, 16);
 		tema_freccia_verticale(dc, area, su, attiva);
 		if (attiva)
 			g.aree.push_back({ area, Livello, verso });
@@ -702,9 +709,8 @@ void dettagli(HDC dc, bool aggiorna, bool manca_materiale)
 	// Il server conta le copie compatibili anche nel preventivo singolo.
 	const bool stessa_riga = p.sessione && g.scelta_conto.riga == g.scelta.riga;
 	const bool attiva = stessa_riga && p.compatibili > 1 && !g.conferma && !g.inviata;
-	const RECT tutte = grafica ? pannello(158, 195, 100, 24) : pannello(2, 268, 74, 24);
-	RECT label = tutte;
-	label.left += pnt_s(grafica ? 6.f : 2.f);
+	const RECT tutte = grafica ? cornice_controllo(dc, 15, true) : pannello(2, 268, 74, 24);
+	RECT label = grafica ? pannello(31, 256, 36, 14) : pannello(4, 268, 72, 24);
 	if (const auto* icona = pnt_pezzo_ui(g.scelta.tutte ? "^tipbox\\checkbox_check" : "^tipbox\\checkbox")) {
 		const int lato = pnt_s(10);
 		pnt_disegna_pezzo(dc, label.left, (label.top + label.bottom - lato) / 2, lato, lato, icona);
@@ -713,16 +719,15 @@ void dettagli(HDC dc, bool aggiorna, bool manca_materiale)
 		tema_spunta(dc, label, "", g.scelta.tutte, false);
 		label.left += std::max(pnt_s(16), 14 * pnt_k()) + pnt_s(2);
 	}
-	const string conteggio = stessa_riga ? "All (" + to_string(p.compatibili) + ")" : "All (...)";
+	const string numero = stessa_riga ? "(" + to_string(p.compatibili) + ")" : "(...)";
+	const string conteggio = grafica ? "All" : "All " + numero;
 	int px = 13;
 	while (px > 10 && pnt_larghezza_testo(dc, conteggio.c_str(), pnt_font(px, g.scelta.tutte)) > label.right - label.left)
 		--px;
-	if (grafica) {
-		RECT ombra = label;
-		OffsetRect(&ombra, 1, 1);
-		pnt_scrivi(dc, ombra, conteggio.c_str(), RGB(255, 255, 255), pnt_font(px, g.scelta.tutte), DT_VCENTER | DT_SINGLELINE);
-	}
-	testo(dc, label, conteggio, attiva || g.scelta.tutte ? C::Testo : C::Debole, px, g.scelta.tutte);
+	const C colore = attiva || g.scelta.tutte ? C::Testo : C::Debole;
+	if (grafica)
+		testo(dc, pannello(21, 270, 52, 14), numero, colore, 12, g.scelta.tutte, DT_CENTER);
+	testo(dc, label, conteggio, colore, px, g.scelta.tutte);
 	if (attiva)
 		g.aree.push_back({ tutte, Copie });
 
