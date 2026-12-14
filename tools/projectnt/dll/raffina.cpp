@@ -472,7 +472,6 @@ void dettagli(HDC dc)
 		testo(dc, box(9, 334, 174, 22), percorso_livelli(p.da[0]), C::Testo, 13, true);
 		testo(dc, box(184, 334, 184, 22), "Max. " + to_string(m.numero) + " " + nome(m.id),
 		      manca_materiale ? C::Rosso : C::Testo, 13, true, DT_CENTER);
-		testo(dc, box(369, 334, 170, 22), "Cost: " + to_string(p.zeny) + " Zeny", C::Testo, 13, true, DT_RIGHT);
 	} else
 		testo(dc, box(9, 334, 528, 22), to_string(p.totale) + " items   /   Target +" + to_string(g.scelta.livello), C::Testo, 13, true);
 	const bool sicuro = p.gruppi == 1 && garantito(p.da[0]);
