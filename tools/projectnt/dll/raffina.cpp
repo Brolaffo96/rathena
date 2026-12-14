@@ -506,8 +506,8 @@ void dettagli(HDC dc)
 	}
 	if (g.conferma && !g.inviata && g.con_carte) {
 		RECT r = box(275, y - 3, 266, 27);
-		tema_spunta(dc, r, "", g.carte_accettate, sopra(r));
-		testo(dc, box(296, y - 3, 241, 27), "I agree to refine carded items.", sopra(r) ? C::Accento : C::Testo, 13, true);
+		tema_spunta(dc, r, "", g.carte_accettate, false);
+		testo(dc, box(296, y - 3, 241, 27), "I agree to refine carded items.", C::Testo, 13, true);
 		g.aree.push_back({ r, AccettaCarte });
 	}
 }
