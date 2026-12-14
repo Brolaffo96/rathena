@@ -1227,7 +1227,6 @@ void disegna(HDC dc)
 		colpo(dc);
 		controlli(dc, g.con_carte);
 		tema_barra_azioni(dc, box(0, Y_AZIONI, W, H - Y_AZIONI), true);
-		tasto(dc, box(W - 94, Y_PULSANTI, 86, 24), "Close", Chiudi);
 		return;
 	}
 
