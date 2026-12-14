@@ -449,7 +449,7 @@ void inventario(HDC dc, int fondo)
 {
 	tema_intestazione(dc, box(1, Y_CORPO, W - 2, 25));
 	testo(dc, box(8, Y_CORPO, 166, 25), "Item", C::Testo, 13, true);
-	testo(dc, box(X_LIVELLO - DISTANZA_FRECCE - 2, Y_CORPO, 140, 25), "Current/Target", C::Testo, 13, true);
+	testo(dc, box(X_LIVELLO - DISTANZA_FRECCE - 2, Y_CORPO, 140, 25), "Refine Level", C::Testo, 13, true);
 	const int dx = limite_inventario() ? 14 : 0;
 	testo(dc, box(344, Y_CORPO, 36, 25), "Filter", C::Testo, 13, false, DT_RIGHT);
 	scheda(dc, rete::Arma,     387, 0,    "W");
