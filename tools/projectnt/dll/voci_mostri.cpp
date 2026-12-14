@@ -42,6 +42,18 @@ int classe_attore(int attore)
 
 int __fastcall mio_sendmsg(void* gioco, void*, int msg, int val1, int val2, int val3, int val4)
 {
+	// CGameMode 2022: 0x11 rilascia l'oggetto, 0x12 termina il trascinamento
+	// senza avviare uno scarto a terra (che attenderebbe la risposta del server).
+	if (msg == 0x11 && raffina_aperta()) {
+		const auto* dati = static_cast<const uint8_t*>(gioco);
+		const int tipo = *reinterpret_cast<const int*>(dati + 0x300);
+		const int indice = *reinterpret_cast<const int*>(dati + 0x304);
+		POINT punto;
+		if (tipo == 1 && indice >= 2 && indice <= UINT16_MAX && pnt_annulla_scarto(punto)) {
+			raffina_rilascia(punto.x, punto.y, static_cast<uint16_t>(indice));
+			return g_sendmsg(gioco, 0x12, 0, 0, 0, 0);
+		}
+	}
 	if (msg == MSG_NOME_SKILL && val2 != 0 && pnt_impostazione("homun_nascondi") != 0 && e_homunculus(classe_attore(val2)))
 		val1 = SKILL_SENZA_NOME;
 	return g_sendmsg(gioco, msg, val1, val2, val3, val4);
