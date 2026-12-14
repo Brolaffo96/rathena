@@ -476,7 +476,7 @@ void inventario(HDC dc, int fondo)
 			tema_riga(dc, r, 0, true);
 		icona_inventario(dc, x_icona, y + 2, v.id);
 		const string quantita = to_string(v.numero);
-		const RECT numero = box(x_icona - 6, y + 17, 24, 13);
+		const RECT numero = box(x_icona - 4, y + 17, 24, 13);
 		const auto font = pnt_font(11, false);
 		constexpr UINT stile = DT_RIGHT | DT_VCENTER | DT_SINGLELINE;
 		for (POINT spostamento : { POINT{-1, 0}, POINT{1, 0}, POINT{0, -1}, POINT{0, 1} }) {
