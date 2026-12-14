@@ -6,6 +6,7 @@
 #include <custom/projectnt_skills.hpp>
 #include <custom/projectnt_monk.hpp> // Project NT: Combo Save
 #include <custom/projectnt_mercato.hpp> // Project NT: mercato
+#include <custom/projectnt_raffina.hpp> // Project NT: annuncio dei raffinamenti anche dal Blacksmith
 
 #include <array>
 #include <cmath>
@@ -10752,6 +10753,7 @@ void skill_weaponrefine( map_session_data& sd, int32 idx ){
 				if (ep)
 					pc_equipitem(&sd,idx,ep);
 				clif_misceffect( sd, NOTIFYEFFECT_REFINE_SUCCESS );
+				projectnt::raffina::annuncia_riuscito( sd, *ditem, *item, item->refine - 1 ); // Project NT
 				if(item->refine == 10 &&
 					item->card[0] == CARD0_FORGE &&
 					(int32)MakeDWord(item->card[2],item->card[3]) == sd.status.char_id)

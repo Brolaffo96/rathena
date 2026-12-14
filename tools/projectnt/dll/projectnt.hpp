@@ -325,6 +325,8 @@ void impostazioni_benvenuto(uint16_t protocollo, uint32_t char_id); // pacchetti
 bool numeri_danno_entra(void* attore, uint32_t msg, uint32_t alto, uint32_t dati, uint32_t* prima);
 void numeri_danno_esci(uint32_t prima);
 void numeri_danno_miei(const char* dati, int n); // pacchetti.cpp: ZC_MIEI
+// cursore.cpp, Interface > Mouse cursor (voci_interfaccia.cpp): scala in %, colore RRGGBB (< 0 = colori del gioco)
+void cursore_imposta(int scala_pct, int colore);
 void impostazioni_pacchetto(uint16_t tipo, const char* dati, int n);
 void loot_mostri_pacchetto(uint16_t tipo, const char* dati, int n); // loot_mostri.cpp: ZC_LOOT_MOSTRI / ZC_LOOT_DROP
 bool impostazioni_tasto_apri(UINT msg, WPARAM wp, LPARAM lp); // tasto per aprire/chiudere la finestra (true = preso)
