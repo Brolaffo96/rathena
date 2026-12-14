@@ -589,111 +589,88 @@ void motore_luci_avvio(bool prova, const std::string& cartella)
 	g_debug = GetPrivateProfileIntA("motore", "luci_debug", 0, (cartella + "projectnt_diagnosi.ini").c_str());
 	g_diario = GetPrivateProfileIntA("motore", "luci_diario", 0, (cartella + "projectnt_diagnosi.ini").c_str());
 	g_ini_diagnosi = cartella + "projectnt_diagnosi.ini";
-	PntVoce v;
-	v.scheda = "Display";
-	v.gruppo = "Map lights";
-	v.chiave = "luci_mappa";
-	v.titolo = "Map lights";
-	v.aiuto = "Torches, braziers and lamps light up characters, monsters and buildings near them. New engine only.";
+	// scheda Graphics (13/12/2026, riordino di Simone): tutte le voci valgono solo col motore New (il titoletto del
+	// gruppo lo dice, con il Classic sono spente); Shadows e Glow dipendono da Map lights
+	auto voce = [](const char* gruppo, const char* chiave, const char* titolo, const char* aiuto) {
+		PntVoce v;
+		v.scheda = "Graphics";
+		v.gruppo = gruppo;
+		v.chiave = chiave;
+		v.titolo = titolo;
+		v.aiuto = aiuto;
+		v.motore = PntMotore::Nuovo;
+		v.genitore = "luci_mappa"; // con Map lights spenta sono spente, ma non rientrate
+		v.rientrata = false;
+		v.tipo = PntVoceTipo::Cursore;
+		v.minimo = 0;
+		v.massimo = 100;
+		v.passo = 10;
+		v.unita = "%";
+		return v;
+	};
+	PntVoce v = voce("Lights", "luci_mappa", "Map lights",
+		"Torches, braziers and lamps light up characters, monsters and buildings near them.");
+	v.tipo = PntVoceTipo::Spunta;
+	v.genitore = nullptr;
+	v.minimo = 0;
+	v.massimo = 1;
+	v.passo = 1;
+	v.unita = nullptr;
 	v.predefinito = 1;
 	pnt_voce(v);
-	v = PntVoce();
-	v.scheda = "Display";
-	v.gruppo = "Map lights";
-	v.chiave = "luci_forza";
-	v.titolo = "Light strength";
-	v.tipo = PntVoceTipo::Cursore;
+	v = voce("Lights", "luci_forza", "Light strength",
+		"How much torches, braziers and lamps light up what is near them.");
 	v.minimo = 20;
 	v.massimo = 400; // 09/12/2026: con la luce senza tetto si puo' andare oltre il doppio
-	v.passo = 10;
 	v.predefinito = 200; // Simone, 09/12/2026 (fogne di Prontera: 100 / 200 / 300, scelto 200)
-	v.unita = "%";
-	v.genitore = "luci_mappa";
 	pnt_voce(v);
-	v.chiave = "luci_colore";
-	v.titolo = "Light color";
-	v.aiuto = "Low: light brightens what it touches. High: it also paints it with the color of the flame.";
-	v.minimo = 0;
-	v.massimo = 100;
+	v = voce("Lights", "luci_colore", "Light color",
+		"Low: light brightens what it touches. High: it also paints it with the color of the flame.");
 	v.predefinito = 30;
 	pnt_voce(v);
-	v.chiave = "luci_sprite";
-	v.titolo = "Characters in map light";
-	v.aiuto = "Characters and monsters take the light of the map: darker in dark dungeons, lit by the fires near them.";
+	v = voce("Lights", "luci_sprite", "Characters in map light",
+		"Characters and monsters take the light of the map: darker in dark dungeons, lit by the fires near them.");
 	v.predefinito = 100;
 	pnt_voce(v);
-	v.aiuto = nullptr;
-	// lightmap del terreno di Gravity (/lightmap acceso): ombre e luce colorata "dipinte" sul terreno
-	v.chiave = "luci_lm_ombre";
-	v.titolo = "Painted shadows";
-	v.aiuto = "How dark the shadows painted on the ground by the map are (the sun shadows of the new engine replace them).";
-	v.predefinito = 0; // Simone, 09/12/2026: con le ombre del sole le ombre dipinte si sommano e scuriscono troppo
-	pnt_voce(v);
-	v.chiave = "luci_lm_luce";
-	v.titolo = "Painted glow";
-	v.aiuto = "The colored circles painted on the ground around the map's lights.";
-	v.predefinito = 0; // Simone, 09/12/2026: i cerchi colorati non piacciono in nessun dungeon
-	pnt_voce(v);
-	v.aiuto = nullptr;
-	v.chiave = "luci_aloni";
-	v.titolo = "Fire halo";
-	v.aiuto = "The big yellow halo the map paints on the ground around braziers and torches.";
+	v = voce("Lights", "luci_terreno", "Light on the ground",
+		"The ground already has the map's light painted on it: a little more is enough.");
 	v.predefinito = 30;
 	pnt_voce(v);
-	v.aiuto = nullptr;
-	v.chiave = "luci_ombre";
-	v.titolo = "Sun shadows";
-	v.aiuto = "Buildings and trees cast real shadows, from where the sun of the map is.";
+	v = voce("Shadows", "luci_ombre", "Sun shadows", "Buildings and trees cast real shadows, from where the sun of the map is.");
 	v.predefinito = 96; // Simone, 09/12/2026: 80, poi il 20% piu' scure (anche di giorno fuori dai dungeon)
 	pnt_voce(v);
-	v.aiuto = nullptr;
-	v.chiave = "luci_ombre_fuochi";
-	v.titolo = "Fire shadows";
-	v.aiuto = "Braziers, torches and street lamps cast shadows of buildings and objects around them.";
+	v = voce("Shadows", "luci_ombre_fuochi", "Fire shadows",
+		"Braziers, torches and street lamps cast shadows of buildings and objects around them.");
 	v.predefinito = 100; // fase 4d, 09/12/2026
 	pnt_voce(v);
-	v.chiave = "luci_lampioni";
-	v.titolo = "Street lamp glow";
-	v.aiuto = "At night the glass of street lamps lights up, with a soft halo around it.";
+	// lightmap del terreno di Gravity (/lightmap acceso): ombre e luce colorata "dipinte" sul terreno
+	v = voce("Shadows", "luci_lm_ombre", "Painted shadows",
+		"How dark the shadows painted on the ground by the map are (the sun shadows replace them).");
+	v.predefinito = 0; // Simone, 09/12/2026: con le ombre del sole le ombre dipinte si sommano e scuriscono troppo
+	pnt_voce(v);
+	// 11/12/2026: cosa cambia lo dice QUALITA in motore_dispositivo.cpp; High = tutto come prima
+	v = voce("Shadows", "luci_qualita", "Shadow quality",
+		"Lower it if your PC is slow: simpler shadow edges, and fewer fires cast the shadows of characters.");
+	v.tipo = PntVoceTipo::Scelta;
+	v.scelte = { "Low", "Medium", "High" };
+	v.unita = nullptr;
+	v.massimo = 2;
+	v.passo = 1;
+	v.predefinito = 2;
+	pnt_voce(v);
+	v = voce("Glow", "luci_lampioni", "Street lamp glow", "At night the glass of street lamps lights up, with a soft halo around it.");
 	v.predefinito = 100; // 13/12/2026
 	pnt_voce(v);
-	{
-		// 11/12/2026: cosa cambia lo dice QUALITA in motore_dispositivo.cpp; High = tutto come prima
-		PntVoce q;
-		q.scheda = "Display";
-		q.gruppo = "Map lights";
-		q.chiave = "luci_qualita";
-		q.titolo = "Shadow quality";
-		q.aiuto = "Lower it if your PC is slow: simpler shadow edges, and fewer fires cast the shadows of characters.";
-		q.tipo = PntVoceTipo::Scelta;
-		q.scelte = { "Low", "Medium", "High" };
-		q.predefinito = 2;
-		q.genitore = "luci_mappa";
-		pnt_voce(q);
-	}
-	v.aiuto = nullptr;
-	{
-		// nebbia delle mappe di Gravity (fogparametertable): vale anche con Map lights spenta (12/12/2026)
-		PntVoce f;
-		f.scheda = "Display";
-		f.gruppo = "Map lights";
-		f.chiave = "luci_nebbia";
-		f.titolo = "Fog";
-		f.aiuto = "How thick the fog of the maps that have it is (fields, dungeons). 0: no fog. New engine only.";
-		f.tipo = PntVoceTipo::Cursore;
-		f.minimo = 0;
-		f.massimo = 100;
-		f.passo = 10;
-		f.predefinito = 100;
-		f.unita = "%";
-		pnt_voce(f);
-	}
-	v.chiave = "luci_terreno";
-	v.titolo = "Light on the ground";
-	v.aiuto = "The ground already has the map's light painted on it: a little more is enough.";
-	v.minimo = 0;
-	v.massimo = 100;
+	v = voce("Glow", "luci_aloni", "Fire halo", "The big yellow halo the map paints on the ground around braziers and torches.");
 	v.predefinito = 30;
+	pnt_voce(v);
+	v = voce("Glow", "luci_lm_luce", "Painted glow", "The colored circles painted on the ground around the map's lights.");
+	v.predefinito = 0; // Simone, 09/12/2026: i cerchi colorati non piacciono in nessun dungeon
+	pnt_voce(v);
+	// nebbia delle mappe di Gravity (fogparametertable): vale anche con Map lights spenta (12/12/2026)
+	v = voce("Fog", "luci_nebbia", "Fog", "How thick the fog of the maps that have it is (fields, dungeons). 0: no fog.");
+	v.genitore = nullptr;
+	v.predefinito = 100;
 	pnt_voce(v);
 	if (!g_cs_pronta) {
 		InitializeCriticalSection(&g_cs);
@@ -1460,7 +1437,7 @@ bool luci_mondo(Mondo& m)
 			static DWORD ultimo = 0;
 			if (GetTickCount() - ultimo > 3000) {
 				ultimo = GetTickCount();
-				pnt_avviso("Lightmap: set it in Settings > Display > Map lights (new graphics engine)", 4000);
+				pnt_avviso("Lightmap: set it in Settings > Graphics (new graphics engine)", 4000);
 			}
 		}
 	}

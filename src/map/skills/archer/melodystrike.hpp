@@ -5,7 +5,8 @@
 
 #include "../skill_impl.hpp"
 
-class SkillMelodyStrike : public WeaponSkillImpl {
+// Project NT: area 3x3 con il danno diviso fra i bersagli (13/12/2026)
+class SkillMelodyStrike : public SkillImplRecursiveDamageSplash {
 public:
 	SkillMelodyStrike();
 

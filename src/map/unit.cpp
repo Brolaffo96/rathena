@@ -2229,6 +2229,10 @@ int32 unit_skilluse_id2(block_list *src, int32 target_id, uint16 skill_id, uint1
 	if(!status_check_skilluse(src, target, skill_id, 0))
 		return 0;
 
+	// Project NT: canzoni classiche, la skill ferma la canzone in corso (o la stessa canzone si ferma e basta)
+	if (sd != nullptr && !projectnt::canzone_prima_della_skill(*sd, skill_id))
+		return 0;
+
 	// Fail if the targetted skill is near NPC [Cydh]
 	if(skill->inf2[INF2_DISABLENEARNPC] && !ignore_range && skill_isNotOk_npcRange(src,skill_id,skill_lv,target->x,target->y)) {
 		if (sd)
@@ -2375,7 +2379,8 @@ int32 unit_skilluse_id2(block_list *src, int32 target_id, uint16 skill_id, uint1
 			return 0; // Arrow-path check failed.
 	}
 
-	if (!combo) // Stop attack on non-combo skills [Skotlex]
+	// Project NT: Steal del giocatore non interrompe gli attacchi (13/12/2026)
+	if (!combo && !(skill_id == TF_STEAL && sd != nullptr)) // Stop attack on non-combo skills [Skotlex]
 		unit_stop_attack(src);
 
 	ud->state.skillcastcancel = castcancel;
@@ -2674,6 +2679,10 @@ int32 unit_skilluse_pos2( block_list *src, int16 skill_x, int16 skill_y, uint16 
 	}
 
 	if (!status_check_skilluse(src, nullptr, skill_id, 0))
+		return 0;
+
+	// Project NT: canzoni classiche, la skill ferma la canzone in corso (o la stessa canzone si ferma e basta)
+	if (sd != nullptr && !projectnt::canzone_prima_della_skill(*sd, skill_id))
 		return 0;
 
 	// Fail if the targetted skill is near NPC [Cydh]

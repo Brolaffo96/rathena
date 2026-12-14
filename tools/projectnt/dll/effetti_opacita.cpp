@@ -816,10 +816,59 @@ uint8_t op_cskill(void* cs)
 	return op_creatore(creatore);
 }
 
+// --- Aree delle canzoni (13/12/2026) -------------------------------------------------------------------------------
+// CSkill::OnProcess (0x89d980) sceglie l'animazione di ogni cella a terra con un elenco per unita' (0x7e-0x10c,
+// tabella 0x89f39c / 0x89f240). Il client 2022 (Renewal) ha tolto le canzoni classiche: le unita' 0x9e-0xaf vanno
+// al caso vuoto 0x89f230 e le aree non si vedono. Qui si fa quello che il client fa per le altre celle (es. 0xcc con
+// EF_BOTTOM_MANHOLE): LaunchEffect dell'effetto a terra della canzone, salvato in [CSkill + 0x400] e tenuto vivo.
+const uintptr_t CSKILL_UNITA = 0x74aea0;  // thiscall, numero dell'unita' (come all'inizio di OnProcess)
+const uintptr_t CSKILL_PRIMA_1 = 0x74d950; // le due chiamate di OnProcess prima dell'elenco
+const uintptr_t CSKILL_PRIMA_2 = 0x74f1e0;
+
+// Unita' UNT_* della canzone -> EF_BOTTOM_* (src/map/skill.hpp e src/map/script.hpp); 0 = non e' una canzone
+int effetto_canzone(uint32_t unita)
+{
+	if (unita >= 0x9e && unita <= 0xa5) // Lullaby ... Siegfried
+		return static_cast<int>(unita) + 0x78;
+	if (unita == 0xa6) // Dissonance
+		return 0x115;
+	if (unita >= 0xa7 && unita <= 0xaf) // Whistle ... Service for You
+		return static_cast<int>(unita) + 0x77;
+	return 0;
+}
+
+// true = cella di una canzone fatta qui (OnProcess restituisce 1), false = la fa il client
+bool canzone_processa(void* cs)
+{
+	__try {
+		uint8_t* p = static_cast<uint8_t*>(cs);
+		int eff = effetto_canzone(reinterpret_cast<uint32_t(__thiscall*)(void*)>(CSKILL_UNITA)(cs));
+		if (eff == 0)
+			return false;
+		reinterpret_cast<void(__thiscall*)(void*)>(CSKILL_PRIMA_1)(cs);
+		reinterpret_cast<void(__thiscall*)(void*)>(CSKILL_PRIMA_2)(cs);
+		void*& e = *reinterpret_cast<void**>(p + 0x400);
+		if (e == nullptr)
+			e = reinterpret_cast<void*(__thiscall*)(void*, int, uint32_t, uint32_t, uint32_t, uint32_t)>(LAUNCH_EFFECT)(
+				cs, eff, 0, 0, 0, 0);
+		if (e != nullptr) {
+			void** vt = *reinterpret_cast<void***>(e);
+			int f = reinterpret_cast<int(__thiscall*)(void*)>(vt[0x44 / 4])(e);
+			reinterpret_cast<void(__thiscall*)(void*, int)>(vt[0x48 / 4])(e, f + 0x15);
+		}
+		++*reinterpret_cast<int*>(p + 0x3f4);
+		return true;
+	} __except (EXCEPTION_EXECUTE_HANDLER) {
+		return false;
+	}
+}
+
 uint32_t __fastcall cskill_1(void* cs, void*)
 {
 	Contesto c(g_unita.empty() ? 100 : op_cskill(cs));
 	LuceCtx lc(luce_cskill(cs));
+	if (canzone_processa(cs))
+		return 1;
 	return reinterpret_cast<uint32_t(__thiscall*)(void*)>(g_cskill_1)(cs);
 }
 

@@ -6,6 +6,7 @@
 #include <custom/projectnt_annunci.hpp> // Project NT: annunci nascosti dai giocatori
 #include <custom/projectnt_gameplay.hpp> // Project NT: scheda Gameplay delle impostazioni
 #include <custom/projectnt_loot.hpp> // Project NT: scheda Loot delle impostazioni
+#include <custom/projectnt_skills.hpp> // Project NT: punti delle skill ridotte
 
 #include <cmath>
 #include <cstdlib>
@@ -2674,6 +2675,9 @@ void pc_calc_skilltree(map_session_data *sd)
 			}
 		}
 	}
+
+	// Project NT: skill tolte o con il livello massimo ridotto, i punti in piu' tornano liberi
+	projectnt::punti_skill_ridotte(sd);
 
 	// Grant all skills
 	pc_grant_allskills(sd, false);

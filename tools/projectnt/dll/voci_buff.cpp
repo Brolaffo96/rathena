@@ -420,7 +420,7 @@ void registra_tabella(const char* gruppo, const char* chiave_pezzo, const char* 
 	pnt_voce(v);
 
 	v = PntVoce();
-	v.scheda = "Effects";
+	v.scheda = "Skill Effects";
 	v.gruppo = gruppo;
 	v.chiave = chiave_pezzo;
 	v.titolo = "Find a skill";
@@ -452,7 +452,7 @@ void voci_buff_avvio()
 {
 	opacita_avvio(); // ganci del disegno: trasparenza fra 10% e 90% (effetti_opacita.cpp)
 	PntVoce v;
-	v.scheda = "Effects";
+	v.scheda = "Skill Effects";
 	v.gruppo = "Skill animations";
 	v.dove = PntSalva::Account;
 	v.predefinito = 1;
@@ -468,7 +468,7 @@ void voci_buff_avvio()
 	                    "0% hides the animation: the skill still works and buff icons stay. 10-90% makes it see-through.");
 
 	v = PntVoce();
-	v.scheda = "Effects";
+	v.scheda = "Skill Effects";
 	v.gruppo = "Ground skills";
 	v.dove = PntSalva::Account;
 	v.predefinito = 1;
@@ -484,7 +484,7 @@ void voci_buff_avvio()
 	                    "Areas stay on the map: they can't be hidden, only made see-through. Traps are never changed.");
 
 	v = PntVoce();
-	v.scheda = "Effects";
+	v.scheda = "World";
 	v.gruppo = "Day and night";
 	v.dove = PntSalva::Account;
 	v.chiave = "notte_spenta";

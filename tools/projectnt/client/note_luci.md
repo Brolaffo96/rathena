@@ -425,3 +425,16 @@ non cambia nulla. Le luci della mappa (fuochi, torce, lampioni) non cambiano.
 - Ombre dei mostri che muoiono: il client li disegna fuori dal loro Render (pezzi con attore 0, 40-50 per qualche
   secondo dopo ogni uccisione, diario 6). Prima restavano rettangoli staccati; ora i pezzi senza attore vicini
   (entro 6) diventano un gruppo finto (puntatore < 0x10000) con i piedi al punto piu' basso, come i drop.
+
+### 13/12/2026: movimento interpolato sopra i 60 Hz (studio, niente da cambiare)
+Misurato con un diario a fotogrammi (posizione del proprio personaggio e della vista a ogni fotogramma, 165 FPS):
+- il client conta tick di gioco fissi (0x90d4b0, ~62 al secondo, [0x113bd44]); nel ciclo principale (0x7796e3) per
+  ogni tick chiama 0x980290, il mondo 0x65e060, 0x659130 e la vista; senza tick chiama comunque il mondo e la vista.
+  I tick costano meno di 0,02 ms: non sono loro a pesare;
+- il personaggio si muove a OGNI fotogramma in base al tempo (passi multipli di 1/30 di unita' = timeGetTime a 1 ms),
+  la telecamera la segue a ogni fotogramma: il movimento e' gia' "interpolato", non legato ai tick come in Legends of
+  Old Prontera;
+- i fotogrammi partono a intervalli irregolari (3-9 ms, media 6,06), per l'attesa della presentazione (lavoro del
+  client ~3 ms regolare). L'errore di posizione che ne viene e' ~0,07 unita' (mezzo pixel a 1440p): non si vede.
+  Provato il ritmo con l'oggetto di attesa di DXGI (IDXGISwapChain2, 2 e 1 fotogrammi in coda): stessi intervalli
+  alternati, nessuna differenza per Simone, FPS uguali. Tolto.

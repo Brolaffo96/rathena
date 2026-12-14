@@ -1154,3 +1154,19 @@ cambi di copie, costi o probabilita'. La sessione dura cinque minuti e richiede 
 5. Prova un'armatura da +0 a +7 con 7 Elunium e 14.000 Zeny. La probabilita' cumulativa e' del 9,6%.
    Se si rompe tentando +5, verifica insieme la distruzione a +5 e i 2 Elunium conservati.
    La tariffa di 14.000 Zeny viene addebitata per intero. Premi **Back** e verifica che l'armatura non compaia piu'.
+
+## Menu di ESC (UIEscOptionWnd), ricerca del 13/12/2026 (per il pulsante "Project NT Settings")
+
+- vtable 0xd230b4. Metodo vtable + 0x38 = 0x5c3060 (thiscall, ret 8): crea e dispone i pulsanti. 7 pulsanti
+  UIBitmapButton (0x120 byte, costruttore 0x521490, new 0xb461be) in [finestra + 0x94 .. + 0xac]; immagini
+  `유저인터페이스\<nome>a.bmp / b.bmp / c.bmp` (normale, sopra, premuto: il testo e' dentro l'immagine) con i nomi
+  della tabella 0xd24530: esc_01, esc_001, esc_08, esc_09, esc_02, esc_05, esc_10; id (in [pulsante + 0x2c]) 0x16b,
+  0x1c2, 0x16a, 0xf3, 0xb1, 0x159, 0x16c. Aggiunti alla finestra con 0xa8d1e0(finestra, pulsante); Move = vtable + 0x10.
+- [finestra + 0xb0] = modo: 0 -> i primi 5 pulsanti, x 0x1d, y = [+0xb4] + 5 + i * 23, altezza [+0xb4] + 0x7a
+  (Resize = vtable + 4 (larghezza [+0x14], altezza)); 1 e 2 = finestre con 1-2 pulsanti (esc_10, esc_05).
+- **Fatto (13/12/2026, provato da Simone):** `tools/projectnt/dll/menu_esc.cpp`. Dopo 0x5c3060, nel modo 0, un
+  UIBitmapButton nostro (id 0x5054) al terzo posto, gli ultimi tre giu' di una riga, finestra +23. Immagini percorso
+  relativo `유저인터페이스\esc_pnt{a,b,c}.bmp` (stato 0/1/2 di 0x535480), fatte da `tools/projectnt/client/pulsante_esc.py`
+  da esc_001 (Game Settings) di traduzione.grf e messe in `C:\ProjectNT\risorse` -> projectnt.grf. Clic: SendMsg
+  0x5d5ff0 (thiscall, 6 argomenti: chi, msg, val1...; msg 6 = clic, val1 = id): DeleteWindow(0x9b) e
+  `impostazioni_apri(nullptr)`. Game Settings = id 0x1c2 -> finestra 0x131.

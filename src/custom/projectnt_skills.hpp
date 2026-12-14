@@ -6,6 +6,7 @@
 #include <algorithm>
 
 #include <common/cbasetypes.hpp>
+#include <common/showmsg.hpp>
 
 #include "map/map.hpp"
 #include "map/battle.hpp"
@@ -16,9 +17,10 @@
 
 namespace projectnt {
 	// Danno in % per livello (1-10)
-	inline constexpr int32 BASH_RATIO[10] = { 200, 260, 320, 380, 440, 500, 560, 620, 650, 700 };
-	inline constexpr int32 MAGNUM_RATIO[10] = { 200, 240, 280, 320, 360, 400, 440, 480, 520, 560 };
-	inline constexpr int32 FIREBALL_RATIO[10] = { 120, 150, 180, 210, 240, 270, 300, 330, 360, 390 };
+	inline constexpr int32 BASH_RATIO[10] = { 200, 240, 280, 320, 360, 400, 440, 480, 520, 560 }; // 13/12/2026
+	inline constexpr int32 MAGNUM_RATIO[10] = { 220, 240, 260, 280, 300, 320, 340, 360, 380, 400 }; // 13/12/2026
+	// 13/12/2026: livello massimo 5 (db/import/skill_tree.yml)
+	inline constexpr int32 FIREBALL_RATIO[5] = { 120, 165, 210, 255, 300 };
 	// Da MATK x 0,5 a MATK x 1, crescita lineare
 	inline constexpr int32 FIREWALL_RATIO[10] = { 50, 56, 61, 67, 72, 78, 83, 89, 94, 100 };
 	inline constexpr int32 ARROWSHOWER_RATIO[10] = { 70, 80, 90, 100, 105, 115, 130, 155, 170, 205 };
@@ -31,9 +33,10 @@ namespace projectnt {
 	inline constexpr int32 CRUCIS_RATE[10] = { 24, 27, 30, 34, 37, 40, 45, 50, 69, 80 };
 
 	// Raggio dell'area: 2 = 5x5
-	inline constexpr int16 CARTREVOLUTION_SPLASH = 2;
-	inline constexpr int16 ENVENOM_SPLASH = 2;
-	inline constexpr int16 HOLYLIGHT_SPLASH = 2;
+	// 13/12/2026: 1 = 3x3 (prima 5x5)
+	inline constexpr int16 CARTREVOLUTION_SPLASH = 1;
+	inline constexpr int16 ENVENOM_SPLASH = 1;
+	inline constexpr int16 HOLYLIGHT_SPLASH = 1;
 
 	// ----- Seconde classi e trascendenti (Skill_Rework_PreRenewal.txt) -----
 	// Danno in % per livello. I valori con la virgola sono arrotondati all'intero.
@@ -46,11 +49,8 @@ namespace projectnt {
 	inline constexpr int32 FINGEROFFENSIVE_RATIO[5] = { 158, 210, 263, 315, 368 };
 	inline constexpr int32 RAID_RATIO[5] = { 280, 360, 440, 520, 600 };
 	inline constexpr int32 RAID_STUN[5] = { 8, 11, 14, 17, 20 };
-	inline constexpr int32 BACKSTAB_RATIO[10] = { 374, 418, 462, 506, 550, 594, 638, 682, 726, 770 };
-	// Axe Tornado: base, a cui si aggiunge VIT x 2; il totale si moltiplica per livello base / 100
-	inline constexpr int32 AXETORNADO_RATIO[5] = { 200, 300, 400, 500, 600 };
-	// Axe Boomerang: base, a cui si aggiunge il peso dell'arma
-	inline constexpr int32 AXEBOOMERANG_RATIO[5] = { 240, 280, 320, 360, 400 };
+	// 13/12/2026: % per colpo, 2 colpi; il Rogue si sposta dietro al bersaglio (backstab.cpp)
+	inline constexpr int32 BACKSTAB_RATIO[10] = { 250, 270, 290, 310, 330, 350, 370, 390, 410, 430 };
 
 	// Spiral Pierce. FORMULA PROVVISORIA: (80% del peso dell'arma x coefficiente) + (DEX / 10)^2
 	inline constexpr int32 SPIRALPIERCE_RATIO[5] = { 180, 240, 300, 360, 420 };
@@ -64,9 +64,7 @@ namespace projectnt {
 	inline constexpr int32 SPEARQUICKEN_CRIT_PER_LV = 2;
 	inline constexpr int32 SPEARQUICKEN_FLEE_PER_LV = 2;
 
-	// Angelus
-	inline constexpr int32 ANGELUS_REDUCTION_PER_LV = 1; // % di danno subito in meno
-	inline constexpr int32 ANGELUS_REDUCTION_MAX = 10;
+	// Angelus: solo Max HP (13/12/2026: tolta la riduzione dei danni, niente DEF da VIT)
 	inline constexpr int32 ANGELUS_HP_PER_LV = 50;
 
 	// ----- Proposte del foglio "Project NT - Skill" accettate (30/11/2026) -----
@@ -83,7 +81,8 @@ namespace projectnt {
 	inline constexpr int32 BRANDISH_DEPTH[10] = { 2, 2, 2, 3, 3, 3, 4, 4, 4, 5 };
 	// Holy Cross (cambia i valori precedenti); con lancia a due mani resta il doppio
 	inline constexpr int32 HOLYCROSS2_RATIO[10] = { 120, 150, 180, 210, 240, 270, 300, 330, 360, 400 };
-	// Musical Strike: +50% per livello, ignora il 5% di DEF per livello (01/12/2026: era il 10%)
+	// Musical Strike (e dal 13/12/2026 Throw Arrow): +50% per livello, ignora il 5% di DEF per livello
+	// (01/12/2026: era il 10%). Area 3x3 con il danno diviso fra i bersagli (db/import/skill_db.yml)
 	inline constexpr int32 MUSICALSTRIKE_BONUS_PER_LV = 50;
 	inline constexpr int32 MUSICALSTRIKE_IGNOREDEF_PER_LV = 5;
 	// Providence e Gospel hanno un solo livello, con l'effetto del vecchio livello massimo
@@ -134,6 +133,83 @@ namespace projectnt {
 	// Magical Bullet: interruttore (status SC_MAGICALBULLET, db/import), gli attacchi con proiettili
 	// diventano Ghost (battle_get_weapon_element)
 
+	// ----- Proposte accettate il 13/12/2026 -----
+	// Skill tolte dall'albero o con il livello massimo ridotto: al login (pc_calc_skilltree) chi le ha piu'
+	// alte scende al nuovo massimo e riprende i punti. Solo questa lista: le skill delle quest, delle carte o
+	// copiate con Plagiarism non vanno toccate.
+	inline constexpr uint16 SKILL_RIDOTTE[] = { MG_FIREBALL, BD_ADAPTATION, NC_AXEBOOMERANG, NC_AXETORNADO };
+
+	inline void punti_skill_ridotte(map_session_data* sd) {
+		for (uint16 skill_id : SKILL_RIDOTTE) {
+			uint16 idx = skill_get_index(skill_id);
+			s_skill& sk = sd->status.skill[idx];
+			if (idx == 0 || sk.flag != SKILL_FLAG_PERMANENT || sk.lv == 0)
+				continue;
+			int32 max = skill_tree_get_max(skill_id, sd->status.class_);
+			if (sk.lv <= max)
+				continue;
+			ShowInfo("Project NT: %s (%d:%d) %s da %d a %d, %d punti restituiti.\n", sd->status.name,
+				sd->status.account_id, sd->status.char_id, skill_get_name(skill_id), sk.lv, max, sk.lv - max);
+			sd->status.skill_point += sk.lv - max;
+			sk.lv = static_cast<uint8>(max);
+			if (max == 0)
+				sk.id = 0;
+		}
+	}
+
+	// Demonstration e Acid Terror dei giocatori (13/12/2026): danno = parte fisica (% ATK) + parte magica (% MATK),
+	// sommate in battle_calc_attack. Niente Fire Bottle / Acid Bottle (skill.cpp).
+	inline constexpr int32 DEMONSTRATION_ATK[5] = { 120, 140, 160, 180, 200 };
+	inline constexpr int32 DEMONSTRATION_MATK[5] = { 200, 230, 260, 290, 320 };
+	inline constexpr int32 ACIDTERROR_ATK[5] = { 140, 180, 220, 260, 300 };
+	inline constexpr int32 ACIDTERROR_MATK[5] = { 300, 330, 360, 390, 420 };
+	inline bool skill_ibrida(uint16 skill_id) {
+		return skill_id == AM_DEMONSTRATION || skill_id == AM_ACIDTERROR;
+	}
+
+	// Venom Splasher: probabilita' (% per livello) che un nemico colpito sparga il veleno nel 3x3 (venomsplasher.cpp)
+	inline constexpr int32 SPLASHER_SPARGE_PER_LV = 4;
+	// Napalm Beat: % MATK per livello, +50% contro i non morti (come Soul Strike)
+	inline constexpr int32 NAPALMBEAT_RATIO[10] = { 210, 220, 230, 240, 250, 260, 270, 280, 290, 300 };
+	inline constexpr int32 NAPALMBEAT_UNDEAD_BONUS = 50;
+	// Soul Strike: % MATK per colpo
+	inline constexpr int32 SOULSTRIKE_RATIO = 150;
+	// Fire Pillar: danno in piu' in % (esplosione 5x5 in db/import/skill_db.yml)
+	inline constexpr int32 FIREPILLAR_BONUS = 25;
+	// Sightrasher: 220% ... 400% MATK
+	inline constexpr int32 SIGHTRASHER_BASE = 200;
+	inline constexpr int32 SIGHTRASHER_PER_LV = 20;
+	// Weaponry Research: ATK per livello, all'inizio della formula come le altre mastery (con tutte le armi)
+	inline constexpr int32 WEAPONRESEARCH_ATK_PER_LV = 2;
+
+	// Canzoni e danze classiche (13/12/2026, Adaptation tolta): mentre si canta il giocatore puo' usare
+	// un'altra canzone o danza, Encore o una skill d'attacco, e la canzone in corso si ferma.
+	// Musical Strike e Throw Arrow si usano cantando senza fermarla; rilanciare la stessa canzone la ferma.
+	inline bool canzone_ferma_con(uint16 skill_id) {
+		if (skill_get_inf2_(skill_id, { INF2_ISSONG, INF2_ISENSEMBLE }) || skill_id == BD_ENCORE)
+			return true;
+		if (skill_id == BA_MUSICALSTRIKE || skill_id == DC_THROWARROW)
+			return false;
+		return skill_get_type(skill_id) != BF_NONE && !skill_get_nk(skill_id, NK_NODAMAGE);
+	}
+
+	// Chiamata quando una skill del giocatore sta per partire (unit_skilluse_id2 / pos2, controlli superati).
+	// false = la skill non parte (era la stessa canzone: e' bastato fermarla).
+	inline bool canzone_prima_della_skill(map_session_data& sd, uint16 skill_id) {
+		status_change_entry* dancing = sd.sc.getSCE(SC_DANCING);
+		if (dancing == nullptr)
+			return true;
+		bool stessa = static_cast<uint16>(dancing->val1 & 0xFFFF) == skill_id;
+		if (stessa || canzone_ferma_con(skill_id))
+			status_change_end(&sd, SC_DANCING);
+		return !stessa;
+	}
+
+	// Le canzoni di supporto valgono anche per chi le canta (solo giocatori)
+	inline bool canzone_su_se_stessi(const block_list* bl, int32 unit_id) {
+		return bl->type == BL_PC && unit_id != UNT_DISSONANCE && unit_id != UNT_UGLYDANCE;
+	}
+
 	template <size_t N> inline int32 by_level(const int32 (&table)[N], int32 skill_lv) {
 		return table[std::clamp<int32>(skill_lv, 1, N) - 1];
 	}
@@ -160,8 +236,23 @@ namespace projectnt {
 			case W_MUSICAL:
 				lv = pc_checkskill(sd, BA_MUSICALLESSON);
 				break;
+			// 13/12/2026: Iron Hand (knuckle e mani nude), Dancing Lesson, Axe Mastery, Katar Mastery
+			case W_FIST:
+			case W_KNUCKLE:
+				lv = pc_checkskill(sd, MO_IRONHAND);
+				break;
+			case W_WHIP:
+				lv = pc_checkskill(sd, DC_DANCINGLESSON);
+				break;
+			case W_1HAXE:
+			case W_2HAXE:
+				lv = pc_checkskill(sd, AM_AXEMASTERY);
+				break;
+			case W_KATAR:
+				lv = pc_checkskill(sd, AS_KATAR);
+				break;
 		}
-		return MASTERY_ATK_PER_LV * lv;
+		return MASTERY_ATK_PER_LV * lv + WEAPONRESEARCH_ATK_PER_LV * pc_checkskill(sd, BS_WEAPONRESEARCH);
 	}
 
 	// Demon Bane (non morti e demoni, solo mostri come prima) e Beast Bane (insetti e bruti)
