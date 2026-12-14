@@ -199,7 +199,7 @@ bool costruisci()
 }
 
 // Icona da un BMP in memoria: pixel BGRA premoltiplicati (per AlphaBlend), magenta trasparente.
-bool decodifica_bmp(const uint8_t* d, size_t n, PntIcona& out)
+bool decodifica_bmp(const uint8_t* d, size_t n, PntIcona& out, int limite = 256)
 {
 	if (n < 54 || d[0] != 'B' || d[1] != 'M')
 		return false;
@@ -208,13 +208,13 @@ bool decodifica_bmp(const uint8_t* d, size_t n, PntIcona& out)
 	if (bi->biSize < sizeof(*bi) || bi->biSize > n - 14 || inizio < 14 + bi->biSize || inizio > n || bi->biPlanes != 1)
 		return false;
 	int w = bi->biWidth, h = bi->biHeight;
-	if (h < -256)
+	if (h < -limite)
 		return false;
 	bool dal_basso = h > 0;
 	if (h < 0)
 		h = -h;
 	int bit = bi->biBitCount;
-	if (w <= 0 || h <= 0 || w > 256 || h > 256 || bi->biCompression != BI_RGB || (bit != 8 && bit != 24 && bit != 32))
+	if (w <= 0 || h <= 0 || w > limite || h > limite || bi->biCompression != BI_RGB || (bit != 8 && bit != 24 && bit != 32))
 		return false;
 	size_t riga = ((static_cast<size_t>(w) * bit + 31) / 32) * 4;
 	if (riga * h > n - inizio)
@@ -407,7 +407,8 @@ const PntIcona* pnt_pezzo_ui(const char* nome)
 	std::string percorso = nome[0] == '^' ? cartella + (nome + 1) : cartella + "basic_interface\\" + nome;
 	PntIcona t;
 	std::vector<uint8_t> dati;
-	if (!leggi_file(percorso + ".bmp", dati) || !decodifica_bmp(dati.data(), dati.size(), t)) {
+	// Gli sfondi della fornace sono 262 x 301. Il limite per le icone resta 256.
+	if (!leggi_file(percorso + ".bmp", dati) || !decodifica_bmp(dati.data(), dati.size(), t, 320)) {
 		pnt_log("interfaccia: pezzo %s non trovato nei GRF", nome);
 		t = PntIcona();
 	}

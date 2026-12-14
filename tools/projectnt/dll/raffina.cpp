@@ -38,6 +38,7 @@ struct Finestra {
 	bool clic_sospesi = false;
 	int x = -1, y = -1, dx = 0, dy = 0, mx = -1, my = -1;
 	int pagina = 0, dettaglio = 0;
+	unsigned fotogramma_fornace = 0;
 	bool aperta = false, trascina = false, fuoco = true, conferma = false;
 	bool con_carte = false, carte_accettate = false;
 	bool attesa = false, aggiorna = false, inviata = false;
@@ -309,15 +310,75 @@ void inventario(HDC dc)
 	pagine(dc, 100, 490, g.pagina, (static_cast<int>(g.righe.size()) + RIGHE - 1) / RIGHE, Pagina);
 }
 
-void dettagli(HDC dc)
+string percorso_livelli(const rete::Gruppo& a)
+{
+	return to_string(a.numero) + (a.numero == 1 ? " item   +" : " items   +") + to_string(a.da) + "  to +" + to_string(g.scelta_conto.livello);
+}
+
+C colore_probabilita(const rete::Gruppo& a)
+{
+	return std::strcmp(a.probabilita, "100%") == 0 ? C::Verde : C::Rosso;
+}
+
+bool fornace(HDC dc, bool aggiorna, bool manca_materiale, bool manca_zeny)
 {
 	const auto& p = g.conto;
-	tema_campo(dc, box(340, 162, 436, 225), false);
-	bool aggiorna = g.attesa && p.sessione &&
-	                (g.scelta_conto.riga != g.scelta.riga || GetTickCount() - g.inizio_attesa >= 150);
-	// Il preventivo indica il totale richiesto, senza specificare quante unita' mancano.
-	const bool manca_materiale = !aggiorna && std::strcmp(p.errore, "Not enough materials.") == 0;
-	const bool manca_zeny = !aggiorna && std::strcmp(p.errore, "Not enough zeny.") == 0;
+	if (p.gruppi != 1 || p.materiali != 1 || g.scelta_conto.riga >= g.righe.size())
+		return false;
+
+	// Solo il fuoco a riposo, al ritmo del ridisegno periodico gia' previsto dall'interfaccia.
+	static const char* const fotogrammi[] = {
+		"^refining_renewal\\bg_refining_wait_00", "^refining_renewal\\bg_refining_wait_01",
+		"^refining_renewal\\bg_refining_wait_02", "^refining_renewal\\bg_refining_wait_03"
+	};
+	const auto* base = pnt_pezzo_ui(fotogrammi[0]);
+	const auto* fascia = pnt_pezzo_ui("^refining_renewal\\bg_refiningB_ready_02");
+	if (!base || !fascia || base->w != 262 || base->h != 301 || fascia->w != 262 || fascia->h != 301)
+		return false;
+	if (!g.inviata)
+		g.fotogramma_fornace = (GetTickCount() / 250) % 4;
+	const auto* fuoco = pnt_pezzo_ui(fotogrammi[g.fotogramma_fornace]);
+	if (!fuoco || fuoco->w != base->w || fuoco->h != base->h)
+		fuoco = base;
+	// Le caselle sono parte della fascia. Solo la prima contiene il materiale del preventivo.
+	const RECT r = box(342, 164, 240, 221);
+	const int taglio = box(342, 164, 240, 98).bottom;
+	pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, taglio - r.top, fascia, 0, 0, 262, 107);
+	pnt_disegna_pezzo(dc, r.left, taglio, r.right - r.left, r.bottom - taglio, fuoco, 0, 107, 262, 134);
+	const auto& a = p.da[0];
+	const auto& m = p.costo[0];
+	RECT titolo = box(400, 171, 124, 21);
+	const int label = pnt_larghezza_testo(dc, "Success ", pnt_font(13, true));
+	const int valore = pnt_larghezza_testo(dc, a.probabilita, pnt_font(13, true));
+	if (label + valore <= titolo.right - titolo.left) {
+		titolo.left += (titolo.right - titolo.left - label - valore) / 2;
+		testo(dc, titolo, "Success", C::Testo, 13, true);
+		titolo.left += label;
+		titolo.right = titolo.left + valore;
+	}
+	testo(dc, titolo, a.probabilita, colore_probabilita(a), 13, true, DT_CENTER);
+	tema_icona(dc, box(360, 210, 24, 24), oggetto_icona(m.id));
+	testo(dc, box(345, 245, 54, 16), to_string(m.numero), manca_materiale ? C::Rosso : C::Testo, 13, true, DT_CENTER);
+	tema_icona(dc, box(450, 341, 24, 24), oggetto_icona(g.righe[g.scelta_conto.riga].id));
+
+	tema_intestazione(dc, box(590, 173, 176, 26));
+	testo(dc, box(598, 173, 160, 26), "Refinement", C::Testo, 13, true);
+	testo(dc, box(598, 201, 166, 30), percorso_livelli(a));
+	tema_intestazione(dc, box(590, 238, 176, 26));
+	testo(dc, box(598, 238, 160, 26), "Maximum ore", C::Testo, 13, true);
+	const C colore = manca_materiale ? C::Rosso : C::Testo;
+	testo(dc, box(598, 266, 166, 25), nome(m.id), colore, 14, manca_materiale);
+	testo(dc, box(598, 290, 166, 24), to_string(m.numero) + " required", colore, 14, true);
+	if (manca_materiale || manca_zeny)
+		testo(dc, box(590, 327, 180, 32), p.errore, C::Rosso, 15, true, DT_CENTER);
+	else if (aggiorna)
+		testo(dc, box(590, 327, 180, 32), "Updating quote...", C::Debole, 13, true, DT_CENTER);
+	return true;
+}
+
+void tabella_costi(HDC dc, bool aggiorna, bool manca_materiale, bool manca_zeny)
+{
+	const auto& p = g.conto;
 	if (manca_materiale || manca_zeny)
 		testo(dc, box(352, 166, 265, 26), p.errore, C::Rosso, 17, true);
 	else if (aggiorna)
@@ -326,10 +387,6 @@ void dettagli(HDC dc)
 		testo(dc, box(352, 166, 265, 26), "Success per item and maximum ore", C::Testo, 13, true);
 	int n = p.gruppi + p.materiali;
 	pagine(dc, 636, 166, g.dettaglio, (n + DETTAGLI - 1) / DETTAGLI, Dettaglio);
-	if (g.attesa && !p.sessione) {
-		testo(dc, box(348, 253, 420, 45), "Checking inventory...", C::Debole, 15, false, DT_CENTER);
-		return;
-	}
 	for (int j = 0; j < DETTAGLI; ++j) {
 		int i = g.dettaglio * DETTAGLI + j;
 		if (i >= n)
@@ -338,9 +395,8 @@ void dettagli(HDC dc)
 		tema_riga(dc, box(346, y, 424, 36), j, false);
 		if (i < p.gruppi) {
 			const auto& a = p.da[i];
-			testo(dc, box(355, y, 217, 36), to_string(a.numero) + (a.numero == 1 ? " item   +" : " items   +") + to_string(a.da) + "  to +" + to_string(g.scelta_conto.livello));
-			const bool garantita = std::strcmp(a.probabilita, "100%") == 0;
-			testo(dc, box(575, y, 185, 36), a.probabilita, garantita ? C::Verde : C::Rosso, 19, true, DT_RIGHT);
+			testo(dc, box(355, y, 217, 36), percorso_livelli(a));
+			testo(dc, box(575, y, 185, 36), a.probabilita, colore_probabilita(a), 19, true, DT_RIGHT);
 		} else {
 			const auto& m = p.costo[i - p.gruppi];
 			tema_icona(dc, box(354, y + 6, 24, 24), oggetto_icona(m.id));
@@ -355,6 +411,23 @@ void dettagli(HDC dc)
 			testo(dc, box(x, y, 760 - x, 36), quantita, colore, 15, true, DT_RIGHT);
 		}
 	}
+}
+
+void dettagli(HDC dc)
+{
+	const auto& p = g.conto;
+	tema_campo(dc, box(340, 162, 436, 225), false);
+	if (g.attesa && !p.sessione) {
+		testo(dc, box(348, 253, 420, 45), "Checking inventory...", C::Debole, 15, false, DT_CENTER);
+		return;
+	}
+	bool aggiorna = g.attesa && p.sessione &&
+	                (g.scelta_conto.riga != g.scelta.riga || GetTickCount() - g.inizio_attesa >= 150);
+	// Il preventivo indica il totale richiesto, senza specificare quante unita' mancano.
+	const bool manca_materiale = !aggiorna && std::strcmp(p.errore, "Not enough materials.") == 0;
+	const bool manca_zeny = !aggiorna && std::strcmp(p.errore, "Not enough zeny.") == 0;
+	if (!fornace(dc, aggiorna, manca_materiale, manca_zeny))
+		tabella_costi(dc, aggiorna, manca_materiale, manca_zeny);
 	testo(dc, box(345, 390, 188, 31), "Items at risk   " + to_string(p.totale), C::Rosso, 15, true);
 	testo(dc, box(530, 390, 240, 31), "Cost: " + to_string(p.zeny) + " Zeny", C::Testo, 14, true, DT_RIGHT);
 	testo(dc, box(345, 418, 350, 21), "Failure destroys the item and its cards.", C::Rosso, 14, true);
