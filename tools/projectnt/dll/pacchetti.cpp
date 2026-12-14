@@ -27,7 +27,7 @@ namespace {
 
 const uint16_t PACCHETTO_ZC = 0x0CFE;
 const uint16_t PACCHETTO_CZ = 0x0CFF;
-const uint16_t PROTOCOLLO = 9; // 2: catalogo, 3: costo a distanza, 4: impostazioni, 5: liste e voci, 6: raffinazione, 7: storico, 8: ritorno alla lista, 9: scorte
+const uint16_t PROTOCOLLO = 10; // 2: catalogo, 3: costo a distanza, 4: impostazioni, 5: liste e voci, 6: raffinazione, 7: storico, 8: ritorno alla lista, 9: scorte, 10: copie
 // ZC_ACCEPT_ENTER: con PACKETVER 20220406 rAthena manda 0x02EB (0x0A18 solo per i client 2014-2016, 0x0073 i vecchi)
 const uint16_t ZC_ACCEPT_ENTER[] = { 0x02EB, 0x0A18, 0x0073 };
 const uint16_t EFST_SKE = 160; // notte (src/map/status.hpp, enum efst_type)
@@ -147,6 +147,7 @@ void ricevuto(const char* buf, int len)
 		case projectnt::raffina::rete::ZC_PREVENTIVO:
 		case projectnt::raffina::rete::ZC_ESITO:
 		case projectnt::raffina::rete::ZC_RITORNO:
+		case projectnt::raffina::rete::ZC_COPIE:
 			raffina_pacchetto(tipo, buf + 6, len - 6);
 			break;
 		case ZC_CAT_FEE:
@@ -226,11 +227,17 @@ bool __fastcall mio_send(void* conn, void* /*edx*/, int len, char* buf)
 	bool fermato = false;
 	__try {
 		// CZ_ITEM_THROW2 (client 2022): termina il trascinamento senza gettare l'oggetto a terra.
-		if (buf && len == 6 && leggi<uint16_t>(buf, 0) == 0x0363 && pnt_annulla_scarto())
+		POINT rilascio;
+		if (buf && len == 6 && leggi<uint16_t>(buf, 0) == 0x0363 && pnt_annulla_scarto(rilascio)) {
+			fermato = true;
+			raffina_rilascia(rilascio.x, rilascio.y, leggi<uint16_t>(buf, 2));
 			return true;
+		}
 		fermato = buf != nullptr && conferma_intercetta(buf, len);
 	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		fermato = false;
+		// Anche se la selezione fallisce, non inoltrare lo scarto al server.
+		if (fermato)
+			return true;
 	}
 	if (fermato)
 		return true; // lo mandera' la conferma (pnt_manda_grezzo)

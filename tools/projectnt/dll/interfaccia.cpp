@@ -85,6 +85,7 @@ const int MAX_FIN = 256;
 FinG g_fin[MAX_FIN];
 int g_nfin = 0;
 bool g_scarto_su_raffina = false;
+POINT g_rilascio_raffina = {};
 std::unordered_set<uintptr_t> g_sopra, g_visibili_prima; // finestre di Gravity sopra il catalogo
 bool g_nostre_prima = false;
 DWORD g_input_gioco = 0; // ultimo clic o tasto andato al gioco: le finestre che si aprono subito dopo vanno sopra
@@ -1008,8 +1009,10 @@ bool gestisci(UINT msg, WPARAM wp, LPARAM lp)
 			if (g_sinistro_al_gioco) {
 				if (preso && raffina_aperta() && !conferma_aperta()) {
 					const int i = bersaglio(g_mx, g_my);
-					if (i >= 0 && NOSTRE[i].aperta == raffina_aperta)
+					if (i >= 0 && NOSTRE[i].aperta == raffina_aperta) {
 						g_scarto_su_raffina = true;
+						g_rilascio_raffina = { g_mx, g_my };
+					}
 				}
 				preso = false;
 			}
@@ -1348,8 +1351,9 @@ int pnt_schermo_altezza()
 	return g_altezza;
 }
 
-bool pnt_annulla_scarto()
+bool pnt_annulla_scarto(POINT& rilascio)
 {
+	rilascio = g_rilascio_raffina;
 	const bool annulla = g_scarto_su_raffina && raffina_aperta();
 	g_scarto_su_raffina = false;
 	return annulla;

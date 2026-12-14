@@ -40,6 +40,7 @@ struct Copia {
 
 struct Riga {
 	Copia prima;
+	std::vector<Copia> altre;
 	int32 numero = 1;
 	int32 massimo = 0;
 };
@@ -47,6 +48,7 @@ struct Riga {
 struct Scelta {
 	int32 riga, livello;
 	bool tutte;
+	uint16 posizione = 0;
 };
 
 struct Preventivo {
@@ -124,6 +126,7 @@ static std::vector<Riga> inventario(map_session_data& sd) {
 		const item& it = sd.inventory.u.items_inventory[i];
 		auto uguale = std::find_if(righe.begin(), righe.end(), [&](const Riga& r) { return identiche(it, r.prima.oggetto); });
 		if (uguale != righe.end()) {
+			uguale->altre.push_back({ i, it });
 			++uguale->numero;
 			continue;
 		}
@@ -167,7 +170,16 @@ static std::string calcola(map_session_data& sd, Scelta scelta, Preventivo& p) {
 	const Riga* r = cerca(sd, scelta.riga);
 	if (!r)
 		return SCADUTO;
-	const Copia& prima = r->prima;
+	const Copia* selezionata = &r->prima;
+	if (scelta.posizione) {
+		auto copia = std::find_if(r->altre.begin(), r->altre.end(), [&](const Copia& c) {
+			return c.indice + 1 == scelta.posizione;
+		});
+		if (copia == r->altre.end())
+			return CAMBIATO;
+		selezionata = &*copia;
+	}
+	const Copia& prima = *selezionata;
 	if (scelta.livello <= prima.oggetto.refine ||
 	    scelta.livello > r->massimo || !disponibile(sd, prima.indice) ||
 	    !(prima == Copia{ prima.indice, sd.inventory.u.items_inventory[prima.indice] }))
@@ -344,6 +356,26 @@ static bool invia_lista(map_session_data& sd, Sessione& s, uint16 tipo = rete::Z
 			return false;
 		lista.inizio += n;
 	} while (lista.inizio < lista.totale);
+	if (sd.pnt_dll >= rete::VERSIONE_COPIE) {
+		rete::Posizioni pos = {};
+		pos.sessione = s.id;
+		int n = 0;
+		auto invia = [&]() {
+			return dll::manda(sd, rete::ZC_COPIE, &pos, offsetof(rete::Posizioni, copie) + n * sizeof(pos.copie[0]));
+		};
+		for (uint16 i = 0; i < lista.totale; ++i) {
+			for (const auto& c : s.righe[i].altre) {
+				pos.copie[n++] = { static_cast<uint16>(c.indice + 1), i };
+				if (n == rete::BLOCCO) {
+					if (!invia())
+						return false;
+					n = 0;
+				}
+			}
+		}
+		if (n && !invia())
+			return false;
+	}
 	return true;
 }
 
@@ -449,7 +481,7 @@ static void invia_preventivo(map_session_data& sd, Sessione& s, const rete::Rich
 	s.codice = 0;
 	auto& p = s.preventivo;
 	p = {};
-	p.errore = q.tipo == REFINE_COST_NORMAL ? calcola(sd, { q.riga, q.livello, q.tutte != 0 }, p) : CAMBIATO;
+	p.errore = q.tipo == REFINE_COST_NORMAL ? calcola(sd, { q.riga, q.livello, q.tutte != 0, q.posizione }, p) : CAMBIATO;
 
 	rete::Riepilogo r = {};
 	r.sessione = s.id;
@@ -506,8 +538,9 @@ void ricevi(map_session_data& sd, uint16 tipo, const void* dati, size_t n) {
 			sd.pnt_raffina.reset();
 		return;
 	}
-	if (tipo == rete::CZ_SCELTA && n == sizeof(rete::Richiesta)) {
-		rete::Richiesta q;
+	if (tipo == rete::CZ_SCELTA && (n == offsetof(rete::Richiesta, posizione) ||
+	    (sd.pnt_dll >= rete::VERSIONE_COPIE && n == sizeof(rete::Richiesta)))) {
+		rete::Richiesta q = {};
 		memcpy(&q, dati, n);
 		if (q.sessione == s->id && q.tutte <= 1)
 			invia_preventivo(sd, *s, q);

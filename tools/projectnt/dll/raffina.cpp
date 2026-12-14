@@ -35,6 +35,7 @@ struct Area {
 
 struct Finestra {
 	std::vector<rete::Voce> righe;
+	std::vector<std::pair<uint16_t, uint16_t>> copie; // posizione e riga delle copie raggruppate
 	std::vector<int> ordine; // posizione a video -> indice originale del server
 	rete::Richiesta scelta = {};
 	rete::Riepilogo conto = {};
@@ -244,7 +245,8 @@ void chiedi()
 	if (!g.aggiorna)
 		g.inizio_attesa = GetTickCount();
 	g.aggiorna = false;
-	g.attesa = pnt_manda(rete::CZ_SCELTA, &g.scelta, sizeof(g.scelta));
+	const size_t n = g.scelta.posizione ? sizeof(g.scelta) : offsetof(rete::Richiesta, posizione);
+	g.attesa = pnt_manda(rete::CZ_SCELTA, &g.scelta, n);
 	if (!g.attesa)
 		g.esito = "Connection lost. Talk to the refiner again.";
 }
@@ -253,8 +255,10 @@ void seleziona(int indice, int livello)
 {
 	const auto& v = g.righe[indice];
 	auto& q = g.scelta;
-	if (q.riga != indice)
+	if (q.riga != indice) {
 		q.tutte = 0;
+		q.posizione = 0;
+	}
 	q.riga = static_cast<uint16_t>(indice);
 	q.livello = static_cast<uint8_t>(std::clamp(livello, v.livello + 1, int(v.massimo)));
 	chiedi();
@@ -448,16 +452,15 @@ void livello_riga(HDC dc, int i, int y, RECT riga)
 void inventario(HDC dc, int fondo)
 {
 	tema_intestazione(dc, box(1, Y_CORPO, W - 2, 25));
-	testo(dc, box(8, Y_CORPO, 166, 25), "Item", C::Testo, 13, true);
+	testo(dc, box(4, Y_CORPO, 36, 25), "Filter", C::Testo, 13, true);
+	scheda(dc, rete::Arma,      42, 0,    "W");
+	scheda(dc, rete::Armatura,  66, 0,    "A");
+	scheda(dc, rete::Testa,     90, 2228, "H");
+	scheda(dc, rete::Mantello, 114, 2503, "G");
+	scheda(dc, rete::Scudo,    138, 2101, "Sh");
+	scheda(dc, rete::Scarpe,   162, 2403, "S");
 	testo(dc, box(X_LIVELLO - DISTANZA_FRECCE - 2, Y_CORPO, 140, 25), "Refine Level", C::Testo, 13, true);
 	const int dx = limite_inventario() ? 14 : 0;
-	testo(dc, box(344, Y_CORPO, 36, 25), "Filter", C::Testo, 13, false, DT_RIGHT);
-	scheda(dc, rete::Arma,     387, 0,    "W");
-	scheda(dc, rete::Armatura, 413, 0,    "A");
-	scheda(dc, rete::Testa,    439, 2228, "H");
-	scheda(dc, rete::Mantello, 465, 2503, "G");
-	scheda(dc, rete::Scudo,    491, 2101, "Sh");
-	scheda(dc, rete::Scarpe,   517, 2403, "S");
 	for (int j = 0; j < RIGHE; ++j) {
 		int posizione = g.prima + j;
 		if (posizione >= static_cast<int>(g.ordine.size()))
@@ -1145,6 +1148,18 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 {
 	if (tipo == rete::ZC_LISTA || tipo == rete::ZC_RITORNO) {
 		lista(dati, n, tipo == rete::ZC_RITORNO);
+	} else if (tipo == rete::ZC_COPIE && g.aperta) {
+		rete::Posizioni p = {};
+		const int base = offsetof(rete::Posizioni, copie);
+		if (n <= base || n > sizeof(p) || (n - base) % sizeof(p.copie[0]))
+			return;
+		memcpy(&p, dati, n);
+		if (p.sessione != g.scelta.sessione)
+			return;
+		const int numero = (n - base) / sizeof(p.copie[0]);
+		for (int i = 0; i < numero; ++i)
+			if (p.copie[i].riga < g.righe.size() && p.copie[i].posizione)
+				g.copie.emplace_back(p.copie[i].posizione, p.copie[i].riga);
 	} else if (tipo == rete::ZC_PREVENTIVO && g.attesa &&
 	           (n == sizeof(rete::Riepilogo) || n == offsetof(rete::Riepilogo, disponibili))) {
 		rete::Riepilogo p = {};
@@ -1194,6 +1209,37 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 		}
 	}
 	pnt_ridisegna();
+}
+
+void raffina_rilascia(int x, int y, uint16_t indice)
+{
+	if (!g.aperta || g.ridotta || g.inviata || g.conferma || !g.esito.empty() ||
+	    indice < 2 || !pnt_dentro(pannello(108, 184, 46, 46), x, y))
+		return;
+	// CZ_ITEM_THROW2 parte da 2, mentre la lista del raffinatore parte da 1.
+	const uint16_t posizione = indice - 1;
+	auto voce = std::find_if(g.righe.begin(), g.righe.end(), [&](const rete::Voce& v) {
+		return v.posizione == posizione;
+	});
+	int riga = static_cast<int>(voce - g.righe.begin());
+	if (voce == g.righe.end()) {
+		auto copia = std::find_if(g.copie.begin(), g.copie.end(), [&](const auto& c) { return c.first == posizione; });
+		if (copia == g.copie.end())
+			return;
+		riga = copia->second;
+	}
+	if (std::find(g.ordine.begin(), g.ordine.end(), riga) == g.ordine.end())
+		ordina_inventario();
+	const auto pos = std::find(g.ordine.begin(), g.ordine.end(), riga);
+	g.prima = std::clamp(g.prima, std::max(0, int(pos - g.ordine.begin()) - RIGHE + 1),
+	                     int(pos - g.ordine.begin()));
+	g.scelta.tutte = 0;
+	g.scelta.posizione = 0;
+	g.scelta.riga = static_cast<uint16_t>(riga);
+	if (voce == g.righe.end())
+		g.scelta.posizione = posizione;
+	seleziona(riga, 0);
+	aggiorna_controlli();
 }
 
 bool raffina_animazione(DWORD ora)

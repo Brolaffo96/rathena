@@ -10,6 +10,8 @@ constexpr uint16_t VERSIONE = 6;
 constexpr uint16_t VERSIONE_STORICO = 7;
 constexpr uint16_t VERSIONE_RITORNO = 8;
 constexpr uint16_t VERSIONE_SCORTE = 9;
+constexpr uint16_t VERSIONE_COPIE = 10;
+constexpr uint16_t ZC_COPIE = 54;
 constexpr uint16_t CZ_SCELTA = 50, CZ_CONFERMA = 51, CZ_ANNULLA = 52, CZ_RITORNO = 53;
 constexpr uint16_t ZC_LISTA = 50, ZC_PREVENTIVO = 51, ZC_ESITO = 52, ZC_RITORNO = 53;
 constexpr int LIVELLI = 20, BLOCCO = 32;
@@ -31,10 +33,16 @@ struct Lista {
 	Voce voci[BLOCCO]; // si inviano solo le voci presenti
 };
 
+struct Posizioni {
+	uint32_t sessione;
+	struct { uint16_t posizione, riga; } copie[BLOCCO]; // solo le copie oltre la prima
+};
+
 struct Richiesta {
 	uint32_t sessione;
 	uint16_t riga;
 	uint8_t livello, tipo, tutte; // tipo sempre zero
+	uint16_t posizione; // dal protocollo 10, zero per la prima copia della riga
 };
 
 struct Conferma {
