@@ -235,7 +235,13 @@ void dettagli(HDC dc)
 	tema_campo(dc, box(340, 162, 436, 225), false);
 	bool aggiorna = g.attesa && p.sessione &&
 	                (g.scelta_conto.riga != g.scelta.riga || GetTickCount() - g.inizio_attesa >= 150);
-	testo(dc, box(352, 166, 265, 26), aggiorna ? "Updating... showing previous quote" : "Success per item and maximum ore", C::Debole, 13, true);
+	// Il preventivo indica il totale richiesto, senza specificare quante unita' mancano.
+	const bool manca_materiale = !aggiorna && std::strcmp(p.errore, "Not enough materials.") == 0;
+	const bool manca_zeny = !aggiorna && std::strcmp(p.errore, "Not enough zeny.") == 0;
+	if (manca_materiale || manca_zeny)
+		testo(dc, box(352, 166, 265, 26), p.errore, C::Rosso, 17, true);
+	else
+		testo(dc, box(352, 166, 265, 26), aggiorna ? "Updating... showing previous quote" : "Success per item and maximum ore", C::Debole, 13, true);
 	int n = p.gruppi + p.materiali;
 	pagine(dc, 636, 166, g.dettaglio, (n + DETTAGLI - 1) / DETTAGLI, Dettaglio);
 	if (g.attesa && !p.sessione) {
@@ -255,17 +261,25 @@ void dettagli(HDC dc)
 		} else {
 			const auto& m = p.costo[i - p.gruppi];
 			tema_icona(dc, box(354, y + 6, 24, 24), oggetto_icona(m.id));
-			testo(dc, box(388, y, 278, 36), nome(m.id));
-			testo(dc, box(674, y, 86, 36), "x" + to_string(m.numero), C::Testo, 15, true, DT_RIGHT);
+			// Con piu' materiali il server non identifica la singola voce insufficiente.
+			const bool evidenzia = manca_materiale && p.materiali == 1;
+			const C colore = evidenzia ? C::Rosso : C::Testo;
+			if (evidenzia)
+				pnt_bordo(dc, box(346, y, 424, 36), tema_colore(colore));
+			const int x = manca_materiale ? 610 : 674;
+			testo(dc, box(388, y, x - 388 - 8, 36), nome(m.id), colore, 14, evidenzia);
+			const string quantita = manca_materiale ? to_string(m.numero) + " required" : "x" + to_string(m.numero);
+			testo(dc, box(x, y, 760 - x, 36), quantita, colore, 15, true, DT_RIGHT);
 		}
 	}
 	testo(dc, box(345, 390, 188, 31), "Items at risk   " + to_string(p.totale), C::Rosso, 15, true);
-	testo(dc, box(530, 390, 240, 31), to_string(p.zeny) + " Zeny", C::Testo, 16, true, DT_RIGHT);
+	testo(dc, box(530, 390, 240, 31), to_string(p.zeny) + " Zeny", manca_zeny ? C::Rosso : C::Testo, 16, true, DT_RIGHT);
 	testo(dc, box(345, 418, 431, 21), "Failure destroys the item and its cards.", C::Rosso, 14, true);
 	testo(dc, box(345, 438, 431, 17), "You keep unused ore. The full Zeny fee applies.", C::Testo, 13);
 	if (p.speciali)
 		testo(dc, box(345, 454, 431, 16), to_string(p.speciali) + " with cards, options, grade, binding or favorite status.", C::Rosso, 13);
-	testo(dc, box(345, 469, 431, 16), p.errore, C::Rosso, 13, true);
+	if (!aggiorna && !manca_materiale && !manca_zeny)
+		testo(dc, box(345, 469, 431, 16), p.errore, C::Rosso, 13, true);
 }
 
 int righe_esito()
