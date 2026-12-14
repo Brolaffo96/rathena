@@ -710,7 +710,8 @@ void dettagli(HDC dc, bool aggiorna, bool manca_materiale)
 	const bool stessa_riga = p.sessione && g.scelta_conto.riga == g.scelta.riga;
 	const bool attiva = stessa_riga && p.compatibili > 1 && !g.conferma && !g.inviata;
 	const RECT tutte = grafica ? cornice_controllo(dc, 15, true) : pannello(2, 268, 74, 24);
-	RECT label = grafica ? pannello(31, 256, 36, 14) : pannello(4, 268, 72, 24);
+	RECT label = tutte;
+	label.left = (tutte.left + tutte.right - pnt_s(13) - pnt_larghezza_testo(dc, "All", pnt_font(13, true))) / 2;
 	if (const auto* icona = pnt_pezzo_ui(g.scelta.tutte ? "^tipbox\\checkbox_check" : "^tipbox\\checkbox")) {
 		const int lato = pnt_s(10);
 		pnt_disegna_pezzo(dc, label.left, (label.top + label.bottom - lato) / 2, lato, lato, icona);
@@ -719,15 +720,8 @@ void dettagli(HDC dc, bool aggiorna, bool manca_materiale)
 		tema_spunta(dc, label, "", g.scelta.tutte, false);
 		label.left += std::max(pnt_s(16), 14 * pnt_k()) + pnt_s(2);
 	}
-	const string numero = stessa_riga ? "(" + to_string(p.compatibili) + ")" : "(...)";
-	const string conteggio = grafica ? "All" : "All " + numero;
-	int px = 13;
-	while (px > 10 && pnt_larghezza_testo(dc, conteggio.c_str(), pnt_font(px, g.scelta.tutte)) > label.right - label.left)
-		--px;
 	const C colore = attiva || g.scelta.tutte ? C::Testo : C::Debole;
-	if (grafica)
-		testo(dc, pannello(21, 270, 52, 14), numero, colore, 12, g.scelta.tutte, DT_CENTER);
-	testo(dc, label, conteggio, colore, px, g.scelta.tutte);
+	testo(dc, label, "All", colore, 13, g.scelta.tutte);
 	if (attiva)
 		g.aree.push_back({ tutte, Copie });
 
