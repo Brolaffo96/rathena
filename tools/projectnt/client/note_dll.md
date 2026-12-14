@@ -1118,8 +1118,10 @@ Si trascina dalla barra del titolo. Il pulsante di riduzione conserva la scelta 
 Al ridisegno `tema_con_skin` legge la selezione attiva del client. Solo se il codice del client non
 viene riconosciuto o la lettura fallisce usa `SkinName` in `savedata/OptionInfo.lua`.
 Il cambio di skin libera i pezzi della precedente. Con Basic Skin si usano direttamente i GRF.
-`tema_titolo_classico` usa la barra da 17 px, Tahoma normale da 12 px e pulsanti da 11 px
-come le finestre del gioco. La scala di Project NT regola il contenuto sotto la barra.
+`tema_titolo_classico` usa la barra da 17 px e pulsanti da 11 px. Tutti i titoli delle finestre
+di Project NT usano Tahoma normale da 12 px con ombra a un pixel, come Inventory. Il testo delle
+finestre usa `NONANTIALIASED_QUALITY` anche con ClearType attivo. La scala di Project NT regola
+il contenuto sotto la barra.
 Sui pulsanti attivi, comprese chiusura e riduzione, e sulle righe selezionabili compare la mano
 di `cursors.act` (azione 2, ferma al primo fotogramma). Il cursore nativo e il disegno di riserva usano le stesse aree dei clic.
 Sulla barra libera, sui controlli disattivati e durante il trascinamento della finestra resta la freccia.

@@ -1002,8 +1002,9 @@ HFONT pnt_font_pixel(int h, bool grassetto)
 	auto f = g_font.find(chiave);
 	if (f != g_font.end())
 		return f->second;
+	// Come il testo del client: bordi netti anche quando Windows ha ClearType attivo.
 	HFONT nuovo = CreateFontA(-h, 0, 0, 0, grassetto ? FW_BOLD : FW_NORMAL, FALSE, FALSE, FALSE, ANSI_CHARSET, OUT_DEFAULT_PRECIS,
-	                          CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, "Tahoma");
+	                          CLIP_DEFAULT_PRECIS, NONANTIALIASED_QUALITY, DEFAULT_PITCH, "Tahoma");
 	g_font[chiave] = nuovo;
 	return nuovo;
 }

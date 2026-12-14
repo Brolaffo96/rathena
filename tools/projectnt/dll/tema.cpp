@@ -335,6 +335,17 @@ static void sfondo_titolo(HDC dc, const RECT& r, int k)
 	}
 }
 
+// Come Inventory: carattere fisso a 12 px e ombra spostata di un pixel.
+// Nelle barre piu' alte si centra la stessa fascia di 17 px.
+static void scrivi_titolo(HDC dc, RECT r, const char* titolo)
+{
+	HFONT font = pnt_font_pixel(12, false);
+	r.top += (r.bottom - r.top - PNT_ALTEZZA_TITOLO) / 2 + 3;
+	RECT ombra = { r.left + 1, r.top + 1, r.right + 1, r.bottom };
+	pnt_scrivi(dc, ombra, titolo, tema_colore(PntColore::Sfondo), font, DT_LEFT | DT_END_ELLIPSIS);
+	pnt_scrivi(dc, r, titolo, tema_colore(PntColore::Testo), font, DT_LEFT | DT_END_ELLIPSIS);
+}
+
 void tema_barra_titolo(HDC dc, const RECT& r, const char* titolo, const PntIcona* icona)
 {
 	sfondo_titolo(dc, r, pnt_k());
@@ -344,7 +355,7 @@ void tema_barra_titolo(HDC dc, const RECT& r, const char* titolo, const PntIcona
 		pnt_disegna_icona(dc, r.left + pnt_s(6), r.top + pnt_s(2), lato, icona);
 		t.left = r.left + pnt_s(10) + lato;
 	}
-	pnt_scrivi(dc, t, titolo, tema_colore(PntColore::Testo), pnt_font(14, true), DT_LEFT | DT_VCENTER | DT_END_ELLIPSIS);
+	scrivi_titolo(dc, t, titolo);
 }
 
 void tema_pulsante_titolo(HDC dc, const RECT& r, const char* simbolo, bool sopra, bool chiudi)
@@ -375,11 +386,7 @@ PntTitolo tema_titolo_classico(HDC dc, const RECT& f, const char* titolo, int mx
 	sfondo_titolo(dc, t.barra, 1);
 	if (const auto* base = pezzo("sys_base_off"))
 		pnt_disegna_pezzo(dc, f.left + 3, f.top + 3, 11, 11, base);
-	HFONT font = pnt_font_pixel(12, false);
-	RECT testo = { f.left + 19, f.top + 4, t.riduci.left - 2, t.barra.bottom };
-	pnt_scrivi(dc, testo, titolo, tema_colore(PntColore::Sfondo), font, DT_LEFT | DT_END_ELLIPSIS);
-	OffsetRect(&testo, -1, -1);
-	pnt_scrivi(dc, testo, titolo, tema_colore(PntColore::Testo), font, DT_LEFT | DT_END_ELLIPSIS);
+	scrivi_titolo(dc, { f.left + 18, f.top, t.riduci.left - 3, t.barra.bottom }, titolo);
 	tema_pulsante_titolo(dc, t.riduci, ridotta ? "+" : "-", pnt_dentro(t.riduci, mx, my), false);
 	tema_pulsante_titolo(dc, t.chiudi, "x", pnt_dentro(t.chiudi, mx, my), true);
 	return t;
