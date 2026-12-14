@@ -402,6 +402,11 @@ bool garantito(const rete::Gruppo& a)
 	return std::strcmp(a.probabilita, "100%") == 0;
 }
 
+bool tutti_garantiti(const rete::Riepilogo& p)
+{
+	return p.gruppi > 0 && std::all_of(p.da, p.da + p.gruppi, garantito);
+}
+
 void probabilita(HDC dc, RECT r, const rete::Gruppo& a, UINT allinea)
 {
 	const COLORREF colore = garantito(a) ? RGB(41, 99, 222) : tema_colore(C::Rosso);
@@ -573,7 +578,7 @@ void dettagli(HDC dc)
 		tabella_costi(dc, manca_materiale);
 
 	const RECT stato = box(X_FORNACE + 8, Y_RIEPILOGO, 246, Y_AZIONI - Y_RIEPILOGO);
-	const bool rischio = std::any_of(p.da, p.da + p.gruppi, [](const auto& a) { return !garantito(a); });
+	const bool rischio = p.gruppi && !tutti_garantiti(p);
 	if (aggiorna)
 		testo(dc, stato, "Updating quote...", C::Debole, 13, false, DT_CENTER);
 	else if (*p.errore)
@@ -849,17 +854,21 @@ void clic(Area a, int x, int y)
 			q.tutte = static_cast<uint8_t>(a.valore);
 			chiedi();
 			break;
-		case Raffina:
-			if (!preventivo_pronto())
-				return;
-			g.con_carte = include_carte();
-			g.carte_accettate = false;
-			g.conferma = true;
-			break;
 		case Indietro: g.conferma = false; break;
 		case AccettaCarte:
 			g.carte_accettate = !g.carte_accettate;
 			break;
+		case Raffina:
+			if (g.inviata || !preventivo_pronto())
+				return;
+			g.conferma = true;
+			g.carte_accettate = false;
+			g.con_carte = false;
+			if (!tutti_garantiti(g.conto)) {
+				g.con_carte = include_carte();
+				break;
+			}
+			[[fallthrough]];
 		case Conferma: {
 			if (!conferma_pronta())
 				return;
