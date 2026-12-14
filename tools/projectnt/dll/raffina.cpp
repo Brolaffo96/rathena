@@ -320,6 +320,23 @@ C colore_probabilita(const rete::Gruppo& a)
 	return std::strcmp(a.probabilita, "100%") == 0 ? C::Verde : C::Rosso;
 }
 
+void controlli(HDC dc, bool compatto)
+{
+	const auto& q = g.scelta;
+	const auto& v = g.righe[q.riga];
+	const bool conteggio = g.conto.sessione && g.scelta_conto.riga == q.riga;
+	const string tutte = conteggio ? "All copies (" + to_string(g.conto.compatibili) + ")" : "All copies (...)";
+	const int x = compatto ? 615 : 346;
+	const int y = compatto ? 150 : 119;
+	testo(dc, box(x, 80, 75, 30), "Target", C::Debole, 14, true);
+	testo(dc, box(695, 80, 75, 30), "Max +" + to_string(v.massimo), C::Debole, 14, false, DT_RIGHT);
+	contatore(dc, compatto ? box(630, 109, 126, 32) : box(482, 84, 118, 24), "+" + to_string(q.livello), 18, Livello, 0,
+	          !g.conferma && q.livello > v.livello + 1, !g.conferma && q.livello < v.massimo);
+	testo(dc, box(x, y, 99, 30), "Apply to", C::Debole, 14, true);
+	scelta(dc, compatto ? box(x, 180, 155, 26) : box(450, 119, 88, 30), "Single", Copie, 0, !q.tutte, true);
+	scelta(dc, compatto ? box(x, 206, 155, 26) : box(554, 119, 162, 30), tutte, Copie, 1, q.tutte, conteggio && g.conto.compatibili > 0);
+}
+
 bool fornace(HDC dc, bool aggiorna, bool manca_materiale, bool manca_zeny)
 {
 	const auto& p = g.conto;
@@ -332,22 +349,33 @@ bool fornace(HDC dc, bool aggiorna, bool manca_materiale, bool manca_zeny)
 		"^refining_renewal\\bg_refining_wait_02", "^refining_renewal\\bg_refining_wait_03"
 	};
 	const auto* base = pnt_pezzo_ui(fotogrammi[0]);
-	const auto* fascia = pnt_pezzo_ui("^refining_renewal\\bg_refiningB_ready_02");
-	if (!base || !fascia || base->w != 262 || base->h != 301 || fascia->w != 262 || fascia->h != 301)
+	const auto* fascia = pnt_pezzo_ui("^refining_renewal\\bg_refiningB_ready_01");
+	const auto* selezione = pnt_pezzo_ui("^refining_renewal\\slot_select_blue0");
+	const RECT pulsante = box(423, 326, 96, 48);
+	const bool attivo = !g.conferma && !g.inviata && preventivo_pronto();
+	const bool spento = g.conferma || g.inviata || (!attivo && !(g.attesa && p.codice));
+	const auto* bottone = pnt_pezzo_ui(spento ? "^refining_renewal\\bt_refining_disable" :
+	                                  attivo && sopra(pulsante) ? "^refining_renewal\\bt_refining_press" :
+	                                  "^refining_renewal\\bt_refining_normal");
+	if (!base || !fascia || !selezione || !bottone || base->w != 262 || base->h != 301 || fascia->w != 262 || fascia->h != 301)
 		return false;
 	if (!g.inviata)
 		g.fotogramma_fornace = (GetTickCount() / 250) % 4;
 	const auto* fuoco = pnt_pezzo_ui(fotogrammi[g.fotogramma_fornace]);
 	if (!fuoco || fuoco->w != base->w || fuoco->h != base->h)
 		fuoco = base;
-	// Le caselle sono parte della fascia. Solo la prima contiene il materiale del preventivo.
-	const RECT r = box(342, 164, 240, 221);
-	const int taglio = box(342, 164, 240, 98).bottom;
-	pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, taglio - r.top, fascia, 0, 0, 262, 107);
-	pnt_disegna_pezzo(dc, r.left, taglio, r.right - r.left, r.bottom - taglio, fuoco, 0, 107, 262, 134);
+	// Coordinate native del pannello 262 x 301. La fascia resta ferma sopra il fuoco.
+	auto pezzo = [&](const PntIcona* immagine, int x, int y, int w, int h, int sx = 0, int sy = 0) {
+		RECT r = box(340 + x, 80 + y, w, h);
+		pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, immagine, sx, sy, w, h);
+	};
+	pezzo(fuoco, 0, 109, 262, 192, 0, 109);
+	pezzo(fascia, 0, 0, 262, 109);
+	pezzo(fascia, 110, 109, 42, 17, 110, 109);
+	pezzo(selezione, 10, 39, 46, 53);
 	const auto& a = p.da[0];
 	const auto& m = p.costo[0];
-	RECT titolo = box(400, 171, 124, 21);
+	RECT titolo = box(403, 90, 136, 21);
 	const int label = pnt_larghezza_testo(dc, "Success ", pnt_font(13, true));
 	const int valore = pnt_larghezza_testo(dc, a.probabilita, pnt_font(13, true));
 	if (label + valore <= titolo.right - titolo.left) {
@@ -357,22 +385,46 @@ bool fornace(HDC dc, bool aggiorna, bool manca_materiale, bool manca_zeny)
 		titolo.right = titolo.left + valore;
 	}
 	testo(dc, titolo, a.probabilita, colore_probabilita(a), 13, true, DT_CENTER);
-	tema_icona(dc, box(360, 210, 24, 24), oggetto_icona(m.id));
-	testo(dc, box(345, 245, 54, 16), to_string(m.numero), manca_materiale ? C::Rosso : C::Testo, 13, true, DT_CENTER);
-	tema_icona(dc, box(450, 341, 24, 24), oggetto_icona(g.righe[g.scelta_conto.riga].id));
-
-	tema_intestazione(dc, box(590, 173, 176, 26));
-	testo(dc, box(598, 173, 160, 26), "Refinement", C::Testo, 13, true);
-	testo(dc, box(598, 201, 166, 30), percorso_livelli(a));
-	tema_intestazione(dc, box(590, 238, 176, 26));
-	testo(dc, box(598, 238, 160, 26), "Maximum ore", C::Testo, 13, true);
 	const C colore = manca_materiale ? C::Rosso : C::Testo;
-	testo(dc, box(598, 266, 166, 25), nome(m.id), colore, 14, manca_materiale);
-	testo(dc, box(598, 290, 166, 24), to_string(m.numero) + " required", colore, 14, true);
+	tema_icona(dc, box(361, 134, 24, 24), oggetto_icona(m.id));
+	testo(dc, box(347, 171, 52, 16), to_string(m.numero), colore, 13, false, DT_CENTER);
+	const auto* slot = pnt_pezzo_ui("^refining_renewal\\bg_refiningB_ready_02");
+	if (slot && slot->w == 262 && slot->h == 301) {
+		pezzo(slot, 71, 122, 42, 46, 71, 122);
+		tema_icona(dc, box(420, 213, 24, 24), oggetto_icona(m.id));
+	}
+	const auto id = g.righe[g.scelta_conto.riga].id;
+	tema_icona(dc, box(459, 275, 24, 24), oggetto_icona(id));
+	// Targhetta sfumata, per leggere il nome anche sui bordi scuri dell'incudine.
+	static const PntIcona targhetta = [] {
+		PntIcona t{ 246, 1, {} };
+		for (int i = 0; i < t.w; ++i)
+			t.pixel.push_back(0x01010101u * std::min({ 200, i * 4, (t.w - 1 - i) * 4 }));
+		return t;
+	}();
+	const RECT t = box(348, 310, 246, 13);
+	pnt_disegna_pezzo(dc, t.left, t.top, t.right - t.left, t.bottom - t.top, &targhetta);
+	testo(dc, box(348, 308, 246, 17), nome(id), C::Testo, 13, true, DT_CENTER);
+
+	pezzo(bottone, 83, 246, 96, 48);
+	testo(dc, box(426, 332, 90, 18), "Refine +" + to_string(g.scelta_conto.livello), C::Testo, 13, true, DT_CENTER);
+	const string costo = to_string(p.zeny);
+	const RECT prezzo = box(447, 351, 64, 16);
+	const int px = pnt_larghezza_testo(dc, costo.c_str(), pnt_font(13, true)) > prezzo.right - prezzo.left ? 11 : 13;
+	pnt_scrivi(dc, prezzo, costo.c_str(), RGB(255, 255, 255), pnt_font(px, true), DT_VCENTER | DT_SINGLELINE | DT_RIGHT);
+	if (attivo)
+		g.aree.push_back({ pulsante, Raffina });
+
+	controlli(dc, true);
+	testo(dc, box(615, 235, 161, 25), percorso_livelli(a));
+	tema_intestazione(dc, box(610, 271, 166, 26));
+	testo(dc, box(615, 271, 156, 26), "Maximum ore", C::Testo, 13, true);
+	testo(dc, box(615, 301, 161, 24), nome(m.id), colore, 14, manca_materiale);
+	testo(dc, box(615, 325, 161, 24), to_string(m.numero) + " required", colore, 14, true);
 	if (manca_materiale || manca_zeny)
-		testo(dc, box(590, 327, 180, 32), p.errore, C::Rosso, 15, true, DT_CENTER);
+		testo(dc, box(605, 352, 171, 30), p.errore, C::Rosso, 14, true, DT_CENTER);
 	else if (aggiorna)
-		testo(dc, box(590, 327, 180, 32), "Updating quote...", C::Debole, 13, true, DT_CENTER);
+		testo(dc, box(605, 352, 171, 30), "Updating quote...", C::Debole, 13, true, DT_CENTER);
 	return true;
 }
 
@@ -413,21 +465,25 @@ void tabella_costi(HDC dc, bool aggiorna, bool manca_materiale, bool manca_zeny)
 	}
 }
 
-void dettagli(HDC dc)
+bool dettagli(HDC dc)
 {
 	const auto& p = g.conto;
-	tema_campo(dc, box(340, 162, 436, 225), false);
 	if (g.attesa && !p.sessione) {
+		controlli(dc, false);
 		testo(dc, box(348, 253, 420, 45), "Checking inventory...", C::Debole, 15, false, DT_CENTER);
-		return;
+		return false;
 	}
 	bool aggiorna = g.attesa && p.sessione &&
 	                (g.scelta_conto.riga != g.scelta.riga || GetTickCount() - g.inizio_attesa >= 150);
 	// Il preventivo indica il totale richiesto, senza specificare quante unita' mancano.
 	const bool manca_materiale = !aggiorna && std::strcmp(p.errore, "Not enough materials.") == 0;
 	const bool manca_zeny = !aggiorna && std::strcmp(p.errore, "Not enough zeny.") == 0;
-	if (!fornace(dc, aggiorna, manca_materiale, manca_zeny))
+	const bool grafica = fornace(dc, aggiorna, manca_materiale, manca_zeny);
+	if (!grafica) {
+		controlli(dc, false);
+		tema_campo(dc, box(340, 162, 436, 225), false);
 		tabella_costi(dc, aggiorna, manca_materiale, manca_zeny);
+	}
 	testo(dc, box(345, 390, 188, 31), "Items at risk   " + to_string(p.totale), C::Rosso, 15, true);
 	testo(dc, box(530, 390, 240, 31), "Cost: " + to_string(p.zeny) + " Zeny", C::Testo, 14, true, DT_RIGHT);
 	testo(dc, box(345, 418, 350, 21), "Failure destroys the item and its cards.", C::Rosso, 14, true);
@@ -441,6 +497,7 @@ void dettagli(HDC dc)
 		testo(dc, box(345, 454, 350, 16), to_string(p.speciali) + " special (cards, options, grade, bound, favorite)", C::Rosso, 13);
 	if (!aggiorna && !manca_materiale && !manca_zeny)
 		testo(dc, box(345, 469, 431, 16), p.errore, C::Rosso, 13, true);
+	return grafica;
 }
 
 int righe_esito()
@@ -555,16 +612,7 @@ void disegna(HDC dc)
 	const string obiettivo = "+" + to_string(q.livello);
 	tema_intestazione(dc, box(340, 44, 436, 30));
 	testo(dc, box(350, 44, 414, 30), etichetta(v), C::Testo, 15, true);
-	testo(dc, box(346, 80, 99, 32), "Target", C::Debole, 14, true);
-	contatore(dc, box(482, 84, 118, 24), obiettivo, 18, Livello, 0,
-	          !g.conferma && q.livello > v.livello + 1, !g.conferma && q.livello < v.massimo);
-	testo(dc, box(638, 80, 132, 32), "Max +" + to_string(v.massimo), C::Debole, 14, false, DT_RIGHT);
-	bool conteggio = g.conto.sessione && g.scelta_conto.riga == q.riga;
-	string tutte = conteggio ? "All copies (" + to_string(g.conto.compatibili) + ")" : "All copies (...)";
-	testo(dc, box(346, 119, 99, 30), "Apply to", C::Debole, 14, true);
-	scelta(dc, box(450, 119, 88, 30), "Single", Copie, 0, !q.tutte, true);
-	scelta(dc, box(554, 119, 162, 30), tutte, Copie, 1, q.tutte, conteggio && g.conto.compatibili > 0);
-	dettagli(dc);
+	const bool grafica = dettagli(dc);
 	if (g.inviata) {
 		tasto(dc, box(454, 490, 186, 24), "Refining to " + obiettivo + "...", Conferma, 0, false);
 		tasto(dc, box(646, 490, 130, 24), "Close", Chiudi);
@@ -573,6 +621,8 @@ void disegna(HDC dc)
 		const string conferma = "Confirm " + obiettivo + " for " + to_string(g.conto.totale) + (g.conto.totale == 1 ? " item" : " items");
 		tasto(dc, box(454, 490, 186, 24), conferma, Conferma, 0, conferma_pronta());
 		tasto(dc, box(646, 490, 130, 24), "Back", Indietro);
+	} else if (grafica) {
+		tasto(dc, box(646, 490, 130, 24), "Cancel", Chiudi);
 	} else {
 		tasto(dc, box(510, 490, 130, 24), "Cancel", Chiudi);
 		// In attesa conserva l'aspetto del preventivo visibile, senza registrare il clic.
