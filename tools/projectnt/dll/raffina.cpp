@@ -462,6 +462,15 @@ void tabella_costi(HDC dc, bool manca_materiale)
 		tasto(dc, pannello(66, 268, 130, 24), "Refine +" + to_string(g.scelta.livello), Raffina, 0, preventivo_pronto());
 }
 
+bool grafica_fornace(HDC dc, const char* nome, RECT r)
+{
+	const auto* bmp = pnt_pezzo_ui(nome);
+	if (!bmp)
+		return false;
+	pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, bmp);
+	return true;
+}
+
 void dettagli(HDC dc)
 {
 	const auto& p = g.conto;
@@ -477,20 +486,27 @@ void dettagli(HDC dc)
 	const RECT linea = box(1, 331, W - 2, 1);
 	tema_separatore(dc, linea.left, linea.right, linea.top);
 	const RECT stato = box(9, 344, 530, 21);
-	const bool sicuro = p.gruppi == 1 && garantito(p.da[0]);
+	const bool rischio = std::any_of(p.da, p.da + p.gruppi, [](const auto& a) { return !garantito(a); });
 	if (aggiorna)
 		testo(dc, stato, "Updating quote...", C::Debole, 13);
 	else if (*p.errore)
 		testo(dc, stato, p.errore, C::Rosso, 14, true);
-	else if (sicuro)
+	else if (!rischio && p.gruppi)
 		testo(dc, stato, "Guaranteed success. No items will break.", C::Verde, 13);
-	else
-		testo(dc, stato, "At risk: " + to_string(p.totale) + ". Failure destroys the item and its cards.", C::Rosso, 13, true);
+	else if (rischio)
+		testo(dc, stato, "Items at risk: " + to_string(p.totale) + ". Inserted cards will also be lost on failure.", C::Rosso, 13, true);
 	testo(dc, box(9, 365, 530, 21), "You keep unused ore and Zeny.", C::Testo, 13);
+	if (rischio) {
+		grafica_fornace(dc, "^refining_renewal\\ico_notice", box(6, 407, 14, 13));
+		const auto blu = RGB(24, 41, 198);
+		const auto font = pnt_font(12, false);
+		pnt_scrivi(dc, box(24, 404, 230, 14), "Equipment will disappear", blu, font, DT_SINGLELINE | DT_VCENTER);
+		pnt_scrivi(dc, box(24, 416, 230, 14), "when refine fails.", blu, font, DT_SINGLELINE | DT_VCENTER);
+	}
 	if (g.conferma && !g.inviata && g.con_carte) {
-		RECT r = box(8, 404, 266, 27);
+		RECT r = box(275, 362, 266, 27);
 		tema_spunta(dc, r, "", g.carte_accettate, sopra(r));
-		testo(dc, box(29, 404, 241, 27), "I agree to refine carded items.", sopra(r) ? C::Accento : C::Testo, 13, true);
+		testo(dc, box(296, 362, 241, 27), "I agree to refine carded items.", sopra(r) ? C::Accento : C::Testo, 13, true);
 		g.aree.push_back({ r, AccettaCarte });
 	}
 }
@@ -512,15 +528,6 @@ int fotogramma(DWORD ora)
 		return 5 + 9 + static_cast<int>(std::min<DWORD>(7, passo / 2));
 	const DWORD ultimo = g.risultato.riuscite ? 16 : 19;
 	return 5 + static_cast<int>(std::min(ultimo, passo));
-}
-
-bool grafica_fornace(HDC dc, const char* nome, RECT r)
-{
-	const auto* bmp = pnt_pezzo_ui(nome);
-	if (!bmp)
-		return false;
-	pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, bmp);
-	return true;
 }
 
 void colpo(HDC dc)
