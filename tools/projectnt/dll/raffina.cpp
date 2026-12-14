@@ -426,7 +426,8 @@ void livello_riga(HDC dc, int i, int y, bool esito, RECT riga)
 	if (esito)
 		return;
 	const int mezzo = pnt_s(9);
-	const int distanza = (sx + dx + 1) / 2 + mezzo;
+	// Spazio fisso anche per +10 in grassetto, senza spostare le aree cliccabili.
+	const int distanza = pnt_s(30);
 	for (int verso : { -1, 1 }) {
 		const bool destra = verso > 0;
 		const bool attiva = !g.conferma && !g.inviata && (destra ? target < v.massimo : target > v.livello + 1);
