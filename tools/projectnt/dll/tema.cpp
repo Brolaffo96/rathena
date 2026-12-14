@@ -511,6 +511,26 @@ void tema_angolo(HDC dc, const RECT& f)
 	}
 }
 
+void tema_freccia(HDC dc, const RECT& r, bool destra, bool attiva)
+{
+	const int lato = pnt_s(11);
+	const int x = (r.left + r.right - lato) / 2, y = (r.top + r.bottom - lato) / 2;
+	if (attiva) {
+		if (const auto* icona = pezzo(destra ? "arw_right" : "arw_left")) {
+			pnt_disegna_pezzo(dc, x, y, lato, lato, icona);
+			return;
+		}
+	}
+	// Il client non fornisce la variante disabilitata. Mantieni la sagoma della freccia.
+	const auto colore = tema_colore(attiva ? PntColore::Accento : PntColore::Debole);
+	for (int i = 1; i <= 9; ++i) {
+		const int punta = 7 - std::abs(5 - i);
+		const int sx = destra ? 1 : 11 - punta, dx = destra ? punta : 10;
+		pnt_riempi(dc, { x + pnt_s(float(sx)), y + pnt_s(float(i)),
+		                 x + pnt_s(float(dx)), y + pnt_s(float(i + 1)) }, colore);
+	}
+}
+
 void tema_radio(HDC dc, const RECT& r, const char* testo, bool scelto, bool sopra, bool attivo)
 {
 	const int lato = pnt_s(12);
