@@ -11,10 +11,11 @@ namespace rete = projectnt::raffina::rete;
 using C = PntColore;
 using std::string;
 using std::to_string;
-constexpr int W = 548, H = 436, RIGHE = 6, DETTAGLI = 5;
+constexpr int W = 548, H_ESITO = 436, RIGHE = 6, DETTAGLI = 5;
 constexpr int Y_CORPO = 30, X_FORNACE = W - 1 - 262; // origine del contenuto nelle coordinate del disegno
-constexpr int Y_AZIONI = H - 36;
-constexpr int Y_RIEPILOGO = Y_CORPO + 301;
+constexpr int Y_AZIONI = Y_CORPO + 301;
+constexpr int H = Y_AZIONI + 36;
+constexpr int Y_RIEPILOGO = Y_AZIONI;
 constexpr int Y_COPIE = 55 + 37 * RIGHE;
 
 enum Azione { Titolo, Riduci, Chiudi, Riga, Categoria, Scorri, Cursore, Livello, Copie, Dettaglio, Raffina, Indietro, AccettaCarte, Conferma, Ritorno, PaginaEsito };
@@ -85,7 +86,7 @@ void ordina_inventario(rete::Categoria categoria = rete::Sconosciuta)
 float scala()
 {
 	return std::min({ pnt_scala(), pnt_schermo_larghezza() / float(W + 8),
-	                  (pnt_schermo_altezza() - PNT_ALTEZZA_TITOLO) / float(H - Y_CORPO + 8) });
+	                  (pnt_schermo_altezza() - PNT_ALTEZZA_TITOLO) / float(H_ESITO - Y_CORPO + 8) });
 }
 
 RECT box(int x, int y, int w, int h)
@@ -399,8 +400,8 @@ void controlli(HDC dc)
 	RECT divisore = box(1, Y_COPIE, 284, 1);
 	divisore.bottom = divisore.top + 1;
 	pnt_riempi(dc, divisore, RGB(198, 198, 198));
-	scelta(dc, box(10, Y_COPIE, 88, 34), "Single", Copie, 0, !q.tutte, true);
-	scelta(dc, box(98, Y_COPIE, 178, 34), tutte, Copie, 1, q.tutte, conteggio && g.conto.compatibili > 1);
+	scelta(dc, box(10, Y_COPIE, 88, 27), "Single", Copie, 0, !q.tutte, true);
+	scelta(dc, box(98, Y_COPIE, 178, 27), tutte, Copie, 1, q.tutte, conteggio && g.conto.compatibili > 1);
 }
 
 RECT pannello(int x, int y, int w, int h)
@@ -574,27 +575,27 @@ void dettagli(HDC dc)
 	if (!fornace(dc, manca_materiale))
 		tabella_costi(dc, manca_materiale);
 
-	const RECT stato = box(X_FORNACE + 8, Y_RIEPILOGO, 246, Y_AZIONI - Y_RIEPILOGO);
+	const RECT stato = box(9, Y_COPIE + 27, 268, 27);
 	const bool rischio = p.gruppi && !tutti_garantiti(p);
 	if (aggiorna)
 		testo(dc, stato, "Updating quote...", C::Debole, 13, false, DT_CENTER);
 	else if (*p.errore)
-		pnt_scrivi(dc, box(X_FORNACE + 8, Y_RIEPILOGO + 12, 246, 54), p.errore, tema_colore(C::Rosso), pnt_font(14, true), DT_CENTER | DT_WORDBREAK);
+		pnt_scrivi(dc, stato, p.errore, tema_colore(C::Rosso), pnt_font(13, true), DT_CENTER | DT_VCENTER | DT_WORDBREAK);
 	if (rischio) {
-		grafica_fornace(dc, "^refining_renewal\\ico_notice", box(6, 412, 14, 13));
+		grafica_fornace(dc, "^refining_renewal\\ico_notice", box(6, Y_AZIONI + 12, 14, 13));
 		const char* avviso = "Equipment and slotted cards will disappear when refine fails.";
-		const RECT r = box(24, 406, 334, 24);
+		const RECT r = box(24, Y_AZIONI + 6, 334, 24);
 		int px = 12;
 		while (px > 9 && pnt_larghezza_testo(dc, avviso, pnt_font(px, false)) > r.right - r.left)
 			--px;
 		pnt_scrivi(dc, r, avviso, RGB(24, 41, 198), pnt_font(px, false), DT_SINGLELINE | DT_VCENTER);
 	} else if (!*p.errore) {
-		testo(dc, box(10, 406, 348, 24), "You keep unused ore and Zeny.", C::Testo, 13);
+		testo(dc, box(10, Y_AZIONI + 6, 348, 24), "You keep unused ore and Zeny.", C::Testo, 13);
 	}
 	if (g.conferma && !g.inviata && g.con_carte) {
-		RECT r = box(10, Y_COPIE + 60, 266, 27);
+		RECT r = box(10, Y_COPIE + 27, 266, 27);
 		tema_spunta(dc, r, "", g.carte_accettate, false);
-		testo(dc, box(31, Y_COPIE + 60, 241, 27), "I agree to refine carded items.", C::Testo, 13, true);
+		testo(dc, box(31, Y_COPIE + 27, 241, 27), "I agree to refine carded items.", C::Testo, 13, true);
 		g.aree.push_back({ r, AccettaCarte });
 	}
 }
@@ -744,9 +745,9 @@ void disegna(HDC dc)
 		}
 		colpo(dc);
 		controlli(dc);
-		testo(dc, box(X_FORNACE, Y_RIEPILOGO, 262, Y_AZIONI - Y_RIEPILOGO), "Refining " + to_string(g.conto.totale) + " to +" + to_string(g.scelta.livello) + "...", C::Testo, 13, true, DT_CENTER);
+		testo(dc, box(9, Y_COPIE + 27, 268, 27), "Refining " + to_string(g.conto.totale) + " to +" + to_string(g.scelta.livello) + "...", C::Testo, 13, true, DT_CENTER);
 		tema_barra_azioni(dc, box(0, Y_AZIONI, W, H - Y_AZIONI));
-		tasto(dc, box(454, 406, 86, 24), "Close", Chiudi);
+		tasto(dc, box(454, Y_AZIONI + 6, 86, 24), "Close", Chiudi);
 		return;
 	}
 
@@ -756,11 +757,11 @@ void disegna(HDC dc)
 		size_t a = s.find('\n');
 		if (!g.righe.empty())
 			testo(dc, box(10, 115, 528, 40), nome(g.righe[g.scelta.riga].id), C::Accento, 20, true, DT_CENTER);
-		tema_campo(dc, box(8, 165, 532, 145), false);
-		testo(dc, box(13, a == string::npos ? 215 : 190, 522, 44), s.substr(0, a), C::Testo, 18, true, DT_CENTER);
+		tema_campo(dc, box(8, 153, 532, 145), false);
+		testo(dc, box(13, a == string::npos ? 203 : 178, 522, 44), s.substr(0, a), C::Testo, 18, true, DT_CENTER);
 		if (a != string::npos)
-			testo(dc, box(13, 240, 522, 44), s.substr(a + 1), C::Testo, 18, true, DT_CENTER);
-		tasto(dc, box(454, 406, 86, 24), "Close", Chiudi);
+			testo(dc, box(13, 228, 522, 44), s.substr(a + 1), C::Testo, 18, true, DT_CENTER);
+		tasto(dc, box(454, Y_AZIONI + 6, 86, 24), "Close", Chiudi);
 		return;
 	}
 
@@ -770,10 +771,10 @@ void disegna(HDC dc)
 	if (g.conferma) {
 		// Posizione distinta dal pulsante sulla fornace, anche con un doppio clic.
 		string conferma = "Confirm +" + to_string(g.scelta.livello);
-		tasto(dc, box(364, 406, 110, 24), conferma, Conferma, 0, conferma_pronta());
-		tasto(dc, box(481, 406, 59, 24), "Back", Indietro);
+		tasto(dc, box(364, Y_AZIONI + 6, 110, 24), conferma, Conferma, 0, conferma_pronta());
+		tasto(dc, box(481, Y_AZIONI + 6, 59, 24), "Back", Indietro);
 	} else
-		tasto(dc, box(454, 406, 86, 24), "Cancel", Chiudi);
+		tasto(dc, box(454, Y_AZIONI + 6, 86, 24), "Cancel", Chiudi);
 }
 
 void annulla()
@@ -964,7 +965,8 @@ bool raffina_rect(RECT& r)
 	if (!g.aperta || scala() <= 0)
 		return false;
 	int w = int(W * scala() + .5f);
-	int h = PNT_ALTEZZA_TITOLO + (g.ridotta ? 0 : int((H - Y_CORPO) * scala() + .5f));
+	const int altezza = fotogramma(GetTickCount()) >= INIZIO_ESITO ? H_ESITO : H;
+	int h = PNT_ALTEZZA_TITOLO + (g.ridotta ? 0 : int((altezza - Y_CORPO) * scala() + .5f));
 	int dx = pnt_schermo_larghezza() - w, dy = pnt_schermo_altezza() - h;
 	if (g.x == -1 && g.y == -1 && !g.trascina) {
 		g.x = dx / 2;
