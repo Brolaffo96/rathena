@@ -705,7 +705,7 @@ void risultati(HDC dc)
 	testo(dc, box(9, 277, 138, 26), "Refinement history", C::Testo, 13, true);
 	pagine(dc, 151, 278, g.pagina_esito, (n + RIGHE_ESITO - 1) / RIGHE_ESITO, PaginaEsito);
 	if (!n) {
-		testo(dc, box(9, 306, 270, 26), "All upgrades were guaranteed.", C::Verde, 13);
+		testo(dc, box(9, 306, 270, 26), "All upgrades were successful.", C::Verde, 13);
 		return;
 	}
 	testo(dc, box(9, 303, 82, 22), "Attempted", C::Debole, 13);
