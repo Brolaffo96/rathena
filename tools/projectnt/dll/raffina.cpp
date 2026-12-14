@@ -525,11 +525,15 @@ int fotogramma(DWORD ora)
 	if (!g.risultato.sessione)
 		return 4;
 	const DWORD passo = (ora - g.inizio_esito) / PASSO_MS;
-	// Nei lotti misti salta i fotogrammi con la scritta SUCCESS.
-	if (g.risultato.riuscite && g.risultato.riuscite < g.conto.totale)
-		return 5 + 9 + static_cast<int>(std::min<DWORD>(7, passo / 2));
-	const DWORD ultimo = g.risultato.riuscite ? 16 : 19;
-	return 5 + static_cast<int>(std::min(ultimo, passo));
+	// Mostra la scritta una volta sola, poi ripeti la fiamma (13-16) o il fumo (17-18).
+	const bool successo = g.risultato.riuscite != 0;
+	const bool misto = successo && g.risultato.riuscite < g.conto.totale;
+	const DWORD inizio = successo ? 13 : 17;
+	// I lotti misti partono dopo la scritta SUCCESS, dal fotogramma 9.
+	const DWORD introduzione = misto ? 2 * (inizio - 9) : inizio;
+	if (passo < introduzione)
+		return 5 + static_cast<int>(misto ? 9 + passo / 2 : passo);
+	return 5 + static_cast<int>(inizio + ((passo - introduzione) / 2) % (successo ? 4 : 2));
 }
 
 void colpo(HDC dc)
@@ -553,12 +557,11 @@ void azione_esito(HDC dc, bool indietro, bool successo)
 	const Azione azione = indietro ? Ritorno : Chiudi;
 	char file[96];
 	std::snprintf(file, sizeof(file), "^refining_renewal\\bt_refining_return_%s_%s",
-	              successo ? "success" : "fail", attivo && sopra(r) ? "press" : "normal");
-	if (!grafica_fornace(dc, file, r)) {
-		tasto(dc, r, etichetta, azione, 0, attivo);
-		return;
-	}
-	testo(dc, r, etichetta, attivo ? C::Testo : C::Debole, 13, true, DT_CENTER);
+	              successo ? "success" : "fail", indietro && g.ritorno ? "press" : "normal");
+	if (grafica_fornace(dc, file, r))
+		testo(dc, r, etichetta, attivo ? C::Testo : C::Debole, 13, true, DT_CENTER);
+	else
+		tema_bottone(dc, r, etichetta, attivo ? PntStato::Normale : PntStato::Spento, false);
 	if (attivo)
 		g.aree.push_back({ r, azione });
 }
@@ -578,7 +581,7 @@ void esito_fornace(HDC dc)
 	const auto id = g.righe[g.scelta.riga].id;
 	if (riuscite)
 		tema_icona(dc, pannello(119, 195, 24, 24), oggetto_icona(id));
-	testo(dc, pannello(6, 229, 250, 18), nome(id), C::Testo, 13, true, DT_CENTER);
+	testo(dc, pannello(6, 229, 250, 18), riuscite ? livello + " " + nome(id) : nome(id), C::Testo, 13, true, DT_CENTER);
 	azione_esito(dc, true, riuscite != 0);
 	azione_esito(dc, false, riuscite != 0);
 }
