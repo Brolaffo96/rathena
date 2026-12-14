@@ -611,7 +611,9 @@ void controlli_livello(HDC dc, bool grafica)
 		const RECT area = grafica
 			? cornice_controllo(dc, destra ? 160 : 72, 207, 30, 28, true)
 			: cornice_controllo(dc, destra ? 225 : 189, 280, 30, 24, false);
-		tema_freccia_orizzontale(dc, area, destra, attiva);
+		RECT icona = area;
+		OffsetRect(&icona, verso * pnt_s(1), 0);
+		tema_freccia_orizzontale(dc, icona, destra, attiva);
 		if (attiva)
 			g.aree.push_back({ area, Livello, verso });
 	}
