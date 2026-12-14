@@ -341,7 +341,7 @@ void icona_inventario(HDC dc, int x, int y, uint32_t id)
 void inventario(HDC dc, int fondo)
 {
 	tema_intestazione(dc, box(1, 30, 284, 25));
-	const bool esito = g.risultato.sessione != 0;
+	const bool esito = g.fotogramma >= INIZIO_ESITO;
 	testo(dc, box(8, 30, esito ? 146 : 67, 25), esito ? "Before refinement" : "Count", C::Testo, 13, true);
 	const int dx = limite_inventario() ? 14 : 0;
 	if (g.disponibili[rete::Arma] || g.disponibili[rete::Armatura]) {
@@ -366,7 +366,7 @@ void inventario(HDC dc, int fondo)
 		icona_inventario(dc, 7, y + 6, v.id);
 		string info = note(v);
 		int h = info.empty() ? 37 : 21;
-		testo(dc, box(37, y, 201 - dx, h), etichetta(v), selezionato ? C::Accento : C::Testo, 13, selezionato);
+		testo(dc, box(37, y, 201 - dx, h), etichetta(v), C::Testo, 13, selezionato);
 		testo(dc, box(37, y + 19, 242 - dx, 17), info, carte_inserite(v) ? C::Arancio : C::Rosso, 12);
 		testo(dc, box(238 - dx, y, 40, h), "x" + to_string(v.numero), C::Debole, 13, false, DT_RIGHT);
 		if (!g.conferma && !esito)
@@ -768,8 +768,7 @@ void disegna(HDC dc)
 			return;
 		}
 		colpo(dc);
-		controlli(dc, true);
-		testo(dc, box(9, Y_STATO + 2, 268, 27), "Refining " + to_string(g.conto.totale) + " to +" + to_string(g.scelta.livello) + "...", C::Testo, 13, true, DT_CENTER);
+		controlli(dc, g.con_carte);
 		tema_barra_azioni(dc, box(0, Y_AZIONI, W, H - Y_AZIONI));
 		tasto(dc, box(454, Y_AZIONI + 6, 86, 24), "Close", Chiudi);
 		return;
