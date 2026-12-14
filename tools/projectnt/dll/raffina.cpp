@@ -16,7 +16,8 @@ constexpr int Y_CORPO = 30, X_FORNACE = W - 1 - 262; // origine del contenuto ne
 constexpr int Y_AZIONI = Y_CORPO + 301;
 constexpr int H = Y_AZIONI + 36;
 constexpr int Y_RIEPILOGO = Y_AZIONI;
-constexpr int Y_COPIE = 55 + 37 * RIGHE;
+constexpr int Y_LISTA = Y_CORPO + 25;
+constexpr int Y_STATO = Y_AZIONI - 30;
 
 enum Azione { Titolo, Riduci, Chiudi, Riga, Categoria, Scorri, Cursore, Livello, Copie, Dettaglio, Raffina, Indietro, AccettaCarte, Conferma, Ritorno, PaginaEsito };
 constexpr int RIGHE_ESITO = 6;
@@ -283,9 +284,9 @@ int limite_inventario()
 	return std::max(0, static_cast<int>(g.ordine.size()) - RIGHE);
 }
 
-void barra_inventario(HDC dc)
+void barra_inventario(HDC dc, int altezza)
 {
-	const RECT barra = box(271, 55, 13, 37 * RIGHE);
+	const RECT barra = box(271, Y_LISTA, 13, altezza);
 	const int lato = barra.right - barra.left;
 	const int alto = barra.bottom - barra.top - 2 * lato;
 	const int h = std::max(lato, alto * RIGHE / static_cast<int>(g.ordine.size()));
@@ -337,27 +338,29 @@ void icona_inventario(HDC dc, int x, int y, uint32_t id)
 }
 
 // La lista a sinistra mantiene la stessa posizione anche nei risultati.
-void inventario(HDC dc)
+void inventario(HDC dc, int fondo)
 {
 	tema_intestazione(dc, box(1, 30, 284, 25));
 	const bool esito = g.risultato.sessione != 0;
-	testo(dc, box(10, 30, 146, 25), esito ? "Before refinement" : "Inventory", C::Testo, 13, true);
+	testo(dc, box(8, 30, esito ? 146 : 67, 25), esito ? "Before refinement" : "Inventory", C::Testo, 13, true);
 	const int dx = limite_inventario() ? 14 : 0;
 	if (g.disponibili[rete::Arma] || g.disponibili[rete::Armatura]) {
-		testo(dc, box(160, 30, 64, 25), "Filter", C::Testo, 13, false, DT_RIGHT);
+		testo(dc, box(190, 30, 34, 25), "Filter", C::Testo, 13, false, DT_RIGHT);
 		scheda(dc, rete::Arma, 230);
 		scheda(dc, rete::Armatura, 256);
 	}
 	if (dx)
-		barra_inventario(dc);
+		barra_inventario(dc, fondo - Y_LISTA);
 	for (int j = 0; j < RIGHE; ++j) {
 		int posizione = g.prima + j;
 		if (posizione >= static_cast<int>(g.ordine.size()))
 			break;
 		int i = g.ordine[posizione];
 		const auto& v = g.righe[i];
-		int y = 55 + 37 * j;
-		RECT r = box(1, y, 284 - dx, 37);
+		const int altezza = (fondo - Y_LISTA) / RIGHE;
+		const int cima = Y_LISTA + altezza * j;
+		const int y = cima + (altezza - 37) / 2;
+		RECT r = box(1, cima, 284 - dx, altezza);
 		bool selezionato = i == g.scelta.riga;
 		tema_riga(dc, r, j, selezionato || (sopra(r) && !g.conferma));
 		icona_inventario(dc, 7, y + 6, v.id);
@@ -392,16 +395,19 @@ void probabilita(HDC dc, RECT r, const rete::Gruppo& a, UINT allinea)
 	pnt_scrivi(dc, r, a.probabilita, colore, pnt_font(13, true), DT_VCENTER | DT_SINGLELINE | allinea);
 }
 
-void controlli(HDC dc)
+void controlli(HDC dc, bool stato)
 {
 	const auto& q = g.scelta;
 	const bool conteggio = g.conto.sessione && g.scelta_conto.riga == q.riga;
-	const string tutte = conteggio ? "All copies (" + to_string(g.conto.compatibili) + ")" : "All copies (...)";
-	RECT divisore = box(1, Y_COPIE, 284, 1);
-	divisore.bottom = divisore.top + 1;
-	pnt_riempi(dc, divisore, RGB(198, 198, 198));
-	scelta(dc, box(10, Y_COPIE, 88, 27), "Single", Copie, 0, !q.tutte, true);
-	scelta(dc, box(98, Y_COPIE, 178, 27), tutte, Copie, 1, q.tutte, conteggio && g.conto.compatibili > 1);
+	const string tutte = conteggio ? "All (" + to_string(g.conto.compatibili) + ")" : "All (...)";
+	inventario(dc, stato ? Y_STATO : Y_AZIONI);
+	if (stato) {
+		RECT divisore = box(1, Y_STATO, 284, 1);
+		divisore.bottom = divisore.top + 1;
+		pnt_riempi(dc, divisore, RGB(198, 198, 198));
+	}
+	scelta(dc, box(80, 30, 41, 25), "One", Copie, 0, !q.tutte, true);
+	scelta(dc, box(121, 30, 68, 25), tutte, Copie, 1, q.tutte, conteggio && g.conto.compatibili > 1);
 }
 
 RECT pannello(int x, int y, int w, int h)
@@ -443,10 +449,35 @@ void frecce_livello(HDC dc, const RECT& pulsante)
 		const int lato = pnt_s(9);
 		pnt_tondo(dc, { x - lato, centro - lato, x + lato, centro + lato },
 		          tema_colore(C::Titolo), tema_colore(C::Bordo), pnt_s(5));
-		tema_freccia(dc, area, destra, attiva);
+		// Le icone da 11 px hanno margini trasparenti asimmetrici.
+		RECT icona = area;
+		OffsetRect(&icona, destra ? pnt_s(2) : -pnt_s(1), 0);
+		tema_freccia(dc, icona, destra, attiva);
 		if (attiva)
 			g.aree.push_back({ area, Livello, verso });
 	}
+}
+
+const PntIcona* esagono_materiale(const PntIcona* base)
+{
+	// Il bordo esterno della bitmap originale include pezzi dello sfondo.
+	// In alto a destra la spunta occupa tutto l'angolo.
+	if (!base || base->w != 46 || base->h != 53)
+		return base;
+	static PntIcona originale, sagoma;
+	if (originale.pixel != base->pixel) {
+		pnt_libera_bitmap(&sagoma);
+		originale = sagoma = *base;
+		for (int y = 0; y < 53; ++y) {
+			const int basso = std::max(0, y - 38);
+			const int sinistra = 1 + (std::max(13 - y, basso) * 22 + 6) / 13;
+			const int destra = 44 - (basso * 22 + 6) / 13;
+			for (int x = 0; x < 46; ++x)
+				if (y == 0 || x < sinistra || x > destra)
+					sagoma.pixel[y * 46 + x] = 0;
+		}
+	}
+	return &sagoma;
 }
 
 bool fornace(HDC dc, bool manca_materiale)
@@ -479,7 +510,7 @@ bool fornace(HDC dc, bool manca_materiale)
 		pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, immagine);
 	};
 	pezzo(fuoco, 0, 0, 262, 301);
-	pezzo(selezione, 108, 36, 46, 53);
+	pezzo(esagono_materiale(selezione), 108, 36, 46, 53);
 	const auto& m = p.costo[0];
 	percentuale_fornace(dc, p.da[0]);
 	tema_icona(dc, pannello(119, 51, 24, 24), oggetto_icona(m.id));
@@ -563,19 +594,18 @@ bool grafica_fornace(HDC dc, const char* nome, RECT r)
 	return true;
 }
 
-void dettagli(HDC dc)
+void dettagli(HDC dc, bool aggiorna)
 {
 	const auto& p = g.conto;
 	if (g.attesa && !p.sessione) {
 		testo(dc, pannello(0, 125, 262, 45), "Checking inventory...", C::Debole, 13, false, DT_CENTER);
 		return;
 	}
-	const bool aggiorna = g.attesa && (g.scelta_conto.riga != g.scelta.riga || GetTickCount() - g.inizio_attesa >= 150);
 	const bool manca_materiale = !aggiorna && std::strcmp(p.errore, "Not enough materials.") == 0;
 	if (!fornace(dc, manca_materiale))
 		tabella_costi(dc, manca_materiale);
 
-	const RECT stato = box(9, Y_COPIE + 27, 268, 27);
+	const RECT stato = box(9, Y_STATO + 2, 268, 27);
 	const bool rischio = p.gruppi && !tutti_garantiti(p);
 	if (aggiorna)
 		testo(dc, stato, "Updating quote...", C::Debole, 13, false, DT_CENTER);
@@ -593,9 +623,9 @@ void dettagli(HDC dc)
 		testo(dc, box(10, Y_AZIONI + 6, 348, 24), "You keep unused ore and Zeny.", C::Testo, 13);
 	}
 	if (g.conferma && !g.inviata && g.con_carte) {
-		RECT r = box(10, Y_COPIE + 27, 266, 27);
+		RECT r = box(10, Y_STATO + 2, 266, 27);
 		tema_spunta(dc, r, "", g.carte_accettate, false);
-		testo(dc, box(31, Y_COPIE + 27, 241, 27), "I agree to refine carded items.", C::Testo, 13, true);
+		testo(dc, box(31, Y_STATO + 2, 241, 27), "I agree to refine carded items.", C::Testo, 13, true);
 		g.aree.push_back({ r, AccettaCarte });
 	}
 }
@@ -738,14 +768,14 @@ void disegna(HDC dc)
 	g.fotogramma_riposo = -1;
 	g.fotogramma = fotogramma(GetTickCount());
 	if (g.fotogramma >= 0) {
-		inventario(dc);
 		if (g.fotogramma >= INIZIO_ESITO) {
+			inventario(dc, 277);
 			risultati(dc);
 			return;
 		}
 		colpo(dc);
-		controlli(dc);
-		testo(dc, box(9, Y_COPIE + 27, 268, 27), "Refining " + to_string(g.conto.totale) + " to +" + to_string(g.scelta.livello) + "...", C::Testo, 13, true, DT_CENTER);
+		controlli(dc, true);
+		testo(dc, box(9, Y_STATO + 2, 268, 27), "Refining " + to_string(g.conto.totale) + " to +" + to_string(g.scelta.livello) + "...", C::Testo, 13, true, DT_CENTER);
 		tema_barra_azioni(dc, box(0, Y_AZIONI, W, H - Y_AZIONI));
 		tasto(dc, box(454, Y_AZIONI + 6, 86, 24), "Close", Chiudi);
 		return;
@@ -765,9 +795,9 @@ void disegna(HDC dc)
 		return;
 	}
 
-	inventario(dc);
-	controlli(dc);
-	dettagli(dc);
+	const bool aggiorna = g.attesa && GetTickCount() - g.inizio_attesa >= 150;
+	controlli(dc, aggiorna || *g.conto.errore || (g.conferma && g.con_carte));
+	dettagli(dc, aggiorna);
 	if (g.conferma) {
 		// Posizione distinta dal pulsante sulla fornace, anche con un doppio clic.
 		string conferma = "Confirm +" + to_string(g.scelta.livello);
