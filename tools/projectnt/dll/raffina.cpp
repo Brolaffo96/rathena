@@ -233,10 +233,7 @@ bool sopra(RECT r)
 void tasto(HDC dc, RECT r, const string& s, Azione a, int valore = 0, bool attivo = true)
 {
 	auto stato = !attivo ? PntStato::Spento : sopra(r) ? PntStato::Sopra : PntStato::Normale;
-	if (a == Livello || a == Pagina)
-		tema_freccia(dc, r, a == Livello ? valore > 0 : valore > g.pagina, attivo);
-	else
-		tema_bottone(dc, r, s.c_str(), stato, a == Raffina || a == Conferma);
+	tema_bottone(dc, r, s.c_str(), stato, a == Raffina || a == Conferma);
 	if (attivo)
 		g.aree.push_back({ r, a, valore });
 }
@@ -249,12 +246,39 @@ void scelta(HDC dc, RECT r, const string& s, Azione a, int valore, bool scelto, 
 		g.aree.push_back({ r, a, valore });
 }
 
+void contatore(HDC dc, RECT r, const string& s, int px, Azione a, int valore, bool meno, bool piu)
+{
+	testo(dc, r, s, C::Testo, px, true, DT_CENTER);
+	// Come nelle abilita': circa 10 pixel tra il testo e il bordo visibile della freccia.
+	const int centro = (r.left + r.right) / 2;
+	const int distanza = pnt_larghezza_testo(dc, s.c_str(), pnt_font(px, true)) / 2 + pnt_s(15);
+	for (int verso : { -1, 1 }) {
+		const bool attiva = verso < 0 ? meno : piu;
+		const int x = centro + verso * distanza;
+		tema_freccia(dc, { x - pnt_s(6), r.top, x + pnt_s(6), r.bottom }, verso > 0, attiva);
+		if (attiva) {
+			// Area di clic stabile quando cambia il numero di cifre.
+			RECT area = r;
+			if (verso < 0)
+				area.right = centro - pnt_s(18);
+			else
+				area.left = centro + pnt_s(18);
+			g.aree.push_back({ area, a, valore + verso });
+		}
+	}
+}
+
 void pagine(HDC dc, int x, int y, int pagina, int pagine, Azione a)
 {
 	if (pagine < 2)
 		return;
+	const string numero = to_string(pagina + 1) + " / " + to_string(pagine);
+	if (a == Pagina) {
+		contatore(dc, box(x, y, 130, 24), numero, 13, a, pagina, pagina > 0, pagina + 1 < pagine);
+		return;
+	}
 	tasto(dc, box(x, y, 30, 24), "<", a, pagina - 1, pagina > 0);
-	testo(dc, box(x + 30, y, 70, 24), to_string(pagina + 1) + " / " + to_string(pagine), C::Debole, 13, true, DT_CENTER);
+	testo(dc, box(x + 30, y, 70, 24), numero, C::Debole, 13, true, DT_CENTER);
 	tasto(dc, box(x + 100, y, 30, 24), ">", a, pagina + 1, pagina + 1 < pagine);
 }
 
@@ -331,7 +355,7 @@ void dettagli(HDC dc)
 		}
 	}
 	testo(dc, box(345, 390, 188, 31), "Items at risk   " + to_string(p.totale), C::Rosso, 15, true);
-	testo(dc, box(530, 390, 240, 31), "Cost: " + to_string(p.zeny) + " Zeny", C::Testo, 14, false, DT_RIGHT);
+	testo(dc, box(530, 390, 240, 31), "Cost: " + to_string(p.zeny) + " Zeny", C::Testo, 14, true, DT_RIGHT);
 	testo(dc, box(345, 418, 350, 21), "Failure destroys the item and its cards.", C::Rosso, 14, true);
 	testo(dc, box(345, 438, 350, 17), "You keep unused ore. The full Zeny fee applies.", C::Testo, 13);
 	if (g.conferma && !g.inviata && g.con_carte) {
@@ -458,9 +482,8 @@ void disegna(HDC dc)
 	tema_intestazione(dc, box(340, 44, 436, 30));
 	testo(dc, box(350, 44, 414, 30), etichetta(v), C::Testo, 15, true);
 	testo(dc, box(346, 80, 99, 32), "Target", C::Debole, 14, true);
-	tasto(dc, box(482, 84, 38, 24), "", Livello, -1, !g.conferma && q.livello > v.livello + 1);
-	testo(dc, box(520, 84, 42, 24), obiettivo, C::Testo, 18, true, DT_CENTER);
-	tasto(dc, box(562, 84, 38, 24), "", Livello, 1, !g.conferma && q.livello < v.massimo);
+	contatore(dc, box(482, 84, 118, 24), obiettivo, 18, Livello, 0,
+	          !g.conferma && q.livello > v.livello + 1, !g.conferma && q.livello < v.massimo);
 	testo(dc, box(638, 80, 132, 32), "Max +" + to_string(v.massimo), C::Debole, 14, false, DT_RIGHT);
 	bool conteggio = g.conto.sessione && g.scelta_conto.riga == q.riga;
 	string tutte = conteggio ? "All copies (" + to_string(g.conto.compatibili) + ")" : "All copies (...)";
