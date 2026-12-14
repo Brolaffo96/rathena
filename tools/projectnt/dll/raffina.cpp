@@ -81,13 +81,6 @@ void ordina_inventario(rete::Categoria categoria = rete::Sconosciuta)
 			return prima;
 		return a.livello > b.livello;
 	});
-	// Il primo oggetto determina la scheda iniziale. Server precedenti: lista unica.
-	if (categoria == rete::Sconosciuta && !g.ordine.empty() && !g.disponibili[0]) {
-		g.categoria = g.righe[g.ordine.front()].categoria;
-		g.ordine.erase(std::remove_if(g.ordine.begin(), g.ordine.end(), [](int i) {
-			return g.righe[i].categoria != g.categoria;
-		}), g.ordine.end());
-	}
 }
 
 float scala()
@@ -340,7 +333,7 @@ void scheda(HDC dc, rete::Categoria tipo, int x)
 	const bool disponibile = g.disponibili[tipo] && !g.conferma && !g.inviata;
 	RECT r = box(x, 31, 23, 23);
 	tema_scheda_equip(dc, r, tipo == rete::Arma, attiva);
-	if (!attiva && disponibile)
+	if (disponibile)
 		g.aree.push_back({ r, Categoria, tipo });
 }
 
@@ -372,7 +365,7 @@ void inventario(HDC dc)
 	const bool esito = g.risultato.sessione != 0;
 	testo(dc, box(10, 30, 146, 25), esito ? "Before refinement" : "Inventory", C::Testo, 13, true);
 	const int dx = limite_inventario() ? 14 : 0;
-	if (g.categoria != rete::Sconosciuta) {
+	if (g.disponibili[rete::Arma] || g.disponibili[rete::Armatura]) {
 		scheda(dc, rete::Arma, 230);
 		scheda(dc, rete::Armatura, 256);
 	}
@@ -815,11 +808,17 @@ void clic(Area a, int x, int y)
 			return;
 		case Riduci: g.ridotta = !g.ridotta; break;
 		case Chiudi: annulla(); return;
-		case Categoria:
-			ordina_inventario(static_cast<rete::Categoria>(a.valore));
-			q.tutte = 0;
-			seleziona(g.ordine.front(), 0);
+		case Categoria: {
+			ordina_inventario(g.categoria == a.valore ? rete::Sconosciuta : static_cast<rete::Categoria>(a.valore));
+			const auto pos = std::find(g.ordine.begin(), g.ordine.end(), q.riga);
+			if (pos != g.ordine.end()) {
+				g.prima = std::min(static_cast<int>(pos - g.ordine.begin()), limite_inventario());
+			} else {
+				q.tutte = 0;
+				seleziona(g.ordine.front(), 0);
+			}
 			break;
+		}
 		case Scorri:
 			g.prima = std::clamp(g.prima + a.valore, 0, limite_inventario());
 			break;
