@@ -904,17 +904,21 @@ void tema_slot(HDC dc, const RECT& r, const PntIcona* icona)
 		pnt_disegna_icona(dc, r.left + bordo, r.top + bordo, lato - 2 * bordo, icona);
 }
 
-void tema_suggerimento(HDC dc, int x, int y, const char* testo)
+void tema_suggerimento(HDC dc, int x, int y, const char* testo, PntStileSuggerimento stile)
 {
+	const bool scuro = stile == PntStileSuggerimento::Scuro;
 	HFONT f = pnt_font(13, false);
-	int w = pnt_larghezza_testo(dc, testo, f) + pnt_s(14), h = pnt_s(24);
+	const int w = pnt_larghezza_testo(dc, testo, f) + pnt_s(scuro ? 10.f : 14.f);
+	const int h = pnt_s(scuro ? 20.f : 24.f);
 	int sw = pnt_schermo_larghezza();
 	if (sw > 0 && x + w > sw)
 		x = sw - w;
 	RECT r = { x, y, x + w, y + h };
-	pnt_riempi(dc, r, RGB(255, 255, 238));
-	pnt_bordo(dc, r, tema_colore(PntColore::Bordo));
-	pnt_scrivi(dc, r, testo, tema_colore(PntColore::Testo), f, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+	pnt_riempi(dc, r, scuro ? RGB(36, 36, 36) : RGB(255, 255, 238));
+	if (!scuro)
+		pnt_bordo(dc, r, tema_colore(PntColore::Bordo));
+	const COLORREF colore = scuro ? RGB(255, 255, 255) : tema_colore(PntColore::Testo);
+	pnt_scrivi(dc, r, testo, colore, f, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 }
 
 void tema_tratteggio(HDC dc, int x0, int x1, int y)

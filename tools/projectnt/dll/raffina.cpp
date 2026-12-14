@@ -486,7 +486,7 @@ void inventario(HDC dc, int fondo)
 	if (dx)
 		barra_inventario(dc, fondo - Y_LISTA);
 	if (!suggerimento.empty())
-		tema_suggerimento(dc, g.mx, g.my - pnt_s(27), suggerimento.c_str());
+		tema_suggerimento(dc, g.mx, g.my - pnt_s(23), suggerimento.c_str(), PntStileSuggerimento::Scuro);
 }
 
 string percorso_livelli(const rete::Gruppo& a)
