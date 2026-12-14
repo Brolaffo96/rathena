@@ -555,7 +555,19 @@ void tema_freccia(HDC dc, const RECT& r, bool destra, bool attiva)
 	const int x = (r.left + r.right - lato) / 2, y = (r.top + r.bottom - lato) / 2;
 	if (attiva) {
 		if (const auto* icona = pezzo(destra ? "arw_right" : "arw_left")) {
-			pnt_disegna_pezzo(dc, x, y, lato, lato, icona);
+			// La finestra delle abilità mostra le frecce nella tavolozza RGB555.
+			static PntIcona originali[2], frecce[2];
+			auto& originale = originali[destra];
+			auto& freccia = frecce[destra];
+			if (originale.w != icona->w || originale.h != icona->h || originale.pixel != icona->pixel) {
+				pnt_libera_bitmap(&freccia);
+				originale = freccia = *icona;
+				for (auto& p : freccia.pixel) {
+					if ((p >> 24) == 255)
+						p = (p & 0xfff8f8f8u) | ((p >> 5) & 0x00070707u);
+				}
+			}
+			pnt_disegna_pezzo(dc, x, y, lato, lato, &freccia);
 			return;
 		}
 	}
