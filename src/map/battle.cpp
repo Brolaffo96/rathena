@@ -5243,8 +5243,10 @@ static void battle_calc_weapon_final_atk_modifiers(struct Damage* wd, block_list
 	// Poison React Envenom Level 5 Autocast
 	if (tsc != nullptr && wd->damage > 0) {
 		if (status_change_entry* sce = tsc->getSCE(SC_POISONREACT); sce != nullptr && rnd_chance_official(sce->val3, 100)) {
+			// Project NT: Envenom lanciato come una skill (area 3x3 dei giocatori, envenom.cpp), non solo sul bersaglio:
+			// cosi' anche la spinta di Poisonous Toad Card vale per tutti i mostri dell'area
 			if (status_check_skilluse(target, src, TF_POISON, 0))
-				skill_attack(BF_WEAPON, target, target, src, TF_POISON, 5, gettick(), 0);
+				skill_castend_damage_id(target, src, TF_POISON, 5, gettick(), 0);
 			// Counter is reduced even if the autocast fails
 			if (--sce->val2 <= 0)
 				status_change_end(target, SC_POISONREACT);

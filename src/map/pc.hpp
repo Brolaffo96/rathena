@@ -939,6 +939,7 @@ public:
 	projectnt::MonkState pnt_monk; // Project NT: Combo Save, Combo Repeat, Relocation Target Attack
 	uint16 pnt_dll; // Project NT: protocollo dell'estensione del client (0 = senza DLL), src/custom/projectnt_dll.hpp
 	std::shared_ptr<projectnt::raffina::Sessione> pnt_raffina; // Project NT: inventario e conferma legati alla sessione
+	uint32 pnt_miei[2]; // Project NT: ultimi id di homunculus e mercenario mandati alla DLL (projectnt::dll::manda_miei)
 
 	struct {
 		std::shared_ptr<s_captcha_data> cd;

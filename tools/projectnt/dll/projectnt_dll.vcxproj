@@ -53,6 +53,9 @@
   <ItemGroup>
     <ClCompile Include="dllmain.cpp" />
     <ClCompile Include="schede_skill.cpp" />
+    <ClCompile Include="crash.cpp" />
+    <ClCompile Include="numeri_danno.cpp" />
+    <ClCompile Include="bersaglio.cpp" />
     <ClCompile Include="menu_esc.cpp" />
     <ClCompile Include="caccia.cpp" />
     <ClCompile Include="pacchetti.cpp" />

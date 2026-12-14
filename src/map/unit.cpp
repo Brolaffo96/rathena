@@ -3862,6 +3862,9 @@ int32 unit_remove_map_(block_list *bl, clr_type clrtype, const char* file, int32
 			break;
 	}
 
+	if (bl->type & (BL_HOM | BL_MER))
+		clif_pnt_miei(bl); // Project NT: id alla DLL del padrone
+
 	return 1;
 }
 
