@@ -20,6 +20,10 @@
 
 // Scrive una riga in projectnt_dll.log (accanto all'eseguibile), con l'ora.
 void pnt_log(const char* fmt, ...);
+// crash.cpp: crash scritti nel log (registratore installato al primo fotogramma); dllmain.cpp: memoria nel log
+void crash_avvio();
+void memoria_nel_log();
+void motore_memoria_nel_log(); // motore_superfici.cpp: superfici e texture del motore New
 
 // Aggancia la funzione del client all'indirizzo dato: i primi n byte (almeno 5, istruzioni intere) devono essere
 // uguali ad "attesi". Al loro posto mette un salto a "nuova". Restituisce la funzione originale da chiamare
@@ -317,6 +321,10 @@ void pnt_campo_testo(HDC dc, const RECT& r, const std::string& testo, const char
 bool pnt_impostazioni_server();                 // il server conosce le impostazioni (protocollo >= 5)
 float pnt_scala_scelta(); // Interface > Window size: 0 = automatica (interfaccia.cpp usa projectnt.ini o l'altezza dello schermo)
 void impostazioni_benvenuto(uint16_t protocollo, uint32_t char_id); // pacchetti.cpp: il server ha risposto a CIAO
+// numeri_danno.cpp (Skill Effects > Damage numbers): chiamate da CGameActor::SendMsg agganciato in effetti_opacita.cpp
+bool numeri_danno_entra(void* attore, uint32_t msg, uint32_t alto, uint32_t dati, uint32_t* prima);
+void numeri_danno_esci(uint32_t prima);
+void numeri_danno_miei(const char* dati, int n); // pacchetti.cpp: ZC_MIEI
 void impostazioni_pacchetto(uint16_t tipo, const char* dati, int n);
 void loot_mostri_pacchetto(uint16_t tipo, const char* dati, int n); // loot_mostri.cpp: ZC_LOOT_MOSTRI / ZC_LOOT_DROP
 bool impostazioni_tasto_apri(UINT msg, WPARAM wp, LPARAM lp); // tasto per aprire/chiudere la finestra (true = preso)

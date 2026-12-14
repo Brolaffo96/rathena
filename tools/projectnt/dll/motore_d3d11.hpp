@@ -157,7 +157,7 @@ public:
 	LONG passo;   // byte per riga della memoria
 	bool memoria_vera; // i pixel veri stanno in memoria (G_TEXTURE, G_SISTEMA); per gli altri la memoria e' una copia
 
-	// memoria: per i formati a 32 bit e' una DIB di Windows (cosi' GetDC non copia niente)
+	// memoria: un vettore; diventa una DIB di Windows solo al primo GetDC (assicura_dib)
 	uint8_t* pixel = nullptr;
 	std::vector<uint8_t> pixel_vettore;
 	HBITMAP dib = nullptr;
@@ -184,6 +184,7 @@ public:
 	bool lock_scrittura = false;
 
 	bool assicura_memoria();
+	bool assicura_dib();
 	bool usa_gpu();     // crea la texture Direct3D 11 e manda le parti sporche (con BloccoGpu)
 	void leggi_gpu();   // GPU -> memoria (con BloccoGpu)
 	void segna_sporco(const RECT& r);

@@ -455,6 +455,9 @@ int32 map_addblock(block_list* bl)
 	map_addblcell(bl);
 #endif
 
+	if (bl->type & (BL_HOM | BL_MER))
+		clif_pnt_miei(bl); // Project NT: id alla DLL del padrone (manda solo se cambia)
+
 	return 0;
 }
 

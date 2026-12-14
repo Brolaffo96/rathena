@@ -785,6 +785,11 @@ uint32_t __fastcall mio_gestore_9cb(void* modo, void*, uint32_t skid, uint32_t l
 uint32_t __fastcall mio_msg_attore(void* att, void*, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t a4, uint32_t a5,
                                    uint32_t a6, uint32_t a7, uint32_t a8, uint32_t a9, uint32_t a10, uint32_t a11)
 {
+	// numeri di danno (numeri_danno.cpp): a2/a3 = messaggio, a4 = dati del colpo
+	uint32_t numeri_prima = 0;
+	if (numeri_danno_entra(att, a2, a3, a4, &numeri_prima))
+		return 0;
+	struct Numeri { uint32_t prima; ~Numeri() { numeri_danno_esci(prima); } } numeri{ numeri_prima };
 	Contesto c(op_attore(att));
 	uint32_t gid = g_luce_ctx != 0 ? 0 : gid_di(att);
 	uint16_t recente = luce_recente(gid);
