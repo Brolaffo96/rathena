@@ -213,3 +213,35 @@ Body:
         Requires:
           - Name: RG_PLAGIARISM
             Level: 10
+  # Project NT (15/12/2026, foglio delle skill): le quattro Endow del Sage hanno un solo livello (come il vecchio
+  # Lv 5); Volcano, Deluge e Violent Gale le chiedono a 1. Chi le aveva piu' alte riprende i punti al login.
+  - Job: Sage
+    Tree:
+      - Name: SA_FLAMELAUNCHER
+        MaxLevel: 1
+      - Name: SA_FROSTWEAPON
+        MaxLevel: 1
+      - Name: SA_LIGHTNINGLOADER
+        MaxLevel: 1
+      - Name: SA_SEISMICWEAPON
+        MaxLevel: 1
+      - Name: SA_VOLCANO
+        MaxLevel: 5
+        Requires:
+          - Name: SA_FLAMELAUNCHER
+            Level: 1
+      - Name: SA_DELUGE
+        MaxLevel: 5
+        Requires:
+          - Name: SA_FROSTWEAPON
+            Level: 1
+      - Name: SA_VIOLENTGALE
+        MaxLevel: 5
+        Requires:
+          - Name: SA_LIGHTNINGLOADER
+            Level: 1
+  # Tomahawk Throwing (15/12/2026): skill platinum di Blacksmith e Whitesmith, la stessa dell'arma Tomahawk (1368)
+  - Job: Blacksmith
+    Tree:
+      - Name: ITM_TOMAHAWK
+        MaxLevel: 1
