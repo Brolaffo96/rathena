@@ -56,3 +56,5 @@ izlude,134,92,3	script	Auto Refiner	4_F_JOB_BLACKSMITH,{
 	mes .@risultato$;
 	close;
 }
+
+prt_in,61,54,3	duplicate(Auto Refiner)	Auto Refiner#prt_in	4_F_JOB_BLACKSMITH
