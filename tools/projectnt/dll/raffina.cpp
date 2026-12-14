@@ -571,7 +571,7 @@ void percentuale_fornace(HDC dc, const rete::Gruppo& a)
 	probabilita(dc, titolo, a, DT_CENTER);
 }
 
-RECT cornice_controllo(HDC dc, int x, int centro_y, int larghezza, int altezza, bool grafica)
+RECT cornice_controllo(HDC dc, int x, int centro_y, int larghezza, int altezza, bool grafica, bool ombra_sotto = false)
 {
 	const int y = centro_y - altezza / 2;
 	const RECT area = pannello(x, y, larghezza, altezza);
@@ -581,13 +581,14 @@ RECT cornice_controllo(HDC dc, int x, int centro_y, int larghezza, int altezza, 
 		// Il bordo sopra la percentuale oscilla di un pixel nei quattro fotogrammi di riposo.
 		constexpr int spostamento[] = { 0, 1, 0, -1 };
 		const int scarto = spostamento[g.fotogramma_riposo];
-		// Preleva solo la parte centrale, senza le catene laterali.
-		for (int i = 0; i < 2; ++i) {
-			const int margine = 3 - 2 * i;
+		// Per All specchia le quattro righe della sfumatura sotto la cornice.
+		for (int i = 0; i < 4; ++i) {
+			const int margine = i < 2 ? 3 : 1;
 			const int ombra = larghezza - 1 - 2 * margine;
-			const RECT r = pannello(x + scarto + margine, y - 4 + i * 2, ombra, 2);
+			const int riga = ombra_sotto ? y + altezza + 3 - i : y - 4 + i;
+			const RECT r = pannello(x + scarto + margine, riga, ombra, 1);
 			pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, base,
-			                  95, 4 + i * 2, ombra, 2);
+			                  95, 4 + i, ombra, 1);
 		}
 		// I quattro punti restano negli angoli fissi da 10 x 9 pixel.
 		constexpr int sx[] = { 60, 70, 192, 202 }, sy[] = { 8, 17, 22, 31 };
@@ -806,7 +807,7 @@ void dettagli(HDC dc, bool aggiorna, bool manca_materiale)
 	// Il server conta le copie compatibili anche nel preventivo singolo.
 	const bool stessa_riga = p.sessione && g.scelta_conto.riga == g.scelta.riga;
 	const bool attiva = stessa_riga && p.compatibili > 1 && !g.conferma && !g.inviata;
-	const RECT tutte = grafica ? cornice_controllo(dc, 183, 270, 64, 23, true) : pannello(2, 268, 74, 24);
+	const RECT tutte = grafica ? cornice_controllo(dc, 183, 270, 64, 23, true, true) : pannello(2, 268, 74, 24);
 	RECT label = tutte;
 	label.left = (tutte.left + tutte.right - pnt_s(13) - pnt_larghezza_testo(dc, "All", pnt_font(13, true))) / 2;
 	if (const auto* icona = pnt_pezzo_ui(g.scelta.tutte ? "^tipbox\\checkbox_check" : "^tipbox\\checkbox")) {
