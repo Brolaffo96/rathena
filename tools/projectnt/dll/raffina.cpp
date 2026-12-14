@@ -224,9 +224,14 @@ void nome_riga(HDC dc, RECT r, const string& s)
 	testo(dc, r, s, C::Testo, 11);
 }
 
+bool livello_aumentato()
+{
+	return g.scelta.riga < g.righe.size() && g.scelta.livello > g.righe[g.scelta.riga].livello;
+}
+
 bool preventivo_pronto()
 {
-	return !g.attesa && g.esito.empty() && g.conto.codice != 0;
+	return livello_aumentato() && !g.attesa && g.esito.empty() && g.conto.codice != 0;
 }
 
 bool conferma_pronta()
@@ -238,6 +243,19 @@ bool conferma_pronta()
 void chiedi()
 {
 	g.conferma = false;
+	if (!livello_aumentato()) {
+		// Nessun tentativo: azzera il preventivo e scarta eventuali risposte in volo.
+		g.aggiorna = g.attesa;
+		g.scelta_conto = g.scelta;
+		g.conto = {};
+		g.conto.sessione = g.scelta.sessione;
+		const auto& voce = g.righe[g.scelta.riga];
+		for (const auto& v : g.righe)
+			if (v.id == voce.id && v.livello == voce.livello)
+				g.conto.compatibili += v.numero;
+		g.conto.totale = g.scelta.tutte ? g.conto.compatibili : 1;
+		return;
+	}
 	if (g.attesa) {
 		g.aggiorna = true;
 		return;
@@ -260,7 +278,7 @@ void seleziona(int indice, int livello)
 		q.posizione = 0;
 	}
 	q.riga = static_cast<uint16_t>(indice);
-	q.livello = static_cast<uint8_t>(std::clamp(livello, v.livello + 1, int(v.massimo)));
+	q.livello = static_cast<uint8_t>(std::clamp(livello, int(v.livello), int(v.massimo)));
 	chiedi();
 }
 
@@ -552,17 +570,13 @@ void controlli_livello(HDC dc, bool grafica)
 	const auto& voce = g.righe[q.riga];
 	cornice_controllo(dc, 183, 38, grafica);
 	COLORREF colore = RGB(0, 0, 0);
-	if (!g.attesa && g.conto.gruppi) {
-		if (!tutti_garantiti(g.conto))
-			colore = tema_colore(C::Rosso);
-		else if (q.livello > voce.livello + 1)
-			colore = RGB(41, 99, 222);
-	}
+	if (!g.attesa && g.conto.gruppi && livello_aumentato())
+		colore = tutti_garantiti(g.conto) ? RGB(41, 99, 222) : tema_colore(C::Rosso);
 	pnt_scrivi(dc, pannello(186, 258, 32, 24), ("+" + to_string(q.livello)).c_str(), colore,
 	           pnt_font(15, true), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 	for (int verso : { 1, -1 }) {
 		const bool su = verso > 0;
-		const bool attiva = su ? q.livello < voce.massimo : q.livello > voce.livello + 1;
+		const bool attiva = su ? q.livello < voce.massimo : livello_aumentato();
 		const RECT area = pannello(218, su ? 254 : 270, 26, 16);
 		tema_freccia_verticale(dc, area, su, attiva);
 		if (attiva)
@@ -606,7 +620,8 @@ const PntIcona* esagono_materiale(const PntIcona* base)
 bool fornace(HDC dc, bool manca_materiale)
 {
 	const auto& p = g.conto;
-	if (p.gruppi != 1 || p.materiali != 1 || g.scelta_conto.riga >= g.righe.size())
+	const bool riposo_senza_costi = !p.gruppi && !p.materiali && !*p.errore;
+	if ((!riposo_senza_costi && (p.gruppi != 1 || p.materiali != 1)) || g.scelta_conto.riga >= g.righe.size())
 		return false;
 
 	static const char* const fotogrammi[] = {
@@ -635,8 +650,12 @@ bool fornace(HDC dc, bool manca_materiale)
 	pezzo(fuoco, 0, 0, 262, 301);
 	pezzo(esagono_materiale(selezione), 108, 36, 46, 53);
 	const auto& m = p.costo[0];
-	percentuale_fornace(dc, p.da[0]);
-	tema_icona(dc, pannello(119, 51, 24, 24), oggetto_icona(m.id));
+	if (riposo_senza_costi)
+		testo(dc, pannello(63, 10, 136, 21), "Success --", C::Testo, 13, true, DT_CENTER);
+	else {
+		percentuale_fornace(dc, p.da[0]);
+		tema_icona(dc, pannello(119, 51, 24, 24), oggetto_icona(m.id));
+	}
 	const auto& voce = g.righe[g.scelta_conto.riga];
 	tema_icona(dc, pannello(119, 195, 24, 24), oggetto_icona(voce.id));
 	// Targhette sfumate per la quantita' e il nome sui bordi scuri della fornace.
@@ -646,14 +665,15 @@ bool fornace(HDC dc, bool manca_materiale)
 			t.pixel.push_back(0x01010101u * std::min({ 200, i * 4, (t.w - 1 - i) * 4 }));
 		return t;
 	}();
-	const string scorta = g.scorte ? to_string(p.disponibili[0]) : "";
-	const string richiesti = (g.scorte ? "/" : "x") + to_string(m.numero);
+	const bool mostra_scorta = g.scorte && !riposo_senza_costi;
+	const string scorta = mostra_scorta ? to_string(p.disponibili[0]) : "";
+	const string richiesti = riposo_senza_costi ? "--" : (mostra_scorta ? "/" : "x") + to_string(m.numero);
 	const int larghezza = pnt_larghezza_testo(dc, scorta.c_str(), pnt_font(13, false));
 	const int totale = larghezza + pnt_larghezza_testo(dc, richiesti.c_str(), pnt_font(13, false));
 	pezzo(&targhetta, 66, 89, 130, 15);
 	RECT quantita = pannello(66, 88, 130, 17);
 	quantita.left += (quantita.right - quantita.left - totale) / 2;
-	if (g.scorte) {
+	if (mostra_scorta) {
 		testo(dc, quantita, scorta, p.disponibili[0] < m.numero ? C::Rosso : C::Testo, 13);
 		quantita.left += larghezza;
 	}
@@ -1031,7 +1051,7 @@ void disegna(HDC dc)
 		return;
 	}
 
-	const bool aggiorna = g.attesa && GetTickCount() - g.inizio_attesa >= 150;
+	const bool aggiorna = g.attesa && livello_aumentato() && GetTickCount() - g.inizio_attesa >= 150;
 	const bool manca_materiale = !aggiorna && std::strcmp(g.conto.errore, "Not enough materials.") == 0;
 	controlli(dc, aggiorna || (*g.conto.errore && !manca_materiale));
 	dettagli(dc, aggiorna, manca_materiale);
@@ -1110,7 +1130,7 @@ void clic(Area a, int x, int y)
 			break;
 		case PaginaEsito: g.pagina_esito = a.valore; break;
 		case Riga:
-			seleziona(a.valore, g.righe[a.valore].livello + 1);
+			seleziona(a.valore, 0);
 			break;
 		case Livello: seleziona(q.riga, q.livello + a.valore); break;
 		case Copie:
