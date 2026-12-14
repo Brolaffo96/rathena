@@ -964,7 +964,7 @@ void esito_fornace(HDC dc)
 	if (riuscite) {
 		const auto id = g.righe[g.scelta.riga].id;
 		tema_icona(dc, pannello(119, 195, 24, 24), oggetto_icona(id));
-		descrizione = livello + " " + nome(id);
+		descrizione = livello + " " + nome(id) + " (x" + to_string(riuscite) + ")";
 	}
 	testo(dc, pannello(6, 229, 250, 18), descrizione, C::Testo, 13, true, DT_CENTER);
 	azione_esito(dc, true, riuscite != 0);
