@@ -907,9 +907,13 @@ void esito_fornace(HDC dc)
 	const string livello = "+" + to_string(g.scelta.livello);
 	testo(dc, pannello(62, 9, 138, 21), misto ? "Mixed results" : riuscite ? "Success " + livello : "Failed",
 	      misto ? C::Testo : riuscite ? C::Verde : C::Rosso, 13, true, DT_CENTER);
-	const auto id = g.righe[g.scelta.riga].id;
-	tema_icona(dc, pannello(119, 195, 24, 24), oggetto_icona(id));
-	testo(dc, pannello(6, 229, 250, 18), riuscite ? livello + " " + nome(id) : nome(id), C::Testo, 13, true, DT_CENTER);
+	string descrizione = g.conto.totale == 1 ? "The item has been destroyed." : "All items have been destroyed.";
+	if (riuscite) {
+		const auto id = g.righe[g.scelta.riga].id;
+		tema_icona(dc, pannello(119, 195, 24, 24), oggetto_icona(id));
+		descrizione = livello + " " + nome(id);
+	}
+	testo(dc, pannello(6, 229, 250, 18), descrizione, C::Testo, 13, true, DT_CENTER);
 	azione_esito(dc, true, riuscite != 0);
 	azione_esito(dc, false, riuscite != 0);
 }
