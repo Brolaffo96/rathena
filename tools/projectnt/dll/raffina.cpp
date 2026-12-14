@@ -601,7 +601,7 @@ void controlli_livello(HDC dc, bool grafica)
 	if (!g.attesa && g.conto.gruppi && livello_aumentato())
 		colore = tutti_garantiti(g.conto) ? RGB(41, 99, 222) : tema_colore(C::Rosso);
 	pnt_scrivi(dc, selettore, ("+" + to_string(q.livello)).c_str(), colore,
-	           pnt_font(15, true), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+	           pnt_font(13, true), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 	for (int verso : { -1, 1 }) {
 		const bool destra = verso > 0;
 		const bool attiva = destra ? q.livello < voce.massimo : livello_aumentato();
