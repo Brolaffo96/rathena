@@ -524,6 +524,11 @@ ein_in01,38,29,0	script	Paul Spanner	63,{
 // Weapon/Armor Refiners
 //============================================================
 prt_in,63,60,0	script	Hollgrehenn	4_M_03,{
+	// Project NT: mantieni il percorso classico se lo script personalizzato non e' caricato.
+	if (is_function("F_PNT_MultiRefiner")) {
+		if (select("Single Refiner:MultiRefiner") == 2)
+			callfunc "F_PNT_MultiRefiner";
+	}
 	if( getbattleflag( "feature.refineui" ) ){
 		mes "[Hollgrehenn]";
 		mes "I'm a blacksmith who can refine weapons and equipment.";

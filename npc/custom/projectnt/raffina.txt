@@ -1,5 +1,9 @@
-// Project NT: raffinazione automatica. L'NPC classico resta indipendente.
+// Project NT: raffinazione automatica condivisa con Hollgrehenn.
 izlude,134,92,3	script	Auto Refiner	4_F_JOB_BLACKSMITH,{
+	callfunc "F_PNT_MultiRefiner";
+}
+
+function	script	F_PNT_MultiRefiner	{
 	.@n = pnt_raffina_apri();
 	if (.@n < 0)
 		end; // finestra della DLL
