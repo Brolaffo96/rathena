@@ -561,10 +561,10 @@ void percentuale_fornace(HDC dc, const rete::Gruppo& a)
 	probabilita(dc, titolo, a, DT_CENTER);
 }
 
-RECT cornice_controllo(HDC dc, int x, int altezza, bool grafica)
+RECT cornice_controllo(HDC dc, int x, int centro_y, int larghezza, int altezza, bool grafica)
 {
-	const int y = 270 - altezza / 2;
-	const RECT area = pannello(x, y, 64, altezza);
+	const int y = centro_y - altezza / 2;
+	const RECT area = pannello(x, y, larghezza, altezza);
 	// Riusa la cornice della percentuale, mantenendo angoli e bordi a misura originale.
 	const auto* base = grafica ? pnt_pezzo_ui("^refining_renewal\\bg_refining_wait_00") : nullptr;
 	if (base) {
@@ -574,14 +574,14 @@ RECT cornice_controllo(HDC dc, int x, int altezza, bool grafica)
 		// Preleva solo la parte centrale, senza le catene laterali.
 		for (int i = 0; i < 2; ++i) {
 			const int margine = 3 - 2 * i;
-			const int larghezza = 63 - 2 * margine;
-			const RECT r = pannello(x + scarto + margine, y - 4 + i * 2, larghezza, 2);
+			const int ombra = larghezza - 1 - 2 * margine;
+			const RECT r = pannello(x + scarto + margine, y - 4 + i * 2, ombra, 2);
 			pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, base,
-			                  95, 4 + i * 2, larghezza, 2);
+			                  95, 4 + i * 2, ombra, 2);
 		}
 		// I quattro punti restano negli angoli fissi da 10 x 9 pixel.
 		constexpr int sx[] = { 60, 70, 192, 202 }, sy[] = { 8, 17, 22, 31 };
-		constexpr int dx[] = { 0, 10, 54, 64 };
+		const int dx[] = { 0, 10, larghezza - 10, larghezza };
 		const int dy[] = { y, y + 9, y + altezza - 9, y + altezza };
 		for (int j = 0; j < 3; ++j) {
 			for (int i = 0; i < 3; ++i) {
@@ -602,23 +602,14 @@ void controlli_livello(HDC dc, bool grafica)
 		return;
 	const auto& q = g.scelta;
 	const auto& voce = g.righe[q.riga];
-	const RECT selettore = cornice_controllo(dc, 183, 23, grafica);
-	COLORREF colore = RGB(0, 0, 0);
-	if (!g.attesa && g.conto.gruppi && livello_aumentato())
-		colore = tutti_garantiti(g.conto) ? RGB(41, 99, 222) : tema_colore(C::Rosso);
-	pnt_scrivi(dc, selettore, ("+" + to_string(q.livello)).c_str(), colore,
-	           pnt_font(13, true), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 	for (int verso : { -1, 1 }) {
 		const bool destra = verso > 0;
 		const bool attiva = destra ? q.livello < voce.massimo : livello_aumentato();
-		RECT area = selettore;
-		if (destra)
-			area.left = area.right - pnt_s(19);
-		else
-			area.right = area.left + pnt_s(19);
-		RECT icona = area;
-		OffsetRect(&icona, -verso * pnt_s(3), 0);
-		tema_freccia_orizzontale(dc, icona, destra, attiva);
+		// Ai lati dello slot da 46 px. Senza la fornace restano accanto al pulsante.
+		const RECT area = grafica
+			? cornice_controllo(dc, destra ? 160 : 72, 207, 30, 28, true)
+			: cornice_controllo(dc, destra ? 225 : 189, 280, 30, 24, false);
+		tema_freccia_orizzontale(dc, area, destra, attiva);
 		if (attiva)
 			g.aree.push_back({ area, Livello, verso });
 	}
@@ -803,7 +794,7 @@ void dettagli(HDC dc, bool aggiorna, bool manca_materiale)
 	// Il server conta le copie compatibili anche nel preventivo singolo.
 	const bool stessa_riga = p.sessione && g.scelta_conto.riga == g.scelta.riga;
 	const bool attiva = stessa_riga && p.compatibili > 1 && !g.conferma && !g.inviata;
-	const RECT tutte = grafica ? cornice_controllo(dc, 15, 23, true) : pannello(2, 268, 74, 24);
+	const RECT tutte = grafica ? cornice_controllo(dc, 15, 270, 64, 23, true) : pannello(2, 268, 74, 24);
 	RECT label = tutte;
 	label.left = (tutte.left + tutte.right - pnt_s(13) - pnt_larghezza_testo(dc, "All", pnt_font(13, true))) / 2;
 	if (const auto* icona = pnt_pezzo_ui(g.scelta.tutte ? "^tipbox\\checkbox_check" : "^tipbox\\checkbox")) {
