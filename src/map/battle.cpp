@@ -3425,7 +3425,7 @@ static bool battle_skill_stacks_masteries_vvs(uint16 skill_id, e_bonus_chk_flag 
 		// PC skills that are unaffected
 		case PA_SHIELDCHAIN:
 		case CR_SHIELDBOOMERANG:
-		case AM_ACIDTERROR:
+		// Project NT (14/12/2026): Acid Terror prende raffinamento, Star Crumb, mastery e buff dell'ATK
 		case MO_INVESTIGATE:
 		case MO_EXTREMITYFIST:
 		case PA_SACRIFICE:

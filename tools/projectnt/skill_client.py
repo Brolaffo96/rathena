@@ -530,14 +530,15 @@ DESCRIZIONI.update({
     "AM_DEMONSTRATION": {
         "desc": "Sets an area on fire, dealing Fire damage that adds a physical part (ATK) and a magical part "
                 "(MATK). The flames do not push enemies back and can damage their Weapons. No Bottle Grenade "
-                "needed.",
+                "needed. At most 4 Demonstrations can be active at the same time.",
         "lv": _lv(list(zip(range(120, 201, 20), range(200, 321, 30))),
                   "{}% ATK + {}% MATK, 1% chance to Break Weapon"),
     },
     "AM_ACIDTERROR": {
         "desc": "Throws acid at an enemy: a physical part (ATK) plus a magical part (MATK). It counts as a "
-                "long-range physical attack, so cards that boost those work. Can cause Bleeding and break the "
-                "enemy's Armor. No Acid Bottle needed.",
+                "long-range physical attack: cards, weapon refine, ATK buffs and masteries count. The damage is "
+                "always Neutral (the weapon element does not apply). Can cause Bleeding and break the enemy's "
+                "Armor. No Acid Bottle needed.",
         "lv": _lv(list(zip(range(140, 301, 40), range(300, 421, 30), [3, 7, 10, 12, 13])),
                   "{}% ATK + {}% MATK, {}% Armor Break chance"),
     },
@@ -548,11 +549,22 @@ DESCRIZIONI.update({
     },
     "AS_SPLASHER": {
         "target": "Enemies around the caster",
-        "desc": "Hits at once every Poisoned enemy in a 15x15 area around you with Poison damage. Each enemy hit "
-                "can spread the Poison to the enemies in a 3x3 area around it. Every level of Poison React adds "
-                "20% damage. No Red Gemstone needed.",
-        "lv": _lv([(500 + 50 * i, 4 * i, f"{10 - 0.5 * i:g}") for i in range(1, 11)],
-                  "{}% ATK, {}% chance to spread Poison, {} sec cooldown"),
+        "desc": "Every Poisoned enemy in a 15x15 area around you explodes at once, hitting the enemies in a 3x3 "
+                "area around it with Poison damage. An enemy takes one hit for each explosion that reaches it, up "
+                "to 4 hits. Cards and buffs count. The exploding enemies stay Poisoned, and each explosion can "
+                "spread the Poison around it. While Poison React is active, each of its levels adds 1.25% damage "
+                "per hit. No Red "
+                "Gemstone needed.",
+        "lv": _lv([(200 + 10 * i, 4 * i, f"{10 - 0.5 * i:g}") for i in range(1, 11)],
+                  "{}% ATK per hit, {}% chance to spread Poison, {} sec cooldown"),
+    },
+    "AS_POISONREACT": {
+        "desc": "For 3 minutes, when you are hit by a normal attack you have a 50% chance to strike back with "
+                "Envenom Lv 5. The number of counterattacks is equal to the skill level; the skill ends when they "
+                "run out. If a Poison element attack hits you, it is blocked and your next normal attack deals more "
+                "damage and can Poison the target (this ends the skill). While active, Venom Splasher deals 1.25% "
+                "more damage per hit for each level.",
+        "lv": _lv(range(1, 11), "{} counterattacks, 3 min"),
     },
     "RG_INTIMIDATE": {
         "sostituisci": [("Back Stab 4, Raid 5", "Back Stab 4")],
