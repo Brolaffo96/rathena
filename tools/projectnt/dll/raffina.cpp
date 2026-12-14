@@ -68,6 +68,12 @@ struct Finestra {
 uint32_t ultimo_oggetto = 0;
 int spazio_dx = 0, altezza_inventario = 0;
 
+rete::Categoria categoria_filtro(const rete::Voce& v)
+{
+	return v.categoria == rete::Armatura && v.parte >= rete::Testa && v.parte < rete::Categorie
+		? static_cast<rete::Categoria>(v.parte) : v.categoria;
+}
+
 void ordina_inventario(rete::Categoria categoria = rete::Sconosciuta)
 {
 	g.ordine.clear();
@@ -76,8 +82,7 @@ void ordina_inventario(rete::Categoria categoria = rete::Sconosciuta)
 	g.categoria = categoria;
 	for (int i = 0; i < static_cast<int>(g.righe.size()); ++i) {
 		const auto& v = g.righe[i];
-		const auto tipo = v.categoria == rete::Armatura && v.parte >= rete::Testa && v.parte < rete::Categorie
-			? static_cast<rete::Categoria>(v.parte) : v.categoria;
+		const auto tipo = categoria_filtro(v);
 		if (tipo < rete::Categorie)
 			g.disponibili[tipo] = true;
 		if (categoria == rete::Sconosciuta || tipo == categoria)
@@ -1253,7 +1258,7 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 void raffina_rilascia(int x, int y, uint16_t indice)
 {
 	if (!g.aperta || g.ridotta || g.inviata || g.conferma || !g.esito.empty() ||
-	    indice < 2 || !pnt_dentro(pannello(108, 184, 46, 46), x, y))
+	    indice < 2 || !pnt_dentro(pannello(0, 0, 262, 301), x, y))
 		return;
 	// CZ_ITEM_THROW2 parte da 2, mentre la lista del raffinatore parte da 1.
 	const uint16_t posizione = indice - 1;
@@ -1267,8 +1272,10 @@ void raffina_rilascia(int x, int y, uint16_t indice)
 			return;
 		riga = copia->second;
 	}
-	if (std::find(g.ordine.begin(), g.ordine.end(), riga) == g.ordine.end())
-		ordina_inventario();
+	// Un rilascio sulla fornace cambia filtro solo se quello attivo nasconde la riga.
+	const auto categoria = categoria_filtro(g.righe[riga]);
+	if (g.categoria != rete::Sconosciuta && g.categoria != categoria)
+		ordina_inventario(categoria);
 	const auto pos = std::find(g.ordine.begin(), g.ordine.end(), riga);
 	g.prima = std::clamp(g.prima, std::max(0, int(pos - g.ordine.begin()) - RIGHE + 1),
 	                     int(pos - g.ordine.begin()));
