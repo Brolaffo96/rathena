@@ -13,7 +13,7 @@ using C = PntColore;
 using std::string;
 using std::to_string;
 constexpr int W = 548, H = 436, RIGHE = 6, DETTAGLI = 5;
-constexpr int Y_CORPO = 30; // origine del contenuto nelle coordinate del disegno
+constexpr int Y_CORPO = 30, X_FORNACE = W - 1 - 262; // origine del contenuto nelle coordinate del disegno
 
 enum Azione { Titolo, Riduci, Chiudi, Riga, Pagina, Livello, Copie, Dettaglio, Raffina, Indietro, AccettaCarte, Conferma, Ritorno, PaginaEsito };
 constexpr int RIGHE_ESITO = 6;
@@ -287,13 +287,13 @@ void pagine(HDC dc, int x, int y, int pagina, int pagine, Azione a)
 	tasto(dc, box(x + 100, y, 30, 24), ">", a, pagina + 1, pagina + 1 < pagine);
 }
 
-// Il pannello originale occupa i primi 262 pixel sotto la barra del titolo.
+// La lista a sinistra mantiene la stessa posizione anche nei risultati.
 void inventario(HDC dc)
 {
-	tema_intestazione(dc, box(263, 30, 284, 25));
+	tema_intestazione(dc, box(1, 30, 284, 25));
 	const bool esito = g.risultato.sessione != 0;
-	testo(dc, box(272, 30, 146, 25), esito ? "Before refinement" : "Inventory", C::Testo, 13, true);
-	pagine(dc, 417, 30, g.pagina, (static_cast<int>(g.righe.size()) + RIGHE - 1) / RIGHE, Pagina);
+	testo(dc, box(10, 30, 146, 25), esito ? "Before refinement" : "Inventory", C::Testo, 13, true);
+	pagine(dc, 155, 30, g.pagina, (static_cast<int>(g.righe.size()) + RIGHE - 1) / RIGHE, Pagina);
 	for (int j = 0; j < RIGHE; ++j) {
 		int posizione = g.pagina * RIGHE + j;
 		if (posizione >= static_cast<int>(g.ordine.size()))
@@ -301,15 +301,15 @@ void inventario(HDC dc)
 		int i = g.ordine[posizione];
 		const auto& v = g.righe[i];
 		int y = 55 + 37 * j;
-		RECT r = box(263, y, 284, 37);
+		RECT r = box(1, y, 284, 37);
 		bool selezionato = i == g.scelta.riga;
 		tema_riga(dc, r, j, selezionato || (sopra(r) && !g.conferma));
-		tema_icona(dc, box(269, y + 6, 24, 24), oggetto_icona(v.id));
+		tema_icona(dc, box(7, y + 6, 24, 24), oggetto_icona(v.id));
 		string info = note(v);
 		int h = info.empty() ? 37 : 21;
-		testo(dc, box(299, y, 201, h), etichetta(v), selezionato ? C::Accento : C::Testo, 13, selezionato);
-		testo(dc, box(299, y + 19, 242, 17), info, carte_inserite(v) ? C::Arancio : C::Rosso, 12);
-		testo(dc, box(500, y, 40, h), "x" + to_string(v.numero), C::Debole, 13, false, DT_RIGHT);
+		testo(dc, box(37, y, 201, h), etichetta(v), selezionato ? C::Accento : C::Testo, 13, selezionato);
+		testo(dc, box(37, y + 19, 242, 17), info, carte_inserite(v) ? C::Arancio : C::Rosso, 12);
+		testo(dc, box(238, y, 40, h), "x" + to_string(v.numero), C::Debole, 13, false, DT_RIGHT);
 		if (!g.conferma && !esito)
 			g.aree.push_back({ r, Riga, i });
 	}
@@ -337,18 +337,18 @@ void controlli(HDC dc)
 	const auto& v = g.righe[q.riga];
 	const bool conteggio = g.conto.sessione && g.scelta_conto.riga == q.riga;
 	const string tutte = conteggio ? "All copies (" + to_string(g.conto.compatibili) + ")" : "All copies (...)";
-	tema_intestazione(dc, box(263, 277, 284, 26));
-	testo(dc, box(272, 277, 74, 26), "Target", C::Testo, 13, true);
-	contatore(dc, box(348, 277, 114, 26), "+" + to_string(q.livello), 15, Livello, 0,
+	tema_intestazione(dc, box(X_FORNACE, 331, 262, 26));
+	testo(dc, box(X_FORNACE + 9, 331, 65, 26), "Target", C::Testo, 13, true);
+	contatore(dc, box(X_FORNACE + 74, 331, 114, 26), "+" + to_string(q.livello), 15, Livello, 0,
 	          !g.conferma && q.livello > v.livello + 1, !g.conferma && q.livello < v.massimo);
-	testo(dc, box(462, 277, 78, 26), "Max +" + to_string(v.massimo), C::Debole, 13, false, DT_RIGHT);
-	scelta(dc, box(272, 303, 92, 28), "Single", Copie, 0, !q.tutte, true);
-	scelta(dc, box(370, 303, 170, 28), tutte, Copie, 1, q.tutte, conteggio && g.conto.compatibili > 1);
+	testo(dc, box(X_FORNACE + 188, 331, 67, 26), "Max +" + to_string(v.massimo), C::Debole, 13, false, DT_RIGHT);
+	scelta(dc, box(X_FORNACE + 9, 357, 88, 28), "Single", Copie, 0, !q.tutte, true);
+	scelta(dc, box(X_FORNACE + 97, 357, 158, 28), tutte, Copie, 1, q.tutte, conteggio && g.conto.compatibili > 1);
 }
 
 RECT pannello(int x, int y, int w, int h)
 {
-	return box(1 + x, Y_CORPO + y, w, h);
+	return box(X_FORNACE + x, Y_CORPO + y, w, h);
 }
 
 bool fornace(HDC dc, bool manca_materiale)
@@ -456,7 +456,7 @@ void tabella_costi(HDC dc, bool manca_materiale)
 			testo(dc, pannello(188, y, 67, 37), "x" + to_string(m.numero), c, 13, true, DT_RIGHT);
 		}
 	}
-	pagine(dc, 66, 245, g.dettaglio, (n + DETTAGLI - 1) / DETTAGLI, Dettaglio);
+	pagine(dc, X_FORNACE + 65, 245, g.dettaglio, (n + DETTAGLI - 1) / DETTAGLI, Dettaglio);
 	testo(dc, pannello(6, 242, 250, 22), "Cost: " + to_string(p.zeny) + " Zeny", C::Testo, 13, true, DT_CENTER);
 	if (!g.conferma)
 		tasto(dc, pannello(66, 268, 130, 24), "Refine +" + to_string(g.scelta.livello), Raffina, 0, preventivo_pronto());
@@ -483,17 +483,17 @@ void dettagli(HDC dc)
 	if (!fornace(dc, manca_materiale))
 		tabella_costi(dc, manca_materiale);
 
-	const RECT linea = box(1, 331, W - 2, 1);
+	const RECT linea = box(1, 277, X_FORNACE - 1, 1);
 	tema_separatore(dc, linea.left, linea.right, linea.top);
-	const RECT stato = box(9, 344, 530, 21);
+	const RECT stato = box(9, 293, 268, 26);
 	const bool rischio = std::any_of(p.da, p.da + p.gruppi, [](const auto& a) { return !garantito(a); });
 	if (aggiorna)
 		testo(dc, stato, "Updating quote...", C::Debole, 13);
 	else if (*p.errore)
-		testo(dc, stato, p.errore, C::Rosso, 14, true);
+		pnt_scrivi(dc, box(9, 287, 268, 32), p.errore, tema_colore(C::Rosso), pnt_font(14, true), DT_WORDBREAK);
 	else if (!rischio && p.gruppi)
 		testo(dc, stato, "Guaranteed success. No items will break.", C::Verde, 13);
-	const int y = rischio && !aggiorna && !*p.errore ? 355 : 365;
+	const int y = rischio && !aggiorna && !*p.errore ? 303 : 319;
 	testo(dc, box(9, y, 260, 21), "You keep unused ore and Zeny.", C::Testo, 13);
 	if (rischio) {
 		grafica_fornace(dc, "^refining_renewal\\ico_notice", box(6, 412, 14, 13));
@@ -505,9 +505,9 @@ void dettagli(HDC dc)
 		pnt_scrivi(dc, r, avviso, RGB(24, 41, 198), pnt_font(px, false), DT_SINGLELINE | DT_VCENTER);
 	}
 	if (g.conferma && !g.inviata && g.con_carte) {
-		RECT r = box(275, y - 3, 266, 27);
+		RECT r = box(9, 352, 266, 27);
 		tema_spunta(dc, r, "", g.carte_accettate, false);
-		testo(dc, box(296, y - 3, 241, 27), "I agree to refine carded items.", C::Testo, 13, true);
+		testo(dc, box(30, 352, 241, 27), "I agree to refine carded items.", C::Testo, 13, true);
 		g.aree.push_back({ r, AccettaCarte });
 	}
 }
@@ -587,43 +587,43 @@ void risultati(HDC dc)
 	esito_fornace(dc);
 	const auto& p = g.conto;
 	const auto& e = g.risultato;
-	tema_intestazione(dc, box(1, 331, 262, 25));
-	testo(dc, box(8, 331, 106, 25), "Total " + to_string(p.totale), C::Testo, 13, true);
-	testo(dc, box(113, 331, 142, 25), "Target +" + to_string(g.scelta.livello), C::Testo, 13, true, DT_RIGHT);
-	testo(dc, box(8, 356, 125, 25), "Succeeded " + to_string(e.riuscite), C::Verde, 13, true);
-	testo(dc, box(133, 356, 122, 25), "Destroyed " + to_string(p.totale - e.riuscite), C::Rosso, 13, true, DT_RIGHT);
+	tema_intestazione(dc, box(X_FORNACE, 331, 262, 25));
+	testo(dc, box(X_FORNACE + 7, 331, 106, 25), "Total " + to_string(p.totale), C::Testo, 13, true);
+	testo(dc, box(X_FORNACE + 112, 331, 142, 25), "Target +" + to_string(g.scelta.livello), C::Testo, 13, true, DT_RIGHT);
+	testo(dc, box(X_FORNACE + 7, 356, 125, 25), "Succeeded " + to_string(e.riuscite), C::Verde, 13, true);
+	testo(dc, box(X_FORNACE + 132, 356, 122, 25), "Destroyed " + to_string(p.totale - e.riuscite), C::Rosso, 13, true, DT_RIGHT);
 	if (g.dettaglio < p.materiali) {
 		const int i = g.dettaglio;
 		const auto& m = p.costo[i];
-		tema_icona(dc, box(7, 381, 24, 24), oggetto_icona(m.id));
-		testo(dc, box(34, 381, 97, 24), nome(m.id), C::Testo, 13);
-		testo(dc, box(131, 381, 125, 24), to_string(e.usati[i]) + " used   " + to_string(m.numero - e.usati[i]) + " kept",
+		tema_icona(dc, box(X_FORNACE + 6, 381, 24, 24), oggetto_icona(m.id));
+		testo(dc, box(X_FORNACE + 33, 381, 97, 24), nome(m.id), C::Testo, 13);
+		testo(dc, box(X_FORNACE + 130, 381, 125, 24), to_string(e.usati[i]) + " used   " + to_string(m.numero - e.usati[i]) + " kept",
 		      C::Testo, 12, false, DT_RIGHT);
 	} else
-		testo(dc, box(8, 381, 248, 24), "No materials required.", C::Debole, 13);
-	pagine(dc, 131, 406, g.dettaglio, p.materiali, Dettaglio);
+		testo(dc, box(X_FORNACE + 7, 381, 248, 24), "No materials required.", C::Debole, 13);
+	pagine(dc, X_FORNACE + 130, 406, g.dettaglio, p.materiali, Dettaglio);
 
-	// Il pannello di selezione lascia spazio allo storico, senza spostare l'inventario.
+	// Storico sotto la lista, riepilogo sotto la fornace.
 	const int n = static_cast<int>(g.livelli.size());
-	tema_intestazione(dc, box(263, 277, 284, 26));
-	testo(dc, box(271, 277, 138, 26), "Refinement history", C::Testo, 13, true);
-	pagine(dc, 413, 278, g.pagina_esito, (n + RIGHE_ESITO - 1) / RIGHE_ESITO, PaginaEsito);
+	tema_intestazione(dc, box(1, 277, 284, 26));
+	testo(dc, box(9, 277, 138, 26), "Refinement history", C::Testo, 13, true);
+	pagine(dc, 151, 278, g.pagina_esito, (n + RIGHE_ESITO - 1) / RIGHE_ESITO, PaginaEsito);
 	if (!n) {
-		testo(dc, box(271, 306, 270, 26), "All upgrades were guaranteed.", C::Verde, 13);
+		testo(dc, box(9, 306, 270, 26), "All upgrades were guaranteed.", C::Verde, 13);
 		return;
 	}
-	testo(dc, box(271, 303, 82, 22), "Attempted", C::Debole, 13);
-	testo(dc, box(353, 303, 86, 22), "Reached", C::Debole, 13, false, DT_RIGHT);
-	testo(dc, box(439, 303, 100, 22), "Destroyed", C::Debole, 13, false, DT_RIGHT);
+	testo(dc, box(9, 303, 82, 22), "Attempted", C::Debole, 13);
+	testo(dc, box(91, 303, 86, 22), "Reached", C::Debole, 13, false, DT_RIGHT);
+	testo(dc, box(177, 303, 100, 22), "Destroyed", C::Debole, 13, false, DT_RIGHT);
 	for (int j = 0; j < RIGHE_ESITO; ++j) {
 		const int i = g.pagina_esito * RIGHE_ESITO + j;
 		if (i >= n)
 			break;
 		const int k = g.livelli[i], y = 325 + j * 18;
-		tema_riga(dc, box(263, y, 284, 18), j, false);
-		testo(dc, box(271, y, 82, 18), "+" + to_string(k + 1), C::Testo, 13, true);
-		testo(dc, box(353, y, 86, 18), to_string(e.raggiunte[k]), C::Verde, 13, true, DT_RIGHT);
-		testo(dc, box(439, y, 100, 18), to_string(e.rotte[k]), C::Rosso, 13, true, DT_RIGHT);
+		tema_riga(dc, box(1, y, 284, 18), j, false);
+		testo(dc, box(9, y, 82, 18), "+" + to_string(k + 1), C::Testo, 13, true);
+		testo(dc, box(91, y, 86, 18), to_string(e.raggiunte[k]), C::Verde, 13, true, DT_RIGHT);
+		testo(dc, box(177, y, 100, 18), to_string(e.rotte[k]), C::Rosso, 13, true, DT_RIGHT);
 	}
 }
 
@@ -650,7 +650,7 @@ void disegna(HDC dc)
 		}
 		colpo(dc);
 		controlli(dc);
-		testo(dc, box(8, 347, 532, 28), "Refining " + to_string(g.conto.totale) + " to +" + to_string(g.scelta.livello) + "...", C::Testo, 13, true, DT_CENTER);
+		testo(dc, box(8, 307, 270, 28), "Refining " + to_string(g.conto.totale) + " to +" + to_string(g.scelta.livello) + "...", C::Testo, 13, true, DT_CENTER);
 		tema_barra_azioni(dc, box(0, 400, W, H - 400));
 		tasto(dc, box(454, 406, 86, 24), "Close", Chiudi);
 		return;
@@ -902,7 +902,7 @@ bool raffina_mouse(UINT msg, int x, int y, WPARAM wp)
 	}
 	if (msg == WM_MOUSEWHEEL && !g.ridotta && g.risultato.sessione && g.fotogramma >= 5) {
 		int delta = GET_WHEEL_DELTA_WPARAM(wp) > 0 ? -1 : 1;
-		if (x < g.x + 263 * scala())
+		if (x >= g.x + int(X_FORNACE * scala() + .5f))
 			g.dettaglio = std::clamp(g.dettaglio + delta, 0, std::max(0, g.conto.materiali - 1));
 		else if (y < g.y + PNT_ALTEZZA_TITOLO + (277 - Y_CORPO) * scala())
 			g.pagina = std::clamp(g.pagina + delta, 0, (int(g.righe.size()) - 1) / RIGHE);
@@ -911,7 +911,7 @@ bool raffina_mouse(UINT msg, int x, int y, WPARAM wp)
 		aggiorna_controlli();
 	} else if (msg == WM_MOUSEWHEEL && !g.ridotta && !g.inviata && g.esito.empty()) {
 		int delta = GET_WHEEL_DELTA_WPARAM(wp) > 0 ? -1 : 1;
-		if (x >= g.x + 263 * scala() && !g.conferma)
+		if (x < g.x + int(X_FORNACE * scala() + .5f) && !g.conferma)
 			g.pagina = std::clamp(g.pagina + delta, 0, (int(g.righe.size()) - 1) / RIGHE);
 		else
 			g.dettaglio = std::clamp(g.dettaglio + delta, 0, (g.conto.gruppi + g.conto.materiali - 1) / DETTAGLI);
