@@ -727,13 +727,14 @@ bool fornace(HDC dc, bool manca_materiale)
 		pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, immagine);
 	};
 	pezzo(fuoco, 0, 0, 262, 301);
-	pezzo(esagono_materiale(selezione), 29, 244, 36, 41);
+	// Il contorno visibile misura 40 x 46, esclusi i margini trasparenti.
+	pezzo(esagono_materiale(selezione), 18, 238, 42, 49);
 	const auto& m = p.costo[0];
 	if (riposo_senza_costi)
 		testo(dc, pannello(63, 10, 136, 21), "Success --", C::Testo, 13, true, DT_CENTER);
 	else {
 		percentuale_fornace(dc, p.da[0]);
-		tema_icona(dc, pannello(35, 253, 24, 24), oggetto_icona(m.id));
+		tema_icona(dc, pannello(27, 250, 24, 24), oggetto_icona(m.id));
 	}
 	const auto& voce = g.righe[g.scelta_conto.riga];
 	oggetto_fornace(dc, voce.id, p.totale);
@@ -747,8 +748,8 @@ bool fornace(HDC dc, bool manca_materiale)
 	const bool mostra_scorta = g.scorte && !riposo_senza_costi;
 	const string scorta = mostra_scorta ? to_string(p.disponibili[0]) : "";
 	const string richiesti = riposo_senza_costi ? "--" : (mostra_scorta ? "/" : "x") + to_string(m.numero);
-	pezzo(&targhetta, 11, 285, 72, 15);
-	RECT quantita = pannello(11, 285, 72, 15);
+	pezzo(&targhetta, 3, 285, 72, 15);
+	RECT quantita = pannello(3, 285, 72, 15);
 	int px_ore = 13;
 	const string conteggio = scorta + richiesti;
 	while (px_ore > 10 && pnt_larghezza_testo(dc, conteggio.c_str(), pnt_font(px_ore, false)) > quantita.right - quantita.left)
@@ -761,8 +762,12 @@ bool fornace(HDC dc, bool manca_materiale)
 		quantita.left += larghezza;
 	}
 	testo(dc, quantita, richiesti, !g.scorte && manca_materiale ? C::Rosso : C::Testo, px_ore);
-	pezzo(&targhetta, 8, 230, 246, 13);
-	testo(dc, pannello(8, 228, 246, 17), etichetta(voce), C::Testo, 13, true, DT_CENTER);
+	pezzo(&targhetta, 60, 230, 194, 13);
+	const string nome = etichetta(voce);
+	RECT titolo = pannello(8, 228, 246, 17);
+	const int spazio = titolo.right - titolo.left - pnt_larghezza_testo(dc, nome.c_str(), pnt_font(13, true));
+	titolo.left = std::max(pannello(62, 228, 1, 17).left, titolo.left + spazio / 2);
+	testo(dc, titolo, nome, C::Testo, 13, true);
 
 	pezzo(bottone, 83, 246, 96, 48);
 	const RECT azione = pannello(86, 252, 90, 18);
