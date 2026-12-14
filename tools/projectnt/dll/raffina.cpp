@@ -616,28 +616,33 @@ RECT cornice_controllo(HDC dc, int x, int centro_y, int larghezza, int altezza, 
 	return area;
 }
 
-void controlli_livello(HDC dc, bool grafica)
+RECT controlli_livello(HDC dc, bool grafica)
 {
-	if (g.conferma || g.inviata)
-		return;
 	const auto& q = g.scelta;
 	const auto& voce = g.righe[q.riga];
+	const RECT cornice = cornice_controllo(dc, 184, 270, 70, 48, grafica);
+	RECT selettore = cornice, tutte = cornice;
+	selettore.top += pnt_s(4);
+	selettore.bottom = tutte.top = (cornice.top + cornice.bottom) / 2 + pnt_s(1);
+	tutte.bottom -= pnt_s(3);
+	COLORREF colore = RGB(0, 0, 0);
+	if (!g.attesa && g.conto.gruppi && livello_aumentato())
+		colore = tutti_garantiti(g.conto) ? RGB(41, 99, 222) : tema_colore(C::Rosso);
+	pnt_scrivi(dc, selettore, ("+" + to_string(q.livello)).c_str(), colore,
+	           pnt_font(13, true), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 	for (int verso : { -1, 1 }) {
 		const bool destra = verso > 0;
-		const bool attiva = destra ? q.livello < voce.massimo : livello_aumentato();
-		// Ai lati dello slot da 46 px. Senza la fornace restano accanto al pulsante.
-		const RECT area = grafica
-			? cornice_controllo(dc, destra ? 160 : 72, 207, 30, 28, true)
-			: cornice_controllo(dc, destra ? 225 : 189, 280, 30, 24, false);
-		RECT icona = area;
-		OffsetRect(&icona, verso * pnt_s(2), 0);
-		// I puntini della cornice sono un pixel piu' a destra del centro delle frecce.
-		if (grafica && destra)
-			OffsetRect(&icona, pnt_s(1), 0);
-		tema_freccia_orizzontale(dc, icona, destra, attiva);
+		const bool attiva = !g.conferma && !g.inviata && (destra ? q.livello < voce.massimo : livello_aumentato());
+		RECT area = selettore;
+		if (destra)
+			area.left = area.right - pnt_s(23);
+		else
+			area.right = area.left + pnt_s(23);
+		tema_freccia_orizzontale(dc, area, destra, attiva);
 		if (attiva)
 			g.aree.push_back({ area, Livello, verso });
 	}
+	return tutte;
 }
 
 const PntIcona* esagono_materiale(const PntIcona* base)
@@ -797,7 +802,7 @@ void tabella_costi(HDC dc, bool manca_materiale)
 		}
 	}
 	pagine(dc, X_FORNACE + 65, Y_CORPO + 215, g.dettaglio, (n + DETTAGLI - 1) / DETTAGLI, Dettaglio);
-	testo(dc, pannello(6, 242, 250, 22), "Cost: " + to_string(p.zeny) + " Zeny", C::Testo, 13, true, DT_CENTER);
+	testo(dc, pannello(6, 242, 176, 22), "Cost: " + to_string(p.zeny) + " Zeny", C::Testo, 13, true, DT_CENTER);
 	if (!g.conferma) {
 		const RECT pulsante = pannello(78, 268, 104, 24);
 		tasto(dc, pulsante, etichetta_raffina(), Raffina, 0, preventivo_pronto());
@@ -823,12 +828,11 @@ void dettagli(HDC dc, bool aggiorna, bool manca_materiale)
 	const bool grafica = fornace(dc, manca_materiale);
 	if (!grafica)
 		tabella_costi(dc, manca_materiale);
-	controlli_livello(dc, grafica);
+	const RECT tutte = controlli_livello(dc, grafica);
 
 	// Il server conta le copie compatibili anche nel preventivo singolo.
 	const bool stessa_riga = p.sessione && g.scelta_conto.riga == g.scelta.riga;
 	const bool attiva = stessa_riga && p.compatibili > 1 && !g.conferma && !g.inviata;
-	const RECT tutte = grafica ? cornice_controllo(dc, 183, 270, 64, 23, true) : pannello(2, 268, 74, 24);
 	RECT label = tutte;
 	label.left = (tutte.left + tutte.right - pnt_s(13) - pnt_larghezza_testo(dc, "All", pnt_font(13, true))) / 2;
 	if (const auto* icona = pnt_pezzo_ui(g.scelta.tutte ? "^tipbox\\checkbox_check" : "^tipbox\\checkbox")) {
