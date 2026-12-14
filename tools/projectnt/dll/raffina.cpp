@@ -14,9 +14,9 @@ using C = PntColore;
 using std::string;
 using std::to_string;
 constexpr int W = 548, RIGHE = 6, DETTAGLI = 5;
-constexpr int Y_LISTA = 30, X_FORNACE = W - 1 - 262;
-constexpr int Y_CORPO = Y_LISTA - 25; // barra comune sopra lista e fornace
-constexpr int Y_AZIONI = Y_LISTA + 301;
+constexpr int Y_CORPO = 5, X_FORNACE = W - 1 - 262;
+constexpr int Y_LISTA = Y_CORPO + 25; // intestazione solo sopra la lista
+constexpr int Y_AZIONI = Y_CORPO + 301;
 constexpr int H = Y_AZIONI + 29;
 constexpr int Y_PULSANTI = Y_AZIONI + 3;
 constexpr int Y_STORICO = Y_LISTA + 80;
@@ -451,7 +451,7 @@ void livello_riga(HDC dc, int i, int y, RECT riga)
 
 void inventario(HDC dc, int fondo)
 {
-	tema_intestazione(dc, box(1, Y_CORPO, W - 2, 25));
+	tema_intestazione(dc, box(1, Y_CORPO, X_FORNACE - 1, 25));
 	testo(dc, box(4, Y_CORPO, 36, 25), "Filter", C::Testo, 13, true);
 	scheda(dc, rete::Arma,      42, 0,    "W");
 	scheda(dc, rete::Armatura,  66, 0,    "A");
@@ -514,7 +514,7 @@ void controlli(HDC dc, bool stato)
 
 RECT pannello(int x, int y, int w, int h)
 {
-	return box(X_FORNACE + x, Y_LISTA + y, w, h);
+	return box(X_FORNACE + x, Y_CORPO + y, w, h);
 }
 
 int riposo(DWORD ora)
@@ -678,7 +678,7 @@ void tabella_costi(HDC dc, bool manca_materiale)
 			testo(dc, pannello(188, y, 67, 37), "x" + to_string(m.numero), c, 13, true, DT_RIGHT);
 		}
 	}
-	pagine(dc, X_FORNACE + 65, Y_LISTA + 215, g.dettaglio, (n + DETTAGLI - 1) / DETTAGLI, Dettaglio);
+	pagine(dc, X_FORNACE + 65, Y_CORPO + 215, g.dettaglio, (n + DETTAGLI - 1) / DETTAGLI, Dettaglio);
 	testo(dc, pannello(6, 242, 250, 22), "Cost: " + to_string(p.zeny) + " Zeny", C::Testo, 13, true, DT_CENTER);
 	if (!g.conferma) {
 		const RECT pulsante = pannello(66, 268, 130, 24);
@@ -928,11 +928,11 @@ void risultati(HDC dc)
 	const auto& p = g.conto;
 	const auto& e = g.risultato;
 	tema_barra_azioni(dc, box(0, Y_AZIONI, W, H - Y_AZIONI), true);
-	tema_intestazione(dc, box(1, Y_CORPO, W - 2, 25));
-	testo(dc, box(9, Y_CORPO, 126, 25), "Total " + to_string(p.totale), C::Testo, 13, true);
-	testo(dc, box(135, Y_CORPO, 142, 25), "Target +" + to_string(g.scelta.livello), C::Testo, 13, true, DT_RIGHT);
+	tema_intestazione(dc, box(1, Y_CORPO, X_FORNACE - 1, 25));
+	testo(dc, box(9, Y_CORPO, 82, 25), "Total " + to_string(p.totale), C::Testo, 13, true);
 	const auto& voce = g.righe[g.scelta.riga];
-	testo(dc, box(X_FORNACE + 6, Y_CORPO, 250, 25), "Starting level +" + to_string(voce.livello), C::Testo, 13, true, DT_CENTER);
+	testo(dc, box(91, Y_CORPO, 98, 25), "Start +" + to_string(voce.livello), C::Testo, 13, true, DT_CENTER);
+	testo(dc, box(189, Y_CORPO, 88, 25), "Target +" + to_string(g.scelta.livello), C::Testo, 13, true, DT_RIGHT);
 	const int h = p.materiali > 1 ? 28 : 38;
 	testo(dc, box(9, Y_LISTA, 134, h), "Succeeded " + to_string(e.riuscite), C::Verde, 13, true);
 	testo(dc, box(143, Y_LISTA, 134, h), "Destroyed " + to_string(p.totale - e.riuscite), C::Rosso, 13, true, DT_RIGHT);
