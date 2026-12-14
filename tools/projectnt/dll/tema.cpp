@@ -503,19 +503,41 @@ void tema_scheda_equip(HDC dc, const RECT& r, bool arma, bool attiva, uint32_t i
 	pnt_disegna_pezzo(dc, r.left, r.top, bordo, h, t, 0, 0, 2, t->h);
 	pnt_disegna_pezzo(dc, r.left + bordo, r.top, w - 2 * bordo, h, t, 2, 0, 1, t->h);
 	pnt_disegna_pezzo(dc, r.right - bordo, r.top, bordo, h, t, t->w - 2, 0, 2, t->h);
-	if (!attiva) {
-		static std::unordered_map<uint32_t, PntIcona> grigie;
-		auto& copia = grigie[id];
-		if (!copia.w) {
-			copia = *icona;
-			for (auto& p : copia.pixel) {
+	// Centra i pixel visibili, senza ridurre anche i margini trasparenti dell'inventario.
+	struct Filtro {
+		PntIcona grigia;
+		int x, y, w, h;
+	};
+	static std::unordered_map<uint32_t, Filtro> filtri;
+	auto& f = filtri[id];
+	if (!f.grigia.w) {
+		f.grigia = *icona;
+		f.x = icona->w;
+		f.y = icona->h;
+		int dx = 0, fondo = 0;
+		for (int y = 0; y < icona->h; ++y) {
+			for (int x = 0; x < icona->w; ++x) {
+				auto& p = f.grigia.pixel[y * icona->w + x];
+				if (!(p >> 24))
+					continue;
+				f.x = std::min(f.x, x);
+				f.y = std::min(f.y, y);
+				dx = std::max(dx, x + 1);
+				fondo = std::max(fondo, y + 1);
 				const auto grigio = (77 * ((p >> 16) & 255) + 150 * ((p >> 8) & 255) + 29 * (p & 255)) >> 8;
 				p = (p & 0xff000000) | grigio * 0x010101;
 			}
 		}
-		icona = &copia;
+		f.w = dx - f.x;
+		f.h = fondo - f.y;
 	}
-	pnt_disegna_icona(dc, r.left + bordo, r.top + bordo, w - 2 * bordo, icona);
+	if (f.w <= 0 || f.h <= 0)
+		return;
+	const int lato = std::max({ 19, f.w, f.h });
+	const int iw = MulDiv(f.w, w - 2 * bordo, lato);
+	const int ih = MulDiv(f.h, h - 2 * bordo, lato);
+	pnt_disegna_pezzo(dc, r.left + (w - iw) / 2, r.top + (h - ih) / 2, iw, ih,
+	                  attiva ? icona : &f.grigia, f.x, f.y, f.w, f.h);
 }
 
 void tema_scorrimento(HDC dc, const RECT& barra, const RECT& cursore)
