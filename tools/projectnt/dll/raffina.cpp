@@ -29,6 +29,7 @@ struct Finestra {
 	std::vector<int> ordine; // posizione a video -> indice originale del server
 	rete::Richiesta scelta = {};
 	rete::Riepilogo conto = {};
+	bool scorte = false;
 	rete::Richiesta scelta_conto = {};
 	DWORD inizio_attesa = 0;
 	rete::Esito risultato = {};
@@ -393,7 +394,6 @@ bool fornace(HDC dc, bool manca_materiale)
 		titolo.right = titolo.left + valore;
 	}
 	probabilita(dc, titolo, a, DT_CENTER);
-	const C colore = manca_materiale ? C::Rosso : C::Testo;
 	tema_icona(dc, pannello(119, 51, 24, 24), oggetto_icona(m.id));
 	const auto id = g.righe[g.scelta_conto.riga].id;
 	tema_icona(dc, pannello(119, 195, 24, 24), oggetto_icona(id));
@@ -404,8 +404,18 @@ bool fornace(HDC dc, bool manca_materiale)
 			t.pixel.push_back(0x01010101u * std::min({ 200, i * 4, (t.w - 1 - i) * 4 }));
 		return t;
 	}();
-	pezzo(&targhetta, 91, 89, 80, 15);
-	testo(dc, pannello(91, 88, 80, 17), "x" + to_string(m.numero), colore, 13, true, DT_CENTER);
+	const string scorta = g.scorte ? to_string(p.disponibili[0]) : "";
+	const string richiesti = (g.scorte ? "/" : "x") + to_string(m.numero);
+	const int larghezza = pnt_larghezza_testo(dc, scorta.c_str(), pnt_font(13, false));
+	const int totale = larghezza + pnt_larghezza_testo(dc, richiesti.c_str(), pnt_font(13, false));
+	pezzo(&targhetta, 66, 89, 130, 15);
+	RECT quantita = pannello(66, 88, 130, 17);
+	quantita.left += (quantita.right - quantita.left - totale) / 2;
+	if (g.scorte) {
+		testo(dc, quantita, scorta, p.disponibili[0] < m.numero ? C::Rosso : C::Testo, 13);
+		quantita.left += larghezza;
+	}
+	testo(dc, quantita, richiesti, !g.scorte && manca_materiale ? C::Rosso : C::Testo, 13);
 	pezzo(&targhetta, 8, 230, 246, 13);
 	testo(dc, pannello(8, 228, 246, 17), nome(id), C::Testo, 13, true, DT_CENTER);
 
@@ -770,8 +780,9 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 {
 	if (tipo == rete::ZC_LISTA || tipo == rete::ZC_RITORNO) {
 		lista(dati, n, tipo == rete::ZC_RITORNO);
-	} else if (tipo == rete::ZC_PREVENTIVO && g.attesa && n == sizeof(rete::Riepilogo)) {
-		rete::Riepilogo p;
+	} else if (tipo == rete::ZC_PREVENTIVO && g.attesa &&
+	           (n == sizeof(rete::Riepilogo) || n == offsetof(rete::Riepilogo, disponibili))) {
+		rete::Riepilogo p = {};
 		memcpy(&p, dati, n);
 		if (p.sessione != g.scelta.sessione || p.gruppi > rete::LIVELLI || p.materiali > rete::LIVELLI)
 			return;
@@ -783,6 +794,7 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 			chiedi();
 		else {
 			g.conto = p;
+			g.scorte = n == sizeof(p);
 			g.scelta_conto = g.scelta;
 			g.dettaglio = 0;
 		}

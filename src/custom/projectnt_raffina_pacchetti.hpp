@@ -9,6 +9,7 @@ namespace projectnt::raffina::rete {
 constexpr uint16_t VERSIONE = 6;
 constexpr uint16_t VERSIONE_STORICO = 7;
 constexpr uint16_t VERSIONE_RITORNO = 8;
+constexpr uint16_t VERSIONE_SCORTE = 9;
 constexpr uint16_t CZ_SCELTA = 50, CZ_CONFERMA = 51, CZ_ANNULLA = 52, CZ_RITORNO = 53;
 constexpr uint16_t ZC_LISTA = 50, ZC_PREVENTIVO = 51, ZC_ESITO = 52, ZC_RITORNO = 53;
 constexpr int LIVELLI = 20, BLOCCO = 32;
@@ -55,6 +56,7 @@ struct Riepilogo {
 	Gruppo da[LIVELLI];
 	Materiale costo[LIVELLI];
 	char errore[96];
+	uint32_t disponibili[LIVELLI]; // dal protocollo 9, stesso ordine di costo
 };
 
 struct Esito {

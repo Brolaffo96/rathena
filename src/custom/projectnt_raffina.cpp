@@ -12,7 +12,6 @@
 #include <vector>
 
 #include "common/random.hpp"
-#include "common/timer.hpp"
 #include "map/achievement.hpp"
 #include "map/battle.hpp"
 #include "map/clif.hpp"
@@ -66,7 +65,6 @@ struct Preventivo {
 
 struct Sessione {
 	int32 npc;
-	t_tick apertura;
 	uint32 id = 0, codice = 0; // id zero per il dialogo senza DLL
 	bool attende_ritorno = false;
 	std::vector<Riga> righe;
@@ -80,7 +78,7 @@ static bool vicino(map_session_data& sd, int32 npc) {
 
 static const Riga* cerca(map_session_data& sd, int32 indice) {
 	auto& s = sd.pnt_raffina;
-	if (!s || indice < 0 || indice >= s->righe.size() || DIFF_TICK(gettick(), s->apertura) > 300000 || !vicino(sd, s->npc))
+	if (!s || indice < 0 || indice >= s->righe.size() || !vicino(sd, s->npc))
 		return nullptr;
 	return &s->righe[indice];
 }
@@ -138,17 +136,23 @@ static std::vector<Riga> inventario(map_session_data& sd) {
 	return righe;
 }
 
+static int32 quantita_materiale(const map_session_data& sd, int32 i, t_itemid id) {
+	const item& it = sd.inventory.u.items_inventory[i];
+	if (it.nameid != id || !sd.inventory_data[i] || it.amount <= 0 || it.equip || it.equipSwitch || it.expire_time ||
+	    !itemdb_isstackable2(sd.inventory_data[i]))
+		return 0;
+	return it.amount;
+}
+
 // Nessun consumo fino alla verifica di TUTTE le pile e di tutti gli zeny. pc_delitem non sposta gli altri indici.
 static std::string verifica_costi(map_session_data& sd, Preventivo& p) {
 	if (p.zeny > MAX_ZENY || p.zeny > sd.status.zeny)
 		return "Not enough zeny.";
 	for (auto [id, quanti] : p.materiali) {
 		for (int32 i = 0; i < MAX_INVENTORY && quanti > 0; ++i) {
-			const item& it = sd.inventory.u.items_inventory[i];
-			if (it.nameid != id || !sd.inventory_data[i] || it.amount <= 0 || it.equip || it.equipSwitch || it.expire_time ||
-			    !itemdb_isstackable2(sd.inventory_data[i]))
+			const int32 n = std::min(quanti, quantita_materiale(sd, i, id));
+			if (!n)
 				continue;
-			int32 n = std::min<int32>(quanti, it.amount);
 			p.prelievi.emplace_back(i, n);
 			quanti -= n;
 		}
@@ -326,7 +330,6 @@ int32 apri(map_session_data& sd, int32 npc) {
 		return 0;
 	auto s = std::make_shared<Sessione>();
 	s->npc = npc;
-	s->apertura = gettick();
 	s->righe = inventario(sd);
 	sd.pnt_raffina = s;
 	if (sd.pnt_dll >= rete::VERSIONE) {
@@ -437,13 +440,18 @@ static void invia_preventivo(map_session_data& sd, Sessione& s, const rete::Rich
 		g.numero = gruppo.first;
 		safestrncpy(g.probabilita, percentuale(gruppo.second).c_str(), sizeof(g.probabilita));
 	}
-	for (auto [id, numero] : p.materiali)
+	const bool scorte = sd.pnt_dll >= rete::VERSIONE_SCORTE;
+	for (auto [id, numero] : p.materiali) {
+		if (scorte)
+			for (int32 i = 0; i < MAX_INVENTORY; ++i)
+				r.disponibili[r.materiali] += quantita_materiale(sd, i, id);
 		r.costo[r.materiali++] = { id, static_cast<uint32>(numero) };
+	}
 	if (p.errore.empty())
 		r.codice = s.codice = nuovo_id();
 	else
 		safestrncpy(r.errore, p.errore.c_str(), sizeof(r.errore));
-	dll::manda(sd, rete::ZC_PREVENTIVO, &r, sizeof(r));
+	dll::manda(sd, rete::ZC_PREVENTIVO, &r, scorte ? sizeof(r) : offsetof(rete::Riepilogo, disponibili));
 }
 
 void ricevi(map_session_data& sd, uint16 tipo, const void* dati, size_t n) {
@@ -464,7 +472,7 @@ void ricevi(map_session_data& sd, uint16 tipo, const void* dati, size_t n) {
 		memcpy(&id, dati, n);
 		if (id != s->id)
 			return;
-		if (DIFF_TICK(gettick(), s->apertura) > 300000 || !vicino(sd, s->npc)) {
+		if (!vicino(sd, s->npc)) {
 			sd.pnt_raffina.reset();
 			dll::manda(sd, rete::ZC_RITORNO, &id, sizeof(id)); // solo id: sessione scaduta
 			return;
@@ -495,7 +503,6 @@ void ricevi(map_session_data& sd, uint16 tipo, const void* dati, size_t n) {
 				// La conferma precedente resta consumata. Conserva solo il legame con l'NPC.
 				auto nuova = std::make_shared<Sessione>();
 				nuova->npc = s->npc;
-				nuova->apertura = gettick();
 				nuova->attende_ritorno = true;
 				nuova->id = e.ritorno = nuovo_id();
 				sd.pnt_raffina = nuova;

@@ -27,7 +27,7 @@ namespace {
 
 const uint16_t PACCHETTO_ZC = 0x0CFE;
 const uint16_t PACCHETTO_CZ = 0x0CFF;
-const uint16_t PROTOCOLLO = 8; // 2: catalogo, 3: costo a distanza, 4: impostazioni, 5: liste e voci, 6: raffinazione, 7: storico, 8: ritorno alla lista
+const uint16_t PROTOCOLLO = 9; // 2: catalogo, 3: costo a distanza, 4: impostazioni, 5: liste e voci, 6: raffinazione, 7: storico, 8: ritorno alla lista, 9: scorte
 // ZC_ACCEPT_ENTER: con PACKETVER 20220406 rAthena manda 0x02EB (0x0A18 solo per i client 2014-2016, 0x0073 i vecchi)
 const uint16_t ZC_ACCEPT_ENTER[] = { 0x02EB, 0x0A18, 0x0073 };
 const uint16_t EFST_SKE = 160; // notte (src/map/status.hpp, enum efst_type)
