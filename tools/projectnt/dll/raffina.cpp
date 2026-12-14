@@ -630,7 +630,12 @@ bool fornace(HDC dc, bool manca_materiale)
 	testo(dc, pannello(8, 228, 246, 17), to_string(p.totale) + "x " + etichetta(voce), C::Testo, 13, true, DT_CENTER);
 
 	pezzo(bottone, 83, 246, 96, 48);
-	testo(dc, pannello(86, 252, 90, 18), "Refine +" + to_string(g.scelta.livello), C::Testo, 13, true, DT_CENTER);
+	const string azione = "Refine to +" + to_string(g.scelta.livello);
+	const RECT titolo = pannello(89, 252, 84, 18);
+	int font_azione = 13;
+	while (font_azione > 10 && pnt_larghezza_testo(dc, azione.c_str(), pnt_font(font_azione, true)) > titolo.right - titolo.left)
+		--font_azione;
+	testo(dc, titolo, azione, C::Testo, font_azione, true, DT_CENTER);
 	const string costo = to_string(p.zeny);
 	const RECT prezzo = pannello(107, 271, 64, 16);
 	const int px = pnt_larghezza_testo(dc, costo.c_str(), pnt_font(13, true)) > prezzo.right - prezzo.left ? 11 : 13;
@@ -670,7 +675,7 @@ void tabella_costi(HDC dc, bool manca_materiale)
 	testo(dc, pannello(6, 242, 250, 22), "Cost: " + to_string(p.zeny) + " Zeny", C::Testo, 13, true, DT_CENTER);
 	if (!g.conferma) {
 		const RECT pulsante = pannello(66, 268, 130, 24);
-		tasto(dc, pulsante, "Refine +" + to_string(g.scelta.livello), Raffina, 0, preventivo_pronto());
+		tasto(dc, pulsante, "Refine to +" + to_string(g.scelta.livello), Raffina, 0, preventivo_pronto());
 	}
 }
 
@@ -710,14 +715,14 @@ void dettagli(HDC dc, bool aggiorna, bool manca_materiale)
 	}
 	const string conteggio = stessa_riga ? "All (" + to_string(p.compatibili) + ")" : "All (...)";
 	int px = 13;
-	while (px > 10 && pnt_larghezza_testo(dc, conteggio.c_str(), pnt_font(px, false)) > label.right - label.left)
+	while (px > 10 && pnt_larghezza_testo(dc, conteggio.c_str(), pnt_font(px, g.scelta.tutte)) > label.right - label.left)
 		--px;
 	if (grafica) {
 		RECT ombra = label;
 		OffsetRect(&ombra, 1, 1);
-		pnt_scrivi(dc, ombra, conteggio.c_str(), RGB(255, 255, 255), pnt_font(px, false), DT_VCENTER | DT_SINGLELINE);
+		pnt_scrivi(dc, ombra, conteggio.c_str(), RGB(255, 255, 255), pnt_font(px, g.scelta.tutte), DT_VCENTER | DT_SINGLELINE);
 	}
-	testo(dc, label, conteggio, attiva || g.scelta.tutte ? C::Testo : C::Debole, px);
+	testo(dc, label, conteggio, attiva || g.scelta.tutte ? C::Testo : C::Debole, px, g.scelta.tutte);
 	if (attiva)
 		g.aree.push_back({ tutte, Copie });
 
