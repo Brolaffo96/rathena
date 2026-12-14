@@ -15,6 +15,7 @@ constexpr uint16_t ZC_COPIE = 54;
 constexpr uint16_t CZ_SCELTA = 50, CZ_CONFERMA = 51, CZ_ANNULLA = 52, CZ_RITORNO = 53;
 constexpr uint16_t ZC_LISTA = 50, ZC_PREVENTIVO = 51, ZC_ESITO = 52, ZC_RITORNO = 53;
 constexpr int LIVELLI = 20, BLOCCO = 32;
+constexpr char SCADUTO[] = "Refine session expired. Talk to the refiner again.";
 
 #pragma pack(push, 1)
 enum Categoria : uint8_t { Sconosciuta, Arma, Armatura, Testa, Mantello, Scudo, Scarpe, Categorie };

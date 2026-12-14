@@ -27,7 +27,7 @@ namespace projectnt::raffina {
 
 using std::to_string;
 static const char* CAMBIATO = "Inventory or rates changed. Talk to the refiner again.";
-static const char* SCADUTO = "Refine session expired. Talk to the refiner again.";
+using rete::SCADUTO;
 static_assert(REFINE_COST_NORMAL == 0);
 
 struct Copia {

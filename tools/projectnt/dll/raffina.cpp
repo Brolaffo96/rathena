@@ -303,11 +303,8 @@ void lista(const char* dati, int n, bool ritorno)
 	if (ritorno && n == sizeof(uint32_t)) {
 		uint32_t id;
 		memcpy(&id, dati, n);
-		if (id == g.risultato.ritorno) {
-			g.risultato = {};
-			g.ritorno = false;
-			g.esito = "Refine session expired. Talk to the refiner again.";
-		}
+		if (id == g.risultato.ritorno)
+			raffina_chiudi();
 		return;
 	}
 	constexpr int base = offsetof(rete::Lista, voci);
@@ -1316,6 +1313,13 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 		for (auto& a : p.da)
 			a.probabilita[sizeof(a.probabilita) - 1] = 0;
 		g.attesa = false;
+		// Il preventivo rifiutato non consuma la sessione. Conserva la selezione
+		// e richiedi un nuovo preventivo solo al prossimo aumento del livello.
+		if (!g.aggiorna && !std::strcmp(p.errore, rete::SCADUTO)) {
+			seleziona(g.scelta.riga, 0);
+			pnt_ridisegna();
+			return;
+		}
 		if (!g.aggiorna && g.scelta.tutte && p.compatibili == 1) {
 			g.scelta.tutte = 0;
 			g.aggiorna = true;
@@ -1335,6 +1339,11 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 		if (e.sessione != g.scelta.sessione)
 			return;
 		e.testo[sizeof(e.testo) - 1] = 0;
+		// La conferma e' monouso: non ripeterla ne' mostrare un esito vuoto.
+		if (!std::strcmp(e.testo, rete::SCADUTO)) {
+			raffina_chiudi();
+			return;
+		}
 		g.esito = e.testo;
 		// Con un server precedente o in caso di errore resta il riepilogo testuale.
 		int totale = e.riuscite;
