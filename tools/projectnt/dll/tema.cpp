@@ -600,7 +600,21 @@ void tema_angolo(HDC dc, const RECT& f)
 
 void tema_freccia_verticale(HDC dc, const RECT& r, bool su, bool attiva)
 {
-	const auto* icona = pezzo(su ? "arw_up" : "arw_down");
+	// Ruota di 90 gradi le frecce grandi del selettore personaggio.
+	static PntIcona verticali[2];
+	auto& verticale = verticali[su];
+	if (!verticale.w) {
+		const auto* src = pnt_pezzo_ui(su ? "^select_character\\chr_arrow_l_out" : "^select_character\\chr_arrow_r_out");
+		if (src) {
+			verticale.w = src->h;
+			verticale.h = src->w;
+			verticale.pixel.resize(src->pixel.size());
+			for (int y = 0; y < src->h; ++y)
+				for (int x = 0; x < src->w; ++x)
+					verticale.pixel[x * src->h + src->h - 1 - y] = src->pixel[y * src->w + x];
+		}
+	}
+	const PntIcona* icona = verticale.w ? &verticale : pezzo(su ? "arw_up" : "arw_down");
 	if (icona && !attiva) {
 		static PntIcona originali[2], grigie[2];
 		auto& originale = originali[su];

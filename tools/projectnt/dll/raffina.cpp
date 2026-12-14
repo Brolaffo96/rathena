@@ -515,17 +515,27 @@ void controlli_livello(HDC dc, bool grafica)
 		return;
 	const auto& q = g.scelta;
 	const auto& voce = g.righe[q.riga];
-	const RECT label = pannello(183, 250, 76, 16);
-	if (grafica) {
-		RECT ombra = label;
-		OffsetRect(&ombra, 1, 1);
-		pnt_scrivi(dc, ombra, "refine level", RGB(255, 255, 255), pnt_font(12, false), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+	// Riusa la cornice della percentuale, mantenendo angoli e bordi a misura originale.
+	const auto* base = grafica ? pnt_pezzo_ui("^refining_renewal\\bg_refining_wait_00") : nullptr;
+	if (base) {
+		constexpr int sx[] = { 60, 70, 192, 202 }, sy[] = { 8, 13, 26, 31 };
+		constexpr int dx[] = { 183, 193, 248, 258 }, dy[] = { 247, 252, 288, 293 };
+		for (int j = 0; j < 3; ++j) {
+			for (int i = 0; i < 3; ++i) {
+				const RECT r = pannello(dx[i], dy[j], dx[i+1] - dx[i], dy[j+1] - dy[j]);
+				pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, base,
+				                  sx[i], sy[j], sx[i+1] - sx[i], sy[j+1] - sy[j]);
+			}
+		}
+	} else {
+		tema_intestazione(dc, pannello(183, 247, 75, 46));
 	}
-	testo(dc, label, "refine level", C::Testo, 12, false, DT_CENTER);
+	testo(dc, pannello(187, 255, 41, 15), "Refine", C::Testo, 12, true, DT_CENTER);
+	testo(dc, pannello(187, 270, 41, 15), "level", C::Testo, 12, true, DT_CENTER);
 	for (int verso : { 1, -1 }) {
 		const bool su = verso > 0;
 		const bool attiva = su ? q.livello < voce.massimo : q.livello > voce.livello + 1;
-		const RECT area = pannello(su ? 195 : 221, 266, 26, 24);
+		const RECT area = pannello(229, su ? 250 : 270, 26, 20);
 		tema_freccia_verticale(dc, area, su, attiva);
 		if (attiva)
 			g.aree.push_back({ area, Livello, verso });
