@@ -469,7 +469,7 @@ void inventario(HDC dc, int fondo)
 		bool selezionato = i == g.scelta.riga;
 		tema_riga(dc, box(1, cima, X_FORNACE - 1, altezza), j, selezionato || (sopra(r) && !g.conferma));
 		icona_inventario(dc, 5, y + 6, v.id);
-		nome_riga(dc, box(32, y, X_FORNACE - dx - 32 - 5, 37), to_string(v.numero) + "x " + nome_inventario(v));
+		nome_riga(dc, box(32, y, X_FORNACE - dx - 32 - 5, 37), nome_inventario(v) + " (" + to_string(v.numero) + ")");
 		if (!g.conferma && !g.inviata)
 			g.aree.push_back({ r, Riga, i });
 	}
@@ -692,7 +692,7 @@ bool fornace(HDC dc, bool manca_materiale)
 	}
 	testo(dc, quantita, richiesti, !g.scorte && manca_materiale ? C::Rosso : C::Testo, 13);
 	pezzo(&targhetta, 8, 230, 246, 13);
-	testo(dc, pannello(8, 228, 246, 17), to_string(p.totale) + "x " + etichetta(voce), C::Testo, 13, true, DT_CENTER);
+	testo(dc, pannello(8, 228, 246, 17), etichetta(voce) + " (" + to_string(p.totale) + ")", C::Testo, 13, true, DT_CENTER);
 
 	pezzo(bottone, 83, 246, 96, 48);
 	testo(dc, pannello(89, 252, 84, 18), etichetta_raffina(), C::Testo, 13, true, DT_CENTER);
