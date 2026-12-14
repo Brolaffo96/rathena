@@ -458,8 +458,6 @@ void inventario(HDC dc, int fondo)
 	scheda(dc, rete::Mantello, 465, 2503, "G");
 	scheda(dc, rete::Scudo,    491, 2101, "Sh");
 	scheda(dc, rete::Scarpe,   517, 2403, "S");
-	if (dx)
-		barra_inventario(dc, fondo - Y_LISTA);
 	for (int j = 0; j < RIGHE; ++j) {
 		int posizione = g.prima + j;
 		if (posizione >= static_cast<int>(g.ordine.size()))
@@ -471,11 +469,13 @@ void inventario(HDC dc, int fondo)
 		const int y = cima + (altezza - 37) / 2;
 		RECT r = box(1, cima, 284 - dx, altezza);
 		bool selezionato = i == g.scelta.riga;
-		tema_riga(dc, r, j, selezionato || (sopra(r) && !g.conferma));
+		tema_riga(dc, box(1, cima, 284, altezza), j, selezionato || (sopra(r) && !g.conferma));
 		icona_inventario(dc, 5, y + 6, v.id);
 		nome_riga(dc, box(32, y, X_LIVELLO - 41 - 32, 37), to_string(v.numero) + "x " + nome_inventario(v));
 		livello_riga(dc, i, y, r);
 	}
+	if (dx)
+		barra_inventario(dc, fondo - Y_LISTA);
 }
 
 string percorso_livelli(const rete::Gruppo& a)
