@@ -532,7 +532,7 @@ void tema_radio(HDC dc, const RECT& r, const char* testo, bool scelto, bool sopr
 			pnt_tondo(dc, cerchio, c, c, lato);
 		}
 	}
-	tema_testo(dc, { r.left + lato, r.top, r.right, r.bottom }, testo, colore, 13, false, DT_LEFT);
+	tema_testo(dc, { r.left + lato + 1, r.top, r.right, r.bottom }, testo, colore, 13, false, DT_LEFT);
 }
 
 void tema_spunta(HDC dc, const RECT& r, const char* testo, bool acceso, bool sopra)
