@@ -481,6 +481,7 @@ void voci_beam_avvio(); // voci_beam.cpp: scheda Beams (beam dei drop, li decide
 void voci_buff_avvio(); // voci_buff.cpp: scheda Effects (animazioni delle skill, notte; le usa il server)
 void numeri_danno_avvio(); // numeri_danno.cpp: Skill Effects > Damage numbers
 void bersaglio_avvio(); // bersaglio.cpp: scheda Targeting (area di clic, Ctrl per attaccare)
+void voci_interfaccia_avvio(); // voci_interfaccia.cpp: Interface > cursore, zoom, insegne
 
 BOOL APIENTRY DllMain(HMODULE modulo, DWORD motivo, LPVOID)
 {
@@ -501,6 +502,7 @@ BOOL APIENTRY DllMain(HMODULE modulo, DWORD motivo, LPVOID)
 		voci_buff_avvio(); // scheda Effects (voci_buff.cpp)
 		numeri_danno_avvio(); // Skill Effects > Damage numbers (numeri_danno.cpp)
 		bersaglio_avvio(); // scheda Targeting (bersaglio.cpp)
+		voci_interfaccia_avvio(); // Interface: cursore, zoom, insegne (voci_interfaccia.cpp)
 		telecamera_avvio(); // telecamera.cpp: prova della telecamera (solo diagnosi locale)
 		diagnosi_d3d_avvio(); // diagnosi_d3d.cpp: prima del disegno (aggancia DirectDraw7 quando nasce)
 		inventario_dd_avvio(); // inventario_dd.cpp: tutti i metodi di DirectDraw usati (solo diagnosi locale)
