@@ -342,7 +342,7 @@ void inventario(HDC dc, int fondo)
 {
 	tema_intestazione(dc, box(1, 30, 284, 25));
 	const bool esito = g.risultato.sessione != 0;
-	testo(dc, box(8, 30, esito ? 146 : 67, 25), esito ? "Before refinement" : "Inventory", C::Testo, 13, true);
+	testo(dc, box(8, 30, esito ? 146 : 67, 25), esito ? "Before refinement" : "Count", C::Testo, 13, true);
 	const int dx = limite_inventario() ? 14 : 0;
 	if (g.disponibili[rete::Arma] || g.disponibili[rete::Armatura]) {
 		testo(dc, box(190, 30, 34, 25), "Filter", C::Testo, 13, false, DT_RIGHT);
