@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <numeric>
 
 namespace {
 namespace rete = projectnt::raffina::rete;
@@ -23,6 +24,7 @@ struct Area {
 
 struct Finestra {
 	std::vector<rete::Voce> righe;
+	std::vector<int> ordine; // posizione a video -> indice originale del server
 	rete::Richiesta scelta = {};
 	rete::Riepilogo conto = {};
 	rete::Richiesta scelta_conto = {};
@@ -42,6 +44,22 @@ struct Finestra {
 	bool ridotta = false;
 	string esito;
 } g;
+
+uint32_t ultimo_oggetto = 0;
+
+void ordina_inventario()
+{
+	g.ordine.resize(g.righe.size());
+	std::iota(g.ordine.begin(), g.ordine.end(), 0);
+	std::stable_sort(g.ordine.begin(), g.ordine.end(), [](int i, int j) {
+		const auto& a = g.righe[i];
+		const auto& b = g.righe[j];
+		bool prima = a.id == ultimo_oggetto;
+		if (prima != (b.id == ultimo_oggetto))
+			return prima;
+		return a.livello > b.livello;
+	});
+}
 
 float scala()
 {
@@ -194,9 +212,10 @@ void lista(const char* dati, int n, bool ritorno)
 		g.righe.insert(g.righe.end(), l.voci, l.voci + quanti);
 	}
 	if (g.righe.size() == l.totale) {
+		ordina_inventario();
 		g.aperta = true;
 		if (l.totale)
-			seleziona(0, 0);
+			seleziona(g.ordine.front(), 0);
 		else
 			g.esito = "No eligible equipment. Unequip the item first.";
 	}
@@ -239,9 +258,10 @@ void inventario(HDC dc)
 	testo(dc, box(228, 44, 84, 30), "Copies", C::Debole, 13, false, DT_RIGHT);
 	tema_campo(dc, box(14, 76, 308, 408), false);
 	for (int j = 0; j < RIGHE; ++j) {
-		int i = g.pagina * RIGHE + j;
-		if (i >= static_cast<int>(g.righe.size()))
+		int posizione = g.pagina * RIGHE + j;
+		if (posizione >= static_cast<int>(g.ordine.size()))
 			break;
+		int i = g.ordine[posizione];
 		const auto& v = g.righe[i];
 		int y = 82 + 44 * j;
 		RECT r = box(20, y, 296, 44);
@@ -546,6 +566,14 @@ void clic(Area a, int x, int y)
 }
 } // namespace
 
+void raffina_benvenuto(uint32_t char_id)
+{
+	static uint32_t personaggio = 0;
+	if (!char_id || personaggio != char_id)
+		ultimo_oggetto = 0;
+	personaggio = char_id;
+}
+
 void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 {
 	if (tipo == rete::ZC_LISTA || tipo == rete::ZC_RITORNO) {
@@ -582,6 +610,7 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 		for (int i = 0; i < g.conto.materiali; ++i)
 			valido &= e.usati[i] <= g.conto.costo[i].numero;
 		if (valido) {
+			ultimo_oggetto = g.righe[g.scelta.riga].id;
 			g.risultato = e;
 			for (int k = 0; k < g.scelta.livello; ++k)
 				if (e.rotte[k] || e.raggiunte[k])
