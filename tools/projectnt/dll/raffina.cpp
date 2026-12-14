@@ -342,7 +342,6 @@ void controlli(HDC dc)
 	testo(dc, box(X_FORNACE + 9, Y_CORPO, 65, 26), "Target", C::Testo, 13, true);
 	contatore(dc, box(X_FORNACE + 74, Y_CORPO, 114, 26), "+" + to_string(q.livello), 15, Livello, 0,
 	          !g.conferma && q.livello > v.livello + 1, !g.conferma && q.livello < v.massimo);
-	testo(dc, box(X_FORNACE + 188, Y_CORPO, 67, 26), "Max +" + to_string(v.massimo), C::Debole, 13, false, DT_RIGHT);
 	scelta(dc, box(X_FORNACE + 9, Y_CORPO + 26, 88, 28), "Single", Copie, 0, !q.tutte, true);
 	scelta(dc, box(X_FORNACE + 97, Y_CORPO + 26, 158, 28), tutte, Copie, 1, q.tutte, conteggio && g.conto.compatibili > 1);
 }
