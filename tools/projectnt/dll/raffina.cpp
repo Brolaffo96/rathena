@@ -422,6 +422,9 @@ void controlli(HDC dc)
 	const bool conteggio = g.conto.sessione && g.scelta_conto.riga == q.riga;
 	const string tutte = conteggio ? "All copies (" + to_string(g.conto.compatibili) + ")" : "All copies (...)";
 	tema_intestazione(dc, box(1, Y_TARGET, 284, 26));
+	RECT divisore = box(1, Y_TARGET, 284, 1);
+	divisore.bottom = divisore.top + 1;
+	pnt_riempi(dc, divisore, RGB(198, 198, 198));
 	testo(dc, box(10, Y_TARGET, 65, 26), "Target", C::Testo, 13, true);
 	contatore(dc, box(75, Y_TARGET, 114, 26), "+" + to_string(q.livello), 15, Livello, 0,
 	          !g.conferma && q.livello > v.livello + 1, !g.conferma && q.livello < v.massimo);
