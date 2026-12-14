@@ -319,9 +319,15 @@ string percorso_livelli(const rete::Gruppo& a)
 	return to_string(a.numero) + (a.numero == 1 ? " item   +" : " items   +") + to_string(a.da) + "  to +" + to_string(g.scelta_conto.livello);
 }
 
-C colore_probabilita(const rete::Gruppo& a)
+bool garantito(const rete::Gruppo& a)
 {
-	return std::strcmp(a.probabilita, "100%") == 0 ? C::Verde : C::Rosso;
+	return std::strcmp(a.probabilita, "100%") == 0;
+}
+
+void probabilita(HDC dc, RECT r, const rete::Gruppo& a, UINT allinea)
+{
+	const COLORREF colore = garantito(a) ? RGB(41, 99, 222) : tema_colore(C::Rosso);
+	pnt_scrivi(dc, r, a.probabilita, colore, pnt_font(13, true), DT_VCENTER | DT_SINGLELINE | allinea);
 }
 
 void controlli(HDC dc)
@@ -386,7 +392,7 @@ bool fornace(HDC dc, bool manca_materiale)
 		titolo.left += label;
 		titolo.right = titolo.left + valore;
 	}
-	testo(dc, titolo, a.probabilita, colore_probabilita(a), 13, true, DT_CENTER);
+	probabilita(dc, titolo, a, DT_CENTER);
 	const C colore = manca_materiale ? C::Rosso : C::Testo;
 	tema_icona(dc, pannello(119, 51, 24, 24), oggetto_icona(m.id));
 	const auto id = g.righe[g.scelta_conto.riga].id;
@@ -431,7 +437,7 @@ void tabella_costi(HDC dc, bool manca_materiale)
 		if (i < p.gruppi) {
 			const auto& a = p.da[i];
 			testo(dc, pannello(7, y, 160, 37), percorso_livelli(a), C::Testo, 13);
-			testo(dc, pannello(167, y, 88, 37), a.probabilita, colore_probabilita(a), 13, true, DT_RIGHT);
+			probabilita(dc, pannello(167, y, 88, 37), a, DT_RIGHT);
 		} else {
 			const auto& m = p.costo[i - p.gruppi];
 			tema_icona(dc, pannello(6, y + 6, 24, 24), oggetto_icona(m.id));
@@ -469,7 +475,7 @@ void dettagli(HDC dc)
 		testo(dc, box(369, 334, 170, 22), "Cost: " + to_string(p.zeny) + " Zeny", C::Testo, 13, true, DT_RIGHT);
 	} else
 		testo(dc, box(9, 334, 528, 22), to_string(p.totale) + " items   /   Target +" + to_string(g.scelta.livello), C::Testo, 13, true);
-	const bool sicuro = p.gruppi == 1 && colore_probabilita(p.da[0]) == C::Verde;
+	const bool sicuro = p.gruppi == 1 && garantito(p.da[0]);
 	if (aggiorna)
 		testo(dc, box(9, 356, 530, 21), "Updating quote...", C::Debole, 13);
 	else if (*p.errore)
