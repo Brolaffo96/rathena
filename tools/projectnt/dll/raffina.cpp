@@ -1084,7 +1084,7 @@ void risultati(HDC dc)
 		return;
 	}
 	testo(dc, box(5, intestazione, 64, 22), "Attempted", C::Debole, 13);
-	testo(dc, box(69, intestazione, 52, 22), "Reached", C::Debole, 13, false, DT_RIGHT);
+	testo(dc, box(69, intestazione, 52, 22), "Success", C::Debole, 13, false, DT_RIGHT);
 	testo(dc, box(121, intestazione, 63, 22), "Destroyed", C::Debole, 12, false, DT_RIGHT);
 	for (int j = 0; j < RIGHE_ESITO; ++j) {
 		const int i = g.pagina_esito * RIGHE_ESITO + j;
@@ -1146,8 +1146,7 @@ void disegna(HDC dc)
 	controlli(dc, aggiorna || (g.conto.gruppi && *g.conto.errore && !manca_materiale));
 	if (g.conferma) {
 		// Posizione distinta dal pulsante sulla fornace, anche con un doppio clic.
-		string conferma = "Confirm +" + to_string(g.scelta.livello);
-		tasto(dc, box(W - 150, Y_PULSANTI, 92, 24), conferma, Conferma, 0, conferma_pronta());
+		tasto(dc, box(W - 150, Y_PULSANTI, 92, 24), "Confirm", Conferma, 0, conferma_pronta());
 		tasto(dc, box(W - 54, Y_PULSANTI, 46, 24), "Back", Indietro);
 	} else
 		tasto(dc, box(W - 94, Y_PULSANTI, 86, 24), "Cancel", Chiudi);
