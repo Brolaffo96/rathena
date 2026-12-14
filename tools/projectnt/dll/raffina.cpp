@@ -324,7 +324,7 @@ void dettagli(HDC dc)
 		}
 	}
 	testo(dc, box(345, 390, 188, 31), "Items at risk   " + to_string(p.totale), C::Rosso, 15, true);
-	testo(dc, box(530, 390, 240, 31), to_string(p.zeny) + " Zeny", C::Testo, 14, false, DT_RIGHT);
+	testo(dc, box(530, 390, 240, 31), "Cost: " + to_string(p.zeny) + " Zeny", C::Testo, 14, false, DT_RIGHT);
 	testo(dc, box(345, 418, 350, 21), "Failure destroys the item and its cards.", C::Rosso, 14, true);
 	testo(dc, box(345, 438, 350, 17), "You keep unused ore. The full Zeny fee applies.", C::Testo, 13);
 	if (g.conferma && !g.inviata && g.con_carte) {
