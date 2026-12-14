@@ -22,7 +22,7 @@ constexpr int Y_PULSANTI = Y_AZIONI + 3;
 constexpr int Y_RIEPILOGO = Y_AZIONI;
 constexpr int Y_STATO = Y_AZIONI - 30;
 
-enum Azione { Titolo, Riduci, Chiudi, Riga, Categoria, Scorri, Cursore, Livello, Copie, Dettaglio, Raffina, Indietro, AccettaCarte, Conferma, Ritorno, PaginaEsito };
+enum Azione { Titolo, Riduci, Chiudi, Riga, Categoria, Scorri, Cursore, Livello, Dettaglio, Raffina, Indietro, AccettaCarte, Conferma, Ritorno, PaginaEsito };
 constexpr int RIGHE_ESITO = 6;
 constexpr int INIZIO_ESITO = 14;
 constexpr DWORD PASSO_MS = 100, DURATA_COLPO = INIZIO_ESITO * PASSO_MS;
@@ -30,6 +30,7 @@ struct Area {
 	RECT r;
 	Azione azione;
 	int valore;
+	int riga;
 };
 
 struct Finestra {
@@ -177,10 +178,10 @@ std::unordered_map<uint32_t, NomeCarta> nomi_carte()
 string nome_inventario(const rete::Voce& v)
 {
 	if (!carte_inserite(v))
-		return etichetta(v) + (v.speciale ? " (Special item)" : "");
+		return nome(v.id) + (v.speciale ? " (Special item)" : "");
 	static const auto nomi = nomi_carte();
 	static const char* const multipli[] = {"", "Double ", "Triple ", "Quadruple "};
-	string prima = "+" + to_string(v.livello) + " ", dopo;
+	string prima, dopo;
 	for (auto it = std::begin(v.carte); it != std::end(v.carte); ++it) {
 		if (!*it || std::find(std::begin(v.carte), it, *it) != it)
 			continue;
@@ -199,20 +200,27 @@ string nome_inventario(const rete::Voce& v)
 
 void nome_riga(HDC dc, RECT r, const string& s, bool forte)
 {
-	const auto font = pnt_font(13, forte);
-	if (pnt_larghezza_testo(dc, s.c_str(), font) > r.right - r.left) {
+	const int spazio = r.right - r.left;
+	for (int px = 13; px >= 11; --px) {
+		const auto font = pnt_font(px, forte);
+		if (pnt_larghezza_testo(dc, s.c_str(), font) <= spazio) {
+			testo(dc, r, s, C::Testo, px, forte);
+			return;
+		}
 		// Mantieni il numero di slot insieme all'ultima parola del nome.
 		for (auto i = s.rfind(' '); i != string::npos && i > 0; i = s.rfind(' ', i - 1)) {
-			if (s[i + 1] == '[' || pnt_larghezza_testo(dc, s.substr(0, i).c_str(), font) > r.right - r.left)
+			if (s[i + 1] == '[' || pnt_larghezza_testo(dc, s.substr(0, i).c_str(), font) > spazio)
 				continue;
+			if (px > 11 && pnt_larghezza_testo(dc, s.c_str() + i + 1, font) > spazio)
+				break;
 			RECT alto = r;
 			alto.bottom = r.top = (r.top + r.bottom) / 2;
-			testo(dc, alto, s.substr(0, i), C::Testo, 13, forte);
-			testo(dc, r, s.substr(i + 1), C::Testo, 13, forte);
+			testo(dc, alto, s.substr(0, i), C::Testo, px, forte);
+			testo(dc, r, s.substr(i + 1), C::Testo, px, forte);
 			return;
 		}
 	}
-	testo(dc, r, s, C::Testo, 13, forte);
+	testo(dc, r, s, C::Testo, 11, forte);
 }
 
 bool preventivo_pronto()
@@ -245,6 +253,7 @@ void seleziona(int indice, int livello)
 {
 	const auto& v = g.righe[indice];
 	auto& q = g.scelta;
+	q.tutte = 0;
 	q.riga = static_cast<uint16_t>(indice);
 	q.livello = static_cast<uint8_t>(std::clamp(livello, v.livello + 1, int(v.massimo)));
 	chiedi();
@@ -323,14 +332,6 @@ void tasto(HDC dc, RECT r, const string& s, Azione a, int valore = 0, bool attiv
 		g.aree.push_back({ r, a, valore });
 }
 
-void scelta(HDC dc, RECT r, const string& s, Azione a, int valore, bool scelto, bool valido)
-{
-	bool attivo = valido && !g.conferma;
-	tema_radio(dc, r, s.c_str(), scelto, attivo && sopra(r), valido);
-	if (attivo)
-		g.aree.push_back({ r, a, valore });
-}
-
 void pagine(HDC dc, int x, int y, int pagina, int pagine, Azione a)
 {
 	if (pagine < 2)
@@ -399,12 +400,36 @@ void icona_inventario(HDC dc, int x, int y, uint32_t id)
 	tema_icona(dc, box(x, y, 24, 24), icona);
 }
 
+constexpr int X_LIVELLO = 224;
+
+void livello_riga(HDC dc, int i, int y, bool esito)
+{
+	const auto& v = g.righe[i];
+	const bool scelta = i == g.scelta.riga;
+	const int target = scelta ? g.scelta.livello : v.livello + 1;
+	string livelli = "+" + to_string(v.livello);
+	if (scelta || !esito)
+		livelli += (target >= 10 ? "/+" : " / +") + to_string(target);
+	testo(dc, box(X_LIVELLO - 31, y, 62, 37), livelli, C::Testo, 13, scelta, DT_CENTER);
+	if (esito)
+		return;
+	for (int verso : { -1, 1 }) {
+		const bool destra = verso > 0;
+		const bool attiva = !g.conferma && !g.inviata && (destra ? target < v.massimo : target > v.livello + 1);
+		RECT area = box(X_LIVELLO + verso * 36 - 9, y + 6, 18, 25);
+		tema_freccia(dc, area, destra, attiva);
+		if (attiva)
+			g.aree.push_back({ area, Livello, verso, i });
+	}
+}
+
 // La lista a sinistra mantiene la stessa posizione anche nei risultati.
 void inventario(HDC dc, int fondo)
 {
 	tema_intestazione(dc, box(1, Y_CORPO, W - 2, 25));
 	const bool esito = g.fotogramma >= INIZIO_ESITO;
-	testo(dc, box(8, Y_CORPO, esito ? 320 : 120, 25), esito ? "Inventory before refinement" : "Inventory", C::Testo, 13, true);
+	testo(dc, box(8, Y_CORPO, 166, 25), esito ? "Before refinement" : "Inventory", C::Testo, 13, true);
+	testo(dc, box(X_LIVELLO - 55, Y_CORPO, 110, 25), "Current/Target", C::Testo, 13, true, DT_CENTER);
 	const int dx = limite_inventario() ? 14 : 0;
 	testo(dc, box(344, Y_CORPO, 36, 25), "Filter", C::Testo, 13, false, DT_RIGHT);
 	scheda(dc, rete::Arma,     387, 0,    "W");
@@ -427,11 +452,14 @@ void inventario(HDC dc, int fondo)
 		RECT r = box(1, cima, 284 - dx, altezza);
 		bool selezionato = i == g.scelta.riga;
 		tema_riga(dc, r, j, selezionato || (sopra(r) && !g.conferma));
-		icona_inventario(dc, 7, y + 6, v.id);
-		nome_riga(dc, box(37, y, 201 - dx, 37), nome_inventario(v), selezionato);
-		testo(dc, box(238 - dx, y, 40, 37), "x" + to_string(v.numero), C::Debole, 13, false, DT_RIGHT);
-		if (!g.conferma && !esito)
-			g.aree.push_back({ r, Riga, i });
+		icona_inventario(dc, 5, y + 6, v.id);
+		nome_riga(dc, box(32, y, X_LIVELLO - 41 - 32, 37), to_string(v.numero) + "x " + nome_inventario(v), selezionato);
+		livello_riga(dc, i, y, esito);
+		if (!g.conferma && !g.inviata && !esito) {
+			// Una freccia disabilitata non deve reimpostare il livello della riga.
+			g.aree.push_back({ box(1, cima, X_LIVELLO - 46, altezza), Riga, i });
+			g.aree.push_back({ box(X_LIVELLO - 27, cima, 54, altezza), Riga, i });
+		}
 	}
 }
 
@@ -458,18 +486,12 @@ void probabilita(HDC dc, RECT r, const rete::Gruppo& a, UINT allinea)
 
 void controlli(HDC dc, bool stato)
 {
-	const auto& q = g.scelta;
-	const bool conteggio = g.conto.sessione && g.scelta_conto.riga == q.riga;
-	const string tutte = conteggio ? "All (" + to_string(g.conto.compatibili) + ")" : "All (...)";
 	inventario(dc, stato ? Y_STATO : Y_AZIONI);
 	if (stato) {
 		RECT divisore = box(1, Y_STATO, 284, 1);
 		divisore.bottom = divisore.top + 1;
 		pnt_riempi(dc, divisore, RGB(198, 198, 198));
 	}
-	testo(dc, box(131, Y_CORPO, 48, 25), "Count", C::Testo, 13, true);
-	scelta(dc, box(179, Y_CORPO, 48, 25), "One", Copie, 0, !q.tutte, true);
-	scelta(dc, box(227, Y_CORPO, 85, 25), tutte, Copie, 1, q.tutte, conteggio && g.conto.compatibili > 1);
 }
 
 RECT pannello(int x, int y, int w, int h)
@@ -494,24 +516,6 @@ void percentuale_fornace(HDC dc, const rete::Gruppo& a)
 		titolo.right = titolo.left + valore;
 	}
 	probabilita(dc, titolo, a, DT_CENTER);
-}
-
-void frecce_livello(HDC dc, const RECT& pulsante)
-{
-	if (g.conferma || g.inviata)
-		return;
-	const auto& q = g.scelta;
-	const auto& voce = g.righe[q.riga];
-	const int centro = (pulsante.top + pulsante.bottom) / 2;
-	for (int verso : { -1, 1 }) {
-		const bool destra = verso > 0;
-		const bool attiva = destra ? q.livello < voce.massimo : q.livello > voce.livello + 1;
-		const int x = (destra ? pulsante.right : pulsante.left) + verso * pnt_s(15);
-		RECT area = { x - pnt_s(13), centro - pnt_s(15), x + pnt_s(13), centro + pnt_s(15) };
-		tema_freccia(dc, area, destra, attiva);
-		if (attiva)
-			g.aree.push_back({ area, Livello, verso });
-	}
 }
 
 const PntIcona* esagono_materiale(const PntIcona* base)
@@ -606,7 +610,6 @@ bool fornace(HDC dc, bool manca_materiale)
 	testo(dc, pannello(8, 228, 246, 17), to_string(p.totale) + "x " + etichetta(voce), C::Testo, 13, true, DT_CENTER);
 
 	pezzo(bottone, 83, 246, 96, 48);
-	frecce_livello(dc, pulsante);
 	testo(dc, pannello(86, 252, 90, 18), "Refine +" + to_string(g.scelta.livello), C::Testo, 13, true, DT_CENTER);
 	const string costo = to_string(p.zeny);
 	const RECT prezzo = pannello(107, 271, 64, 16);
@@ -647,7 +650,6 @@ void tabella_costi(HDC dc, bool manca_materiale)
 	testo(dc, pannello(6, 242, 250, 22), "Cost: " + to_string(p.zeny) + " Zeny", C::Testo, 13, true, DT_CENTER);
 	if (!g.conferma) {
 		const RECT pulsante = pannello(66, 268, 130, 24);
-		frecce_livello(dc, pulsante);
 		tasto(dc, pulsante, "Refine +" + to_string(g.scelta.livello), Raffina, 0, preventivo_pronto());
 	}
 }
@@ -1005,7 +1007,6 @@ void clic(Area a, int x, int y)
 			if (pos != g.ordine.end()) {
 				g.prima = std::min(static_cast<int>(pos - g.ordine.begin()), limite_inventario());
 			} else {
-				q.tutte = 0;
 				seleziona(g.ordine.front(), 0);
 			}
 			break;
@@ -1030,16 +1031,13 @@ void clic(Area a, int x, int y)
 			break;
 		case PaginaEsito: g.pagina_esito = a.valore; break;
 		case Riga:
-			q.tutte = 0;
 			seleziona(a.valore, g.righe[a.valore].livello + 1);
 			break;
-		case Livello: seleziona(q.riga, q.livello + a.valore); break;
-		case Copie:
-			if (q.tutte == a.valore)
-				return;
-			q.tutte = static_cast<uint8_t>(a.valore);
-			chiedi();
+		case Livello: {
+			const int target = a.riga == q.riga ? q.livello : g.righe[a.riga].livello + 1;
+			seleziona(a.riga, target + a.valore);
 			break;
+		}
 		case Indietro: g.conferma = false; break;
 		case AccettaCarte:
 			g.carte_accettate = !g.carte_accettate;
