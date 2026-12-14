@@ -520,7 +520,7 @@ void controlli_livello(HDC dc, bool grafica)
 	if (base) {
 		// I quattro punti restano negli angoli fissi da 10 x 9 pixel.
 		constexpr int sx[] = { 60, 70, 192, 202 }, sy[] = { 8, 17, 22, 31 };
-		constexpr int dx[] = { 183, 193, 248, 258 }, dy[] = { 247, 256, 284, 293 };
+		constexpr int dx[] = { 183, 193, 237, 247 }, dy[] = { 247, 256, 284, 293 };
 		for (int j = 0; j < 3; ++j) {
 			for (int i = 0; i < 3; ++i) {
 				const RECT r = pannello(dx[i], dy[j], dx[i+1] - dx[i], dy[j+1] - dy[j]);
@@ -529,14 +529,13 @@ void controlli_livello(HDC dc, bool grafica)
 			}
 		}
 	} else {
-		tema_intestazione(dc, pannello(183, 247, 75, 46));
+		tema_intestazione(dc, pannello(183, 247, 64, 46));
 	}
-	testo(dc, pannello(187, 255, 41, 15), "Refine", C::Testo, 12, true, DT_CENTER);
-	testo(dc, pannello(187, 270, 41, 15), "level", C::Testo, 12, true, DT_CENTER);
+	testo(dc, pannello(186, 258, 32, 24), "+" + to_string(q.livello), C::Testo, 15, true, DT_CENTER);
 	for (int verso : { 1, -1 }) {
 		const bool su = verso > 0;
 		const bool attiva = su ? q.livello < voce.massimo : q.livello > voce.livello + 1;
-		const RECT area = pannello(229, su ? 250 : 270, 26, 20);
+		const RECT area = pannello(218, su ? 250 : 270, 26, 20);
 		tema_freccia_verticale(dc, area, su, attiva);
 		if (attiva)
 			g.aree.push_back({ area, Livello, verso });
@@ -635,21 +634,7 @@ bool fornace(HDC dc, bool manca_materiale)
 	testo(dc, pannello(8, 228, 246, 17), to_string(p.totale) + "x " + etichetta(voce), C::Testo, 13, true, DT_CENTER);
 
 	pezzo(bottone, 83, 246, 96, 48);
-	const string livello = "+" + to_string(g.scelta.livello);
-	const string azione = "Refine to " + livello;
-	RECT titolo = pannello(89, 252, 84, 18);
-	const int spazio = titolo.right - titolo.left;
-	int font_azione = 13;
-	int larghezza_azione;
-	for (;; --font_azione) {
-		larghezza_azione = pnt_larghezza_testo(dc, azione.c_str(), pnt_font(font_azione, true)) - pnt_s(2);
-		if (larghezza_azione <= spazio || font_azione == 10)
-			break;
-	}
-	titolo.left += (spazio - larghezza_azione) / 2;
-	titolo.right = titolo.left + larghezza_azione;
-	testo(dc, titolo, "Refine to", C::Testo, font_azione, true);
-	testo(dc, titolo, livello, C::Testo, font_azione, true, DT_RIGHT);
+	testo(dc, pannello(89, 252, 84, 18), "Refine", C::Testo, 13, true, DT_CENTER);
 	const string costo = to_string(p.zeny);
 	const RECT prezzo = pannello(107, 271, 64, 16);
 	const int px = pnt_larghezza_testo(dc, costo.c_str(), pnt_font(13, true)) > prezzo.right - prezzo.left ? 11 : 13;
@@ -689,7 +674,7 @@ void tabella_costi(HDC dc, bool manca_materiale)
 	testo(dc, pannello(6, 242, 250, 22), "Cost: " + to_string(p.zeny) + " Zeny", C::Testo, 13, true, DT_CENTER);
 	if (!g.conferma) {
 		const RECT pulsante = pannello(78, 268, 104, 24);
-		tasto(dc, pulsante, "Refine to +" + to_string(g.scelta.livello), Raffina, 0, preventivo_pronto());
+		tasto(dc, pulsante, "Refine", Raffina, 0, preventivo_pronto());
 	}
 }
 
