@@ -456,11 +456,7 @@ void inventario(HDC dc, int fondo)
 	scheda(dc, rete::Scudo,    5 * PASSO_FILTRO, 2101, "Sh");
 	scheda(dc, rete::Scarpe,   6 * PASSO_FILTRO, 2403, "S");
 	const int dx = limite_inventario() ? 14 : 0;
-	int copie = 1;
-	for (int i : g.ordine)
-		copie = std::max(copie, int(g.righe[i].numero));
-	const int x_icona = 6 + 7 * int(to_string(copie).size() + 1);
-	const int x_nome = x_icona + 26;
+	constexpr int x_icona = 8, x_nome = x_icona + 29;
 	for (int j = 0; j < RIGHE; ++j) {
 		int posizione = g.prima + j;
 		if (posizione >= static_cast<int>(g.ordine.size()))
@@ -473,8 +469,8 @@ void inventario(HDC dc, int fondo)
 		RECT r = box(1, cima, X_FORNACE - 1 - dx, altezza);
 		bool selezionato = i == g.scelta.riga;
 		tema_riga(dc, box(1, cima, X_FORNACE - 1, altezza), j, selezionato || (sopra(r) && !g.conferma));
-		testo(dc, box(2, y, x_icona - 4, 37), "x" + to_string(v.numero), C::Testo, 12, false, DT_RIGHT);
 		icona_inventario(dc, x_icona, y + 6, v.id);
+		testo(dc, box(x_icona, y + 24, 24, 13), to_string(v.numero), C::Testo, 10, false, DT_RIGHT);
 		const string label = "+" + to_string(v.livello) + " " + nome_inventario(v);
 		nome_riga(dc, box(x_nome, y, X_FORNACE - dx - x_nome - 2, 37), label);
 		if (!g.conferma && !g.inviata)
