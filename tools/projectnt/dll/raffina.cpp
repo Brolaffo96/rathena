@@ -447,8 +447,10 @@ void imbuto(HDC dc)
 	pnt_riempi(dc, box(11, y + 12, 3, 1), bordo);
 }
 
-void quantita_icona(HDC dc, const RECT& numero, const string& quantita)
+void quantita_icona(HDC dc, const RECT& icona, const string& quantita)
 {
+	const RECT numero = { icona.left - pnt_s(4), icona.top + pnt_s(15),
+	                      icona.left + pnt_s(20), icona.top + pnt_s(28) };
 	const auto font = pnt_font(11, false);
 	constexpr UINT stile = DT_RIGHT | DT_VCENTER | DT_SINGLELINE;
 	for (POINT spostamento : { POINT{-1, 0}, POINT{1, 0}, POINT{0, -1}, POINT{0, 1} }) {
@@ -487,7 +489,7 @@ void inventario(HDC dc, int fondo)
 			tema_riga(dc, r, 0, true);
 		icona_inventario(dc, x_icona, y + 2, v.id);
 		const string quantita = to_string(v.numero);
-		quantita_icona(dc, box(x_icona - 4, y + 17, 24, 13), quantita);
+		quantita_icona(dc, box(x_icona, y + 2, 24, 24), quantita);
 		const string label = "+" + to_string(v.livello) + " " + nome_inventario(v);
 		nome_riga(dc, box(x_nome, y, X_FORNACE - dx - x_nome - 2, 30), label);
 		if (!g.conferma && !g.inviata) {
@@ -657,9 +659,10 @@ const PntIcona* esagono_materiale(const PntIcona* base)
 
 void oggetto_fornace(HDC dc, uint32_t id, int numero)
 {
-	tema_icona(dc, pannello(119, 195, 24, 24), oggetto_icona(id));
+	const RECT icona = pannello(119, 195, 24, 24);
+	tema_icona(dc, icona, oggetto_icona(id));
 	if (numero > 0)
-		quantita_icona(dc, pannello(123, 211, 24, 13), to_string(numero));
+		quantita_icona(dc, icona, to_string(numero));
 }
 
 string etichetta_raffina()
