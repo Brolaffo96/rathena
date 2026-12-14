@@ -3,7 +3,6 @@
 #include "../../../src/custom/projectnt_raffina_pacchetti.hpp"
 
 #include <algorithm>
-#include <array>
 #include <cstdio>
 #include <cstring>
 #include <sstream>
@@ -517,24 +516,17 @@ RECT cornice_controllo(HDC dc, int x, int altezza, bool grafica)
 	// Riusa la cornice della percentuale, mantenendo angoli e bordi a misura originale.
 	const auto* base = grafica ? pnt_pezzo_ui("^refining_renewal\\bg_refining_wait_00") : nullptr;
 	if (base) {
-		// Sfuma l'ombra sullo sfondo della fornace seguendo i quattro fotogrammi di riposo.
-		static const auto ombre = [] {
-			std::array<PntIcona, 4> serie;
-			constexpr unsigned intensita[] = { 48, 36, 24, 36 };
-			for (int i = 0; i < 4; ++i) {
-				auto& ombra = serie[i];
-				ombra.w = 64;
-				ombra.h = 4;
-				for (int riga = 0; riga < ombra.h; ++riga)
-					for (int col = 0; col < ombra.w; ++col) {
-						const int bordo = std::min({ col, ombra.w - 1 - col, 5 });
-						const unsigned alfa = intensita[i] * (ombra.h - riga) * bordo / 20;
-						ombra.pixel.push_back(alfa << 24);
-					}
-			}
-			return serie;
-		}();
-		pnt_disegna_pezzo(dc, area.left, area.bottom, area.right - area.left, pnt_s(4), &ombre[g.fotogramma_riposo]);
+		// Il bordo sopra la percentuale oscilla di un pixel nei quattro fotogrammi di riposo.
+		constexpr int spostamento[] = { 0, 1, 0, -1 };
+		const int scarto = spostamento[g.fotogramma_riposo];
+		// Preleva solo la parte centrale, senza le catene laterali.
+		for (int i = 0; i < 2; ++i) {
+			const int margine = 3 - 2 * i;
+			const int larghezza = 63 - 2 * margine;
+			const RECT r = pannello(x + scarto + margine, y - 4 + i * 2, larghezza, 2);
+			pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, base,
+			                  95, 4 + i * 2, larghezza, 2);
+		}
 		// I quattro punti restano negli angoli fissi da 10 x 9 pixel.
 		constexpr int sx[] = { 60, 70, 192, 202 }, sy[] = { 8, 17, 22, 31 };
 		constexpr int dx[] = { 0, 10, 54, 64 };
@@ -559,7 +551,15 @@ void controlli_livello(HDC dc, bool grafica)
 	const auto& q = g.scelta;
 	const auto& voce = g.righe[q.riga];
 	cornice_controllo(dc, 183, 38, grafica);
-	testo(dc, pannello(186, 258, 32, 24), "+" + to_string(q.livello), C::Testo, 15, true, DT_CENTER);
+	COLORREF colore = RGB(0, 0, 0);
+	if (!g.attesa && g.conto.gruppi) {
+		if (!tutti_garantiti(g.conto))
+			colore = tema_colore(C::Rosso);
+		else if (q.livello > voce.livello + 1)
+			colore = RGB(41, 99, 222);
+	}
+	pnt_scrivi(dc, pannello(186, 258, 32, 24), ("+" + to_string(q.livello)).c_str(), colore,
+	           pnt_font(15, true), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 	for (int verso : { 1, -1 }) {
 		const bool su = verso > 0;
 		const bool attiva = su ? q.livello < voce.massimo : q.livello > voce.livello + 1;
