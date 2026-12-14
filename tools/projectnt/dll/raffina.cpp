@@ -198,13 +198,13 @@ string nome_inventario(const rete::Voce& v)
 	return prima + nome(v.id, dopo);
 }
 
-void nome_riga(HDC dc, RECT r, const string& s, bool forte)
+void nome_riga(HDC dc, RECT r, const string& s)
 {
 	const int spazio = r.right - r.left;
 	for (int px = 13; px >= 11; --px) {
-		const auto font = pnt_font(px, forte);
+		const auto font = pnt_font(px, false);
 		if (pnt_larghezza_testo(dc, s.c_str(), font) <= spazio) {
-			testo(dc, r, s, C::Testo, px, forte);
+			testo(dc, r, s, C::Testo, px);
 			return;
 		}
 		// Mantieni il numero di slot insieme all'ultima parola del nome.
@@ -215,12 +215,12 @@ void nome_riga(HDC dc, RECT r, const string& s, bool forte)
 				break;
 			RECT alto = r;
 			alto.bottom = r.top = (r.top + r.bottom) / 2;
-			testo(dc, alto, s.substr(0, i), C::Testo, px, forte);
-			testo(dc, r, s.substr(i + 1), C::Testo, px, forte);
+			testo(dc, alto, s.substr(0, i), C::Testo, px);
+			testo(dc, r, s.substr(i + 1), C::Testo, px);
 			return;
 		}
 	}
-	testo(dc, r, s, C::Testo, 11, forte);
+	testo(dc, r, s, C::Testo, 11);
 }
 
 bool preventivo_pronto()
@@ -478,7 +478,7 @@ void inventario(HDC dc, int fondo)
 		bool selezionato = i == g.scelta.riga;
 		tema_riga(dc, r, j, selezionato || (sopra(r) && !g.conferma));
 		icona_inventario(dc, 5, y + 6, v.id);
-		nome_riga(dc, box(32, y, X_LIVELLO - 41 - 32, 37), to_string(v.numero) + "x " + nome_inventario(v), selezionato);
+		nome_riga(dc, box(32, y, X_LIVELLO - 41 - 32, 37), to_string(v.numero) + "x " + nome_inventario(v));
 		livello_riga(dc, i, y, esito, r);
 	}
 }
@@ -1257,7 +1257,7 @@ bool raffina_sopra(int x, int y)
 bool raffina_mano(int x, int y)
 {
 	const Area* a = g.aperta && !g.trascina ? controllo(x, y) : nullptr;
-	return g.scorre || (a && a->azione != Titolo);
+	return g.scorre || (a && a->azione != Titolo && a->azione != Riga);
 }
 
 bool raffina_mouse(UINT msg, int x, int y, WPARAM wp)
