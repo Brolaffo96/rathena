@@ -21,7 +21,7 @@ constexpr int Y_COPIE = Y_CORPO + 26;
 enum Azione { Titolo, Riduci, Chiudi, Riga, Pagina, Livello, Copie, Dettaglio, Raffina, Indietro, AccettaCarte, Conferma, Ritorno, PaginaEsito };
 constexpr int RIGHE_ESITO = 6;
 constexpr int INIZIO_ESITO = 14;
-constexpr DWORD PASSO_MS = 75, DURATA_COLPO = INIZIO_ESITO * PASSO_MS;
+constexpr DWORD PASSO_MS = 100, DURATA_COLPO = INIZIO_ESITO * PASSO_MS;
 struct Area {
 	RECT r;
 	Azione azione;
@@ -47,6 +47,7 @@ struct Finestra {
 	int pagina = 0, dettaglio = 0;
 	DWORD inizio_colpo = 0, inizio_esito = 0;
 	int fotogramma = -1;
+	int fotogramma_riposo = -1;
 	bool aperta = false, trascina = false, fuoco = true, conferma = false;
 	bool con_carte = false, carte_accettate = false;
 	bool attesa = false, aggiorna = false, inviata = false;
@@ -361,13 +362,31 @@ RECT pannello(int x, int y, int w, int h)
 	return box(X_FORNACE + x, cima + y, w, h);
 }
 
+int riposo(DWORD ora)
+{
+	return static_cast<int>((ora / PASSO_MS) % 4);
+}
+
+void percentuale_fornace(HDC dc, const rete::Gruppo& a)
+{
+	RECT titolo = pannello(63, 10, 136, 21);
+	const int label = pnt_larghezza_testo(dc, "Success ", pnt_font(13, true));
+	const int valore = pnt_larghezza_testo(dc, a.probabilita, pnt_font(13, true));
+	if (label + valore <= titolo.right - titolo.left) {
+		titolo.left += (titolo.right - titolo.left - label - valore) / 2;
+		testo(dc, titolo, "Success", C::Testo, 13, true);
+		titolo.left += label;
+		titolo.right = titolo.left + valore;
+	}
+	probabilita(dc, titolo, a, DT_CENTER);
+}
+
 bool fornace(HDC dc, bool manca_materiale)
 {
 	const auto& p = g.conto;
 	if (p.gruppi != 1 || p.materiali != 1 || g.scelta_conto.riga >= g.righe.size())
 		return false;
 
-	// Solo il fuoco a riposo, al ritmo del ridisegno periodico gia' previsto dall'interfaccia.
 	static const char* const fotogrammi[] = {
 		"^refining_renewal\\bg_refining_wait_00", "^refining_renewal\\bg_refining_wait_01",
 		"^refining_renewal\\bg_refining_wait_02", "^refining_renewal\\bg_refining_wait_03"
@@ -382,7 +401,8 @@ bool fornace(HDC dc, bool manca_materiale)
 	                                  "^refining_renewal\\bt_refining_normal");
 	if (!base || !selezione || !bottone || base->w != 262 || base->h != 301)
 		return false;
-	const auto* fuoco = pnt_pezzo_ui(fotogrammi[(GetTickCount() / 250) % 4]);
+	g.fotogramma_riposo = riposo(GetTickCount());
+	const auto* fuoco = pnt_pezzo_ui(fotogrammi[g.fotogramma_riposo]);
 	if (!fuoco || fuoco->w != base->w || fuoco->h != base->h)
 		fuoco = base;
 	// Lo sfondo a riposo non contiene gli slot per i materiali alternativi.
@@ -392,18 +412,8 @@ bool fornace(HDC dc, bool manca_materiale)
 	};
 	pezzo(fuoco, 0, 0, 262, 301);
 	pezzo(selezione, 108, 36, 46, 53);
-	const auto& a = p.da[0];
 	const auto& m = p.costo[0];
-	RECT titolo = pannello(63, 10, 136, 21);
-	const int label = pnt_larghezza_testo(dc, "Success ", pnt_font(13, true));
-	const int valore = pnt_larghezza_testo(dc, a.probabilita, pnt_font(13, true));
-	if (label + valore <= titolo.right - titolo.left) {
-		titolo.left += (titolo.right - titolo.left - label - valore) / 2;
-		testo(dc, titolo, "Success", C::Testo, 13, true);
-		titolo.left += label;
-		titolo.right = titolo.left + valore;
-	}
-	probabilita(dc, titolo, a, DT_CENTER);
+	percentuale_fornace(dc, p.da[0]);
 	tema_icona(dc, pannello(119, 51, 24, 24), oggetto_icona(m.id));
 	const auto& voce = g.righe[g.scelta_conto.riga];
 	tema_icona(dc, pannello(119, 195, 24, 24), oggetto_icona(voce.id));
@@ -534,15 +544,14 @@ int fotogramma(DWORD ora)
 	if (!g.risultato.sessione)
 		return INIZIO_ESITO - 1;
 	const DWORD passo = (ora - g.inizio_esito) / PASSO_MS;
-	// Mostra la scritta una volta sola, poi ripeti la fiamma (13-16) o il fumo (17-18).
+	// Mostra la scritta una volta sola, poi ripeti la fiamma (11-14) o il fumo (17-18).
 	const bool successo = g.risultato.riuscite != 0;
 	const bool misto = successo && g.risultato.riuscite < g.conto.totale;
-	const DWORD inizio = successo ? 13 : 17;
+	const DWORD inizio = successo ? 11 : 17;
 	// I lotti misti partono dopo la scritta SUCCESS, dal fotogramma 9.
-	const DWORD introduzione = misto ? 2 * (inizio - 9) : inizio;
-	if (passo < introduzione)
-		return INIZIO_ESITO + static_cast<int>(misto ? 9 + passo / 2 : passo);
-	return INIZIO_ESITO + static_cast<int>(inizio + ((passo - introduzione) / 2) % (successo ? 4 : 2));
+	const DWORD indice = passo + (misto ? 9 : 0);
+	const DWORD frame = indice < inizio ? indice : inizio + (indice - inizio) % (successo ? 4 : 2);
+	return INIZIO_ESITO + static_cast<int>(frame);
 }
 
 void colpo(HDC dc)
@@ -553,11 +562,11 @@ void colpo(HDC dc)
 	std::snprintf(file, sizeof(file), "^refining_renewal\\bg_refining%s_process_%02d", serie, g.fotogramma);
 	if (!grafica_fornace(dc, file, pannello(0, 0, 262, 301)))
 		grafica_fornace(dc, "^refining_renewal\\bg_refining_wait_00", pannello(0, 0, 262, 301));
+	if (g.fotogramma < 4 && g.conto.gruppi == 1)
+		percentuale_fornace(dc, g.conto.da[0]);
 	tema_icona(dc, pannello(119, 195, 24, 24), oggetto_icona(g.righe[g.scelta.riga].id));
 	grafica_fornace(dc, "^refining_renewal\\bt_refining_disable", pannello(83, 246, 96, 48));
-	testo(dc, pannello(84, 250, 94, 21), "Refining...", C::Testo, 13, true, DT_CENTER);
-	pnt_scrivi(dc, pannello(107, 271, 64, 16), to_string(g.conto.zeny).c_str(), RGB(255,255,255),
-	           pnt_font(12, true), DT_VCENTER | DT_SINGLELINE | DT_RIGHT);
+	testo(dc, pannello(84, 250, 94, 21), "Refine", C::Debole, 13, true, DT_CENTER);
 }
 
 void azione_esito(HDC dc, bool indietro, bool successo)
@@ -657,6 +666,7 @@ void disegna(HDC dc)
 	g.aree.push_back({ t.barra, Titolo });
 	if (g.ridotta)
 		return;
+	g.fotogramma_riposo = -1;
 	g.fotogramma = fotogramma(GetTickCount());
 	if (g.fotogramma >= 0) {
 		inventario(dc);
@@ -848,7 +858,11 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 
 bool raffina_animazione(DWORD ora)
 {
-	return g.aperta && !g.ridotta && g.inviata && g.fotogramma != fotogramma(ora);
+	if (!g.aperta || g.ridotta)
+		return false;
+	if (g.inviata)
+		return g.fotogramma != fotogramma(ora);
+	return g.fotogramma_riposo >= 0 && g.fotogramma_riposo != riposo(ora);
 }
 
 bool raffina_aperta() { return g.aperta; }
