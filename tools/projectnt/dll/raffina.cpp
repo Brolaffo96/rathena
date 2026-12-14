@@ -578,7 +578,10 @@ void controlli_livello(HDC dc, bool grafica)
 		const bool su = verso > 0;
 		const bool attiva = su ? q.livello < voce.massimo : livello_aumentato();
 		const RECT area = pannello(218, su ? 254 : 270, 26, 16);
-		tema_freccia_verticale(dc, area, su, attiva);
+		// Avvicina le icone lasciando separate le due aree cliccabili.
+		RECT icona = area;
+		OffsetRect(&icona, 0, su ? pnt_s(1) : -pnt_s(2));
+		tema_freccia_verticale(dc, icona, su, attiva);
 		if (attiva)
 			g.aree.push_back({ area, Livello, verso });
 	}
@@ -615,6 +618,11 @@ const PntIcona* esagono_materiale(const PntIcona* base)
 		}
 	}
 	return &sagoma;
+}
+
+string etichetta_raffina()
+{
+	return g.conto.totale > 1 ? "Refine (" + to_string(g.conto.totale) + ")" : "Refine";
 }
 
 bool fornace(HDC dc, bool manca_materiale)
@@ -682,7 +690,7 @@ bool fornace(HDC dc, bool manca_materiale)
 	testo(dc, pannello(8, 228, 246, 17), to_string(p.totale) + "x " + etichetta(voce), C::Testo, 13, true, DT_CENTER);
 
 	pezzo(bottone, 83, 246, 96, 48);
-	testo(dc, pannello(89, 252, 84, 18), "Refine", C::Testo, 13, true, DT_CENTER);
+	testo(dc, pannello(89, 252, 84, 18), etichetta_raffina(), C::Testo, 13, true, DT_CENTER);
 	const string costo = to_string(p.zeny);
 	const RECT prezzo = pannello(107, 271, 64, 16);
 	const int px = pnt_larghezza_testo(dc, costo.c_str(), pnt_font(13, true)) > prezzo.right - prezzo.left ? 11 : 13;
@@ -722,7 +730,7 @@ void tabella_costi(HDC dc, bool manca_materiale)
 	testo(dc, pannello(6, 242, 250, 22), "Cost: " + to_string(p.zeny) + " Zeny", C::Testo, 13, true, DT_CENTER);
 	if (!g.conferma) {
 		const RECT pulsante = pannello(78, 268, 104, 24);
-		tasto(dc, pulsante, "Refine", Raffina, 0, preventivo_pronto());
+		tasto(dc, pulsante, etichetta_raffina(), Raffina, 0, preventivo_pronto());
 	}
 }
 
@@ -915,7 +923,7 @@ void colpo(HDC dc)
 		percentuale_fornace(dc, g.conto.da[0]);
 	tema_icona(dc, pannello(119, 195, 24, 24), oggetto_icona(g.righe[g.scelta.riga].id));
 	grafica_fornace(dc, "^refining_renewal\\bt_refining_disable", pannello(83, 246, 96, 48));
-	testo(dc, pannello(84, 250, 94, 21), "Refine", C::Debole, 13, true, DT_CENTER);
+	testo(dc, pannello(84, 250, 94, 21), etichetta_raffina(), C::Debole, 13, true, DT_CENTER);
 }
 
 void azione_esito(HDC dc, bool indietro, bool successo)
