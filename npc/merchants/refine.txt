@@ -531,7 +531,7 @@ prt_in,63,60,0	script	Hollgrehenn	4_M_03,{
 		mes "I'm a blacksmith who can refine weapons and equipment.";
 		mes "Do you have any items that you'd like to refine?";
 		if (.@multi)
-			.@choice = select("Single Refiner:Multi Refiner");
+			.@choice = select("Yes, a single item:Yes, multiple items");
 		close2;
 		if (.@choice == 2)
 			callfunc "F_PNT_MultiRefiner";
