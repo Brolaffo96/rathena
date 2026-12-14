@@ -137,7 +137,9 @@ namespace projectnt {
 	// Skill tolte dall'albero o con il livello massimo ridotto: al login (pc_calc_skilltree) chi le ha piu'
 	// alte scende al nuovo massimo e riprende i punti. Solo questa lista: le skill delle quest, delle carte o
 	// copiate con Plagiarism non vanno toccate.
-	inline constexpr uint16 SKILL_RIDOTTE[] = { MG_FIREBALL, BD_ADAPTATION, NC_AXEBOOMERANG, NC_AXETORNADO };
+	// 15/12/2026: le quattro Endow del Sage a 1 livello
+	inline constexpr uint16 SKILL_RIDOTTE[] = { MG_FIREBALL, BD_ADAPTATION, NC_AXEBOOMERANG, NC_AXETORNADO,
+		SA_FLAMELAUNCHER, SA_FROSTWEAPON, SA_LIGHTNINGLOADER, SA_SEISMICWEAPON };
 
 	inline void punti_skill_ridotte(map_session_data* sd) {
 		for (uint16 skill_id : SKILL_RIDOTTE) {
