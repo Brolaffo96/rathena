@@ -630,12 +630,21 @@ bool fornace(HDC dc, bool manca_materiale)
 	testo(dc, pannello(8, 228, 246, 17), to_string(p.totale) + "x " + etichetta(voce), C::Testo, 13, true, DT_CENTER);
 
 	pezzo(bottone, 83, 246, 96, 48);
-	const string azione = "Refine to +" + to_string(g.scelta.livello);
-	const RECT titolo = pannello(89, 252, 84, 18);
+	const string livello = "+" + to_string(g.scelta.livello);
+	const string azione = "Refine to " + livello;
+	RECT titolo = pannello(89, 252, 84, 18);
+	const int spazio = titolo.right - titolo.left;
 	int font_azione = 13;
-	while (font_azione > 10 && pnt_larghezza_testo(dc, azione.c_str(), pnt_font(font_azione, true)) > titolo.right - titolo.left)
-		--font_azione;
-	testo(dc, titolo, azione, C::Testo, font_azione, true, DT_CENTER);
+	int larghezza_azione;
+	for (;; --font_azione) {
+		larghezza_azione = pnt_larghezza_testo(dc, azione.c_str(), pnt_font(font_azione, true)) - pnt_s(2);
+		if (larghezza_azione <= spazio || font_azione == 10)
+			break;
+	}
+	titolo.left += (spazio - larghezza_azione) / 2;
+	titolo.right = titolo.left + larghezza_azione;
+	testo(dc, titolo, "Refine to", C::Testo, font_azione, true);
+	testo(dc, titolo, livello, C::Testo, font_azione, true, DT_RIGHT);
 	const string costo = to_string(p.zeny);
 	const RECT prezzo = pannello(107, 271, 64, 16);
 	const int px = pnt_larghezza_testo(dc, costo.c_str(), pnt_font(13, true)) > prezzo.right - prezzo.left ? 11 : 13;
