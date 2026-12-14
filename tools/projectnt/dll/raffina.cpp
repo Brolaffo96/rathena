@@ -15,8 +15,7 @@ constexpr int W = 548, H = 436, RIGHE = 6, DETTAGLI = 5;
 constexpr int Y_CORPO = 30, X_FORNACE = W - 1 - 262; // origine del contenuto nelle coordinate del disegno
 constexpr int Y_AZIONI = H - 36;
 constexpr int Y_RIEPILOGO = Y_CORPO + 301;
-constexpr int Y_TARGET = 55 + 37 * RIGHE;
-constexpr int Y_COPIE = Y_TARGET + 26;
+constexpr int Y_COPIE = 55 + 37 * RIGHE;
 
 enum Azione { Titolo, Riduci, Chiudi, Riga, Categoria, Scorri, Cursore, Livello, Copie, Dettaglio, Raffina, Indietro, AccettaCarte, Conferma, Ritorno, PaginaEsito };
 constexpr int RIGHE_ESITO = 6;
@@ -268,28 +267,6 @@ void scelta(HDC dc, RECT r, const string& s, Azione a, int valore, bool scelto, 
 		g.aree.push_back({ r, a, valore });
 }
 
-void contatore(HDC dc, RECT r, const string& s, int px, Azione a, int valore, bool meno, bool piu)
-{
-	testo(dc, r, s, C::Testo, px, true, DT_CENTER);
-	// Come nelle abilita': circa 10 pixel tra il testo e il bordo visibile della freccia.
-	const int centro = (r.left + r.right) / 2;
-	const int distanza = pnt_larghezza_testo(dc, s.c_str(), pnt_font(px, true)) / 2 + pnt_s(15);
-	for (int verso : { -1, 1 }) {
-		const bool attiva = verso < 0 ? meno : piu;
-		const int x = centro + verso * distanza;
-		tema_freccia(dc, { x - pnt_s(6), r.top, x + pnt_s(6), r.bottom }, verso > 0, attiva);
-		if (attiva) {
-			// Area di clic stabile quando cambia il numero di cifre.
-			RECT area = r;
-			if (verso < 0)
-				area.right = centro - pnt_s(18);
-			else
-				area.left = centro + pnt_s(18);
-			g.aree.push_back({ area, a, valore + verso });
-		}
-	}
-}
-
 void pagine(HDC dc, int x, int y, int pagina, int pagine, Azione a)
 {
 	if (pagine < 2)
@@ -366,6 +343,7 @@ void inventario(HDC dc)
 	testo(dc, box(10, 30, 146, 25), esito ? "Before refinement" : "Inventory", C::Testo, 13, true);
 	const int dx = limite_inventario() ? 14 : 0;
 	if (g.disponibili[rete::Arma] || g.disponibili[rete::Armatura]) {
+		testo(dc, box(160, 30, 64, 25), "Filter", C::Testo, 13, false, DT_RIGHT);
 		scheda(dc, rete::Arma, 230);
 		scheda(dc, rete::Armatura, 256);
 	}
@@ -416,16 +394,11 @@ void probabilita(HDC dc, RECT r, const rete::Gruppo& a, UINT allinea)
 void controlli(HDC dc)
 {
 	const auto& q = g.scelta;
-	const auto& v = g.righe[q.riga];
 	const bool conteggio = g.conto.sessione && g.scelta_conto.riga == q.riga;
 	const string tutte = conteggio ? "All copies (" + to_string(g.conto.compatibili) + ")" : "All copies (...)";
-	tema_intestazione(dc, box(1, Y_TARGET, 284, 26));
-	RECT divisore = box(1, Y_TARGET, 284, 1);
+	RECT divisore = box(1, Y_COPIE, 284, 1);
 	divisore.bottom = divisore.top + 1;
 	pnt_riempi(dc, divisore, RGB(198, 198, 198));
-	testo(dc, box(10, Y_TARGET, 65, 26), "Target", C::Testo, 13, true);
-	contatore(dc, box(75, Y_TARGET, 114, 26), "+" + to_string(q.livello), 15, Livello, 0,
-	          !g.conferma && q.livello > v.livello + 1, !g.conferma && q.livello < v.massimo);
 	scelta(dc, box(10, Y_COPIE, 88, 34), "Single", Copie, 0, !q.tutte, true);
 	scelta(dc, box(98, Y_COPIE, 178, 34), tutte, Copie, 1, q.tutte, conteggio && g.conto.compatibili > 1);
 	testo(dc, box(10, Y_COPIE + 34, 268, 21), "You keep unused ore and Zeny.", C::Testo, 13);
@@ -453,6 +426,27 @@ void percentuale_fornace(HDC dc, const rete::Gruppo& a)
 		titolo.right = titolo.left + valore;
 	}
 	probabilita(dc, titolo, a, DT_CENTER);
+}
+
+void frecce_livello(HDC dc, const RECT& pulsante)
+{
+	if (g.conferma || g.inviata)
+		return;
+	const auto& q = g.scelta;
+	const auto& voce = g.righe[q.riga];
+	const int centro = (pulsante.top + pulsante.bottom) / 2;
+	for (int verso : { -1, 1 }) {
+		const bool destra = verso > 0;
+		const bool attiva = destra ? q.livello < voce.massimo : q.livello > voce.livello + 1;
+		const int x = (destra ? pulsante.right : pulsante.left) + verso * pnt_s(15);
+		RECT area = { x - pnt_s(13), centro - pnt_s(15), x + pnt_s(13), centro + pnt_s(15) };
+		const int lato = pnt_s(9);
+		pnt_tondo(dc, { x - lato, centro - lato, x + lato, centro + lato },
+		          tema_colore(C::Titolo), tema_colore(C::Bordo), pnt_s(5));
+		tema_freccia(dc, area, destra, attiva);
+		if (attiva)
+			g.aree.push_back({ area, Livello, verso });
+	}
 }
 
 bool fornace(HDC dc, bool manca_materiale)
@@ -514,7 +508,8 @@ bool fornace(HDC dc, bool manca_materiale)
 	testo(dc, pannello(8, 228, 246, 17), to_string(p.totale) + "x " + etichetta(voce), C::Testo, 13, true, DT_CENTER);
 
 	pezzo(bottone, 83, 246, 96, 48);
-	testo(dc, pannello(86, 252, 90, 18), "Refine +" + to_string(g.scelta_conto.livello), C::Testo, 13, true, DT_CENTER);
+	frecce_livello(dc, pulsante);
+	testo(dc, pannello(86, 252, 90, 18), "Refine +" + to_string(g.scelta.livello), C::Testo, 13, true, DT_CENTER);
 	const string costo = to_string(p.zeny);
 	const RECT prezzo = pannello(107, 271, 64, 16);
 	const int px = pnt_larghezza_testo(dc, costo.c_str(), pnt_font(13, true)) > prezzo.right - prezzo.left ? 11 : 13;
@@ -552,8 +547,11 @@ void tabella_costi(HDC dc, bool manca_materiale)
 	}
 	pagine(dc, X_FORNACE + 65, Y_CORPO + 215, g.dettaglio, (n + DETTAGLI - 1) / DETTAGLI, Dettaglio);
 	testo(dc, pannello(6, 242, 250, 22), "Cost: " + to_string(p.zeny) + " Zeny", C::Testo, 13, true, DT_CENTER);
-	if (!g.conferma)
-		tasto(dc, pannello(66, 268, 130, 24), "Refine +" + to_string(g.scelta.livello), Raffina, 0, preventivo_pronto());
+	if (!g.conferma) {
+		const RECT pulsante = pannello(66, 268, 130, 24);
+		frecce_livello(dc, pulsante);
+		tasto(dc, pulsante, "Refine +" + to_string(g.scelta.livello), Raffina, 0, preventivo_pronto());
+	}
 }
 
 bool grafica_fornace(HDC dc, const char* nome, RECT r)
@@ -593,9 +591,9 @@ void dettagli(HDC dc)
 		pnt_scrivi(dc, r, avviso, RGB(24, 41, 198), pnt_font(px, false), DT_SINGLELINE | DT_VCENTER);
 	}
 	if (g.conferma && !g.inviata && g.con_carte) {
-		RECT r = box(10, 363, 266, 27);
+		RECT r = box(10, Y_COPIE + 60, 266, 27);
 		tema_spunta(dc, r, "", g.carte_accettate, false);
-		testo(dc, box(31, 363, 241, 27), "I agree to refine carded items.", C::Testo, 13, true);
+		testo(dc, box(31, Y_COPIE + 60, 241, 27), "I agree to refine carded items.", C::Testo, 13, true);
 		g.aree.push_back({ r, AccettaCarte });
 	}
 }
