@@ -367,6 +367,11 @@ void tasto(HDC dc, RECT r, const string& s, Azione a, int valore = 0, bool attiv
 		g.aree.push_back({ r, a, valore });
 }
 
+void pulsante_annulla(HDC dc)
+{
+	tasto(dc, box(W - 60, Y_PULSANTI + 2, 56, 20), "Cancel", Chiudi);
+}
+
 void pagine(HDC dc, int x, int y, int pagina, int pagine, Azione a)
 {
 	if (pagine < 2)
@@ -1098,7 +1103,7 @@ void risultati(HDC dc)
 	const auto& e = g.risultato;
 	tema_barra_azioni(dc, box(0, Y_AZIONI, W, H - Y_AZIONI), true);
 	if (!e.riuscite)
-		tasto(dc, box(W - 94, Y_PULSANTI, 86, 24), "Cancel", Chiudi);
+		pulsante_annulla(dc);
 	tema_intestazione(dc, box(1, Y_CORPO, X_FORNACE - 1, 25));
 	testo(dc, box(5, Y_CORPO, 61, 25), "Total " + to_string(p.totale), C::Testo, 12, true);
 	const auto& voce = g.righe[g.scelta.riga];
@@ -1215,7 +1220,7 @@ void disegna(HDC dc)
 		tasto(dc, box(W - 150, Y_PULSANTI, 92, 24), "Confirm", Conferma, 0, conferma_pronta());
 		tasto(dc, box(W - 54, Y_PULSANTI, 46, 24), "Back", Indietro);
 	} else
-		tasto(dc, box(W - 94, Y_PULSANTI, 86, 24), "Cancel", Chiudi);
+		pulsante_annulla(dc);
 }
 
 void annulla()
