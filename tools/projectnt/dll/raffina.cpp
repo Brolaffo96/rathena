@@ -14,7 +14,7 @@ using C = PntColore;
 using std::string;
 using std::to_string;
 constexpr int PASSO_FILTRO = 27, X_FORNACE = 7 * PASSO_FILTRO;
-constexpr int W = X_FORNACE + 262 + 1, RIGHE = 6, DETTAGLI = 5;
+constexpr int W = X_FORNACE + 262 + 1, RIGHE = 8, DETTAGLI = 5;
 constexpr int Y_CORPO = 5;
 constexpr int Y_LISTA = Y_CORPO + 25; // intestazione solo sopra la lista
 constexpr int Y_AZIONI = Y_CORPO + 301;
@@ -402,7 +402,10 @@ void scheda(HDC dc, rete::Categoria tipo, int x, uint32_t id, const char* sigla)
 	const bool attiva = g.categoria == tipo;
 	const bool disponibile = g.disponibili[tipo] && !g.conferma && !g.inviata;
 	RECT r = box(x, Y_CORPO + 1, 23, 23);
-	tema_scheda_equip(dc, r, tipo == rete::Arma, attiva, id, sigla);
+	const char* grafica = tipo == rete::Scudo
+		? (attiva ? "\xB9\xE6\xBE\xEE\xB1\xB8-1" : "\xB9\xE6\xBE\xEE\xB1\xB8-2")
+		: nullptr;
+	tema_scheda_equip(dc, r, tipo == rete::Arma, attiva, id, sigla, grafica);
 	if (disponibile)
 		g.aree.push_back({ r, Categoria, tipo });
 }
@@ -457,6 +460,7 @@ void inventario(HDC dc, int fondo)
 	scheda(dc, rete::Scarpe,   6 * PASSO_FILTRO, 2403, "S");
 	const int dx = limite_inventario() ? 14 : 0;
 	constexpr int x_icona = 8, x_nome = x_icona + 29;
+	string suggerimento;
 	for (int j = 0; j < RIGHE; ++j) {
 		int posizione = g.prima + j;
 		if (posizione >= static_cast<int>(g.ordine.size()))
@@ -465,19 +469,24 @@ void inventario(HDC dc, int fondo)
 		const auto& v = g.righe[i];
 		const int cima = Y_LISTA + (fondo - Y_LISTA) * j / RIGHE;
 		const int altezza = Y_LISTA + (fondo - Y_LISTA) * (j + 1) / RIGHE - cima;
-		const int y = cima + (altezza - 37) / 2;
+		const int y = cima + (altezza - 30) / 2;
 		RECT r = box(1, cima, X_FORNACE - 1 - dx, altezza);
-		bool selezionato = i == g.scelta.riga;
-		tema_riga(dc, box(1, cima, X_FORNACE - 1, altezza), j, selezionato || (sopra(r) && !g.conferma));
-		icona_inventario(dc, x_icona, y + 6, v.id);
-		testo(dc, box(x_icona, y + 24, 24, 13), to_string(v.numero), C::Testo, 10, false, DT_RIGHT);
+		if (i == g.scelta.riga)
+			tema_riga(dc, r, 0, true);
+		icona_inventario(dc, x_icona, y + 2, v.id);
+		testo(dc, box(x_icona, y + 19, 24, 11), to_string(v.numero), C::Testo, 10, false, DT_RIGHT);
 		const string label = "+" + to_string(v.livello) + " " + nome_inventario(v);
-		nome_riga(dc, box(x_nome, y, X_FORNACE - dx - x_nome - 2, 37), label);
-		if (!g.conferma && !g.inviata)
+		nome_riga(dc, box(x_nome, y, X_FORNACE - dx - x_nome - 2, 30), label);
+		if (!g.conferma && !g.inviata) {
 			g.aree.push_back({ r, Riga, i });
+			if (!g.trascina && !g.scorre && sopra(r))
+				suggerimento = label;
+		}
 	}
 	if (dx)
 		barra_inventario(dc, fondo - Y_LISTA);
+	if (!suggerimento.empty())
+		tema_suggerimento(dc, g.mx, g.my - pnt_s(27), suggerimento.c_str());
 }
 
 string percorso_livelli(const rete::Gruppo& a)
@@ -1073,8 +1082,8 @@ void disegna(HDC dc)
 
 	const bool aggiorna = g.attesa && livello_aumentato() && GetTickCount() - g.inizio_attesa >= 150;
 	const bool manca_materiale = !aggiorna && std::strcmp(g.conto.errore, "Not enough materials.") == 0;
-	controlli(dc, aggiorna || (*g.conto.errore && !manca_materiale));
 	dettagli(dc, aggiorna, manca_materiale);
+	controlli(dc, aggiorna || (*g.conto.errore && !manca_materiale));
 	if (g.conferma) {
 		// Posizione distinta dal pulsante sulla fornace, anche con un doppio clic.
 		string conferma = "Confirm +" + to_string(g.scelta.livello);
@@ -1384,6 +1393,18 @@ bool raffina_mouse(UINT msg, int x, int y, WPARAM wp)
 	}
 	if (msg == WM_LBUTTONUP)
 		g.trascina = g.scorre = false;
+	if (msg == WM_RBUTTONDOWN && !g.clic_sospesi && !g.trascina && !g.scorre) {
+		const Area* a = controllo(x, y);
+		RECT finestra;
+		if (a && a->azione == Riga && a->valore >= 0 && a->valore < static_cast<int>(g.righe.size()) &&
+		    raffina_rect(finestra)) {
+			const auto& voce = g.righe[a->valore];
+			constexpr uint8_t tipo_armatura = 4, tipo_arma = 5; // Tipi ITEM_INFO del client.
+			const uint8_t tipo = voce.categoria == rete::Arma ? tipo_arma : tipo_armatura;
+			// La lista contiene la categoria, ma non la maschera esatta degli slot.
+			pnt_info_oggetto(voce.id, tipo, 0, voce.livello, voce.carte, finestra);
+		}
+	}
 	if (msg == WM_LBUTTONDOWN || msg == WM_LBUTTONDBLCLK) {
 		g.fuoco = true;
 		const Area* a = g.clic_sospesi ? nullptr : controllo(x, y);

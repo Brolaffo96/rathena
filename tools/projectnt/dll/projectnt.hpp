@@ -247,7 +247,7 @@ void tema_tendina(HDC dc, const RECT& r);
 void tema_intestazione(HDC dc, const RECT& r);
 void tema_riga(HDC dc, const RECT& r, int indice, bool sopra);
 void tema_scorrimento(HDC dc, const RECT& barra, const RECT& cursore);
-void tema_scheda_equip(HDC dc, const RECT& r, bool arma, bool attiva, uint32_t id, const char* sigla);
+void tema_scheda_equip(HDC dc, const RECT& r, bool arma, bool attiva, uint32_t id, const char* sigla, const char* grafica);
 void tema_bollino(HDC dc, const RECT& r, const char* testo, PntColore colore);
 int tema_larghezza_bollino(HDC dc, const char* testo);
 void tema_separatore(HDC dc, int x0, int x1, int y);

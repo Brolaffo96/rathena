@@ -482,8 +482,14 @@ void tema_intestazione(HDC dc, const RECT& r)
 	pnt_riempi(dc, r, tema_colore(PntColore::Titolo));
 }
 
-void tema_scheda_equip(HDC dc, const RECT& r, bool arma, bool attiva, uint32_t id, const char* sigla)
+void tema_scheda_equip(HDC dc, const RECT& r, bool arma, bool attiva, uint32_t id, const char* sigla, const char* grafica)
 {
+	if (grafica) {
+		if (const auto* scheda = pezzo(grafica)) {
+			pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, scheda);
+			return;
+		}
+	}
 	// Nomi CP949 di basic_interface: spada e corazza, a colori (-1) o grigie (-2).
 	const char* nome = arma || id ? (attiva ? "\xB9\xAB\xB1\xE2-1" : "\xB9\xAB\xB1\xE2-2")
 	                        : (attiva ? "\xC0\xC7\xBB\xF3-1" : "\xC0\xC7\xBB\xF3-2");
