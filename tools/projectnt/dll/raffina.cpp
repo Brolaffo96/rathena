@@ -342,7 +342,7 @@ void inventario(HDC dc, int fondo)
 {
 	tema_intestazione(dc, box(1, 30, 284, 25));
 	const bool esito = g.fotogramma >= INIZIO_ESITO;
-	testo(dc, box(8, 30, esito ? 146 : 67, 25), esito ? "Before refinement" : "Count", C::Testo, 13, true);
+	testo(dc, box(8, 30, esito ? 146 : 48, 25), esito ? "Before refinement" : "Count", C::Testo, 13, true);
 	const int dx = limite_inventario() ? 14 : 0;
 	if (g.disponibili[rete::Arma] || g.disponibili[rete::Armatura]) {
 		testo(dc, box(190, 30, 34, 25), "Filter", C::Testo, 13, false, DT_RIGHT);
@@ -406,8 +406,8 @@ void controlli(HDC dc, bool stato)
 		divisore.bottom = divisore.top + 1;
 		pnt_riempi(dc, divisore, RGB(198, 198, 198));
 	}
-	scelta(dc, box(80, 30, 41, 25), "One", Copie, 0, !q.tutte, true);
-	scelta(dc, box(121, 30, 68, 25), tutte, Copie, 1, q.tutte, conteggio && g.conto.compatibili > 1);
+	scelta(dc, box(56, 30, 41, 25), "One", Copie, 0, !q.tutte, true);
+	scelta(dc, box(97, 30, 68, 25), tutte, Copie, 1, q.tutte, conteggio && g.conto.compatibili > 1);
 }
 
 RECT pannello(int x, int y, int w, int h)
@@ -645,12 +645,11 @@ int fotogramma(DWORD ora)
 	return INIZIO_ESITO + static_cast<int>(frame);
 }
 
-// L'esagono arancione e' incorporato nei primi nove fotogrammi della serie B.
+// L'esagono arancione e' incorporato nella serie B.
 // Il secondo colpo contiene lo stesso minerale blu senza il materiale opzionale.
 void copri_esagono(HDC dc, int frame)
 {
-	const auto* base = pnt_pezzo_ui(frame < 7 ? "^refining_renewal\\bg_refining_process_10"
-	                                         : "^refining_renewal\\bg_refining_process_09");
+	const auto* base = pnt_pezzo_ui("^refining_renewal\\bg_refining_process_10");
 	if (!base || base->w != 262 || base->h != 301)
 		return;
 	if (frame < 3) {
@@ -692,9 +691,41 @@ void copri_esagono(HDC dc, int frame)
 		pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, &lampo);
 		return;
 	}
-	const int y = frame == 8 ? 124 : frame == 7 ? 115 : 99;
-	const RECT r = pannello(103, y, 56, 171 - y);
-	pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, base, 103, y, 56, 171 - y);
+	const RECT r = pannello(103, 99, 56, 72);
+	pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, base, 103, 99, 56, 72);
+}
+
+// Riusa l'impatto sul minerale blu, con il martello che arriva da destra.
+// Specchia solo la testa e il manico, lasciando fermi il minerale e la fornace.
+bool primo_impatto(HDC dc, int fase)
+{
+	static PntIcona impatti[2];
+	auto& bmp = impatti[fase];
+	if (bmp.pixel.empty()) {
+		const auto* base = pnt_pezzo_ui(fase == 0 ? "^refining_renewal\\bg_refining_process_11"
+		                                         : "^refining_renewal\\bg_refining_process_12");
+		const auto* sfondo = pnt_pezzo_ui("^refining_renewal\\bg_refiningB_process_05");
+		if (!base || base->w != 262 || base->h != 301 || !sfondo || sfondo->w != 262 || sfondo->h != 301)
+			return false;
+		bmp = *base;
+		// Ripristina la parete sinistra e segui l'inclinazione del manico sul lato destro.
+		for (int y = 74; y < 164; ++y) {
+			const int riga = y * bmp.w;
+			const int bordo = y < 97 ? 115 : y < 126 ? 112 : 104;
+			for (int x = bordo; x < bmp.w - bordo; ++x)
+				bmp.pixel[riga + x] = base->pixel[riga + bmp.w - 1 - x];
+			for (int x = 30; x < bordo; ++x) {
+				const int centro = fase == 0 ? 119 : 119 + (x - 35) / 12;
+				if (std::abs(y - centro) > 12)
+					continue;
+				bmp.pixel[riga + x] = x < 82 ? sfondo->pixel[riga + x] : base->pixel[riga + bmp.w - 1 - x];
+				bmp.pixel[riga + bmp.w - 1 - x] = base->pixel[riga + x];
+			}
+		}
+	}
+	const RECT r = pannello(0, 0, bmp.w, bmp.h);
+	pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, &bmp);
+	return true;
 }
 
 void colpo(HDC dc)
@@ -706,9 +737,12 @@ void colpo(HDC dc)
 	else
 		std::snprintf(file, sizeof(file), "^refining_renewal\\bg_refining%s_process_%02d",
 		              g.fotogramma < 9 ? "B" : "", g.fotogramma);
-	if (!grafica_fornace(dc, file, pannello(0, 0, 262, 301)))
+	const bool impatto = g.fotogramma == 7 || g.fotogramma == 8;
+	const bool disegnato = impatto ? primo_impatto(dc, g.fotogramma - 7)
+	                              : grafica_fornace(dc, file, pannello(0, 0, 262, 301));
+	if (!disegnato)
 		grafica_fornace(dc, "^refining_renewal\\bg_refining_wait_00", pannello(0, 0, 262, 301));
-	else if (g.fotogramma < 9)
+	else if (g.fotogramma < 7)
 		copri_esagono(dc, g.fotogramma);
 	if (g.fotogramma < 4 && g.conto.gruppi == 1)
 		percentuale_fornace(dc, g.conto.da[0]);
