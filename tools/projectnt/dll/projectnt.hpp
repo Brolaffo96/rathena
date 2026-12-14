@@ -362,6 +362,7 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n);
 bool raffina_aperta();
 bool raffina_animazione(DWORD ora);
 bool raffina_rect(RECT& r);
+void raffina_spazio_inventario(int larghezza, int altezza);
 bool raffina_trascinata();
 bool raffina_scorrimento();
 void raffina_disegna(HDC dc);

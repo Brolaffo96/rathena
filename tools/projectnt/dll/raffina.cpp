@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <sstream>
+#include <unordered_map>
 
 namespace {
 namespace rete = projectnt::raffina::rete;
@@ -62,6 +64,7 @@ struct Finestra {
 } g;
 
 uint32_t ultimo_oggetto = 0;
+int spazio_dx = 0, altezza_inventario = 0;
 
 void ordina_inventario(rete::Categoria categoria = rete::Sconosciuta)
 {
@@ -87,7 +90,7 @@ void ordina_inventario(rete::Categoria categoria = rete::Sconosciuta)
 
 float scala()
 {
-	return std::min({ pnt_scala(), pnt_schermo_larghezza() / float(W + 8),
+	return std::min({ pnt_scala(), (pnt_schermo_larghezza() - spazio_dx) / float(W + 8),
 	                  (pnt_schermo_altezza() - PNT_ALTEZZA_TITOLO) / float(H_ESITO - Y_CORPO + 8) });
 }
 
@@ -103,12 +106,12 @@ void testo(HDC dc, RECT r, const string& s, C c = C::Testo, int px = 14, bool fo
 	tema_testo(dc, r, s.c_str(), c, px, forte, allinea);
 }
 
-string nome(uint32_t id)
+string nome(uint32_t id, const string& suffisso = {})
 {
 	const PntOggetto* o = oggetto(id);
 	if (!o)
-		return "#" + to_string(id);
-	return o->slot > 0 ? o->nome + " [" + to_string(o->slot) + "]" : o->nome;
+		return "#" + to_string(id) + suffisso;
+	return o->nome + suffisso + (o->slot > 0 ? " [" + to_string(o->slot) + "]" : "");
 }
 
 string etichetta(const rete::Voce& v)
@@ -138,20 +141,75 @@ bool include_carte()
 	});
 }
 
-string note(const rete::Voce& v)
+struct NomeCarta {
+	string testo;
+	bool dopo = false;
+};
+
+// Il client elenca tutti i nomi nella prima tabella e solo gli ID dei suffissi nella seconda.
+std::unordered_map<uint32_t, NomeCarta> nomi_carte()
 {
-	string s;
-	if (carte_inserite(v)) {
-		for (auto it = std::begin(v.carte); it != std::end(v.carte); ++it) {
-			if (!*it || std::find(std::begin(v.carte), it, *it) != it)
+	std::unordered_map<uint32_t, NomeCarta> nomi;
+	for (bool dopo : {false, true}) {
+		std::vector<uint8_t> dati;
+		if (!pnt_leggi_file(dopo ? "data\\cardpostfixnametable.txt" : "data\\cardprefixnametable.txt", dati))
+			continue;
+		std::istringstream file(string(dati.begin(), dati.end()));
+		string riga;
+		while (std::getline(file, riga)) {
+			uint32_t id;
+			char separatore;
+			std::istringstream campi(riga);
+			if (!(campi >> id >> separatore) || separatore != '#')
 				continue;
-			if (!s.empty())
-				s += ", ";
-			s += "x" + to_string(std::count(it, std::end(v.carte), *it)) + " " + nome(*it);
+			if (dopo)
+				nomi[id].dopo = true;
+			else
+				std::getline(campi, nomi[id].testo, '#');
 		}
-	} else if (v.speciale)
-		s = "Special item";
-	return s;
+	}
+	return nomi;
+}
+
+string nome_inventario(const rete::Voce& v)
+{
+	if (!carte_inserite(v))
+		return etichetta(v) + (v.speciale ? " (Special item)" : "");
+	static const auto nomi = nomi_carte();
+	static const char* const multipli[] = {"", "Double ", "Triple ", "Quadruple "};
+	string prima = "+" + to_string(v.livello) + " ", dopo;
+	for (auto it = std::begin(v.carte); it != std::end(v.carte); ++it) {
+		if (!*it || std::find(std::begin(v.carte), it, *it) != it)
+			continue;
+		const auto carta = nomi.find(*it);
+		const auto numero = std::count(it, std::end(v.carte), *it);
+		const string quantita = multipli[numero - 1];
+		if (carta == nomi.end() || carta->second.testo.empty())
+			dopo += " (" + quantita + nome(*it) + ")";
+		else if (carta->second.dopo)
+			dopo += " " + quantita + carta->second.testo;
+		else
+			prima += quantita + carta->second.testo + " ";
+	}
+	return prima + nome(v.id, dopo);
+}
+
+void nome_riga(HDC dc, RECT r, const string& s, bool forte)
+{
+	const auto font = pnt_font(13, forte);
+	if (pnt_larghezza_testo(dc, s.c_str(), font) > r.right - r.left) {
+		// Mantieni il numero di slot insieme all'ultima parola del nome.
+		for (auto i = s.rfind(' '); i != string::npos && i > 0; i = s.rfind(' ', i - 1)) {
+			if (s[i + 1] == '[' || pnt_larghezza_testo(dc, s.substr(0, i).c_str(), font) > r.right - r.left)
+				continue;
+			RECT alto = r;
+			alto.bottom = r.top = (r.top + r.bottom) / 2;
+			testo(dc, alto, s.substr(0, i), C::Testo, 13, forte);
+			testo(dc, r, s.substr(i + 1), C::Testo, 13, forte);
+			return;
+		}
+	}
+	testo(dc, r, s, C::Testo, 13, forte);
 }
 
 bool preventivo_pronto()
@@ -365,11 +423,8 @@ void inventario(HDC dc, int fondo)
 		bool selezionato = i == g.scelta.riga;
 		tema_riga(dc, r, j, selezionato || (sopra(r) && !g.conferma));
 		icona_inventario(dc, 7, y + 6, v.id);
-		string info = note(v);
-		int h = info.empty() ? 37 : 21;
-		testo(dc, box(37, y, 201 - dx, h), etichetta(v), C::Testo, 13, selezionato);
-		testo(dc, box(37, y + 19, 242 - dx, 17), info, carte_inserite(v) ? C::Arancio : C::Rosso, 12);
-		testo(dc, box(238 - dx, y, 40, h), "x" + to_string(v.numero), C::Debole, 13, false, DT_RIGHT);
+		nome_riga(dc, box(37, y, 201 - dx, 37), nome_inventario(v), selezionato);
+		testo(dc, box(238 - dx, y, 40, 37), "x" + to_string(v.numero), C::Debole, 13, false, DT_RIGHT);
 		if (!g.conferma && !esito)
 			g.aree.push_back({ r, Riga, i });
 	}
@@ -1085,6 +1140,15 @@ bool raffina_aperta() { return g.aperta; }
 bool raffina_trascinata() { return g.trascina || g.scorre; }
 bool raffina_scorrimento() { return g.scorre; }
 
+void raffina_spazio_inventario(int larghezza, int altezza)
+{
+	if (larghezza == spazio_dx && altezza == altezza_inventario)
+		return;
+	spazio_dx = larghezza;
+	altezza_inventario = altezza;
+	pnt_ridisegna();
+}
+
 bool raffina_rect(RECT& r)
 {
 	if (!g.aperta || scala() <= 0)
@@ -1092,7 +1156,8 @@ bool raffina_rect(RECT& r)
 	int w = int(W * scala() + .5f);
 	const int altezza = fotogramma(GetTickCount()) >= INIZIO_ESITO ? H_ESITO : H;
 	int h = PNT_ALTEZZA_TITOLO + (g.ridotta ? 0 : int((altezza - Y_CORPO) * scala() + .5f));
-	int dx = pnt_schermo_larghezza() - w, dy = pnt_schermo_altezza() - h;
+	int dx = pnt_schermo_larghezza() - w - spazio_dx;
+	int dy = std::max(0, pnt_schermo_altezza() - std::max(h, altezza_inventario));
 	if (g.x == -1 && g.y == -1 && !g.trascina) {
 		g.x = dx / 2;
 		g.y = dy / 2;
