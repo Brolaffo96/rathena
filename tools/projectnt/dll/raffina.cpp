@@ -402,6 +402,7 @@ void icona_inventario(HDC dc, int x, int y, uint32_t id)
 }
 
 constexpr int X_LIVELLO = 224;
+constexpr int DISTANZA_FRECCE = 30;
 
 void livello_riga(HDC dc, int i, int y, RECT riga)
 {
@@ -423,7 +424,7 @@ void livello_riga(HDC dc, int i, int y, RECT riga)
 	testo(dc, testo_livello, obiettivo, C::Testo, 13, forte);
 	const int mezzo = pnt_s(9);
 	// Spazio fisso anche per +10 in grassetto, senza spostare le aree cliccabili.
-	const int distanza = pnt_s(30);
+	const int distanza = pnt_s(DISTANZA_FRECCE);
 	for (int verso : { -1, 1 }) {
 		const bool destra = verso > 0;
 		const bool attiva = !g.conferma && !g.inviata && (destra ? target < v.massimo : target > v.livello + 1);
@@ -448,7 +449,7 @@ void inventario(HDC dc, int fondo)
 {
 	tema_intestazione(dc, box(1, Y_CORPO, W - 2, 25));
 	testo(dc, box(8, Y_CORPO, 166, 25), "Item", C::Testo, 13, true);
-	testo(dc, box(X_LIVELLO - 55, Y_CORPO, 110, 25), "Current/Target", C::Testo, 13, true, DT_CENTER);
+	testo(dc, box(X_LIVELLO - DISTANZA_FRECCE - 2, Y_CORPO, 140, 25), "Current/Target", C::Testo, 13, true);
 	const int dx = limite_inventario() ? 14 : 0;
 	testo(dc, box(344, Y_CORPO, 36, 25), "Filter", C::Testo, 13, false, DT_RIGHT);
 	scheda(dc, rete::Arma,     387, 0,    "W");
