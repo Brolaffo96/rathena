@@ -493,9 +493,8 @@ void dettagli(HDC dc)
 		testo(dc, stato, p.errore, C::Rosso, 14, true);
 	else if (!rischio && p.gruppi)
 		testo(dc, stato, "Guaranteed success. No items will break.", C::Verde, 13);
-	else if (rischio)
-		testo(dc, stato, "Items at risk: " + to_string(p.totale), C::Rosso, 13, true);
-	testo(dc, box(9, 365, 530, 21), "You keep unused ore and Zeny.", C::Testo, 13);
+	const int y = rischio && !aggiorna && !*p.errore ? 355 : 365;
+	testo(dc, box(9, y, 260, 21), "You keep unused ore and Zeny.", C::Testo, 13);
 	if (rischio) {
 		grafica_fornace(dc, "^refining_renewal\\ico_notice", box(6, 412, 14, 13));
 		const char* avviso = "Equipment and slotted cards will disappear when refine fails.";
@@ -506,9 +505,9 @@ void dettagli(HDC dc)
 		pnt_scrivi(dc, r, avviso, RGB(24, 41, 198), pnt_font(px, false), DT_SINGLELINE | DT_VCENTER);
 	}
 	if (g.conferma && !g.inviata && g.con_carte) {
-		RECT r = box(275, 362, 266, 27);
+		RECT r = box(275, y - 3, 266, 27);
 		tema_spunta(dc, r, "", g.carte_accettate, sopra(r));
-		testo(dc, box(296, 362, 241, 27), "I agree to refine carded items.", sopra(r) ? C::Accento : C::Testo, 13, true);
+		testo(dc, box(296, y - 3, 241, 27), "I agree to refine carded items.", sopra(r) ? C::Accento : C::Testo, 13, true);
 		g.aree.push_back({ r, AccettaCarte });
 	}
 }
