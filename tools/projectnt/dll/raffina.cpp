@@ -642,7 +642,7 @@ RECT controlli_livello(HDC dc, bool grafica)
 		else
 			area.right = area.left + pnt_s(23);
 		RECT icona = area;
-		OffsetRect(&icona, 0, scarto);
+		OffsetRect(&icona, -verso * pnt_s(2), scarto);
 		tema_freccia_orizzontale(dc, icona, destra, attiva);
 		if (attiva)
 			g.aree.push_back({ area, Livello, verso });
