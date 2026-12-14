@@ -511,6 +511,25 @@ void tema_angolo(HDC dc, const RECT& f)
 	}
 }
 
+void tema_radio(HDC dc, const RECT& r, const char* testo, bool scelto, bool sopra, bool attivo)
+{
+	const int lato = pnt_s(12);
+	const int y = (r.top + r.bottom - lato) / 2;
+	const auto colore = !attivo ? PntColore::Debole : sopra ? PntColore::Accento : PntColore::Testo;
+	if (const auto* icona = pezzo(scelto ? "radiobtn_on" : "radiobtn_off"))
+		pnt_disegna_pezzo(dc, r.left, y, lato, lato, icona);
+	else {
+		RECT cerchio = { r.left, y, r.left + lato, y + lato };
+		pnt_tondo(dc, cerchio, tema_colore(PntColore::Sfondo), tema_colore(colore), lato);
+		if (scelto) {
+			InflateRect(&cerchio, -pnt_s(3), -pnt_s(3));
+			const auto c = tema_colore(PntColore::Accento);
+			pnt_tondo(dc, cerchio, c, c, lato);
+		}
+	}
+	tema_testo(dc, { r.left + lato + pnt_s(4), r.top, r.right, r.bottom }, testo, colore, 13, false, DT_LEFT);
+}
+
 void tema_spunta(HDC dc, const RECT& r, const char* testo, bool acceso, bool sopra)
 {
 	int lato = pnt_s(16);

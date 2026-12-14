@@ -11,7 +11,7 @@ namespace rete = projectnt::raffina::rete;
 using C = PntColore;
 using std::string;
 using std::to_string;
-constexpr int W = 790, H = 540, RIGHE = 9, DETTAGLI = 5;
+constexpr int W = 790, H = 519, RIGHE = 9, DETTAGLI = 5;
 constexpr int Y_CORPO = 30; // origine del contenuto nelle coordinate del disegno
 
 enum Azione { Titolo, Riduci, Chiudi, Riga, Pagina, Livello, Copie, Dettaglio, Raffina, Indietro, AccettaCarte, Conferma, Ritorno, PaginaEsito };
@@ -118,9 +118,13 @@ string note(const rete::Voce& v)
 {
 	string s;
 	if (carte_inserite(v)) {
-		for (auto id : v.carte)
-			if (id)
-				s += (s.empty() ? "" : ", ") + nome(id);
+		for (auto it = std::begin(v.carte); it != std::end(v.carte); ++it) {
+			if (!*it || std::find(std::begin(v.carte), it, *it) != it)
+				continue;
+			if (!s.empty())
+				s += ", ";
+			s += "x" + to_string(std::count(it, std::end(v.carte), *it)) + " " + nome(*it);
+		}
 	} else if (v.speciale)
 		s = "Special item";
 	return s;
@@ -226,10 +230,10 @@ bool sopra(RECT r)
 	return pnt_dentro(r, g.mx, g.my);
 }
 
-void tasto(HDC dc, RECT r, const string& s, Azione a, int valore = 0, bool attivo = true, bool forte = false)
+void tasto(HDC dc, RECT r, const string& s, Azione a, int valore = 0, bool attivo = true)
 {
 	auto stato = !attivo ? PntStato::Spento : sopra(r) ? PntStato::Sopra : PntStato::Normale;
-	tema_bottone(dc, r, s.c_str(), stato, forte);
+	tema_bottone(dc, r, s.c_str(), stato, false);
 	if (attivo)
 		g.aree.push_back({ r, a, valore });
 }
@@ -237,7 +241,7 @@ void tasto(HDC dc, RECT r, const string& s, Azione a, int valore = 0, bool attiv
 void scelta(HDC dc, RECT r, const string& s, Azione a, int valore, bool scelto, bool valido)
 {
 	bool attivo = valido && !g.conferma;
-	tema_chip(dc, r, s.c_str(), scelto, attivo && sopra(r), valido);
+	tema_radio(dc, r, s.c_str(), scelto, attivo && sopra(r), valido);
 	if (attivo)
 		g.aree.push_back({ r, a, valore });
 }
@@ -275,7 +279,7 @@ void inventario(HDC dc)
 		if (!g.conferma)
 			g.aree.push_back({ r, Riga, i });
 	}
-	pagine(dc, 100, 496, g.pagina, (static_cast<int>(g.righe.size()) + RIGHE - 1) / RIGHE, Pagina);
+	pagine(dc, 100, 490, g.pagina, (static_cast<int>(g.righe.size()) + RIGHE - 1) / RIGHE, Pagina);
 }
 
 void dettagli(HDC dc)
@@ -404,11 +408,11 @@ void risultati(HDC dc)
 		}
 		testo(dc, box(520, 158, 242, 34), to_string(usati) + " used    " + to_string(rimasti) + " kept", C::Testo, 14, false, DT_RIGHT);
 	}
-	pagine(dc, 314, 497, g.pagina_esito, (righe_esito() + RIGHE_ESITO - 1) / RIGHE_ESITO, PaginaEsito);
+	pagine(dc, 314, 490, g.pagina_esito, (righe_esito() + RIGHE_ESITO - 1) / RIGHE_ESITO, PaginaEsito);
 	if (g.risultato.ritorno)
-		tasto(dc, box(474, 492, 140, 34), g.ritorno ? "Loading..." : "Back", Ritorno, 0, !g.ritorno);
-	testo(dc, box(22, 492, 284, 34), to_string(g.conto.zeny) + " Zeny paid");
-	tasto(dc, box(630, 492, 146, 34), "Close", Chiudi);
+		tasto(dc, box(510, 490, 130, 24), g.ritorno ? "Loading..." : "Back", Ritorno, 0, !g.ritorno);
+	testo(dc, box(22, 490, 284, 24), to_string(g.conto.zeny) + " Zeny paid");
+	tasto(dc, box(646, 490, 130, 24), "Close", Chiudi);
 }
 
 void disegna(HDC dc)
@@ -440,7 +444,7 @@ void disegna(HDC dc)
 		testo(dc, box(70, a == string::npos ? 235 : 210, 650, 44), s.substr(0, a), C::Testo, 18, true, DT_CENTER);
 		if (a != string::npos)
 			testo(dc, box(70, 260, 650, 44), s.substr(a + 1), C::Testo, 18, true, DT_CENTER);
-		tasto(dc, box(630, 492, 146, 34), "Close", Chiudi);
+		tasto(dc, box(646, 490, 130, 24), "Close", Chiudi);
 		return;
 	}
 
@@ -451,36 +455,36 @@ void disegna(HDC dc)
 	tema_intestazione(dc, box(340, 44, 436, 30));
 	testo(dc, box(350, 44, 414, 30), etichetta(v), C::Testo, 15, true);
 	testo(dc, box(346, 80, 99, 32), "Target", C::Debole, 14, true);
-	tasto(dc, box(450, 80, 38, 32), "-", Livello, -1, !g.conferma && q.livello > v.livello + 1);
-	tema_campo(dc, box(494, 80, 94, 32), false);
-	testo(dc, box(494, 80, 94, 32), obiettivo, C::Testo, 18, true, DT_CENTER);
-	tasto(dc, box(594, 80, 38, 32), "+", Livello, 1, !g.conferma && q.livello < v.massimo);
+	tasto(dc, box(450, 84, 38, 24), "-", Livello, -1, !g.conferma && q.livello > v.livello + 1);
+	tema_campo(dc, box(494, 84, 94, 24), false);
+	testo(dc, box(494, 84, 94, 24), obiettivo, C::Testo, 18, true, DT_CENTER);
+	tasto(dc, box(594, 84, 38, 24), "+", Livello, 1, !g.conferma && q.livello < v.massimo);
 	testo(dc, box(638, 80, 132, 32), "Max +" + to_string(v.massimo), C::Debole, 14, false, DT_RIGHT);
 	bool conteggio = g.conto.sessione && g.scelta_conto.riga == q.riga;
 	string tutte = conteggio ? "All copies (" + to_string(g.conto.compatibili) + ")" : "All copies (...)";
 	testo(dc, box(346, 119, 99, 30), "Apply to", C::Debole, 14, true);
-	scelta(dc, box(450, 119, 104, 30), "Single", Copie, 0, !q.tutte, true);
-	scelta(dc, box(560, 119, 214, 30), tutte, Copie, 1, q.tutte, conteggio && g.conto.compatibili > 0);
+	scelta(dc, box(450, 119, 88, 30), "Single", Copie, 0, !q.tutte, true);
+	scelta(dc, box(554, 119, 162, 30), tutte, Copie, 1, q.tutte, conteggio && g.conto.compatibili > 0);
 	dettagli(dc);
 	testo(dc, box(700, 419, 76, 18), "Target", C::Debole, 13, true, DT_CENTER);
 	testo(dc, box(700, 437, 76, 32), obiettivo, C::Testo, 26, true, DT_CENTER);
 	if (g.inviata) {
-		tasto(dc, box(340, 492, 220, 34), "Refining to " + obiettivo + "...", Conferma, 0, false, true);
-		tasto(dc, box(630, 492, 146, 34), "Close", Chiudi);
+		tasto(dc, box(454, 490, 186, 24), "Refining to " + obiettivo + "...", Conferma, 0, false);
+		tasto(dc, box(646, 490, 130, 24), "Close", Chiudi);
 	} else if (g.conferma) {
 		// In posizione diversa da Refine: un doppio clic non deve confermare.
 		const string conferma = "Confirm " + obiettivo + " for " + to_string(g.conto.totale) + (g.conto.totale == 1 ? " item" : " items");
-		tasto(dc, box(340, 492, 220, 34), conferma, Conferma, 0, conferma_pronta(), true);
-		tasto(dc, box(630, 492, 146, 34), "Back", Indietro);
+		tasto(dc, box(454, 490, 186, 24), conferma, Conferma, 0, conferma_pronta());
+		tasto(dc, box(646, 490, 130, 24), "Back", Indietro);
 	} else {
-		tasto(dc, box(474, 492, 140, 34), "Cancel", Chiudi);
+		tasto(dc, box(510, 490, 130, 24), "Cancel", Chiudi);
 		// In attesa conserva l'aspetto del preventivo visibile, senza registrare il clic.
-		RECT r = box(630, 492, 146, 34);
+		RECT r = box(646, 490, 130, 24);
 		const string raffina = "Refine to " + obiettivo;
 		if (g.attesa && g.conto.codice)
-			tema_bottone(dc, r, raffina.c_str(), PntStato::Normale, true);
+			tema_bottone(dc, r, raffina.c_str(), PntStato::Normale, false);
 		else
-			tasto(dc, r, raffina, Raffina, 0, preventivo_pronto(), true);
+			tasto(dc, r, raffina, Raffina, 0, preventivo_pronto());
 	}
 }
 
