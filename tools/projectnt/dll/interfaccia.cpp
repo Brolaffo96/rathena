@@ -1140,12 +1140,12 @@ const PntIcona* pnt_suggerimento_nativo(const std::string& testo)
 	if (immagine.pixel.empty())
 		pnt_log("raffina: tooltip nativo attivo (%d x %d)", w, h);
 	immagine.pixel.resize(size_t(w) * h);
-	// Il gioco applica lo sfondo 0x88000000 solo durante la composizione.
+	// Il gioco applica lo sfondo solo durante la composizione.
 	const uint32_t fondo = g_tmp_fin.bit[0] & 0xffffff;
 	for (int y = 0; y < h; ++y) {
 		for (int x = 0; x < w; ++x) {
 			const auto rgb = g_tmp_fin.bit[y * g_tmp_fin.w + x] & 0xffffff;
-			immagine.pixel[y * w + x] = rgb == fondo ? 0x88000000u : 0xff000000u | rgb;
+			immagine.pixel[y * w + x] = rgb == fondo ? PNT_SFONDO_SUGGERIMENTO_OGGETTO : 0xff000000u | rgb;
 		}
 	}
 	return &immagine;

@@ -957,7 +957,7 @@ void tema_suggerimento_oggetto(HDC dc, const RECT& finestra, int x, int y, const
 		return;
 	x = std::clamp<int>(x, finestra.left, finestra.right - w);
 	y = std::clamp<int>(y - h, finestra.top, finestra.bottom - h);
-	static const PntIcona fondo = { 1, 1, { 0x88000000 } };
+	static const PntIcona fondo = { 1, 1, { PNT_SFONDO_SUGGERIMENTO_OGGETTO } };
 	pnt_disegna_pezzo(dc, x, y, w, h, &fondo);
 
 	auto scrivi = [&](const std::string& s, int alto) {
