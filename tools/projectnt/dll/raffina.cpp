@@ -462,13 +462,24 @@ const PntIcona* esagono_materiale(const PntIcona* base)
 	if (originale.pixel != base->pixel) {
 		pnt_libera_bitmap(&sagoma);
 		originale = sagoma = *base;
+		// Le diagonali sono antialiasate sul bianco. Ricava la copertura dal
+		// canale rosso (il piu' contrastato) e premoltiplica il blu del bordo.
+		const uint32_t blu = base->pixel[26 * 46 + 3];
+		const int contrasto = 255 - int((blu >> 16) & 255);
 		for (int y = 0; y < 53; ++y) {
-			const int basso = std::max(0, y - 38);
-			const int sinistra = 1 + (std::max(13 - y, basso) * 22 + 6) / 13;
-			const int destra = 44 - (basso * 22 + 6) / 13;
-			for (int x = 0; x < 46; ++x)
-				if (y == 0 || x < sinistra || x > destra)
-					sagoma.pixel[y * 46 + x] = 0;
+			const int distanza = std::max({0, 13 - y, y - 38});
+			const int bordo = 1 + (distanza * 7 + 2) / 4;
+			for (int x = 0; x < 46; ++x) {
+				auto& pixel = sagoma.pixel[y * 46 + x];
+				const int lato = y < 13 ? x : std::min(x, 45 - x);
+				if (y == 0 || y > 50 || x == 45 || lato < bordo - 1)
+					pixel = 0;
+				else if (distanza && lato <= bordo + 1 && contrasto) {
+					const int a = std::min(255, (255 - int((pixel >> 16) & 255)) * 255 / contrasto);
+					auto canale = [&](int shift) { return (((blu >> shift) & 255) * a + 127) / 255; };
+					pixel = (uint32_t(a) << 24) | (canale(16) << 16) | (canale(8) << 8) | canale(0);
+				}
+			}
 		}
 	}
 	return &sagoma;
