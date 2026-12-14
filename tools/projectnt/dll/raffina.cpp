@@ -233,8 +233,8 @@ bool sopra(RECT r)
 void tasto(HDC dc, RECT r, const string& s, Azione a, int valore = 0, bool attivo = true)
 {
 	auto stato = !attivo ? PntStato::Spento : sopra(r) ? PntStato::Sopra : PntStato::Normale;
-	if (a == Livello)
-		tema_freccia(dc, r, valore > 0, attivo);
+	if (a == Livello || a == Pagina)
+		tema_freccia(dc, r, a == Livello ? valore > 0 : valore > g.pagina, attivo);
 	else
 		tema_bottone(dc, r, s.c_str(), stato, a == Raffina || a == Conferma);
 	if (attivo)
@@ -458,10 +458,9 @@ void disegna(HDC dc)
 	tema_intestazione(dc, box(340, 44, 436, 30));
 	testo(dc, box(350, 44, 414, 30), etichetta(v), C::Testo, 15, true);
 	testo(dc, box(346, 80, 99, 32), "Target", C::Debole, 14, true);
-	tasto(dc, box(450, 84, 38, 24), "", Livello, -1, !g.conferma && q.livello > v.livello + 1);
-	tema_campo(dc, box(494, 84, 94, 24), false);
-	testo(dc, box(494, 84, 94, 24), obiettivo, C::Testo, 18, true, DT_CENTER);
-	tasto(dc, box(594, 84, 38, 24), "", Livello, 1, !g.conferma && q.livello < v.massimo);
+	tasto(dc, box(482, 84, 38, 24), "", Livello, -1, !g.conferma && q.livello > v.livello + 1);
+	testo(dc, box(520, 84, 42, 24), obiettivo, C::Testo, 18, true, DT_CENTER);
+	tasto(dc, box(562, 84, 38, 24), "", Livello, 1, !g.conferma && q.livello < v.massimo);
 	testo(dc, box(638, 80, 132, 32), "Max +" + to_string(v.massimo), C::Debole, 14, false, DT_RIGHT);
 	bool conteggio = g.conto.sessione && g.scelta_conto.riga == q.riga;
 	string tutte = conteggio ? "All copies (" + to_string(g.conto.compatibili) + ")" : "All copies (...)";
