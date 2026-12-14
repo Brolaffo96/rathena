@@ -39,6 +39,7 @@ struct Finestra {
 	std::vector<int> ordine; // posizione a video -> indice originale del server
 	rete::Richiesta scelta = {};
 	rete::Riepilogo conto = {};
+	std::unordered_map<uint32_t, uint32_t> minerali; // per oggetto, solo per la finestra corrente
 	bool scorte = false;
 	rete::Richiesta scelta_conto = {};
 	DWORD inizio_attesa = 0;
@@ -258,6 +259,7 @@ bool conferma_pronta()
 void chiedi()
 {
 	g.conferma = false;
+	auto richiesta = g.scelta;
 	if (!livello_aumentato()) {
 		// Nessun tentativo: azzera il preventivo e scarta eventuali risposte in volo.
 		g.aggiorna = g.attesa;
@@ -269,7 +271,12 @@ void chiedi()
 			if (v.id == voce.id && v.livello == voce.livello)
 				g.conto.compatibili += v.numero;
 		g.conto.totale = g.scelta.tutte ? g.conto.compatibili : 1;
-		return;
+		// Prima selezione: chiedi al server il minerale del primo passo.
+		// Non conservare il codice di conferma o i costi di questa anteprima.
+		if (g.minerali.count(voce.id))
+			return;
+		++richiesta.livello;
+		richiesta.tutte = 0;
 	}
 	if (g.attesa) {
 		g.aggiorna = true;
@@ -279,7 +286,7 @@ void chiedi()
 		g.inizio_attesa = GetTickCount();
 	g.aggiorna = false;
 	const size_t n = g.scelta.posizione ? sizeof(g.scelta) : offsetof(rete::Richiesta, posizione);
-	g.attesa = pnt_manda(rete::CZ_SCELTA, &g.scelta, n);
+	g.attesa = pnt_manda(rete::CZ_SCELTA, &richiesta, n);
 	if (!g.attesa)
 		g.esito = "Connection lost. Talk to the refiner again.";
 }
@@ -674,13 +681,15 @@ void disegna_moneta(HDC dc, RECT r)
 	pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, &moneta);
 }
 
-const PntIcona* esagono_materiale(const PntIcona* base)
+const PntIcona* esagono_materiale(const PntIcona* base, bool riposo)
 {
 	// Il bordo esterno della bitmap originale include pezzi dello sfondo.
 	// In alto a destra la spunta occupa tutto l'angolo.
 	if (!base || base->w != 46 || base->h != 53)
 		return base;
-	static PntIcona originale, sagoma;
+	static PntIcona originali[2], sagome[2];
+	auto& originale = originali[riposo];
+	auto& sagoma = sagome[riposo];
 	if (originale.pixel != base->pixel) {
 		pnt_libera_bitmap(&sagoma);
 		originale = sagoma = *base;
@@ -700,6 +709,18 @@ const PntIcona* esagono_materiale(const PntIcona* base)
 					const int a = std::min(255, (255 - int((pixel >> 16) & 255)) * 255 / contrasto);
 					auto canale = [&](int shift) { return (((blu >> shift) & 255) * a + 127) / 255; };
 					pixel = (uint32_t(a) << 24) | (canale(16) << 16) | (canale(8) << 8) | canale(0);
+				}
+				// A riposo schiarisci solo la cornice, rispettando l'alfa premoltiplicata.
+				if (riposo && pixel && (std::min(x, 45 - x) < bordo + 6 || (x >= 32 && y <= 12))) {
+					const int a = pixel >> 24;
+					const int rosso = (pixel >> 16) & 255;
+					if (rosso * 255 >= 108 * a) {
+						// Inverti la spunta bianca sulla cornice chiara.
+						const int spunta = x >= 34 && y <= 11 ? std::max(0, rosso - 135) : 0;
+						const int tinta = a - spunta;
+						auto schiarisci = [&](int shift) { return (((blu >> shift) & 255) * a / 255 + tinta) / 2; };
+						pixel = (pixel & 0xff000000u) | (schiarisci(16) << 16) | (schiarisci(8) << 8) | schiarisci(0);
+					}
 				}
 			}
 		}
@@ -754,15 +775,17 @@ bool fornace(HDC dc, bool manca_materiale)
 	// Il contorno visibile misura 40 x 46, esclusi i margini trasparenti.
 	const RECT materiale = pannello(18, 238, 42, 49);
 	pnt_disegna_pezzo(dc, materiale.left, materiale.top, materiale.right - materiale.left,
-	                 materiale.bottom - materiale.top, esagono_materiale(selezione));
+	                 materiale.bottom - materiale.top, esagono_materiale(selezione, !livello_aumentato()));
 	const auto& m = p.costo[0];
+	const auto& voce = g.righe[g.scelta_conto.riga];
+	const auto anteprima = g.minerali.find(voce.id);
+	const auto minerale = riposo_senza_costi && anteprima != g.minerali.end() ? anteprima->second : m.id;
 	if (riposo_senza_costi)
 		testo(dc, pannello(63, 10, 136, 21), "Success --", C::Testo, 13, true, DT_CENTER);
-	else {
+	else
 		percentuale_fornace(dc, p.da[0]);
-		tema_icona(dc, pannello(27, 250, 24, 24), oggetto_icona(m.id));
-	}
-	const auto& voce = g.righe[g.scelta_conto.riga];
+	if (minerale)
+		tema_icona(dc, pannello(27, 250, 24, 24), oggetto_icona(minerale));
 	oggetto_fornace(dc, voce.id, p.totale);
 	// Targhette sfumate per la quantita' e il nome sui bordi scuri della fornace.
 	static const PntIcona targhetta = [] {
@@ -810,8 +833,8 @@ bool fornace(HDC dc, bool manca_materiale)
 	if (attivo)
 		g.aree.push_back({ pulsante, Raffina });
 
-	if (!riposo_senza_costi && m.id && !g.trascina && !g.scorre && sopra(materiale))
-		tema_suggerimento_oggetto(dc, pannello(0, 0, 262, 301), materiale.left, materiale.top, nome(m.id));
+	if (minerale && !g.trascina && !g.scorre && sopra(materiale))
+		tema_suggerimento_oggetto(dc, pannello(0, 0, 262, 301), materiale.left, materiale.top, nome(minerale));
 
 	return true;
 }
@@ -1360,6 +1383,12 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 		for (auto& a : p.da)
 			a.probabilita[sizeof(a.probabilita) - 1] = 0;
 		g.attesa = false;
+		if (!g.aggiorna && g.scelta.riga < g.righe.size() && p.materiali == 1)
+			g.minerali[g.righe[g.scelta.riga].id] = p.costo[0].id;
+		if (!g.aggiorna && !livello_aumentato()) {
+			pnt_ridisegna();
+			return;
+		}
 		// Il preventivo rifiutato non consuma la sessione. Conserva la selezione
 		// e richiedi un nuovo preventivo solo al prossimo aumento del livello.
 		if (!g.aggiorna && !std::strcmp(p.errore, rete::SCADUTO)) {
