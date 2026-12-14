@@ -396,8 +396,8 @@ bool fornace(HDC dc, bool manca_materiale)
 	}
 	probabilita(dc, titolo, a, DT_CENTER);
 	tema_icona(dc, pannello(119, 51, 24, 24), oggetto_icona(m.id));
-	const auto id = g.righe[g.scelta_conto.riga].id;
-	tema_icona(dc, pannello(119, 195, 24, 24), oggetto_icona(id));
+	const auto& voce = g.righe[g.scelta_conto.riga];
+	tema_icona(dc, pannello(119, 195, 24, 24), oggetto_icona(voce.id));
 	// Targhette sfumate per la quantita' e il nome sui bordi scuri della fornace.
 	static const PntIcona targhetta = [] {
 		PntIcona t{ 246, 1, {} };
@@ -418,7 +418,7 @@ bool fornace(HDC dc, bool manca_materiale)
 	}
 	testo(dc, quantita, richiesti, !g.scorte && manca_materiale ? C::Rosso : C::Testo, 13);
 	pezzo(&targhetta, 8, 230, 246, 13);
-	testo(dc, pannello(8, 228, 246, 17), to_string(p.totale) + "x " + nome(id), C::Testo, 13, true, DT_CENTER);
+	testo(dc, pannello(8, 228, 246, 17), to_string(p.totale) + "x " + etichetta(voce), C::Testo, 13, true, DT_CENTER);
 
 	pezzo(bottone, 83, 246, 96, 48);
 	testo(dc, pannello(86, 252, 90, 18), "Refine +" + to_string(g.scelta_conto.livello), C::Testo, 13, true, DT_CENTER);
