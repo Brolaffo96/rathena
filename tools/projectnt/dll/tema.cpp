@@ -923,8 +923,7 @@ void tema_suggerimento_oggetto(HDC dc, const RECT& finestra, int x, int y, const
 	if (const auto* nativo = pnt_suggerimento_nativo(testo)) {
 		if (nativo->w <= finestra.right - finestra.left && nativo->h <= finestra.bottom - finestra.top) {
 			x = std::clamp<int>(x, finestra.left, finestra.right - nativo->w);
-			const int sopra = y - nativo->h - 3;
-			y = std::clamp<int>(sopra >= finestra.top ? sopra : y + 12, finestra.top, finestra.bottom - nativo->h);
+			y = std::clamp<int>(y - nativo->h, finestra.top, finestra.bottom - nativo->h);
 			pnt_disegna_pezzo(dc, x, y, nativo->w, nativo->h, nativo);
 			return;
 		}
@@ -957,9 +956,8 @@ void tema_suggerimento_oggetto(HDC dc, const RECT& finestra, int x, int y, const
 	if (h > finestra.bottom - finestra.top)
 		return;
 	x = std::clamp<int>(x, finestra.left, finestra.right - w);
-	const int sopra = y - h - pnt_s(3);
-	y = std::clamp<int>(sopra >= finestra.top ? sopra : y + pnt_s(12), finestra.top, finestra.bottom - h);
-	static const PntIcona fondo = { 1, 1, { 0xbb000000 } };
+	y = std::clamp<int>(y - h, finestra.top, finestra.bottom - h);
+	static const PntIcona fondo = { 1, 1, { 0x88000000 } };
 	pnt_disegna_pezzo(dc, x, y, w, h, &fondo);
 
 	auto scrivi = [&](const std::string& s, int alto) {

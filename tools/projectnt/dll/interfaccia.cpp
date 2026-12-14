@@ -492,6 +492,7 @@ bool leggi_superficie(uintptr_t f, int ox, int oy, int w, int h)
 bool disegna_balloon(const char* testo, int& w, int& h)
 {
 	using Metodo = void(__thiscall*)(void*);
+	using Inizializza = void(__thiscall*)(void*, int, int);
 	using Testo = void(__thiscall*)(void*, const char*, int);
 	using Distruggi = void*(__thiscall*)(void*, unsigned);
 	alignas(16) uint8_t finestra[0xcc] = {};
@@ -499,11 +500,16 @@ bool disegna_balloon(const char* testo, int& w, int& h)
 		const auto vt = reinterpret_cast<const uintptr_t*>(0xd16f6c);
 		if (*reinterpret_cast<uintptr_t*>(GESTORE_FINESTRE) != 0xd27a48 ||
 		    vt[0] != 0x5255c0 || vt[1] != 0x5333a0 || vt[0x44 / 4] != 0x52e9f0 ||
+		    memcmp(reinterpret_cast<const void*>(0xa8d8c0), "\x55\x8b\xec\x53\x8b\xd9\x56\x57\x8b\x4b\x24", 11) ||
 		    memcmp(reinterpret_cast<const void*>(0x522b40), "\x55\x8b\xec\x6a\xff\x68\x66\x7f\xbb\x00", 10) ||
 		    memcmp(reinterpret_cast<const void*>(0x5376d0), "\x55\x8b\xec\x83\xec\x08\x53\x8b\xd9", 9))
 			return false;
 		reinterpret_cast<Metodo>(0x522b40)(finestra);
 		__try {
+			// Come nell'inventario, serve gia' una superficie per misurare il testo.
+			reinterpret_cast<Inizializza>(0xa8d8c0)(finestra, 8, 8);
+			if (!*reinterpret_cast<uintptr_t*>(finestra + 0x24))
+				return false;
 			// Il layout ridimensiona la superficie e spezza il testo a 35 caratteri.
 			reinterpret_cast<Testo>(0x5376d0)(finestra, testo, 35);
 			w = *reinterpret_cast<int*>(finestra + 0x14);
@@ -1131,6 +1137,8 @@ const PntIcona* pnt_suggerimento_nativo(const std::string& testo)
 	}
 	immagine.w = w;
 	immagine.h = h;
+	if (immagine.pixel.empty())
+		pnt_log("raffina: tooltip nativo attivo (%d x %d)", w, h);
 	immagine.pixel.resize(size_t(w) * h);
 	// Il gioco applica lo sfondo 0x88000000 solo durante la composizione.
 	const uint32_t fondo = g_tmp_fin.bit[0] & 0xffffff;

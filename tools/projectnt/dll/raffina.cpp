@@ -461,6 +461,7 @@ void inventario(HDC dc, int fondo)
 	const int dx = limite_inventario() ? 14 : 0;
 	constexpr int x_icona = 8, x_nome = x_icona + 29;
 	string suggerimento;
+	POINT ancora = {};
 	for (int j = 0; j < RIGHE; ++j) {
 		int posizione = g.prima + j;
 		if (posizione >= static_cast<int>(g.ordine.size()))
@@ -488,14 +489,16 @@ void inventario(HDC dc, int fondo)
 		nome_riga(dc, box(x_nome, y, X_FORNACE - dx - x_nome - 2, 30), label);
 		if (!g.conferma && !g.inviata) {
 			g.aree.push_back({ r, Riga, i });
-			if (!g.trascina && !g.scorre && sopra(r))
+			if (!g.trascina && !g.scorre && sopra(r)) {
+				ancora = { r.left + pnt_s(x_icona - 4), r.top };
 				suggerimento = label + ": " + quantita + " ea.";
+			}
 		}
 	}
 	if (dx)
 		barra_inventario(dc, fondo - Y_LISTA);
 	if (!suggerimento.empty())
-		tema_suggerimento_oggetto(dc, box(1, Y_CORPO, W - 2, fondo - Y_CORPO), g.mx, g.my, suggerimento);
+		tema_suggerimento_oggetto(dc, box(1, Y_CORPO, W - 2, fondo - Y_CORPO), ancora.x, ancora.y, suggerimento);
 }
 
 string percorso_livelli(const rete::Gruppo& a)
