@@ -499,8 +499,7 @@ void dettagli(HDC dc)
 		tema_spunta(dc, r, "", g.carte_accettate, sopra(r));
 		testo(dc, box(29, 404, 241, 27), "I agree to refine carded items.", sopra(r) ? C::Accento : C::Testo, 13, true);
 		g.aree.push_back({ r, AccettaCarte });
-	} else if (p.speciali)
-		testo(dc, box(9, 404, 264, 27), "Special items: " + to_string(p.speciali), C::Arancio, 13);
+	}
 }
 
 // Un colpo per l'intero lotto. Se il server tarda, resta sull'ultimo fotogramma
