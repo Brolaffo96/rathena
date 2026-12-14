@@ -40,6 +40,7 @@ struct Finestra {
 	rete::Richiesta scelta = {};
 	rete::Riepilogo conto = {};
 	std::unordered_map<uint32_t, uint32_t> minerali; // per oggetto, solo per la finestra corrente
+	std::unordered_map<uint32_t, uint32_t> scorte_minerali; // ultima quantita' per materiale
 	bool scorte = false;
 	rete::Richiesta scelta_conto = {};
 	DWORD inizio_attesa = 0;
@@ -796,7 +797,12 @@ bool fornace(HDC dc, bool manca_materiale)
 	}();
 	const bool mostra_scorta = g.scorte && !riposo_senza_costi;
 	const string scorta = mostra_scorta ? to_string(p.disponibili[0]) : "";
-	const string richiesti = riposo_senza_costi ? "--" : (mostra_scorta ? "/" : "x") + to_string(m.numero);
+	string richiesti;
+	if (riposo_senza_costi) {
+		const auto scorta_ore = g.scorte_minerali.find(minerale);
+		richiesti = scorta_ore != g.scorte_minerali.end() ? to_string(scorta_ore->second) : "--";
+	} else
+		richiesti = (mostra_scorta ? "/" : "x") + to_string(m.numero);
 	pezzo(&targhetta, 3, 286, 72, 15);
 	RECT quantita = pannello(3, 286, 72, 15);
 	int px_ore = 12;
@@ -1383,8 +1389,11 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 		for (auto& a : p.da)
 			a.probabilita[sizeof(a.probabilita) - 1] = 0;
 		g.attesa = false;
-		if (!g.aggiorna && g.scelta.riga < g.righe.size() && p.materiali == 1)
+		if (!g.aggiorna && g.scelta.riga < g.righe.size() && p.materiali == 1) {
 			g.minerali[g.righe[g.scelta.riga].id] = p.costo[0].id;
+			if (n == sizeof(p))
+				g.scorte_minerali[p.costo[0].id] = p.disponibili[0];
+		}
 		if (!g.aggiorna && !livello_aumentato()) {
 			pnt_ridisegna();
 			return;
