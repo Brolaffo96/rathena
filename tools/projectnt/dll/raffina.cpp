@@ -433,11 +433,13 @@ void icona_inventario(HDC dc, int x, int y, uint32_t id)
 void imbuto(HDC dc)
 {
 	// Etichetta senza cornice: solo le sei schede sono cliccabili.
-	const auto bordo = tema_colore(C::Testo);
-	const auto fondo = tema_colore(C::Bordo);
+	// Stessa tavolozza dell'icona di avviso della fornace.
+	constexpr COLORREF bordo = RGB(69, 105, 185);
+	constexpr COLORREF fondo = RGB(175, 196, 240);
 	const int y = Y_CORPO + 6;
-	pnt_riempi(dc, box(6, y, 15, 3), bordo);
-	pnt_riempi(dc, box(7, y + 1, 13, 1), fondo);
+	pnt_riempi(dc, box(7, y, 13, 1), bordo);
+	pnt_riempi(dc, box(6, y + 1, 15, 2), bordo);
+	pnt_riempi(dc, box(7, y + 1, 13, 2), fondo);
 	for (int i = 1; i <= 5; ++i) {
 		pnt_riempi(dc, box(6 + i, y + 2 + i, 15 - 2 * i, 1), bordo);
 		pnt_riempi(dc, box(7 + i, y + 2 + i, 13 - 2 * i, 1), fondo);
