@@ -474,7 +474,7 @@ void inventario(HDC dc, int fondo)
 		if (i == g.scelta.riga)
 			tema_riga(dc, r, 0, true);
 		icona_inventario(dc, x_icona, y + 2, v.id);
-		testo(dc, box(x_icona, y + 19, 24, 11), to_string(v.numero), C::Testo, 10, false, DT_RIGHT);
+		testo(dc, box(x_icona - 6, y + 18, 24, 11), to_string(v.numero), C::Testo, 10, false, DT_RIGHT);
 		const string label = "+" + to_string(v.livello) + " " + nome_inventario(v);
 		nome_riga(dc, box(x_nome, y, X_FORNACE - dx - x_nome - 2, 30), label);
 		if (!g.conferma && !g.inviata) {
