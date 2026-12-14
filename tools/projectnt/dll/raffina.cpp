@@ -205,11 +205,19 @@ string nome_inventario(const rete::Voce& v)
 
 void nome_riga(HDC dc, RECT r, const string& s)
 {
+	auto scrivi = [dc](const RECT& area, const string& nome, int px) {
+		// Come nel deposito, ombra di un pixel in basso a destra.
+		RECT ombra = area;
+		OffsetRect(&ombra, 1, 1);
+		pnt_scrivi(dc, ombra, nome.c_str(), RGB(231, 231, 231), pnt_font(px, false),
+		           DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+		testo(dc, area, nome, C::Testo, px);
+	};
 	const int spazio = r.right - r.left;
 	for (int px = 12; px >= 11; --px) {
 		const auto font = pnt_font(px, false);
 		if (pnt_larghezza_testo(dc, s.c_str(), font) <= spazio) {
-			testo(dc, r, s, C::Testo, px);
+			scrivi(r, s, px);
 			return;
 		}
 		// Mantieni il numero di slot insieme all'ultima parola del nome.
@@ -220,12 +228,12 @@ void nome_riga(HDC dc, RECT r, const string& s)
 				break;
 			RECT alto = r;
 			alto.bottom = r.top = (r.top + r.bottom) / 2;
-			testo(dc, alto, s.substr(0, i), C::Testo, px);
-			testo(dc, r, s.substr(i + 1), C::Testo, px);
+			scrivi(alto, s.substr(0, i), px);
+			scrivi(r, s.substr(i + 1), px);
 			return;
 		}
 	}
-	testo(dc, r, s, C::Testo, 11);
+	scrivi(r, s, 11);
 }
 
 bool livello_aumentato()
