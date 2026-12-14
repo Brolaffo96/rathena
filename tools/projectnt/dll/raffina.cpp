@@ -676,7 +676,7 @@ string etichetta_raffina()
 bool fornace(HDC dc, bool manca_materiale)
 {
 	const auto& p = g.conto;
-	const bool riposo_senza_costi = !p.gruppi && !p.materiali && !*p.errore;
+	const bool riposo_senza_costi = !p.gruppi && !p.materiali;
 	if ((!riposo_senza_costi && (p.gruppi != 1 || p.materiali != 1)) || g.scelta_conto.riga >= g.righe.size())
 		return false;
 
@@ -739,7 +739,7 @@ bool fornace(HDC dc, bool manca_materiale)
 
 	pezzo(bottone, 83, 246, 96, 48);
 	testo(dc, pannello(89, 252, 84, 18), etichetta_raffina(), C::Testo, 13, true, DT_CENTER);
-	const string costo = to_string(p.zeny);
+	const string costo = riposo_senza_costi && *p.errore ? "--" : to_string(p.zeny);
 	const RECT prezzo = pannello(107, 271, 64, 16);
 	const int px = pnt_larghezza_testo(dc, costo.c_str(), pnt_font(13, true)) > prezzo.right - prezzo.left ? 11 : 13;
 	pnt_scrivi(dc, prezzo, costo.c_str(), RGB(255, 255, 255), pnt_font(px, true), DT_VCENTER | DT_SINGLELINE | DT_RIGHT);
@@ -826,7 +826,7 @@ void dettagli(HDC dc, bool aggiorna, bool manca_materiale)
 	const bool rischio = p.gruppi && !tutti_garantiti(p);
 	if (aggiorna)
 		testo(dc, stato, "Updating quote...", C::Debole, 13, false, DT_CENTER);
-	else if (*p.errore && !manca_materiale)
+	else if (*p.errore && !manca_materiale && p.gruppi)
 		pnt_scrivi(dc, stato, p.errore, tema_colore(C::Rosso), pnt_font(13, true), DT_CENTER | DT_VCENTER | DT_WORDBREAK);
 	if (g.conferma && !g.inviata && g.con_carte) {
 		const RECT r = box(6, Y_PULSANTI, W - 162, 24);
@@ -841,6 +841,8 @@ void dettagli(HDC dc, bool aggiorna, bool manca_materiale)
 		while (px > 9 && pnt_larghezza_testo(dc, avviso, pnt_font(px, false)) > r.right - r.left)
 			--px;
 		pnt_scrivi(dc, r, avviso, RGB(24, 41, 198), pnt_font(px, false), DT_SINGLELINE | DT_VCENTER);
+	} else if (!aggiorna && !p.gruppi && *p.errore && !manca_materiale) {
+		testo(dc, box(10, Y_PULSANTI, W - 110, 24), p.errore, C::Rosso, 12);
 	} else if (!*p.errore || manca_materiale) {
 		testo(dc, box(10, Y_PULSANTI, W - 168, 24), "You keep unused ore and Zeny.", C::Testo, 13);
 	}
@@ -1114,7 +1116,7 @@ void disegna(HDC dc)
 	const bool aggiorna = g.attesa && livello_aumentato() && GetTickCount() - g.inizio_attesa >= 150;
 	const bool manca_materiale = !aggiorna && std::strcmp(g.conto.errore, "Not enough materials.") == 0;
 	dettagli(dc, aggiorna, manca_materiale);
-	controlli(dc, aggiorna || (*g.conto.errore && !manca_materiale));
+	controlli(dc, aggiorna || (g.conto.gruppi && *g.conto.errore && !manca_materiale));
 	if (g.conferma) {
 		// Posizione distinta dal pulsante sulla fornace, anche con un doppio clic.
 		string conferma = "Confirm +" + to_string(g.scelta.livello);
