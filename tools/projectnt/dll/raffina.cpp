@@ -3,6 +3,7 @@
 #include "../../../src/custom/projectnt_raffina_pacchetti.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <cstring>
 #include <sstream>
@@ -509,15 +510,35 @@ void percentuale_fornace(HDC dc, const rete::Gruppo& a)
 	probabilita(dc, titolo, a, DT_CENTER);
 }
 
-RECT cornice_controllo(HDC dc, int x, bool grafica)
+RECT cornice_controllo(HDC dc, int x, int altezza, bool grafica)
 {
-	const RECT area = pannello(x, 251, 64, 38);
+	const int y = 270 - altezza / 2;
+	const RECT area = pannello(x, y, 64, altezza);
 	// Riusa la cornice della percentuale, mantenendo angoli e bordi a misura originale.
 	const auto* base = grafica ? pnt_pezzo_ui("^refining_renewal\\bg_refining_wait_00") : nullptr;
 	if (base) {
+		// Sfuma l'ombra sullo sfondo della fornace seguendo i quattro fotogrammi di riposo.
+		static const auto ombre = [] {
+			std::array<PntIcona, 4> serie;
+			constexpr unsigned intensita[] = { 48, 36, 24, 36 };
+			for (int i = 0; i < 4; ++i) {
+				auto& ombra = serie[i];
+				ombra.w = 64;
+				ombra.h = 4;
+				for (int riga = 0; riga < ombra.h; ++riga)
+					for (int col = 0; col < ombra.w; ++col) {
+						const int bordo = std::min({ col, ombra.w - 1 - col, 5 });
+						const unsigned alfa = intensita[i] * (ombra.h - riga) * bordo / 20;
+						ombra.pixel.push_back(alfa << 24);
+					}
+			}
+			return serie;
+		}();
+		pnt_disegna_pezzo(dc, area.left, area.bottom, area.right - area.left, pnt_s(4), &ombre[g.fotogramma_riposo]);
 		// I quattro punti restano negli angoli fissi da 10 x 9 pixel.
 		constexpr int sx[] = { 60, 70, 192, 202 }, sy[] = { 8, 17, 22, 31 };
-		constexpr int dx[] = { 0, 10, 54, 64 }, dy[] = { 251, 260, 280, 289 };
+		constexpr int dx[] = { 0, 10, 54, 64 };
+		const int dy[] = { y, y + 9, y + altezza - 9, y + altezza };
 		for (int j = 0; j < 3; ++j) {
 			for (int i = 0; i < 3; ++i) {
 				const RECT r = pannello(x + dx[i], dy[j], dx[i+1] - dx[i], dy[j+1] - dy[j]);
@@ -537,7 +558,7 @@ void controlli_livello(HDC dc, bool grafica)
 		return;
 	const auto& q = g.scelta;
 	const auto& voce = g.righe[q.riga];
-	cornice_controllo(dc, 183, grafica);
+	cornice_controllo(dc, 183, 38, grafica);
 	testo(dc, pannello(186, 258, 32, 24), "+" + to_string(q.livello), C::Testo, 15, true, DT_CENTER);
 	for (int verso : { 1, -1 }) {
 		const bool su = verso > 0;
@@ -709,7 +730,7 @@ void dettagli(HDC dc, bool aggiorna, bool manca_materiale)
 	// Il server conta le copie compatibili anche nel preventivo singolo.
 	const bool stessa_riga = p.sessione && g.scelta_conto.riga == g.scelta.riga;
 	const bool attiva = stessa_riga && p.compatibili > 1 && !g.conferma && !g.inviata;
-	const RECT tutte = grafica ? cornice_controllo(dc, 15, true) : pannello(2, 268, 74, 24);
+	const RECT tutte = grafica ? cornice_controllo(dc, 15, 23, true) : pannello(2, 268, 74, 24);
 	RECT label = tutte;
 	label.left = (tutte.left + tutte.right - pnt_s(13) - pnt_larghezza_testo(dc, "All", pnt_font(13, true))) / 2;
 	if (const auto* icona = pnt_pezzo_ui(g.scelta.tutte ? "^tipbox\\checkbox_check" : "^tipbox\\checkbox")) {
