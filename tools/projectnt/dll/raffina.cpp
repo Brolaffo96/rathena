@@ -449,15 +449,32 @@ void livello_riga(HDC dc, int i, int y, RECT riga)
 	}
 }
 
+void imbuto(HDC dc)
+{
+	// Etichetta senza cornice: solo le sei schede sono cliccabili.
+	const auto bordo = tema_colore(C::Testo);
+	const auto fondo = tema_colore(C::Bordo);
+	const int y = Y_CORPO + 6;
+	pnt_riempi(dc, box(6, y, 15, 3), bordo);
+	pnt_riempi(dc, box(7, y + 1, 13, 1), fondo);
+	for (int i = 1; i <= 5; ++i) {
+		pnt_riempi(dc, box(6 + i, y + 2 + i, 15 - 2 * i, 1), bordo);
+		pnt_riempi(dc, box(7 + i, y + 2 + i, 13 - 2 * i, 1), fondo);
+	}
+	pnt_riempi(dc, box(11, y + 8, 5, 4), bordo);
+	pnt_riempi(dc, box(12, y + 8, 3, 3), fondo);
+	pnt_riempi(dc, box(11, y + 12, 3, 1), bordo);
+}
+
 void inventario(HDC dc, int fondo)
 {
 	tema_intestazione(dc, box(1, Y_CORPO, X_FORNACE - 1, 25));
-	testo(dc, box(4, Y_CORPO, 36, 25), "Filter", C::Testo, 13, true);
-	scheda(dc, rete::Arma,      42, 0,    "W");
-	scheda(dc, rete::Armatura,  66, 0,    "A");
-	scheda(dc, rete::Testa,     90, 2228, "H");
-	scheda(dc, rete::Mantello, 114, 2503, "G");
-	scheda(dc, rete::Scudo,    138, 2101, "Sh");
+	imbuto(dc);
+	scheda(dc, rete::Arma,      27, 0,    "W");
+	scheda(dc, rete::Armatura,  54, 0,    "A");
+	scheda(dc, rete::Testa,     81, 2228, "H");
+	scheda(dc, rete::Mantello, 108, 2503, "G");
+	scheda(dc, rete::Scudo,    135, 2101, "Sh");
 	scheda(dc, rete::Scarpe,   162, 2403, "S");
 	testo(dc, box(X_LIVELLO - DISTANZA_FRECCE - 2, Y_CORPO, 140, 25), "Refine Level", C::Testo, 13, true);
 	const int dx = limite_inventario() ? 14 : 0;
