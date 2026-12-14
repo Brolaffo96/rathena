@@ -453,7 +453,7 @@ void inventario(HDC dc, int fondo)
 {
 	tema_intestazione(dc, box(1, Y_CORPO, W - 2, 25));
 	const bool esito = g.fotogramma >= INIZIO_ESITO;
-	testo(dc, box(8, Y_CORPO, 166, 25), esito ? "Before refinement" : "Inventory", C::Testo, 13, true);
+	testo(dc, box(8, Y_CORPO, 166, 25), esito ? "Before refinement" : "Item", C::Testo, 13, true);
 	testo(dc, box(X_LIVELLO - 55, Y_CORPO, 110, 25), "Current/Target", C::Testo, 13, true, DT_CENTER);
 	const int dx = limite_inventario() ? 14 : 0;
 	testo(dc, box(344, Y_CORPO, 36, 25), "Filter", C::Testo, 13, false, DT_RIGHT);
