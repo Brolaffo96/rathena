@@ -631,6 +631,9 @@ void controlli_livello(HDC dc, bool grafica)
 			: cornice_controllo(dc, destra ? 225 : 189, 280, 30, 24, false);
 		RECT icona = area;
 		OffsetRect(&icona, verso * pnt_s(2), 0);
+		// I puntini della cornice sono un pixel piu' a destra del centro delle frecce.
+		if (grafica && destra)
+			OffsetRect(&icona, pnt_s(1), 0);
 		tema_freccia_orizzontale(dc, icona, destra, attiva);
 		if (attiva)
 			g.aree.push_back({ area, Livello, verso });
@@ -714,13 +717,13 @@ bool fornace(HDC dc, bool manca_materiale)
 		pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, immagine);
 	};
 	pezzo(fuoco, 0, 0, 262, 301);
-	pezzo(esagono_materiale(selezione), 108, 36, 46, 53);
+	pezzo(esagono_materiale(selezione), 29, 244, 36, 41);
 	const auto& m = p.costo[0];
 	if (riposo_senza_costi)
 		testo(dc, pannello(63, 10, 136, 21), "Success --", C::Testo, 13, true, DT_CENTER);
 	else {
 		percentuale_fornace(dc, p.da[0]);
-		tema_icona(dc, pannello(119, 51, 24, 24), oggetto_icona(m.id));
+		tema_icona(dc, pannello(35, 253, 24, 24), oggetto_icona(m.id));
 	}
 	const auto& voce = g.righe[g.scelta_conto.riga];
 	oggetto_fornace(dc, voce.id, p.totale);
@@ -734,16 +737,20 @@ bool fornace(HDC dc, bool manca_materiale)
 	const bool mostra_scorta = g.scorte && !riposo_senza_costi;
 	const string scorta = mostra_scorta ? to_string(p.disponibili[0]) : "";
 	const string richiesti = riposo_senza_costi ? "--" : (mostra_scorta ? "/" : "x") + to_string(m.numero);
-	const int larghezza = pnt_larghezza_testo(dc, scorta.c_str(), pnt_font(13, false));
-	const int totale = larghezza + pnt_larghezza_testo(dc, richiesti.c_str(), pnt_font(13, false));
-	pezzo(&targhetta, 66, 89, 130, 15);
-	RECT quantita = pannello(66, 88, 130, 17);
+	pezzo(&targhetta, 11, 285, 72, 15);
+	RECT quantita = pannello(11, 285, 72, 15);
+	int px_ore = 13;
+	const string conteggio = scorta + richiesti;
+	while (px_ore > 10 && pnt_larghezza_testo(dc, conteggio.c_str(), pnt_font(px_ore, false)) > quantita.right - quantita.left)
+		--px_ore;
+	const int larghezza = pnt_larghezza_testo(dc, scorta.c_str(), pnt_font(px_ore, false));
+	const int totale = larghezza + pnt_larghezza_testo(dc, richiesti.c_str(), pnt_font(px_ore, false));
 	quantita.left += (quantita.right - quantita.left - totale) / 2;
 	if (mostra_scorta) {
-		testo(dc, quantita, scorta, p.disponibili[0] < m.numero ? C::Rosso : C::Testo, 13);
+		testo(dc, quantita, scorta, p.disponibili[0] < m.numero ? C::Rosso : C::Testo, px_ore);
 		quantita.left += larghezza;
 	}
-	testo(dc, quantita, richiesti, !g.scorte && manca_materiale ? C::Rosso : C::Testo, 13);
+	testo(dc, quantita, richiesti, !g.scorte && manca_materiale ? C::Rosso : C::Testo, px_ore);
 	pezzo(&targhetta, 8, 230, 246, 13);
 	testo(dc, pannello(8, 228, 246, 17), etichetta(voce), C::Testo, 13, true, DT_CENTER);
 
