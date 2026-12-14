@@ -518,8 +518,9 @@ void controlli_livello(HDC dc, bool grafica)
 	// Riusa la cornice della percentuale, mantenendo angoli e bordi a misura originale.
 	const auto* base = grafica ? pnt_pezzo_ui("^refining_renewal\\bg_refining_wait_00") : nullptr;
 	if (base) {
-		constexpr int sx[] = { 60, 70, 192, 202 }, sy[] = { 8, 13, 26, 31 };
-		constexpr int dx[] = { 183, 193, 248, 258 }, dy[] = { 247, 252, 288, 293 };
+		// I quattro punti restano negli angoli fissi da 10 x 9 pixel.
+		constexpr int sx[] = { 60, 70, 192, 202 }, sy[] = { 8, 17, 22, 31 };
+		constexpr int dx[] = { 183, 193, 248, 258 }, dy[] = { 247, 256, 284, 293 };
 		for (int j = 0; j < 3; ++j) {
 			for (int i = 0; i < 3; ++i) {
 				const RECT r = pannello(dx[i], dy[j], dx[i+1] - dx[i], dy[j+1] - dy[j]);
