@@ -601,7 +601,6 @@ void risultati(HDC dc)
 		      C::Testo, 12, false, DT_RIGHT);
 	} else
 		testo(dc, box(8, 381, 248, 24), "No materials required.", C::Debole, 13);
-	testo(dc, box(8, 406, p.materiali > 1 ? 123 : 247, 24), to_string(p.zeny) + " Zeny paid", C::Testo, 13);
 	pagine(dc, 131, 406, g.dettaglio, p.materiali, Dettaglio);
 
 	// Il pannello di selezione lascia spazio allo storico, senza spostare l'inventario.
