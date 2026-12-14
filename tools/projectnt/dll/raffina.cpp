@@ -648,6 +648,27 @@ RECT controlli_livello(HDC dc, bool grafica)
 	return tutte;
 }
 
+void disegna_moneta(HDC dc, RECT r)
+{
+	const auto* base = pnt_pezzo_ui("^refining_renewal\\bt_refining_normal");
+	if (!base || base->w != 96 || base->h != 48)
+		return;
+	static PntIcona originale, moneta;
+	if (originale.pixel != base->pixel) {
+		pnt_libera_bitmap(&moneta);
+		originale = *base;
+		moneta = {16, 14, {}};
+		// Isola la moneta dorata dallo sfondo blu del pulsante.
+		for (int y = 26; y < 26 + moneta.h; ++y) {
+			for (int x = 7; x < 7 + moneta.w; ++x) {
+				const auto pixel = base->pixel[y * base->w + x];
+				moneta.pixel.push_back(((pixel >> 16) & 255) > (pixel & 255) ? pixel : 0);
+			}
+		}
+	}
+	pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, &moneta);
+}
+
 const PntIcona* esagono_materiale(const PntIcona* base)
 {
 	// Il bordo esterno della bitmap originale include pezzi dello sfondo.
@@ -1098,17 +1119,22 @@ void risultati(HDC dc)
 	pagine(dc, 29, y_materiale + 30, g.dettaglio, p.materiali, Dettaglio);
 	if (g.mostra_zeny) {
 		const int y = y_materiale + (p.materiali > 1 ? 57 : 39);
-		const string spesi = to_string(e.zeny_spesi) + " spent";
-		const string tenuti = to_string(p.zeny - e.zeny_spesi) + " kept";
+		disegna_moneta(dc, box(10, y, 16, 14));
+		testo(dc, box(35, y, 35, 15), "Zeny", C::Testo, 13);
+		char importo[40];
+		pnt_numero(importo, sizeof(importo), e.zeny_spesi);
+		const string spesi = string(importo) + " spent";
+		pnt_numero(importo, sizeof(importo), p.zeny - e.zeny_spesi);
+		const string tenuti = string(importo) + " kept";
 		const string totale = spesi + "   " + tenuti;
 		const RECT r = box(35, y + 15, 149, 15);
 		if (pnt_larghezza_testo(dc, totale.c_str(), pnt_font(12, false)) <= r.right - r.left) {
-			testo(dc, box(35, y, 149, 15), "Zeny", C::Testo, 13);
 			testo(dc, r, totale, C::Testo, 12);
 		} else {
-			testo(dc, box(5, y, 48, 15), "Zeny", C::Testo, 13);
-			testo(dc, box(53, y, 131, 15), spesi, C::Testo, 12, false, DT_RIGHT);
-			testo(dc, r, tenuti, C::Testo, 12, false, DT_RIGHT);
+			const RECT prima = box(65, y, 119, 15);
+			const int font = pnt_larghezza_testo(dc, spesi.c_str(), pnt_font(12, false)) <= prima.right - prima.left ? 12 : 11;
+			testo(dc, prima, spesi, C::Testo, font, false, DT_RIGHT);
+			testo(dc, r, tenuti, C::Testo, font, false, DT_RIGHT);
 		}
 	}
 
