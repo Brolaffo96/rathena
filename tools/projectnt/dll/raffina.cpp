@@ -203,13 +203,15 @@ string nome_inventario(const rete::Voce& v)
 	return prima + nome(v.id, dopo);
 }
 
-void nome_riga(HDC dc, RECT r, const string& s)
+void nome_riga(HDC dc, RECT r, const string& s, COLORREF fondo)
 {
-	auto scrivi = [dc](const RECT& area, const string& nome, int px) {
+	// Nero con opacita' 24/255 sul fondo della riga, anche durante la selezione.
+	const COLORREF tinta = RGB(GetRValue(fondo) * 231 / 255, GetGValue(fondo) * 231 / 255, GetBValue(fondo) * 231 / 255);
+	auto scrivi = [dc, tinta](const RECT& area, const string& nome, int px) {
 		// Come nel deposito, ombra di un pixel in basso a destra.
 		RECT ombra = area;
 		OffsetRect(&ombra, 1, 1);
-		pnt_scrivi(dc, ombra, nome.c_str(), RGB(231, 231, 231), pnt_font(px, false),
+		pnt_scrivi(dc, ombra, nome.c_str(), tinta, pnt_font(px, false),
 		           DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
 		testo(dc, area, nome, C::Testo, px);
 	};
@@ -495,13 +497,15 @@ void inventario(HDC dc, int fondo)
 		const int altezza = Y_LISTA + (fondo - Y_LISTA) * (j + 1) / RIGHE - cima;
 		const int y = cima + (altezza - 30) / 2;
 		RECT r = box(1, cima, X_FORNACE - 1 - dx, altezza);
-		if (i == g.scelta.riga)
+		const bool selezionata = i == g.scelta.riga;
+		if (selezionata)
 			tema_riga(dc, r, 0, true);
 		icona_inventario(dc, x_icona, y + 2, v.id);
 		const string quantita = to_string(v.numero);
 		quantita_icona(dc, box(x_icona, y + 2, 24, 24), quantita);
 		const string label = "+" + to_string(v.livello) + " " + nome_inventario(v);
-		nome_riga(dc, box(x_nome, y, X_FORNACE - dx - x_nome - 2, 30), label);
+		nome_riga(dc, box(x_nome, y, X_FORNACE - dx - x_nome - 2, 30), label,
+		          tema_colore(selezionata ? C::Sopra : C::Sfondo));
 		if (!g.conferma && !g.inviata) {
 			g.aree.push_back({ r, Riga, i });
 			if (!g.trascina && !g.scorre && sopra(r)) {
@@ -671,7 +675,7 @@ void oggetto_fornace(HDC dc, uint32_t id, int numero)
 
 string etichetta_raffina()
 {
-	return g.conto.totale > 1 ? "Refine (" + to_string(g.conto.totale) + ")" : "Refine";
+	return g.conto.totale > 1 ? "Refine " + to_string(g.conto.totale) + " ea." : "Refine";
 }
 
 bool fornace(HDC dc, bool manca_materiale)
@@ -739,7 +743,12 @@ bool fornace(HDC dc, bool manca_materiale)
 	testo(dc, pannello(8, 228, 246, 17), etichetta(voce), C::Testo, 13, true, DT_CENTER);
 
 	pezzo(bottone, 83, 246, 96, 48);
-	testo(dc, pannello(89, 252, 84, 18), etichetta_raffina(), C::Testo, 13, true, DT_CENTER);
+	const RECT azione = pannello(86, 252, 90, 18);
+	const string etichetta_azione = etichetta_raffina();
+	int carattere = 13;
+	while (carattere > 10 && pnt_larghezza_testo(dc, etichetta_azione.c_str(), pnt_font(carattere, true)) > azione.right - azione.left)
+		--carattere;
+	testo(dc, azione, etichetta_azione, C::Testo, carattere, true, DT_CENTER);
 	const string costo = riposo_senza_costi && *p.errore ? "--" : to_string(p.zeny);
 	const RECT prezzo = pannello(107, 271, 64, 16);
 	const int px = pnt_larghezza_testo(dc, costo.c_str(), pnt_font(13, true)) > prezzo.right - prezzo.left ? 11 : 13;
