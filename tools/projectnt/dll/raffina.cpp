@@ -571,7 +571,7 @@ void percentuale_fornace(HDC dc, const rete::Gruppo& a)
 	probabilita(dc, titolo, a, DT_CENTER);
 }
 
-RECT cornice_controllo(HDC dc, int x, int centro_y, int larghezza, int altezza, bool grafica, bool ombra_sotto = false)
+RECT cornice_controllo(HDC dc, int x, int centro_y, int larghezza, int altezza, bool grafica)
 {
 	const int y = centro_y - altezza / 2;
 	const RECT area = pannello(x, y, larghezza, altezza);
@@ -581,11 +581,11 @@ RECT cornice_controllo(HDC dc, int x, int centro_y, int larghezza, int altezza, 
 		// Il bordo sopra la percentuale oscilla di un pixel nei quattro fotogrammi di riposo.
 		constexpr int spostamento[] = { 0, 1, 0, -1 };
 		const int scarto = spostamento[g.fotogramma_riposo];
-		// Per All specchia le quattro righe della sfumatura sotto la cornice.
+		// Specchia le quattro righe della sfumatura sotto le cornici di All e delle frecce.
 		for (int i = 0; i < 4; ++i) {
 			const int margine = i < 2 ? 3 : 1;
 			const int ombra = larghezza - 1 - 2 * margine;
-			const int riga = ombra_sotto ? y + altezza + 3 - i : y - 4 + i;
+			const int riga = y + altezza + 3 - i;
 			const RECT r = pannello(x + scarto + margine, riga, ombra, 1);
 			pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, base,
 			                  95, 4 + i, ombra, 1);
@@ -807,7 +807,7 @@ void dettagli(HDC dc, bool aggiorna, bool manca_materiale)
 	// Il server conta le copie compatibili anche nel preventivo singolo.
 	const bool stessa_riga = p.sessione && g.scelta_conto.riga == g.scelta.riga;
 	const bool attiva = stessa_riga && p.compatibili > 1 && !g.conferma && !g.inviata;
-	const RECT tutte = grafica ? cornice_controllo(dc, 183, 270, 64, 23, true, true) : pannello(2, 268, 74, 24);
+	const RECT tutte = grafica ? cornice_controllo(dc, 183, 270, 64, 23, true) : pannello(2, 268, 74, 24);
 	RECT label = tutte;
 	label.left = (tutte.left + tutte.right - pnt_s(13) - pnt_larghezza_testo(dc, "All", pnt_font(13, true))) / 2;
 	if (const auto* icona = pnt_pezzo_ui(g.scelta.tutte ? "^tipbox\\checkbox_check" : "^tipbox\\checkbox")) {
