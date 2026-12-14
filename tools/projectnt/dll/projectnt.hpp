@@ -144,7 +144,7 @@ bool tema_riquadro(HDC dc, const RECT& r, const char* base);
 void tema_slot(HDC dc, int x, int y, const PntIcona* icona);
 void tema_slot(HDC dc, const RECT& r, const PntIcona* icona);
 void tema_con_skin(HDC dc, void (*disegna)(HDC));
-void tema_barra_azioni(HDC dc, const RECT& r);
+void tema_barra_azioni(HDC dc, const RECT& r, bool compatta = false);
 void tema_suggerimento(HDC dc, int x, int y, const char* testo); // riquadretto vicino al mouse
 void tema_tratteggio(HDC dc, int x0, int x1, int y); // linea tratteggiata (come le righe della posta)
 

@@ -14,7 +14,8 @@ using std::to_string;
 constexpr int W = 548, H_ESITO = 436, RIGHE = 6, DETTAGLI = 5;
 constexpr int Y_CORPO = 30, X_FORNACE = W - 1 - 262; // origine del contenuto nelle coordinate del disegno
 constexpr int Y_AZIONI = Y_CORPO + 301;
-constexpr int H = Y_AZIONI + 36;
+constexpr int H = Y_AZIONI + 29;
+constexpr int Y_PULSANTI = Y_AZIONI + 3;
 constexpr int Y_RIEPILOGO = Y_AZIONI;
 constexpr int Y_LISTA = Y_CORPO + 25;
 constexpr int Y_STATO = Y_AZIONI - 30;
@@ -616,15 +617,15 @@ void dettagli(HDC dc, bool aggiorna, bool manca_materiale)
 	else if (*p.errore && !manca_materiale)
 		pnt_scrivi(dc, stato, p.errore, tema_colore(C::Rosso), pnt_font(13, true), DT_CENTER | DT_VCENTER | DT_WORDBREAK);
 	if (rischio) {
-		grafica_fornace(dc, "^refining_renewal\\ico_notice", box(6, Y_AZIONI + 12, 14, 13));
+		grafica_fornace(dc, "^refining_renewal\\ico_notice", box(6, Y_AZIONI + 8, 14, 13));
 		const char* avviso = "Equipment and slotted cards will disappear when refine fails.";
-		const RECT r = box(24, Y_AZIONI + 6, 334, 24);
+		const RECT r = box(24, Y_PULSANTI, 334, 24);
 		int px = 12;
 		while (px > 9 && pnt_larghezza_testo(dc, avviso, pnt_font(px, false)) > r.right - r.left)
 			--px;
 		pnt_scrivi(dc, r, avviso, RGB(24, 41, 198), pnt_font(px, false), DT_SINGLELINE | DT_VCENTER);
 	} else if (!*p.errore || manca_materiale) {
-		testo(dc, box(10, Y_AZIONI + 6, 348, 24), "You keep unused ore and Zeny.", C::Testo, 13);
+		testo(dc, box(10, Y_PULSANTI, 348, 24), "You keep unused ore and Zeny.", C::Testo, 13);
 	}
 	if (g.conferma && !g.inviata && g.con_carte) {
 		RECT r = box(10, Y_STATO + 2, 266, 27);
@@ -869,12 +870,12 @@ void disegna(HDC dc)
 		}
 		colpo(dc);
 		controlli(dc, g.con_carte);
-		tema_barra_azioni(dc, box(0, Y_AZIONI, W, H - Y_AZIONI));
-		tasto(dc, box(454, Y_AZIONI + 6, 86, 24), "Close", Chiudi);
+		tema_barra_azioni(dc, box(0, Y_AZIONI, W, H - Y_AZIONI), true);
+		tasto(dc, box(454, Y_PULSANTI, 86, 24), "Close", Chiudi);
 		return;
 	}
 
-	tema_barra_azioni(dc, box(0, Y_AZIONI, W, H - Y_AZIONI));
+	tema_barra_azioni(dc, box(0, Y_AZIONI, W, H - Y_AZIONI), true);
 	if (!g.esito.empty()) {
 		const auto& s = g.esito;
 		size_t a = s.find('\n');
@@ -884,7 +885,7 @@ void disegna(HDC dc)
 		testo(dc, box(13, a == string::npos ? 203 : 178, 522, 44), s.substr(0, a), C::Testo, 18, true, DT_CENTER);
 		if (a != string::npos)
 			testo(dc, box(13, 228, 522, 44), s.substr(a + 1), C::Testo, 18, true, DT_CENTER);
-		tasto(dc, box(454, Y_AZIONI + 6, 86, 24), "Close", Chiudi);
+		tasto(dc, box(454, Y_PULSANTI, 86, 24), "Close", Chiudi);
 		return;
 	}
 
@@ -895,10 +896,10 @@ void disegna(HDC dc)
 	if (g.conferma) {
 		// Posizione distinta dal pulsante sulla fornace, anche con un doppio clic.
 		string conferma = "Confirm +" + to_string(g.scelta.livello);
-		tasto(dc, box(364, Y_AZIONI + 6, 110, 24), conferma, Conferma, 0, conferma_pronta());
-		tasto(dc, box(481, Y_AZIONI + 6, 59, 24), "Back", Indietro);
+		tasto(dc, box(364, Y_PULSANTI, 110, 24), conferma, Conferma, 0, conferma_pronta());
+		tasto(dc, box(481, Y_PULSANTI, 59, 24), "Back", Indietro);
 	} else
-		tasto(dc, box(454, Y_AZIONI + 6, 86, 24), "Cancel", Chiudi);
+		tasto(dc, box(454, Y_PULSANTI, 86, 24), "Cancel", Chiudi);
 }
 
 void annulla()

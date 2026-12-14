@@ -392,8 +392,10 @@ PntTitolo tema_titolo_classico(HDC dc, const RECT& f, const char* titolo, int mx
 	return t;
 }
 
-void tema_barra_azioni(HDC dc, const RECT& r)
+void tema_barra_azioni(HDC dc, const RECT& r, bool compatta)
 {
+	if (compatta && tre_pezzi(dc, r, "btnbar_left2", "btnbar_mid2", "btnbar_right2", true))
+		return;
 	if (!tre_pezzi(dc, r, "btnbar_left3", "btnbar_mid3", "btnbar_right3", true))
 		tema_separatore(dc, r.left, r.right, r.top);
 }
