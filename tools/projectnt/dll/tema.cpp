@@ -541,7 +541,22 @@ void tema_radio(HDC dc, const RECT& r, const char* testo, bool scelto, bool sopr
 	const auto* icona = g_usa_skin ? pezzo_skin(nome) : nullptr;
 	if (!icona)
 		icona = pnt_pezzo_ui(scelto ? "^radiobtn_on" : "^radiobtn_off");
-	if (icona && attivo)
+	if (icona && !attivo) {
+		// Conserva il disegno della skin e schiarisci il grigio rispettando l'alfa premoltiplicato.
+		static PntIcona originale, grigia;
+		if (originale.w != icona->w || originale.h != icona->h || originale.pixel != icona->pixel) {
+			pnt_libera_bitmap(&grigia);
+			originale = grigia = *icona;
+			for (auto& p : grigia.pixel) {
+				const unsigned alfa = p >> 24;
+				const unsigned luce = (77 * GetBValue(p) + 150 * GetGValue(p) + 29 * GetRValue(p)) >> 8;
+				const unsigned tono = (luce + alfa) / 2;
+				p = (alfa << 24) | (tono * 0x010101u);
+			}
+		}
+		icona = &grigia;
+	}
+	if (icona)
 		pnt_disegna_pezzo(dc, r.left, y, lato, lato, icona);
 	else {
 		RECT cerchio = { r.left, y, r.left + lato, y + lato };
