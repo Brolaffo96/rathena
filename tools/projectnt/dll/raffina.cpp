@@ -415,6 +415,11 @@ void scheda(HDC dc, rete::Categoria tipo, int x, uint32_t id, const char* sigla)
 		? (attiva ? "\xB9\xE6\xBE\xEE\xB1\xB8-1" : "\xB9\xE6\xBE\xEE\xB1\xB8-2")
 		: nullptr;
 	tema_scheda_equip(dc, r, tipo == rete::Arma, attiva, id, sigla, grafica);
+	if (!g.disponibili[tipo]) {
+		// Il grigio indica un filtro non selezionato. Attenua solo le categorie vuote.
+		static const PntIcona velo = { 1, 1, { 0x99999999u } };
+		pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, &velo);
+	}
 	if (disponibile)
 		g.aree.push_back({ r, Categoria, tipo });
 }
@@ -988,9 +993,7 @@ void colpo(HDC dc)
 
 void azione_esito(HDC dc, bool indietro, bool successo)
 {
-	// Il pulsante "again" lascia una fascia per il costo. Usa la faccia
-	// continua di "return" su tutta l'altezza dell'incavo destro.
-	const RECT r = pannello(indietro ? 18 : 140, 250, 101, indietro ? 38 : 51);
+	const RECT r = pannello(indietro ? 18 : 140, 250, 101, 38);
 	const bool attivo = indietro ? (g.risultato.ritorno && !g.ritorno) : successo;
 	const char* etichetta = indietro ? (g.ritorno ? "Loading..." : "Back") : (successo ? "Close" : "Refine");
 	const Azione azione = indietro ? Ritorno : Chiudi;
@@ -1015,6 +1018,20 @@ void esito_fornace(HDC dc)
 	std::snprintf(file, sizeof(file), "^refining_renewal\\bg_refining_%s_%02d", riuscite ? "success" : "fail", indice);
 	if (!grafica_fornace(dc, file, pannello(0, 0, 262, 301)))
 		grafica_fornace(dc, "^refining_renewal\\bg_refining_wait_00", pannello(0, 0, 262, 301));
+	else if (const auto* sfondo = pnt_pezzo_ui(file); sfondo && sfondo->w == 262 && sfondo->h == 301) {
+		// Copri l'incavo del costo sotto il pulsante destro con il fondo specchiato di Back.
+		static std::unordered_map<const PntIcona*, PntIcona> fasce;
+		auto& fascia = fasce[sfondo];
+		if (!fascia.w) {
+			fascia = { 131, 13, std::vector<uint32_t>(131 * 13) };
+			for (int y = 0; y < fascia.h; ++y) {
+				const auto* riga = sfondo->pixel.data() + (288 + y) * sfondo->w;
+				std::reverse_copy(riga, riga + fascia.w, fascia.pixel.data() + y * fascia.w);
+			}
+		}
+		const RECT r = pannello(131, 288, fascia.w, fascia.h);
+		pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, &fascia);
+	}
 	const string livello = "+" + to_string(g.scelta.livello);
 	testo(dc, pannello(62, 9, 138, 21), misto ? "Mixed results" : riuscite ? "Success " + livello : "Upgrade failed!",
 	      riuscite && !misto ? C::Verde : C::Testo, 13, true, DT_CENTER);
