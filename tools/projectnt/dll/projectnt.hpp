@@ -240,7 +240,7 @@ void tema_pulsante_titolo(HDC dc, const RECT& r, const char* simbolo, bool sopra
 constexpr int PNT_ALTEZZA_TITOLO = 17;
 struct PntTitolo { RECT barra, riduci, chiudi; };
 PntTitolo tema_titolo_classico(HDC dc, const RECT& finestra, const char* titolo, int mx, int my, bool ridotta);
-void tema_bottone(HDC dc, const RECT& r, const char* testo, PntStato stato, bool grassetto);
+void tema_bottone(HDC dc, const RECT& r, const char* testo, PntStato stato, bool grassetto, bool ombra = false);
 void tema_campo(HDC dc, const RECT& r, bool fuoco);
 void tema_cursore_testo(HDC dc, int x, const RECT& campo);
 void tema_tendina(HDC dc, const RECT& r);

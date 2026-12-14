@@ -239,7 +239,7 @@ bool sopra(RECT r)
 void tasto(HDC dc, RECT r, const string& s, Azione a, int valore = 0, bool attivo = true)
 {
 	auto stato = !attivo ? PntStato::Spento : a != Raffina && sopra(r) ? PntStato::Sopra : PntStato::Normale;
-	tema_bottone(dc, r, s.c_str(), stato, a == Raffina || a == Conferma);
+	tema_bottone(dc, r, s.c_str(), stato, a == Raffina || a == Conferma, true);
 	if (attivo)
 		g.aree.push_back({ r, a, valore });
 }

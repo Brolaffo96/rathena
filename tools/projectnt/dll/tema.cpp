@@ -398,14 +398,23 @@ void tema_barra_azioni(HDC dc, const RECT& r)
 		tema_separatore(dc, r.left, r.right, r.top);
 }
 
-void tema_bottone(HDC dc, const RECT& r, const char* testo, PntStato stato, bool grassetto)
+void tema_bottone(HDC dc, const RECT& r, const char* testo, PntStato stato, bool grassetto, bool ombra)
 {
+	auto etichetta = [&](RECT area, COLORREF colore, bool forte, COLORREF fondo, UINT formato) {
+		const auto font = pnt_font(13, forte);
+		if (ombra && stato != PntStato::Spento) {
+			RECT sotto = area;
+			OffsetRect(&sotto, 1, 1);
+			pnt_scrivi(dc, sotto, testo, mescola(fondo, colore, 14), font, formato);
+		}
+		pnt_scrivi(dc, area, testo, colore, font, formato);
+	};
 	if (pulsante_gravity(dc, r, stato)) {
 		COLORREF c = stato == PntStato::Spento ? tema_colore(PntColore::Debole) : tema_colore(PntColore::Testo);
 		bool g = grassetto || stato == PntStato::Acceso || stato == PntStato::AccesoSopra;
 		RECT t = r;
 		t.bottom -= std::max<LONG>(1, (r.bottom - r.top) / 20); // i pezzi hanno l'ombra in basso: testo un filo piu' su
-		pnt_scrivi(dc, t, testo, c, pnt_font(13, g), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+		etichetta(t, c, g, tema_colore(PntColore::Pannello), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 		return;
 	}
 	COLORREF pieno, bordo, scritta;
@@ -439,7 +448,7 @@ void tema_bottone(HDC dc, const RECT& r, const char* testo, PntStato stato, bool
 			break;
 	}
 	pnt_tondo(dc, r, pieno, bordo, pnt_s(8));
-	pnt_scrivi(dc, r, testo, scritta, pnt_font(13, grassetto), DT_CENTER | DT_VCENTER);
+	etichetta(r, scritta, grassetto, pieno, DT_CENTER | DT_VCENTER);
 }
 
 void tema_campo(HDC dc, const RECT& r, bool fuoco)
