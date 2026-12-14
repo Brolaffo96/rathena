@@ -308,7 +308,7 @@ void inventario(HDC dc)
 		string info = note(v);
 		int h = info.empty() ? 37 : 21;
 		testo(dc, box(299, y, 201, h), etichetta(v), selezionato ? C::Accento : C::Testo, 13, selezionato);
-		testo(dc, box(299, y + 19, 242, 17), info, C::Arancio, 12);
+		testo(dc, box(299, y + 19, 242, 17), info, carte_inserite(v) ? C::Arancio : C::Rosso, 12);
 		testo(dc, box(500, y, 40, h), "x" + to_string(v.numero), C::Debole, 13, false, DT_RIGHT);
 		if (!g.conferma && !esito)
 			g.aree.push_back({ r, Riga, i });
@@ -417,7 +417,7 @@ bool fornace(HDC dc, bool manca_materiale)
 	}
 	testo(dc, quantita, richiesti, !g.scorte && manca_materiale ? C::Rosso : C::Testo, 13);
 	pezzo(&targhetta, 8, 230, 246, 13);
-	testo(dc, pannello(8, 228, 246, 17), nome(id), C::Testo, 13, true, DT_CENTER);
+	testo(dc, pannello(8, 228, 246, 17), to_string(p.totale) + "x " + nome(id), C::Testo, 13, true, DT_CENTER);
 
 	pezzo(bottone, 83, 246, 96, 48);
 	testo(dc, pannello(86, 252, 90, 18), "Refine +" + to_string(g.scelta_conto.livello), C::Testo, 13, true, DT_CENTER);
@@ -471,29 +471,22 @@ void dettagli(HDC dc)
 	}
 	const bool aggiorna = g.attesa && (g.scelta_conto.riga != g.scelta.riga || GetTickCount() - g.inizio_attesa >= 150);
 	const bool manca_materiale = !aggiorna && std::strcmp(p.errore, "Not enough materials.") == 0;
-	const bool grafica = fornace(dc, manca_materiale);
-	if (!grafica)
+	if (!fornace(dc, manca_materiale))
 		tabella_costi(dc, manca_materiale);
 
 	const RECT linea = box(1, 331, W - 2, 1);
 	tema_separatore(dc, linea.left, linea.right, linea.top);
-	if (grafica) {
-		const auto& m = p.costo[0];
-		testo(dc, box(9, 334, 174, 22), percorso_livelli(p.da[0]), C::Testo, 13, true);
-		testo(dc, box(184, 334, 184, 22), "Max. " + to_string(m.numero) + " " + nome(m.id),
-		      manca_materiale ? C::Rosso : C::Testo, 13, true, DT_CENTER);
-	} else
-		testo(dc, box(9, 334, 528, 22), to_string(p.totale) + " items   /   Target +" + to_string(g.scelta.livello), C::Testo, 13, true);
+	const RECT stato = box(9, 344, 530, 21);
 	const bool sicuro = p.gruppi == 1 && garantito(p.da[0]);
 	if (aggiorna)
-		testo(dc, box(9, 356, 530, 21), "Updating quote...", C::Debole, 13);
+		testo(dc, stato, "Updating quote...", C::Debole, 13);
 	else if (*p.errore)
-		testo(dc, box(9, 356, 530, 21), p.errore, C::Rosso, 14, true);
+		testo(dc, stato, p.errore, C::Rosso, 14, true);
 	else if (sicuro)
-		testo(dc, box(9, 356, 530, 21), "Guaranteed success. No items will break.", C::Verde, 13);
+		testo(dc, stato, "Guaranteed success. No items will break.", C::Verde, 13);
 	else
-		testo(dc, box(9, 356, 530, 21), "At risk: " + to_string(p.totale) + ". Failure destroys the item and its cards.", C::Rosso, 13, true);
-	testo(dc, box(9, 377, 530, 21), "You keep unused ore and Zeny.", C::Testo, 13);
+		testo(dc, stato, "At risk: " + to_string(p.totale) + ". Failure destroys the item and its cards.", C::Rosso, 13, true);
+	testo(dc, box(9, 365, 530, 21), "You keep unused ore and Zeny.", C::Testo, 13);
 	if (g.conferma && !g.inviata && g.con_carte) {
 		RECT r = box(8, 404, 266, 27);
 		tema_spunta(dc, r, "", g.carte_accettate, sopra(r));
