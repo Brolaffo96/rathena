@@ -20,7 +20,8 @@ constexpr int Y_COPIE = Y_CORPO + 26;
 
 enum Azione { Titolo, Riduci, Chiudi, Riga, Pagina, Livello, Copie, Dettaglio, Raffina, Indietro, AccettaCarte, Conferma, Ritorno, PaginaEsito };
 constexpr int RIGHE_ESITO = 6;
-constexpr DWORD PASSO_MS = 75, DURATA_COLPO = 5 * PASSO_MS;
+constexpr int INIZIO_ESITO = 14;
+constexpr DWORD PASSO_MS = 75, DURATA_COLPO = INIZIO_ESITO * PASSO_MS;
 struct Area {
 	RECT r;
 	Azione azione;
@@ -531,7 +532,7 @@ int fotogramma(DWORD ora)
 	if (trascorso < DURATA_COLPO)
 		return static_cast<int>(trascorso / PASSO_MS);
 	if (!g.risultato.sessione)
-		return 4;
+		return INIZIO_ESITO - 1;
 	const DWORD passo = (ora - g.inizio_esito) / PASSO_MS;
 	// Mostra la scritta una volta sola, poi ripeti la fiamma (13-16) o il fumo (17-18).
 	const bool successo = g.risultato.riuscite != 0;
@@ -540,14 +541,16 @@ int fotogramma(DWORD ora)
 	// I lotti misti partono dopo la scritta SUCCESS, dal fotogramma 9.
 	const DWORD introduzione = misto ? 2 * (inizio - 9) : inizio;
 	if (passo < introduzione)
-		return 5 + static_cast<int>(misto ? 9 + passo / 2 : passo);
-	return 5 + static_cast<int>(inizio + ((passo - introduzione) / 2) % (successo ? 4 : 2));
+		return INIZIO_ESITO + static_cast<int>(misto ? 9 + passo / 2 : passo);
+	return INIZIO_ESITO + static_cast<int>(inizio + ((passo - introduzione) / 2) % (successo ? 4 : 2));
 }
 
 void colpo(HDC dc)
 {
 	char file[96];
-	std::snprintf(file, sizeof(file), "^refining_renewal\\bg_refining_process_%02d", 9 + g.fotogramma);
+	// La serie B usa solo il minerale normale. Dal secondo colpo i fotogrammi sono comuni.
+	const char* serie = g.fotogramma < 9 ? "B" : "";
+	std::snprintf(file, sizeof(file), "^refining_renewal\\bg_refining%s_process_%02d", serie, g.fotogramma);
 	if (!grafica_fornace(dc, file, pannello(0, 0, 262, 301)))
 		grafica_fornace(dc, "^refining_renewal\\bg_refining_wait_00", pannello(0, 0, 262, 301));
 	tema_icona(dc, pannello(119, 195, 24, 24), oggetto_icona(g.righe[g.scelta.riga].id));
@@ -578,7 +581,7 @@ void esito_fornace(HDC dc)
 {
 	const int riuscite = g.risultato.riuscite;
 	const bool misto = riuscite && riuscite < g.conto.totale;
-	const int indice = g.fotogramma - 5;
+	const int indice = g.fotogramma - INIZIO_ESITO;
 	char file[96];
 	std::snprintf(file, sizeof(file), "^refining_renewal\\bg_refining_%s_%02d", riuscite ? "success" : "fail", indice);
 	if (!grafica_fornace(dc, file, pannello(0, 0, 262, 301)))
@@ -657,7 +660,7 @@ void disegna(HDC dc)
 	g.fotogramma = fotogramma(GetTickCount());
 	if (g.fotogramma >= 0) {
 		inventario(dc);
-		if (g.fotogramma >= 5) {
+		if (g.fotogramma >= INIZIO_ESITO) {
 			risultati(dc);
 			return;
 		}
@@ -913,7 +916,7 @@ bool raffina_mouse(UINT msg, int x, int y, WPARAM wp)
 			return true;
 		}
 	}
-	if (msg == WM_MOUSEWHEEL && !g.ridotta && g.risultato.sessione && g.fotogramma >= 5) {
+	if (msg == WM_MOUSEWHEEL && !g.ridotta && g.risultato.sessione && g.fotogramma >= INIZIO_ESITO) {
 		int delta = GET_WHEEL_DELTA_WPARAM(wp) > 0 ? -1 : 1;
 		if (x >= g.x + int(X_FORNACE * scala() + .5f))
 			g.dettaglio = std::clamp(g.dettaglio + delta, 0, std::max(0, g.conto.materiali - 1));
