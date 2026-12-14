@@ -541,7 +541,7 @@ void tema_radio(HDC dc, const RECT& r, const char* testo, bool scelto, bool sopr
 	const auto* icona = g_usa_skin ? pezzo_skin(nome) : nullptr;
 	if (!icona)
 		icona = pnt_pezzo_ui(scelto ? "^radiobtn_on" : "^radiobtn_off");
-	if (icona)
+	if (icona && attivo)
 		pnt_disegna_pezzo(dc, r.left, y, lato, lato, icona);
 	else {
 		RECT cerchio = { r.left, y, r.left + lato, y + lato };

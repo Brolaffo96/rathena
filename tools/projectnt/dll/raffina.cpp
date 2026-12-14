@@ -343,7 +343,7 @@ void controlli(HDC dc)
 	          !g.conferma && q.livello > v.livello + 1, !g.conferma && q.livello < v.massimo);
 	testo(dc, box(462, 277, 78, 26), "Max +" + to_string(v.massimo), C::Debole, 13, false, DT_RIGHT);
 	scelta(dc, box(272, 303, 92, 28), "Single", Copie, 0, !q.tutte, true);
-	scelta(dc, box(370, 303, 170, 28), tutte, Copie, 1, q.tutte, conteggio && g.conto.compatibili > 0);
+	scelta(dc, box(370, 303, 170, 28), tutte, Copie, 1, q.tutte, conteggio && g.conto.compatibili > 1);
 }
 
 RECT pannello(int x, int y, int w, int h)
@@ -789,6 +789,10 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 		for (auto& a : p.da)
 			a.probabilita[sizeof(a.probabilita) - 1] = 0;
 		g.attesa = false;
+		if (!g.aggiorna && g.scelta.tutte && p.compatibili == 1) {
+			g.scelta.tutte = 0;
+			g.aggiorna = true;
+		}
 		if (g.aggiorna)
 			chiedi();
 		else {
