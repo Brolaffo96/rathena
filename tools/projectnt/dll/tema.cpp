@@ -598,13 +598,13 @@ void tema_angolo(HDC dc, const RECT& f)
 	}
 }
 
-void tema_piu_meno(HDC dc, const RECT& r, bool piu, bool attiva)
+void tema_freccia_verticale(HDC dc, const RECT& r, bool su, bool attiva)
 {
-	const auto* icona = pezzo(piu ? "^map\\map_plus0" : "^map\\map_minus0");
+	const auto* icona = pezzo(su ? "arw_up" : "arw_down");
 	if (icona && !attiva) {
 		static PntIcona originali[2], grigie[2];
-		auto& originale = originali[piu];
-		auto& grigia = grigie[piu];
+		auto& originale = originali[su];
+		auto& grigia = grigie[su];
 		if (originale.w != icona->w || originale.h != icona->h || originale.pixel != icona->pixel) {
 			pnt_libera_bitmap(&grigia);
 			originale = grigia = *icona;
@@ -623,9 +623,11 @@ void tema_piu_meno(HDC dc, const RECT& r, bool piu, bool attiva)
 		return;
 	}
 	const auto colore = tema_colore(attiva ? PntColore::Accento : PntColore::Debole);
-	pnt_riempi(dc, { x, y + pnt_s(4), x + w, y + pnt_s(7) }, colore);
-	if (piu)
-		pnt_riempi(dc, { x + pnt_s(4), y, x + pnt_s(7), y + h }, colore);
+	for (int i = 0; i < 5; ++i) {
+		const int riga = su ? 3 + i : 7 - i;
+		pnt_riempi(dc, { x + pnt_s(float(5 - i)), y + pnt_s(float(riga)),
+		                 x + pnt_s(float(6 + i)), y + pnt_s(float(riga + 1)) }, colore);
+	}
 }
 
 void tema_radio(HDC dc, const RECT& r, const char* testo, bool scelto, bool sopra, bool attivo)

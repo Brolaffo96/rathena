@@ -509,19 +509,24 @@ void percentuale_fornace(HDC dc, const rete::Gruppo& a)
 	probabilita(dc, titolo, a, DT_CENTER);
 }
 
-void controlli_livello(HDC dc, const RECT& riferimento)
+void controlli_livello(HDC dc, bool grafica)
 {
 	if (g.conferma || g.inviata)
 		return;
 	const auto& q = g.scelta;
 	const auto& voce = g.righe[q.riga];
-	const int centro = (riferimento.top + riferimento.bottom) / 2;
-	for (int verso : { -1, 1 }) {
-		const bool destra = verso > 0;
-		const bool attiva = destra ? q.livello < voce.massimo : q.livello > voce.livello + 1;
-		const int x = (destra ? riferimento.right : riferimento.left) + verso * pnt_s(15);
-		RECT area = { x - pnt_s(13), centro - pnt_s(15), x + pnt_s(13), centro + pnt_s(15) };
-		tema_piu_meno(dc, area, destra, attiva);
+	const RECT label = pannello(183, 250, 76, 16);
+	if (grafica) {
+		RECT ombra = label;
+		OffsetRect(&ombra, 1, 1);
+		pnt_scrivi(dc, ombra, "refine level", RGB(255, 255, 255), pnt_font(12, false), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+	}
+	testo(dc, label, "refine level", C::Testo, 12, false, DT_CENTER);
+	for (int verso : { 1, -1 }) {
+		const bool su = verso > 0;
+		const bool attiva = su ? q.livello < voce.massimo : q.livello > voce.livello + 1;
+		const RECT area = pannello(su ? 195 : 221, 266, 26, 24);
+		tema_freccia_verticale(dc, area, su, attiva);
 		if (attiva)
 			g.aree.push_back({ area, Livello, verso });
 	}
@@ -596,7 +601,6 @@ bool fornace(HDC dc, bool manca_materiale)
 	tema_icona(dc, pannello(119, 51, 24, 24), oggetto_icona(m.id));
 	const auto& voce = g.righe[g.scelta_conto.riga];
 	tema_icona(dc, pannello(119, 195, 24, 24), oggetto_icona(voce.id));
-	controlli_livello(dc, pannello(108, 184, 46, 46));
 	// Targhette sfumate per la quantita' e il nome sui bordi scuri della fornace.
 	static const PntIcona targhetta = [] {
 		PntIcona t{ 246, 1, {} };
@@ -673,8 +677,7 @@ void tabella_costi(HDC dc, bool manca_materiale)
 	pagine(dc, X_FORNACE + 65, Y_CORPO + 215, g.dettaglio, (n + DETTAGLI - 1) / DETTAGLI, Dettaglio);
 	testo(dc, pannello(6, 242, 250, 22), "Cost: " + to_string(p.zeny) + " Zeny", C::Testo, 13, true, DT_CENTER);
 	if (!g.conferma) {
-		controlli_livello(dc, pannello(56, 242, 150, 22));
-		const RECT pulsante = pannello(66, 268, 130, 24);
+		const RECT pulsante = pannello(78, 268, 104, 24);
 		tasto(dc, pulsante, "Refine to +" + to_string(g.scelta.livello), Raffina, 0, preventivo_pronto());
 	}
 }
@@ -698,11 +701,12 @@ void dettagli(HDC dc, bool aggiorna, bool manca_materiale)
 	const bool grafica = fornace(dc, manca_materiale);
 	if (!grafica)
 		tabella_costi(dc, manca_materiale);
+	controlli_livello(dc, grafica);
 
 	// Il server conta le copie compatibili anche nel preventivo singolo.
 	const bool stessa_riga = p.sessione && g.scelta_conto.riga == g.scelta.riga;
 	const bool attiva = stessa_riga && p.compatibili > 1 && !g.conferma && !g.inviata;
-	const RECT tutte = pannello(grafica ? 184 : 198, grafica ? 258 : 268, grafica ? 74 : 63, 24);
+	const RECT tutte = grafica ? pannello(158, 195, 100, 24) : pannello(2, 268, 74, 24);
 	RECT label = tutte;
 	label.left += pnt_s(grafica ? 6.f : 2.f);
 	if (const auto* icona = pnt_pezzo_ui(g.scelta.tutte ? "^tipbox\\checkbox_check" : "^tipbox\\checkbox")) {

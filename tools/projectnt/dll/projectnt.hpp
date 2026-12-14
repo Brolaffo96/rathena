@@ -252,7 +252,7 @@ void tema_bollino(HDC dc, const RECT& r, const char* testo, PntColore colore);
 int tema_larghezza_bollino(HDC dc, const char* testo);
 void tema_separatore(HDC dc, int x0, int x1, int y);
 void tema_angolo(HDC dc, const RECT& f);
-void tema_piu_meno(HDC dc, const RECT& r, bool piu, bool attiva);
+void tema_freccia_verticale(HDC dc, const RECT& r, bool su, bool attiva);
 void tema_radio(HDC dc, const RECT& r, const char* testo, bool scelto, bool sopra, bool attivo);
 void tema_spunta(HDC dc, const RECT& r, const char* testo, bool acceso, bool sopra); // casella da spuntare
 void tema_chip(HDC dc, const RECT& r, const char* testo, bool acceso, bool sopra, bool attivo = true); // filtro a pillola
