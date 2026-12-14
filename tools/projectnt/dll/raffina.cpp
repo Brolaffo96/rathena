@@ -14,12 +14,12 @@ using C = PntColore;
 using std::string;
 using std::to_string;
 constexpr int W = 548, H_ESITO = 436, RIGHE = 6, DETTAGLI = 5;
-constexpr int Y_CORPO = 30, X_FORNACE = W - 1 - 262; // origine del contenuto nelle coordinate del disegno
-constexpr int Y_AZIONI = Y_CORPO + 301;
+constexpr int Y_LISTA = 30, X_FORNACE = W - 1 - 262;
+constexpr int Y_CORPO = Y_LISTA - 25; // barra comune sopra lista e fornace
+constexpr int Y_AZIONI = Y_LISTA + 301;
 constexpr int H = Y_AZIONI + 29;
 constexpr int Y_PULSANTI = Y_AZIONI + 3;
 constexpr int Y_RIEPILOGO = Y_AZIONI;
-constexpr int Y_LISTA = Y_CORPO + 25;
 constexpr int Y_STATO = Y_AZIONI - 30;
 
 enum Azione { Titolo, Riduci, Chiudi, Riga, Categoria, Scorri, Cursore, Livello, Copie, Dettaglio, Raffina, Indietro, AccettaCarte, Conferma, Ritorno, PaginaEsito };
@@ -49,7 +49,7 @@ struct Finestra {
 	bool clic_sospesi = false;
 	int x = -1, y = -1, dx = 0, dy = 0, mx = -1, my = -1;
 	rete::Categoria categoria = rete::Sconosciuta;
-	bool disponibili[3] = {};
+	bool disponibili[rete::Categorie] = {};
 	int prima = 0, dettaglio = 0;
 	int corsa = 0, presa = 0;
 	bool scorre = false;
@@ -69,12 +69,15 @@ int spazio_dx = 0, altezza_inventario = 0;
 void ordina_inventario(rete::Categoria categoria = rete::Sconosciuta)
 {
 	g.ordine.clear();
-	std::fill_n(g.disponibili, 3, false);
+	std::fill_n(g.disponibili, rete::Categorie, false);
 	g.prima = 0;
 	g.categoria = categoria;
 	for (int i = 0; i < static_cast<int>(g.righe.size()); ++i) {
-		const auto tipo = g.righe[i].categoria;
-		g.disponibili[tipo <= rete::Armatura ? tipo : rete::Sconosciuta] = true;
+		const auto& v = g.righe[i];
+		const auto tipo = v.categoria == rete::Armatura && v.parte >= rete::Testa && v.parte < rete::Categorie
+			? static_cast<rete::Categoria>(v.parte) : v.categoria;
+		if (tipo < rete::Categorie)
+			g.disponibili[tipo] = true;
 		if (categoria == rete::Sconosciuta || tipo == categoria)
 			g.ordine.push_back(i);
 	}
@@ -365,12 +368,12 @@ void barra_inventario(HDC dc, int altezza)
 	g.aree.push_back({ cursore, Cursore, corsa });
 }
 
-void scheda(HDC dc, rete::Categoria tipo, int x)
+void scheda(HDC dc, rete::Categoria tipo, int x, uint32_t id, const char* sigla)
 {
 	const bool attiva = g.categoria == tipo;
 	const bool disponibile = g.disponibili[tipo] && !g.conferma && !g.inviata;
-	RECT r = box(x, 31, 23, 23);
-	tema_scheda_equip(dc, r, tipo == rete::Arma, attiva);
+	RECT r = box(x, Y_CORPO + 1, 23, 23);
+	tema_scheda_equip(dc, r, tipo == rete::Arma, attiva, id, sigla);
 	if (disponibile)
 		g.aree.push_back({ r, Categoria, tipo });
 }
@@ -399,15 +402,17 @@ void icona_inventario(HDC dc, int x, int y, uint32_t id)
 // La lista a sinistra mantiene la stessa posizione anche nei risultati.
 void inventario(HDC dc, int fondo)
 {
-	tema_intestazione(dc, box(1, 30, 284, 25));
+	tema_intestazione(dc, box(1, Y_CORPO, W - 2, 25));
 	const bool esito = g.fotogramma >= INIZIO_ESITO;
-	testo(dc, box(8, 30, esito ? 146 : 48, 25), esito ? "Before refinement" : "Count", C::Testo, 13, true);
+	testo(dc, box(8, Y_CORPO, esito ? 320 : 120, 25), esito ? "Inventory before refinement" : "Inventory", C::Testo, 13, true);
 	const int dx = limite_inventario() ? 14 : 0;
-	if (g.disponibili[rete::Arma] || g.disponibili[rete::Armatura]) {
-		testo(dc, box(190, 30, 34, 25), "Filter", C::Testo, 13, false, DT_RIGHT);
-		scheda(dc, rete::Arma, 230);
-		scheda(dc, rete::Armatura, 256);
-	}
+	testo(dc, box(344, Y_CORPO, 36, 25), "Filter", C::Testo, 13, false, DT_RIGHT);
+	scheda(dc, rete::Arma,     387, 0,    "W");
+	scheda(dc, rete::Armatura, 413, 0,    "A");
+	scheda(dc, rete::Testa,    439, 2228, "H");
+	scheda(dc, rete::Mantello, 465, 2503, "G");
+	scheda(dc, rete::Scudo,    491, 2101, "Sh");
+	scheda(dc, rete::Scarpe,   517, 2403, "S");
 	if (dx)
 		barra_inventario(dc, fondo - Y_LISTA);
 	for (int j = 0; j < RIGHE; ++j) {
@@ -416,8 +421,8 @@ void inventario(HDC dc, int fondo)
 			break;
 		int i = g.ordine[posizione];
 		const auto& v = g.righe[i];
-		const int altezza = (fondo - Y_LISTA) / RIGHE;
-		const int cima = Y_LISTA + altezza * j;
+		const int cima = Y_LISTA + (fondo - Y_LISTA) * j / RIGHE;
+		const int altezza = Y_LISTA + (fondo - Y_LISTA) * (j + 1) / RIGHE - cima;
 		const int y = cima + (altezza - 37) / 2;
 		RECT r = box(1, cima, 284 - dx, altezza);
 		bool selezionato = i == g.scelta.riga;
@@ -462,13 +467,14 @@ void controlli(HDC dc, bool stato)
 		divisore.bottom = divisore.top + 1;
 		pnt_riempi(dc, divisore, RGB(198, 198, 198));
 	}
-	scelta(dc, box(56, 30, 41, 25), "One", Copie, 0, !q.tutte, true);
-	scelta(dc, box(97, 30, 68, 25), tutte, Copie, 1, q.tutte, conteggio && g.conto.compatibili > 1);
+	testo(dc, box(131, Y_CORPO, 48, 25), "Count", C::Testo, 13, true);
+	scelta(dc, box(179, Y_CORPO, 48, 25), "One", Copie, 0, !q.tutte, true);
+	scelta(dc, box(227, Y_CORPO, 85, 25), tutte, Copie, 1, q.tutte, conteggio && g.conto.compatibili > 1);
 }
 
 RECT pannello(int x, int y, int w, int h)
 {
-	return box(X_FORNACE + x, Y_CORPO + y, w, h);
+	return box(X_FORNACE + x, Y_LISTA + y, w, h);
 }
 
 int riposo(DWORD ora)
@@ -637,7 +643,7 @@ void tabella_costi(HDC dc, bool manca_materiale)
 			testo(dc, pannello(188, y, 67, 37), "x" + to_string(m.numero), c, 13, true, DT_RIGHT);
 		}
 	}
-	pagine(dc, X_FORNACE + 65, Y_CORPO + 215, g.dettaglio, (n + DETTAGLI - 1) / DETTAGLI, Dettaglio);
+	pagine(dc, X_FORNACE + 65, Y_LISTA + 215, g.dettaglio, (n + DETTAGLI - 1) / DETTAGLI, Dettaglio);
 	testo(dc, pannello(6, 242, 250, 22), "Cost: " + to_string(p.zeny) + " Zeny", C::Testo, 13, true, DT_CENTER);
 	if (!g.conferma) {
 		const RECT pulsante = pannello(66, 268, 130, 24);

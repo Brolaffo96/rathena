@@ -324,7 +324,20 @@ static bool invia_lista(map_session_data& sd, Sessione& s, uint16 tipo = rete::Z
 			v.livello = it.refine;
 			v.speciale = speciale(it);
 			v.massimo = r.massimo;
-			v.categoria = sd.inventory_data[r.prima.indice]->type == IT_WEAPON ? rete::Arma : rete::Armatura;
+			const auto& dati = *sd.inventory_data[r.prima.indice];
+			v.categoria = dati.type == IT_WEAPON ? rete::Arma : rete::Armatura;
+			// Mantieni la categoria generale per le DLL precedenti.
+			v.parte = rete::Sconosciuta;
+			if (v.categoria == rete::Armatura) {
+				if (dati.equip & (EQP_HEAD_TOP | EQP_HEAD_MID | EQP_HEAD_LOW))
+					v.parte = rete::Testa;
+				else if (dati.equip & EQP_GARMENT)
+					v.parte = rete::Mantello;
+				else if (dati.equip & EQP_HAND_L)
+					v.parte = rete::Scudo;
+				else if (dati.equip & EQP_SHOES)
+					v.parte = rete::Scarpe;
+			}
 			memcpy(v.carte, it.card, sizeof(v.carte));
 		}
 		if (!dll::manda(sd, tipo, &lista, offsetof(rete::Lista, voci) + n * sizeof(rete::Voce)))

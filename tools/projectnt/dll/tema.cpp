@@ -482,15 +482,40 @@ void tema_intestazione(HDC dc, const RECT& r)
 	pnt_riempi(dc, r, tema_colore(PntColore::Titolo));
 }
 
-void tema_scheda_equip(HDC dc, const RECT& r, bool arma, bool attiva)
+void tema_scheda_equip(HDC dc, const RECT& r, bool arma, bool attiva, uint32_t id, const char* sigla)
 {
 	// Nomi CP949 di basic_interface: spada e corazza, a colori (-1) o grigie (-2).
-	const char* nome = arma ? (attiva ? "\xB9\xAB\xB1\xE2-1" : "\xB9\xAB\xB1\xE2-2")
+	const char* nome = arma || id ? (attiva ? "\xB9\xAB\xB1\xE2-1" : "\xB9\xAB\xB1\xE2-2")
 	                        : (attiva ? "\xC0\xC7\xBB\xF3-1" : "\xC0\xC7\xBB\xF3-2");
-	if (const auto* t = pezzo(nome))
-		pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, t);
-	else
-		tema_bottone(dc, r, arma ? "W" : "A", attiva ? PntStato::Acceso : PntStato::Normale, true);
+	const auto* t = pezzo(nome);
+	const auto* icona = id ? oggetto_icona(id) : nullptr;
+	if (!t || (id && (!icona || t->w < 5))) {
+		tema_bottone(dc, r, sigla, attiva ? PntStato::Acceso : PntStato::Normale, true);
+		return;
+	}
+	const int w = r.right - r.left, h = r.bottom - r.top;
+	if (!id) {
+		pnt_disegna_pezzo(dc, r.left, r.top, w, h, t);
+		return;
+	}
+	// Riusa la cornice della spada, estendendo una colonna libera dietro all'icona.
+	const int bordo = std::max(1, w * 2 / 23);
+	pnt_disegna_pezzo(dc, r.left, r.top, bordo, h, t, 0, 0, 2, t->h);
+	pnt_disegna_pezzo(dc, r.left + bordo, r.top, w - 2 * bordo, h, t, 2, 0, 1, t->h);
+	pnt_disegna_pezzo(dc, r.right - bordo, r.top, bordo, h, t, t->w - 2, 0, 2, t->h);
+	if (!attiva) {
+		static std::unordered_map<uint32_t, PntIcona> grigie;
+		auto& copia = grigie[id];
+		if (!copia.w) {
+			copia = *icona;
+			for (auto& p : copia.pixel) {
+				const auto grigio = (77 * ((p >> 16) & 255) + 150 * ((p >> 8) & 255) + 29 * (p & 255)) >> 8;
+				p = (p & 0xff000000) | grigio * 0x010101;
+			}
+		}
+		icona = &copia;
+	}
+	pnt_disegna_icona(dc, r.left + bordo, r.top + bordo, w - 2 * bordo, icona);
 }
 
 void tema_scorrimento(HDC dc, const RECT& barra, const RECT& cursore)

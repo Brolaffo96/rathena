@@ -15,13 +15,13 @@ constexpr uint16_t ZC_LISTA = 50, ZC_PREVENTIVO = 51, ZC_ESITO = 52, ZC_RITORNO 
 constexpr int LIVELLI = 20, BLOCCO = 32;
 
 #pragma pack(push, 1)
-enum Categoria : uint8_t { Sconosciuta, Arma, Armatura };
+enum Categoria : uint8_t { Sconosciuta, Arma, Armatura, Testa, Mantello, Scudo, Scarpe, Categorie };
 struct Voce {
 	uint32_t id;
 	uint16_t posizione, numero;
 	uint8_t livello, speciale, massimo;
 	Categoria categoria; // primo byte riservato, zero sui server precedenti
-	uint8_t riservato;
+	uint8_t parte; // Categoria specifica dell'armatura, zero sui server precedenti
 	uint32_t carte[4];
 };
 
