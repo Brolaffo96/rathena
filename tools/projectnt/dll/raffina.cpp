@@ -588,14 +588,13 @@ bool grafica_fornace(HDC dc, const char* nome, RECT r)
 	return true;
 }
 
-void dettagli(HDC dc, bool aggiorna)
+void dettagli(HDC dc, bool aggiorna, bool manca_materiale)
 {
 	const auto& p = g.conto;
 	if (g.attesa && !p.sessione) {
 		testo(dc, pannello(0, 125, 262, 45), "Checking inventory...", C::Debole, 13, false, DT_CENTER);
 		return;
 	}
-	const bool manca_materiale = !aggiorna && std::strcmp(p.errore, "Not enough materials.") == 0;
 	if (!fornace(dc, manca_materiale))
 		tabella_costi(dc, manca_materiale);
 
@@ -603,7 +602,7 @@ void dettagli(HDC dc, bool aggiorna)
 	const bool rischio = p.gruppi && !tutti_garantiti(p);
 	if (aggiorna)
 		testo(dc, stato, "Updating quote...", C::Debole, 13, false, DT_CENTER);
-	else if (*p.errore)
+	else if (*p.errore && !manca_materiale)
 		pnt_scrivi(dc, stato, p.errore, tema_colore(C::Rosso), pnt_font(13, true), DT_CENTER | DT_VCENTER | DT_WORDBREAK);
 	if (rischio) {
 		grafica_fornace(dc, "^refining_renewal\\ico_notice", box(6, Y_AZIONI + 12, 14, 13));
@@ -613,7 +612,7 @@ void dettagli(HDC dc, bool aggiorna)
 		while (px > 9 && pnt_larghezza_testo(dc, avviso, pnt_font(px, false)) > r.right - r.left)
 			--px;
 		pnt_scrivi(dc, r, avviso, RGB(24, 41, 198), pnt_font(px, false), DT_SINGLELINE | DT_VCENTER);
-	} else if (!*p.errore) {
+	} else if (!*p.errore || manca_materiale) {
 		testo(dc, box(10, Y_AZIONI + 6, 348, 24), "You keep unused ore and Zeny.", C::Testo, 13);
 	}
 	if (g.conferma && !g.inviata && g.con_carte) {
@@ -646,14 +645,71 @@ int fotogramma(DWORD ora)
 	return INIZIO_ESITO + static_cast<int>(frame);
 }
 
+// L'esagono arancione e' incorporato nei primi nove fotogrammi della serie B.
+// Il secondo colpo contiene lo stesso minerale blu senza il materiale opzionale.
+void copri_esagono(HDC dc, int frame)
+{
+	const auto* base = pnt_pezzo_ui(frame < 7 ? "^refining_renewal\\bg_refining_process_10"
+	                                         : "^refining_renewal\\bg_refining_process_09");
+	if (!base || base->w != 262 || base->h != 301)
+		return;
+	if (frame < 3) {
+		// Sposta solo il minerale sulla fiamma a riposo.
+		static PntIcona minerale;
+		if (minerale.pixel.empty()) {
+			minerale.w = 40;
+			minerale.h = 46;
+			minerale.pixel.resize(40 * 46);
+			for (int y = 0; y < 46; ++y) {
+				const int bordo = (std::max({0, 11 - y, y - 34}) * 19 + 5) / 11;
+				for (int x = bordo; x < 40 - bordo; ++x)
+					minerale.pixel[y * 40 + x] = base->pixel[(142 + y) * 262 + 111 + x];
+			}
+		}
+		const RECT r = pannello(72 + frame * 10, 122 + frame * 10, 40, 46);
+		pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, &minerale);
+		return;
+	}
+
+	// Nel lampo iniziale sfuma il bordo della fiamma prima che scenda il martello.
+	if (frame < 5) {
+		static PntIcona lampo;
+		if (lampo.pixel.empty()) {
+			lampo.w = 76;
+			lampo.h = 83;
+			lampo.pixel.resize(76 * 83);
+			for (int y = 0; y < lampo.h; ++y) {
+				for (int x = 0; x < lampo.w; ++x) {
+					const int dx = x - 38, dy = y - 37;
+					const int a = std::clamp((38 * 38 - dx * dx - dy * dy) / 3, 0, 255);
+					const auto c = base->pixel[std::max(109, 88 + y) * 262 + 93 + x];
+					lampo.pixel[y * 76 + x] = a == 255 ? c : (uint32_t(a) << 24) |
+					    (((c & 0xff00ff) * a >> 8) & 0xff00ff) | (((c & 0xff00) * a >> 8) & 0xff00);
+				}
+			}
+		}
+		const RECT r = pannello(93, 88, 76, 83);
+		pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, &lampo);
+		return;
+	}
+	const int y = frame == 8 ? 124 : frame == 7 ? 115 : 99;
+	const RECT r = pannello(103, y, 56, 171 - y);
+	pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, base, 103, y, 56, 171 - y);
+}
+
 void colpo(HDC dc)
 {
 	char file[96];
-	// La serie B usa solo il minerale normale. Dal secondo colpo i fotogrammi sono comuni.
-	const char* serie = g.fotogramma < 9 ? "B" : "";
-	std::snprintf(file, sizeof(file), "^refining_renewal\\bg_refining%s_process_%02d", serie, g.fotogramma);
+	// Dal secondo colpo i fotogrammi sono comuni.
+	if (g.fotogramma < 3)
+		std::snprintf(file, sizeof(file), "^refining_renewal\\bg_refining_wait_%02d", g.fotogramma);
+	else
+		std::snprintf(file, sizeof(file), "^refining_renewal\\bg_refining%s_process_%02d",
+		              g.fotogramma < 9 ? "B" : "", g.fotogramma);
 	if (!grafica_fornace(dc, file, pannello(0, 0, 262, 301)))
 		grafica_fornace(dc, "^refining_renewal\\bg_refining_wait_00", pannello(0, 0, 262, 301));
+	else if (g.fotogramma < 9)
+		copri_esagono(dc, g.fotogramma);
 	if (g.fotogramma < 4 && g.conto.gruppi == 1)
 		percentuale_fornace(dc, g.conto.da[0]);
 	tema_icona(dc, pannello(119, 195, 24, 24), oggetto_icona(g.righe[g.scelta.riga].id));
@@ -789,8 +845,9 @@ void disegna(HDC dc)
 	}
 
 	const bool aggiorna = g.attesa && GetTickCount() - g.inizio_attesa >= 150;
-	controlli(dc, aggiorna || *g.conto.errore || (g.conferma && g.con_carte));
-	dettagli(dc, aggiorna);
+	const bool manca_materiale = !aggiorna && std::strcmp(g.conto.errore, "Not enough materials.") == 0;
+	controlli(dc, aggiorna || (*g.conto.errore && !manca_materiale) || (g.conferma && g.con_carte));
+	dettagli(dc, aggiorna, manca_materiale);
 	if (g.conferma) {
 		// Posizione distinta dal pulsante sulla fornace, anche con un doppio clic.
 		string conferma = "Confirm +" + to_string(g.scelta.livello);
