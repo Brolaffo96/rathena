@@ -22,7 +22,7 @@ constexpr int Y_PULSANTI = Y_AZIONI + 3;
 constexpr int Y_RIEPILOGO = Y_AZIONI;
 constexpr int Y_STATO = Y_AZIONI - 30;
 
-enum Azione { Titolo, Riduci, Chiudi, Riga, Categoria, Scorri, Cursore, Livello, Dettaglio, Raffina, Indietro, AccettaCarte, Conferma, Ritorno, PaginaEsito };
+enum Azione { Titolo, Riduci, Chiudi, Riga, Categoria, Scorri, Cursore, Livello, Copie, Dettaglio, Raffina, Indietro, AccettaCarte, Conferma, Ritorno, PaginaEsito };
 constexpr int RIGHE_ESITO = 6;
 constexpr int INIZIO_ESITO = 14;
 constexpr DWORD PASSO_MS = 100, DURATA_COLPO = INIZIO_ESITO * PASSO_MS;
@@ -253,7 +253,8 @@ void seleziona(int indice, int livello)
 {
 	const auto& v = g.righe[indice];
 	auto& q = g.scelta;
-	q.tutte = 0;
+	if (q.riga != indice)
+		q.tutte = 0;
 	q.riga = static_cast<uint16_t>(indice);
 	q.livello = static_cast<uint8_t>(std::clamp(livello, v.livello + 1, int(v.massimo)));
 	chiedi();
@@ -670,8 +671,28 @@ void dettagli(HDC dc, bool aggiorna, bool manca_materiale)
 		testo(dc, pannello(0, 125, 262, 45), "Checking inventory...", C::Debole, 13, false, DT_CENTER);
 		return;
 	}
-	if (!fornace(dc, manca_materiale))
+	const bool grafica = fornace(dc, manca_materiale);
+	if (!grafica)
 		tabella_costi(dc, manca_materiale);
+
+	// Il server conta le copie compatibili anche nel preventivo singolo.
+	const bool stessa_riga = p.sessione && g.scelta_conto.riga == g.scelta.riga;
+	const bool attiva = stessa_riga && p.compatibili > 1 && !g.conferma && !g.inviata;
+	const RECT tutte = pannello(grafica ? 184 : 198, grafica ? 258 : 268, grafica ? 74 : 63, 24);
+	if (grafica)
+		pnt_tondo(dc, tutte, tema_colore(C::Titolo), tema_colore(C::Bordo), pnt_s(4));
+	RECT casella = tutte;
+	casella.left += pnt_s(grafica ? 4.f : 1.f);
+	tema_spunta(dc, casella, "", g.scelta.tutte, false);
+	RECT label = casella;
+	label.left += std::max(pnt_s(16), 14 * pnt_k()) + pnt_s(2);
+	const string conteggio = stessa_riga ? "All (" + to_string(p.compatibili) + ")" : "All (...)";
+	int px = 13;
+	while (px > 10 && pnt_larghezza_testo(dc, conteggio.c_str(), pnt_font(px, false)) > label.right - label.left)
+		--px;
+	testo(dc, label, conteggio, attiva || g.scelta.tutte ? C::Testo : C::Debole, px);
+	if (attiva)
+		g.aree.push_back({ tutte, Copie });
 
 	const RECT stato = box(9, Y_STATO + 2, 268, 27);
 	const bool rischio = p.gruppi && !tutti_garantiti(p);
@@ -1038,6 +1059,10 @@ void clic(Area a, int x, int y)
 			seleziona(a.riga, target + a.valore);
 			break;
 		}
+		case Copie:
+			q.tutte = !q.tutte;
+			chiedi();
+			break;
 		case Indietro: g.conferma = false; break;
 		case AccettaCarte:
 			g.carte_accettate = !g.carte_accettate;
