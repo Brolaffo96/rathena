@@ -22,6 +22,7 @@
 #include "projectnt.hpp"
 
 #include <ddraw.h>
+#include <psapi.h>
 
 #include <share.h>
 
@@ -233,13 +234,10 @@ void disegna_sopra(IDirectDrawSurface7* superficie)
 // Memoria del processo (09/12/2026): il gioco e' a 32 bit; il driver NVIDIA (NvMemMapStorage.dll, cache degli shader)
 // mappa file da 512 MB e si chiudeva con 0xc0000005 se non trovava un blocco libero abbastanza grande. Ogni 60 s nel log:
 // memoria usata dal processo, libera e il blocco libero piu' grande.
-void diario_memoria()
+} // namespace
+
+void memoria_nel_log()
 {
-	static DWORD ultimo = 0;
-	DWORD ora = GetTickCount();
-	if (ultimo != 0 && ora - ultimo < 60000)
-		return;
-	ultimo = ora;
 	SYSTEM_INFO si;
 	GetSystemInfo(&si);
 	uintptr_t p = reinterpret_cast<uintptr_t>(si.lpMinimumApplicationAddress);
@@ -254,8 +252,29 @@ void diario_memoria()
 			usata += mbi.RegionSize;
 		p = reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
 	}
-	pnt_log("memoria: spazio %llu MB, usata %llu MB, libera %llu MB, blocco libero piu' grande %llu MB",
-		(static_cast<unsigned long long>(fine) + 1) >> 20, usata >> 20, libera >> 20, blocco >> 20);
+	// oggetti GDI e USER del processo: Windows ne permette al massimo 10.000 per tipo (14/12/2026)
+	PROCESS_MEMORY_COUNTERS_EX pmc = {};
+	pmc.cb = sizeof(pmc);
+	K32GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&pmc), sizeof(pmc));
+	pnt_log("memoria: spazio %llu MB, usata %llu MB (privata %llu MB), libera %llu MB, blocco libero piu' grande %llu MB; "
+		"GDI %lu, USER %lu",
+		(static_cast<unsigned long long>(fine) + 1) >> 20, usata >> 20,
+		static_cast<unsigned long long>(pmc.PrivateUsage) >> 20, libera >> 20, blocco >> 20,
+		GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS), GetGuiResources(GetCurrentProcess(), GR_USEROBJECTS));
+	if (motore_d3d11_acceso())
+		motore_memoria_nel_log();
+}
+
+namespace {
+
+void diario_memoria()
+{
+	static DWORD ultimo = 0;
+	DWORD ora = GetTickCount();
+	if (ultimo != 0 && ora - ultimo < 60000)
+		return;
+	ultimo = ora;
+	memoria_nel_log();
 }
 
 void ogni_fotogramma()
@@ -264,6 +283,7 @@ void ogni_fotogramma()
 	static bool registrata = false;
 	if (!registrata) {
 		registrata = true;
+		crash_avvio();
 		using atexit_t = int(__cdecl*)(void(__cdecl*)());
 		HMODULE u = GetModuleHandleA("ucrtbase.dll");
 		auto f = u ? reinterpret_cast<atexit_t>(GetProcAddress(u, "_crt_atexit")) : nullptr;
@@ -459,6 +479,8 @@ void voci_mostri_avvio(); // voci_mostri.cpp: scheda Monsters (nomi delle skill 
 void voci_pet_avvio(); // voci_pet.cpp: scheda Monsters (pet e dimensioni di pet e mostri)
 void voci_beam_avvio(); // voci_beam.cpp: scheda Beams (beam dei drop, li decide il server)
 void voci_buff_avvio(); // voci_buff.cpp: scheda Effects (animazioni delle skill, notte; le usa il server)
+void numeri_danno_avvio(); // numeri_danno.cpp: Skill Effects > Damage numbers
+void bersaglio_avvio(); // bersaglio.cpp: scheda Targeting (area di clic, Ctrl per attaccare)
 
 BOOL APIENTRY DllMain(HMODULE modulo, DWORD motivo, LPVOID)
 {
@@ -477,6 +499,8 @@ BOOL APIENTRY DllMain(HMODULE modulo, DWORD motivo, LPVOID)
 		voci_pet_avvio(); // scheda Monsters: Pets e Monster size (voci_pet.cpp)
 		voci_beam_avvio(); // scheda Beams (voci_beam.cpp)
 		voci_buff_avvio(); // scheda Effects (voci_buff.cpp)
+		numeri_danno_avvio(); // Skill Effects > Damage numbers (numeri_danno.cpp)
+		bersaglio_avvio(); // scheda Targeting (bersaglio.cpp)
 		telecamera_avvio(); // telecamera.cpp: prova della telecamera (solo diagnosi locale)
 		diagnosi_d3d_avvio(); // diagnosi_d3d.cpp: prima del disegno (aggancia DirectDraw7 quando nasce)
 		inventario_dd_avvio(); // inventario_dd.cpp: tutti i metodi di DirectDraw usati (solo diagnosi locale)

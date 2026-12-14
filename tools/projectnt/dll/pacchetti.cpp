@@ -39,6 +39,7 @@ const uint16_t ZC_CAT_APRI = 5, ZC_CAT_RISULTATI = 6, ZC_CAT_CONTE = 7, ZC_CAT_A
                ZC_CAT_FEE = 15, ZC_IMP_VALORI = 16, ZC_IMP_APRI = 17, ZC_IMP_LISTA = 18;
 const uint16_t ZC_LOOT_MOSTRI = 30, ZC_LOOT_DROP = 31; // scheda Loot: ricerca dei mostri (loot_mostri.cpp)
 const uint16_t ZC_BEAM = 40; // scheda Beams: lista personale (voci_beam.cpp)
+const uint16_t ZC_MIEI = 41; // id del mio homunculus e mercenario (numeri_danno.cpp)
 
 const uintptr_t CONNESSIONE = 0x90bac0;
 const uintptr_t RECV_PACKET = 0x90b560;
@@ -136,6 +137,9 @@ void ricevuto(const char* buf, int len)
 		case ZC_LOOT_MOSTRI:
 		case ZC_LOOT_DROP:
 			loot_mostri_pacchetto(tipo, buf + 6, len - 6);
+			break;
+		case ZC_MIEI:
+			numeri_danno_miei(buf + 6, len - 6);
 			break;
 		case ZC_BEAM:
 			beam_pacchetto(tipo, buf + 6, len - 6);

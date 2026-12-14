@@ -1873,6 +1873,17 @@ void clif_homunculus_updatestatus( const map_session_data& sd, _sp type ) {
 /// Sends information about owned homunculus to the client . [orn]
 /// 022e <name>.24B <modified>.B <level>.W <hunger>.W <intimacy>.W <equip id>.W <atk>.W <matk>.W <hit>.W <crit>.W <def>.W <mdef>.W <flee>.W <aspd>.W <hp>.W <max hp>.W <sp>.W <max sp>.W <exp>.L <max exp>.L <skill points>.W <atk range>.W	(ZC_PROPERTY_HOMUN)
 /// 09f7 <name>.24B <modified>.B <level>.W <hunger>.W <intimacy>.W <equip id>.W <atk>.W <matk>.W <hit>.W <crit>.W <def>.W <mdef>.W <flee>.W <aspd>.W <hp>.L <max hp>.L <sp>.W <max sp>.W <exp>.L <max exp>.L <skill points>.W <atk range>.W (ZC_PROPERTY_HOMUN_2)
+// Project NT: id del mio homunculus e del mio mercenario alla DLL del padrone (numeri di danno "solo i miei")
+void clif_pnt_miei( block_list* bl ){
+	map_session_data* sd = nullptr;
+	if( bl->type == BL_HOM )
+		sd = reinterpret_cast<homun_data*>( bl )->master;
+	else if( bl->type == BL_MER )
+		sd = reinterpret_cast<s_mercenary_data*>( bl )->master;
+	if( sd != nullptr )
+		projectnt::dll::manda_miei( *sd );
+}
+
 void clif_hominfo( const map_session_data* sd, const homun_data *hd, int32 flag ){
 #if PACKETVER_MAIN_NUM >= 20101005 || PACKETVER_RE_NUM >= 20080827 || PACKETVER_SAK_NUM >= 20080618 || defined(PACKETVER_ZERO)
 	nullpo_retv( sd );

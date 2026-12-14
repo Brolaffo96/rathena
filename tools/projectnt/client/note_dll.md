@@ -1102,3 +1102,41 @@ tutto quello che il traduttore deve saper fare. Un solo tipo di oggetto per inte
   da esc_001 (Game Settings) di traduzione.grf e messe in `C:\ProjectNT\risorse` -> projectnt.grf. Clic: SendMsg
   0x5d5ff0 (thiscall, 6 argomenti: chi, msg, val1...; msg 6 = clic, val1 = id): DeleteWindow(0x9b) e
   `impostazioni_apri(nullptr)`. Game Settings = id 0x1c2 -> finestra 0x131.
+
+## Project NT Settings, numeri di danno e bersaglio (gruppi L e M, 14/12/2026, provati da Simone)
+
+**L, Skill Effects > Damage numbers** (`numeri_danno.cpp`): All / Mine only / None.
+- Il colpo arriva al personaggio colpito come CGameActor::SendMsg (0x751c70, agganciato in `effetti_opacita.cpp`,
+  `mio_msg_attore`) con messaggio 0x1A, 0x27, 0x5D, 0x5E, 0x6F, 0x81, 0x84, 0x94 (attacchi, caso 0x752f91) o
+  **0x60 / 0x61 (skill**, caso 0x752f56: sceglie il colore e continua nello stesso codice; trovati col log di Simone).
+  Dati del colpo nel 4o argomento: [+0x10] = GID di chi colpisce.
+- Mentre lo elabora, l'attore manda a se stesso 0x58 (numero), 0x5C (stella del critico), 0x59 e 0x5F (Miss): per
+  nascondere si saltano quei messaggi finche' dura il colpo. Animazione, barra HP e il resto restano. Le cure (0x58
+  tipo 0x72, da altri punti: 0x7f03b5, 0xa1f39e) restano sempre.
+- Mine only: colpi fatti o ricevuti da me, dal mio homunculus o dal mio mercenario. I loro id li manda il server
+  (ZC_MIEI 41, `manda_miei` in `src/custom/projectnt_dll.hpp`, chiamata da `clif_pnt_miei` quando entrano o escono da
+  una mappa: `map_addblock`, `unit_remove_map_`). Le evocazioni dell'Alchemist non contano ancora come "mie".
+
+**M, Targeting** (`bersaglio.cpp`): area di clic di mostri piccoli, oggetti a terra e trappole (Normal / Large /
+Larger / Largest = misura minima del riquadro x 1, 1,5, 2, 3), Items before monsters, Attack only with Ctrl.
+- Ogni cosa cliccabile registra un riquadro con 0x666250 nel gestore 0xe8e5a0 (formato e misure minime nel commento in
+  cima al file); vince il riquadro con lo z piu' alto (0x666360). Gli oggetti a terra prima dei mostri = z alzato.
+- Clic e cursore: 0x779f90; senza Ctrl il clic su un mostro diventa un clic sul terreno, tranne mentre si sceglie il
+  bersaglio di una skill ([CGameMode + 0x400] != 0).
+
+## Crash con centinaia di mostri (14/12/2026)
+
+- Prova di Simone a prt_in con centinaia di mostri e Meteor Storm: crash per memoria finita (0xE06D7363, bad_alloc)
+  **sia col motore New sia col Classic**; col Classic anche gli oggetti GDI arrivano a 10.000 (limite di Windows:
+  finestrelle di Gravity per ogni mostro colpito). Negli ultimi secondi la memoria privata salta di ~1,5 GB con il
+  gioco sotto 1 FPS: il client non riesce a leggere i pacchetti (il server intanto scrive "WFIFOSET ... exceeded").
+  Campionamento (`profilo = 2`): 77% nel client (ricerche lineari nella lista degli attori, 0x65C590, 0x65E630), 16%
+  in ntdll (allocazioni), 1,8% la DLL. Il driver per le texture prende 0-3 MB. Non e' un problema del motore nostro;
+  in gioco normale non capita (`atcommand_spawn_quantity_limit: 100`).
+- `crash.cpp`: filtro delle eccezioni (prima di quello di Gravity) che scrive nel log righe "CRASH:" con codice,
+  modulo+offset, registri, memoria e la pila. Il gestore di Gravity (0x519b69) copia la relazione in un buffer di
+  8 KB a 0xee6150: con una relazione lunga sfora sul puntatore della callback e su UIWindowMgr, e da li' nascono
+  crash a catena (gioerror.txt con 20 relazioni: solo la prima e' vera).
+- Riga "memoria" ogni 60 s: anche memoria privata, oggetti GDI/USER e, col motore New, superfici e texture.
+- Motore New: le superfici a 32 bit non hanno piu' un DIB ciascuna (un oggetto GDI per texture); il DIB si crea solo
+  in GetDC (`assicura_dib` in `motore_superfici.cpp`).
