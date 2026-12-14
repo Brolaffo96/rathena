@@ -375,9 +375,14 @@ void tasto(HDC dc, RECT r, const string& s, Azione a, int valore = 0, bool attiv
 		g.aree.push_back({ r, a, valore });
 }
 
+RECT pulsante_piede(int indice)
+{
+	return box(W - 60 * (indice + 1), Y_PULSANTI + 2, 56, 20);
+}
+
 void pulsante_annulla(HDC dc)
 {
-	tasto(dc, box(W - 60, Y_PULSANTI + 2, 56, 20), "Cancel", Chiudi);
+	tasto(dc, pulsante_piede(0), "Cancel", Chiudi);
 }
 
 void pagine(HDC dc, int x, int y, int pagina, int pagine, Azione a)
@@ -1246,8 +1251,8 @@ void disegna(HDC dc)
 	controlli(dc, aggiorna || (g.conto.gruppi && *g.conto.errore && !manca_materiale));
 	if (g.conferma) {
 		// Posizione distinta dal pulsante sulla fornace, anche con un doppio clic.
-		tasto(dc, box(W - 150, Y_PULSANTI, 92, 24), "Confirm", Conferma, 0, conferma_pronta());
-		tasto(dc, box(W - 54, Y_PULSANTI, 46, 24), "Back", Indietro);
+		tasto(dc, pulsante_piede(1), "Confirm", Conferma, 0, conferma_pronta());
+		tasto(dc, pulsante_piede(0), "Back", Indietro);
 	} else
 		pulsante_annulla(dc);
 }
