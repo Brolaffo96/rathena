@@ -1368,6 +1368,12 @@ void interfaccia_disegna(HDC dc, int larghezza, int altezza)
 				g_sporco = true; // si rifa' subito con il riquadro giusto
 		} else
 			g_strato_conf.pieno = false;
+	} else if (raffina_animazione(ora)) {
+		// Il colpo di martello non deve ridisegnare anche catalogo e impostazioni.
+		RECT r;
+		for (Nostra& n : NOSTRE)
+			if (n.disegna == raffina_disegna && n.rect(r))
+				rendi(n.strato, r, n.disegna);
 	}
 	for (Nostra& n : NOSTRE) {
 		n.prima = n.aperta();

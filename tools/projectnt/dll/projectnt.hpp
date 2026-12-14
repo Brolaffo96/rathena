@@ -358,6 +358,7 @@ void impostazioni_chiudi();
 void raffina_benvenuto(uint32_t char_id);
 void raffina_pacchetto(uint16_t tipo, const char* dati, int n);
 bool raffina_aperta();
+bool raffina_animazione(DWORD ora);
 bool raffina_rect(RECT& r);
 bool raffina_trascinata();
 void raffina_disegna(HDC dc);
