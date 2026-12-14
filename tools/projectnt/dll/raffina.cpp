@@ -509,7 +509,7 @@ void percentuale_fornace(HDC dc, const rete::Gruppo& a)
 	probabilita(dc, titolo, a, DT_CENTER);
 }
 
-void frecce_livello(HDC dc, const RECT& riferimento)
+void controlli_livello(HDC dc, const RECT& riferimento)
 {
 	if (g.conferma || g.inviata)
 		return;
@@ -521,7 +521,7 @@ void frecce_livello(HDC dc, const RECT& riferimento)
 		const bool attiva = destra ? q.livello < voce.massimo : q.livello > voce.livello + 1;
 		const int x = (destra ? riferimento.right : riferimento.left) + verso * pnt_s(15);
 		RECT area = { x - pnt_s(13), centro - pnt_s(15), x + pnt_s(13), centro + pnt_s(15) };
-		tema_freccia(dc, area, destra, attiva);
+		tema_piu_meno(dc, area, destra, attiva);
 		if (attiva)
 			g.aree.push_back({ area, Livello, verso });
 	}
@@ -591,12 +591,12 @@ bool fornace(HDC dc, bool manca_materiale)
 	};
 	pezzo(fuoco, 0, 0, 262, 301);
 	pezzo(esagono_materiale(selezione), 108, 36, 46, 53);
-	frecce_livello(dc, pannello(108, 36, 46, 53));
 	const auto& m = p.costo[0];
 	percentuale_fornace(dc, p.da[0]);
 	tema_icona(dc, pannello(119, 51, 24, 24), oggetto_icona(m.id));
 	const auto& voce = g.righe[g.scelta_conto.riga];
 	tema_icona(dc, pannello(119, 195, 24, 24), oggetto_icona(voce.id));
+	controlli_livello(dc, pannello(108, 184, 46, 46));
 	// Targhette sfumate per la quantita' e il nome sui bordi scuri della fornace.
 	static const PntIcona targhetta = [] {
 		PntIcona t{ 246, 1, {} };
@@ -673,7 +673,7 @@ void tabella_costi(HDC dc, bool manca_materiale)
 	pagine(dc, X_FORNACE + 65, Y_CORPO + 215, g.dettaglio, (n + DETTAGLI - 1) / DETTAGLI, Dettaglio);
 	testo(dc, pannello(6, 242, 250, 22), "Cost: " + to_string(p.zeny) + " Zeny", C::Testo, 13, true, DT_CENTER);
 	if (!g.conferma) {
-		frecce_livello(dc, pannello(56, 242, 150, 22));
+		controlli_livello(dc, pannello(56, 242, 150, 22));
 		const RECT pulsante = pannello(66, 268, 130, 24);
 		tasto(dc, pulsante, "Refine to +" + to_string(g.scelta.livello), Raffina, 0, preventivo_pronto());
 	}
