@@ -339,7 +339,8 @@ void dettagli(HDC dc)
 		if (i < p.gruppi) {
 			const auto& a = p.da[i];
 			testo(dc, box(355, y, 217, 36), to_string(a.numero) + (a.numero == 1 ? " item   +" : " items   +") + to_string(a.da) + "  to +" + to_string(g.scelta_conto.livello));
-			testo(dc, box(575, y, 185, 36), a.probabilita, C::Accento, 19, true, DT_RIGHT);
+			const bool garantita = std::strcmp(a.probabilita, "100%") == 0;
+			testo(dc, box(575, y, 185, 36), a.probabilita, garantita ? C::Verde : C::Rosso, 19, true, DT_RIGHT);
 		} else {
 			const auto& m = p.costo[i - p.gruppi];
 			tema_icona(dc, box(354, y + 6, 24, 24), oggetto_icona(m.id));
@@ -491,8 +492,6 @@ void disegna(HDC dc)
 	scelta(dc, box(450, 119, 88, 30), "Single", Copie, 0, !q.tutte, true);
 	scelta(dc, box(554, 119, 162, 30), tutte, Copie, 1, q.tutte, conteggio && g.conto.compatibili > 0);
 	dettagli(dc);
-	testo(dc, box(700, 419, 76, 18), "Target", C::Debole, 13, true, DT_CENTER);
-	testo(dc, box(700, 437, 76, 32), obiettivo, C::Testo, 26, true, DT_CENTER);
 	if (g.inviata) {
 		tasto(dc, box(454, 490, 186, 24), "Refining to " + obiettivo + "...", Conferma, 0, false);
 		tasto(dc, box(646, 490, 130, 24), "Close", Chiudi);
