@@ -237,7 +237,7 @@ bool sopra(RECT r)
 
 void tasto(HDC dc, RECT r, const string& s, Azione a, int valore = 0, bool attivo = true)
 {
-	auto stato = !attivo ? PntStato::Spento : sopra(r) ? PntStato::Sopra : PntStato::Normale;
+	auto stato = !attivo ? PntStato::Spento : a != Raffina && sopra(r) ? PntStato::Sopra : PntStato::Normale;
 	tema_bottone(dc, r, s.c_str(), stato, a == Raffina || a == Conferma);
 	if (attivo)
 		g.aree.push_back({ r, a, valore });
@@ -366,9 +366,9 @@ bool fornace(HDC dc, bool manca_materiale)
 	const auto* selezione = pnt_pezzo_ui("^refining_renewal\\slot_select_blue0");
 	const RECT pulsante = pannello(83, 246, 96, 48);
 	const bool attivo = !g.conferma && !g.inviata && preventivo_pronto();
-	const bool spento = g.conferma || g.inviata || (!attivo && !(g.attesa && p.codice));
+	const bool spento = g.inviata || (!g.conferma && !attivo && !(g.attesa && p.codice));
 	const auto* bottone = pnt_pezzo_ui(spento ? "^refining_renewal\\bt_refining_disable" :
-	                                  attivo && sopra(pulsante) ? "^refining_renewal\\bt_refining_press" :
+	                                  g.conferma ? "^refining_renewal\\bt_refining_press" :
 	                                  "^refining_renewal\\bt_refining_normal");
 	if (!base || !selezione || !bottone || base->w != 262 || base->h != 301)
 		return false;
