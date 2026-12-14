@@ -289,8 +289,10 @@ void dettagli(HDC dc)
 	const bool manca_zeny = !aggiorna && std::strcmp(p.errore, "Not enough zeny.") == 0;
 	if (manca_materiale || manca_zeny)
 		testo(dc, box(352, 166, 265, 26), p.errore, C::Rosso, 17, true);
+	else if (aggiorna)
+		testo(dc, box(352, 166, 265, 26), "Updating... showing previous quote", C::Debole, 13, true);
 	else
-		testo(dc, box(352, 166, 265, 26), aggiorna ? "Updating... showing previous quote" : "Success per item and maximum ore", C::Debole, 13, true);
+		testo(dc, box(352, 166, 265, 26), "Success per item and maximum ore", C::Testo, 13, true);
 	int n = p.gruppi + p.materiali;
 	pagine(dc, 636, 166, g.dettaglio, (n + DETTAGLI - 1) / DETTAGLI, Dettaglio);
 	if (g.attesa && !p.sessione) {
