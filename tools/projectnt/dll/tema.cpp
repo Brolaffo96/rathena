@@ -904,21 +904,65 @@ void tema_slot(HDC dc, const RECT& r, const PntIcona* icona)
 		pnt_disegna_icona(dc, r.left + bordo, r.top + bordo, lato - 2 * bordo, icona);
 }
 
-void tema_suggerimento(HDC dc, int x, int y, const char* testo, PntStileSuggerimento stile)
+void tema_suggerimento(HDC dc, int x, int y, const char* testo)
 {
-	const bool scuro = stile == PntStileSuggerimento::Scuro;
 	HFONT f = pnt_font(13, false);
-	const int w = pnt_larghezza_testo(dc, testo, f) + pnt_s(scuro ? 10.f : 14.f);
-	const int h = pnt_s(scuro ? 20.f : 24.f);
+	const int w = pnt_larghezza_testo(dc, testo, f) + pnt_s(14);
+	const int h = pnt_s(24);
 	int sw = pnt_schermo_larghezza();
 	if (sw > 0 && x + w > sw)
 		x = sw - w;
 	RECT r = { x, y, x + w, y + h };
-	pnt_riempi(dc, r, scuro ? RGB(36, 36, 36) : RGB(255, 255, 238));
-	if (!scuro)
-		pnt_bordo(dc, r, tema_colore(PntColore::Bordo));
-	const COLORREF colore = scuro ? RGB(255, 255, 255) : tema_colore(PntColore::Testo);
-	pnt_scrivi(dc, r, testo, colore, f, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+	pnt_riempi(dc, r, RGB(255, 255, 238));
+	pnt_bordo(dc, r, tema_colore(PntColore::Bordo));
+	pnt_scrivi(dc, r, testo, tema_colore(PntColore::Testo), f, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+}
+
+void tema_suggerimento_oggetto(HDC dc, const RECT& finestra, int x, int y, const std::string& testo)
+{
+	const auto font = pnt_font(12, false);
+	const int margine = pnt_s(4);
+	const int limite = std::min<int>(pnt_s(170), finestra.right - finestra.left - 2 * margine);
+	if (limite <= 0)
+		return;
+
+	std::string prima = testo, seconda;
+	int larghezza = pnt_larghezza_testo(dc, testo.c_str(), font);
+	if (larghezza > limite) {
+		for (auto i = testo.rfind(' '); i != std::string::npos && i > 0; i = testo.rfind(' ', i - 1)) {
+			prima = testo.substr(0, i);
+			const int misura = pnt_larghezza_testo(dc, prima.c_str(), font);
+			if (misura <= limite) {
+				seconda = testo.substr(i + 1);
+				larghezza = std::max(misura, pnt_larghezza_testo(dc, seconda.c_str(), font));
+				break;
+			}
+		}
+		if (seconda.empty())
+			prima = testo;
+	}
+
+	const int riga = pnt_s(14);
+	const int w = std::min(larghezza, limite) + 2 * margine;
+	const int h = riga * (seconda.empty() ? 1 : 2) + 2 * margine;
+	if (h > finestra.bottom - finestra.top)
+		return;
+	x = std::clamp<int>(x, finestra.left, finestra.right - w);
+	const int sopra = y - h - pnt_s(3);
+	y = std::clamp<int>(sopra >= finestra.top ? sopra : y + pnt_s(12), finestra.top, finestra.bottom - h);
+	static const PntIcona fondo = { 1, 1, { 0xbb000000 } };
+	pnt_disegna_pezzo(dc, x, y, w, h, &fondo);
+
+	auto scrivi = [&](const std::string& s, int alto) {
+		const RECT r = { x + margine, alto, x + w - margine, alto + riga };
+		const RECT ombra = { r.left + 1, r.top + 1, r.right + 1, r.bottom + 1 };
+		constexpr UINT stile = DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS;
+		pnt_scrivi(dc, ombra, s.c_str(), RGB(0, 0, 0), font, stile);
+		pnt_scrivi(dc, r, s.c_str(), RGB(255, 255, 255), font, stile);
+	};
+	scrivi(prima, y + margine);
+	if (!seconda.empty())
+		scrivi(seconda, y + margine + riga);
 }
 
 void tema_tratteggio(HDC dc, int x0, int x1, int y)

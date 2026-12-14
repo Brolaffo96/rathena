@@ -145,8 +145,8 @@ void tema_slot(HDC dc, int x, int y, const PntIcona* icona);
 void tema_slot(HDC dc, const RECT& r, const PntIcona* icona);
 void tema_con_skin(HDC dc, void (*disegna)(HDC));
 void tema_barra_azioni(HDC dc, const RECT& r, bool compatta = false);
-enum class PntStileSuggerimento { Chiaro, Scuro };
-void tema_suggerimento(HDC dc, int x, int y, const char* testo, PntStileSuggerimento stile = PntStileSuggerimento::Chiaro);
+void tema_suggerimento(HDC dc, int x, int y, const char* testo);
+void tema_suggerimento_oggetto(HDC dc, const RECT& finestra, int x, int y, const std::string& testo);
 void tema_tratteggio(HDC dc, int x0, int x1, int y); // linea tratteggiata (come le righe della posta)
 
 // --- Finestre nostre (interfaccia.cpp): disegno GDI scalato, mouse e tastiera dalla finestra del gioco ---

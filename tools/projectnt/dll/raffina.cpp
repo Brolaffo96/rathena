@@ -207,7 +207,7 @@ string nome_inventario(const rete::Voce& v)
 void nome_riga(HDC dc, RECT r, const string& s)
 {
 	const int spazio = r.right - r.left;
-	for (int px = 13; px >= 11; --px) {
+	for (int px = 12; px >= 11; --px) {
 		const auto font = pnt_font(px, false);
 		if (pnt_larghezza_testo(dc, s.c_str(), font) <= spazio) {
 			testo(dc, r, s, C::Testo, px);
@@ -474,19 +474,20 @@ void inventario(HDC dc, int fondo)
 		if (i == g.scelta.riga)
 			tema_riga(dc, r, 0, true);
 		icona_inventario(dc, x_icona, y + 2, v.id);
-		testo(dc, box(x_icona - 6, y + 18, 24, 11), to_string(v.numero), C::Testo, 10, false, DT_RIGHT);
+		const string quantita = to_string(v.numero);
+		testo(dc, box(x_icona - 6, y + 18, 24, 11), quantita, C::Testo, 10, false, DT_RIGHT);
 		const string label = "+" + to_string(v.livello) + " " + nome_inventario(v);
 		nome_riga(dc, box(x_nome, y, X_FORNACE - dx - x_nome - 2, 30), label);
 		if (!g.conferma && !g.inviata) {
 			g.aree.push_back({ r, Riga, i });
 			if (!g.trascina && !g.scorre && sopra(r))
-				suggerimento = label;
+				suggerimento = label + ": " + quantita + " ea.";
 		}
 	}
 	if (dx)
 		barra_inventario(dc, fondo - Y_LISTA);
 	if (!suggerimento.empty())
-		tema_suggerimento(dc, g.mx, g.my - pnt_s(23), suggerimento.c_str(), PntStileSuggerimento::Scuro);
+		tema_suggerimento_oggetto(dc, box(1, Y_CORPO, W - 2, fondo - Y_CORPO), g.mx, g.my, suggerimento);
 }
 
 string percorso_livelli(const rete::Gruppo& a)
