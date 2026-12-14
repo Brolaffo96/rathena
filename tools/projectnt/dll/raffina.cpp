@@ -728,7 +728,9 @@ bool fornace(HDC dc, bool manca_materiale)
 	};
 	pezzo(fuoco, 0, 0, 262, 301);
 	// Il contorno visibile misura 40 x 46, esclusi i margini trasparenti.
-	pezzo(esagono_materiale(selezione), 18, 238, 42, 49);
+	const RECT materiale = pannello(18, 238, 42, 49);
+	pnt_disegna_pezzo(dc, materiale.left, materiale.top, materiale.right - materiale.left,
+	                 materiale.bottom - materiale.top, esagono_materiale(selezione));
 	const auto& m = p.costo[0];
 	if (riposo_senza_costi)
 		testo(dc, pannello(63, 10, 136, 21), "Success --", C::Testo, 13, true, DT_CENTER);
@@ -763,11 +765,12 @@ bool fornace(HDC dc, bool manca_materiale)
 	}
 	testo(dc, quantita, richiesti, !g.scorte && manca_materiale ? C::Rosso : C::Testo, px_ore);
 	pezzo(&targhetta, 60, 230, 194, 13);
-	const string nome = etichetta(voce);
-	RECT titolo = pannello(8, 228, 246, 17);
-	const int spazio = titolo.right - titolo.left - pnt_larghezza_testo(dc, nome.c_str(), pnt_font(13, true));
+	const string nome_oggetto = etichetta(voce);
+	RECT titolo = pannello(8, 229, 246, 17);
+	const auto font_nome = pnt_font(12, true);
+	const int spazio = titolo.right - titolo.left - pnt_larghezza_testo(dc, nome_oggetto.c_str(), font_nome);
 	titolo.left = std::max(pannello(62, 228, 1, 17).left, titolo.left + spazio / 2);
-	testo(dc, titolo, nome, C::Testo, 13, true);
+	pnt_scrivi(dc, titolo, nome_oggetto.c_str(), RGB(16, 33, 66), font_nome, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
 
 	pezzo(bottone, 83, 246, 96, 48);
 	const RECT azione = pannello(86, 252, 90, 18);
@@ -782,6 +785,9 @@ bool fornace(HDC dc, bool manca_materiale)
 	pnt_scrivi(dc, prezzo, costo.c_str(), RGB(255, 255, 255), pnt_font(px, true), DT_VCENTER | DT_SINGLELINE | DT_RIGHT);
 	if (attivo)
 		g.aree.push_back({ pulsante, Raffina });
+
+	if (!riposo_senza_costi && m.id && !g.trascina && !g.scorre && sopra(materiale))
+		tema_suggerimento_oggetto(dc, pannello(0, 0, 262, 301), materiale.left, materiale.top, nome(m.id));
 
 	return true;
 }
