@@ -1,5 +1,5 @@
 // Project NT: raffinazione automatica. L'NPC classico resta indipendente.
-prt_in,61,54,3	script	Auto Refiner	4_F_JOB_BLACKSMITH,{
+izlude,134,92,3	script	Auto Refiner	4_F_JOB_BLACKSMITH,{
 	.@n = pnt_raffina_apri();
 	if (.@n < 0)
 		end; // finestra della DLL

@@ -1089,7 +1089,7 @@ tutto quello che il traduttore deve saper fare. Un solo tipo di oggetto per inte
 
 ## Raffinazione automatica (protocollo 8)
 
-Parla con **Auto Refiner** a `prt_in,61,54` con l'oggetto in inventario. Il fabbro classico resta disponibile.
+Parla con **Auto Refiner** a `izlude,134,92` con l'oggetto in inventario. Il fabbro classico resta disponibile.
 Con la DLL aggiornata si apre **Refine**. La versione 6 riceve il riepilogo testuale.
 Senza DLL o con protocollo anteriore alla versione 6 si usano i menu dello stesso NPC.
 
