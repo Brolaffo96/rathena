@@ -736,85 +736,6 @@ bool sopra_al_mondo(uintptr_t f)
 	return false;
 }
 
-// UIItemWnd del client 2022-04-06. MakeWindow(8) crea l'inventario in
-// UIWindowMgr + 0x1bc. La posizione si cambia con SetPos (vtable + 0x10).
-void affianca_inventario(bool in_gioco)
-{
-	struct Stato {
-		bool sessione, gia_visibile;
-		uintptr_t finestra;
-		int x, y;
-	};
-	static Stato prima{};
-	const bool aperta = in_gioco && raffina_aperta();
-	if (!aperta)
-		g_scarto_su_raffina = false;
-	if (!aperta && !prima.sessione)
-		return;
-	const bool inizio = aperta && !prima.sessione;
-	prima.sessione = aperta;
-	if (!aperta)
-		raffina_spazio_inventario(0, 0);
-	if (!in_gioco || (!inizio && !prima.finestra))
-		return;
-	using Gestisci = void(__thiscall*)(void*, int);
-	using Posiziona = void(__thiscall*)(void*, int, int);
-	constexpr uintptr_t crea = 0x6349a0, chiudi = 0x62b6c0, sposta = 0xa4e690;
-	__try {
-		if (*reinterpret_cast<uintptr_t*>(GESTORE_FINESTRE) != 0xd27a48 ||
-		    *reinterpret_cast<uintptr_t*>(0xd266c8 + 0x10) != sposta)
-			return;
-		if (inizio && (memcmp(reinterpret_cast<const void*>(crea), "\x55\x8b\xec\x6a\xff\x68\x1a\xe4\xbd\x00\x64\xa1", 12) ||
-		               memcmp(reinterpret_cast<const void*>(chiudi), "\x55\x8b\xec\x6a\xff\x68\xef\xcd\xbd\x00\x64\xa1", 12) ||
-		               memcmp(reinterpret_cast<const void*>(sposta), "\x55\x8b\xec\x8b\x45\x08\x89\x41\x1c\x8b\x45\x0c\x89\x41\x20", 15)))
-			return;
-		auto gestore = reinterpret_cast<void*>(GESTORE_FINESTRE);
-		auto& finestra = *reinterpret_cast<uintptr_t*>(GESTORE_FINESTRE + 0x1bc);
-		if (inizio) {
-			prima.finestra = 0;
-			prima.gia_visibile = finestra && *reinterpret_cast<int*>(finestra + 0x28);
-			if (!prima.gia_visibile)
-				reinterpret_cast<Gestisci>(crea)(gestore, 8);
-			if (!finestra || *reinterpret_cast<uintptr_t*>(finestra) != 0xd266c8)
-				return;
-			prima.x = *reinterpret_cast<int*>(finestra + 0x1c);
-			prima.y = *reinterpret_cast<int*>(finestra + 0x20);
-			prima.finestra = finestra;
-		}
-		// Se il giocatore lo chiude, non riaprirlo a ogni fotogramma.
-		if (finestra != prima.finestra || *reinterpret_cast<uintptr_t*>(finestra) != 0xd266c8 ||
-		    !*reinterpret_cast<int*>(finestra + 0x28)) {
-			prima.finestra = 0;
-			raffina_spazio_inventario(0, 0);
-			return;
-		}
-		auto posiziona = reinterpret_cast<Posiziona>(sposta);
-		auto inv = reinterpret_cast<void*>(finestra);
-		if (!aperta) {
-			posiziona(inv, prima.x, prima.y);
-			if (!prima.gia_visibile)
-				reinterpret_cast<Gestisci>(chiudi)(gestore, 8);
-			prima = {};
-			return;
-		}
-		const int w = *reinterpret_cast<int*>(finestra + 0x14);
-		const int h = *reinterpret_cast<int*>(finestra + 0x18);
-		if (w <= 0 || h <= 0 || g_larghezza - w < 400) {
-			raffina_spazio_inventario(0, 0);
-			return;
-		}
-		raffina_spazio_inventario(w, h);
-		RECT r;
-		if (raffina_rect(r) && (r.right != *reinterpret_cast<int*>(finestra + 0x1c) ||
-		                       r.top != *reinterpret_cast<int*>(finestra + 0x20)))
-			posiziona(inv, r.right, r.top);
-	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		prima.finestra = 0;
-		raffina_spazio_inventario(0, 0);
-		pnt_log("raffina: inventario non disponibile (0x%08lX)", GetExceptionCode());
-	}
-}
-
 // Finestre di Gravity visibili, nell'ordine in cui si disegnano (l'ultima e' sopra)
 int leggi_finestre(FinG* out, int massimo, int sw, int sh)
 {
@@ -1483,7 +1404,8 @@ void interfaccia_disegna(HDC dc, int larghezza, int altezza)
 		conferma_chiudi();
 	}
 	in_gioco_prima = in_gioco;
-	affianca_inventario(in_gioco && !persa);
+	if (!in_gioco || persa || !raffina_aperta())
+		g_scarto_su_raffina = false;
 	impostazioni_ogni_fotogramma();
 
 	bool cat = qualcuna_aperta(), conf = conferma_aperta();

@@ -66,7 +66,6 @@ struct Finestra {
 } g;
 
 uint32_t ultimo_oggetto = 0;
-int spazio_dx = 0, altezza_inventario = 0;
 
 rete::Categoria categoria_filtro(const rete::Voce& v)
 {
@@ -100,7 +99,7 @@ void ordina_inventario(rete::Categoria categoria = rete::Sconosciuta)
 
 float scala()
 {
-	return std::min({ pnt_scala(), (pnt_schermo_larghezza() - spazio_dx) / float(W + 8),
+	return std::min({ pnt_scala(), pnt_schermo_larghezza() / float(W + 8),
 	                  (pnt_schermo_altezza() - PNT_ALTEZZA_TITOLO) / float(H - Y_CORPO + 8) });
 }
 
@@ -597,20 +596,21 @@ void controlli_livello(HDC dc, bool grafica)
 		return;
 	const auto& q = g.scelta;
 	const auto& voce = g.righe[q.riga];
-	cornice_controllo(dc, 183, 38, grafica);
+	const RECT selettore = cornice_controllo(dc, 183, 23, grafica);
 	COLORREF colore = RGB(0, 0, 0);
 	if (!g.attesa && g.conto.gruppi && livello_aumentato())
 		colore = tutti_garantiti(g.conto) ? RGB(41, 99, 222) : tema_colore(C::Rosso);
-	pnt_scrivi(dc, pannello(186, 258, 32, 24), ("+" + to_string(q.livello)).c_str(), colore,
+	pnt_scrivi(dc, selettore, ("+" + to_string(q.livello)).c_str(), colore,
 	           pnt_font(15, true), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-	for (int verso : { 1, -1 }) {
-		const bool su = verso > 0;
-		const bool attiva = su ? q.livello < voce.massimo : livello_aumentato();
-		const RECT area = pannello(218, su ? 254 : 270, 26, 16);
-		// Avvicina le icone lasciando separate le due aree cliccabili.
-		RECT icona = area;
-		OffsetRect(&icona, 0, su ? pnt_s(1) : -pnt_s(2));
-		tema_freccia_verticale(dc, icona, su, attiva);
+	for (int verso : { -1, 1 }) {
+		const bool destra = verso > 0;
+		const bool attiva = destra ? q.livello < voce.massimo : livello_aumentato();
+		RECT area = selettore;
+		if (destra)
+			area.left = area.right - pnt_s(19);
+		else
+			area.right = area.left + pnt_s(19);
+		tema_freccia_orizzontale(dc, area, destra, attiva);
 		if (attiva)
 			g.aree.push_back({ area, Livello, verso });
 	}
@@ -1335,23 +1335,14 @@ bool raffina_aperta() { return g.aperta; }
 bool raffina_trascinata() { return g.trascina || g.scorre; }
 bool raffina_scorrimento() { return g.scorre; }
 
-void raffina_spazio_inventario(int larghezza, int altezza)
-{
-	if (larghezza == spazio_dx && altezza == altezza_inventario)
-		return;
-	spazio_dx = larghezza;
-	altezza_inventario = altezza;
-	pnt_ridisegna();
-}
-
 bool raffina_rect(RECT& r)
 {
 	if (!g.aperta || scala() <= 0)
 		return false;
 	int w = int(W * scala() + .5f);
 	int h = PNT_ALTEZZA_TITOLO + (g.ridotta ? 0 : int((H - Y_CORPO) * scala() + .5f));
-	int dx = pnt_schermo_larghezza() - w - spazio_dx;
-	int dy = std::max(0, pnt_schermo_altezza() - std::max(h, altezza_inventario));
+	int dx = pnt_schermo_larghezza() - w;
+	int dy = std::max(0, pnt_schermo_altezza() - h);
 	if (g.x == -1 && g.y == -1 && !g.trascina) {
 		g.x = dx / 2;
 		g.y = dy / 2;
