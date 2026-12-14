@@ -920,6 +920,15 @@ void tema_suggerimento(HDC dc, int x, int y, const char* testo)
 
 void tema_suggerimento_oggetto(HDC dc, const RECT& finestra, int x, int y, const std::string& testo)
 {
+	if (const auto* nativo = pnt_suggerimento_nativo(testo)) {
+		if (nativo->w <= finestra.right - finestra.left && nativo->h <= finestra.bottom - finestra.top) {
+			x = std::clamp<int>(x, finestra.left, finestra.right - nativo->w);
+			const int sopra = y - nativo->h - 3;
+			y = std::clamp<int>(sopra >= finestra.top ? sopra : y + 12, finestra.top, finestra.bottom - nativo->h);
+			pnt_disegna_pezzo(dc, x, y, nativo->w, nativo->h, nativo);
+			return;
+		}
+	}
 	const auto font = pnt_font(12, false);
 	const int margine = pnt_s(4);
 	const int limite = std::min<int>(pnt_s(170), finestra.right - finestra.left - 2 * margine);

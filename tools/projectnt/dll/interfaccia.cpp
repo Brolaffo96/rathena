@@ -487,6 +487,41 @@ bool leggi_superficie(uintptr_t f, int ox, int oy, int w, int h)
 	}
 }
 
+// UITransBalloonText del client 2022-04-06. Usiamo il layout e il disegno
+// dell'inventario su una superficie privata, senza occupare il tooltip globale.
+bool disegna_balloon(const char* testo, int& w, int& h)
+{
+	using Metodo = void(__thiscall*)(void*);
+	using Testo = void(__thiscall*)(void*, const char*, int);
+	using Distruggi = void*(__thiscall*)(void*, unsigned);
+	alignas(16) uint8_t finestra[0xcc] = {};
+	__try {
+		const auto vt = reinterpret_cast<const uintptr_t*>(0xd16f6c);
+		if (*reinterpret_cast<uintptr_t*>(GESTORE_FINESTRE) != 0xd27a48 ||
+		    vt[0] != 0x5255c0 || vt[1] != 0x5333a0 || vt[0x44 / 4] != 0x52e9f0 ||
+		    memcmp(reinterpret_cast<const void*>(0x522b40), "\x55\x8b\xec\x6a\xff\x68\x66\x7f\xbb\x00", 10) ||
+		    memcmp(reinterpret_cast<const void*>(0x5376d0), "\x55\x8b\xec\x83\xec\x08\x53\x8b\xd9", 9))
+			return false;
+		reinterpret_cast<Metodo>(0x522b40)(finestra);
+		__try {
+			// Il layout ridimensiona la superficie e spezza il testo a 35 caratteri.
+			reinterpret_cast<Testo>(0x5376d0)(finestra, testo, 35);
+			w = *reinterpret_cast<int*>(finestra + 0x14);
+			h = *reinterpret_cast<int*>(finestra + 0x18);
+			if (w <= 0 || w > 1024 || h <= 0 || h > 512 ||
+			    !*reinterpret_cast<uintptr_t*>(finestra + 0x24) || !prepara_tmp(w, h))
+				return false;
+			reinterpret_cast<Metodo>(vt[0x44 / 4])(finestra);
+			return leggi_superficie(reinterpret_cast<uintptr_t>(finestra), 0, 0, w, h);
+		} __finally {
+			reinterpret_cast<Distruggi>(vt[0])(finestra, 0);
+		}
+	} __except (EXCEPTION_EXECUTE_HANDLER) {
+		pnt_log("raffina: tooltip nativo non disponibile (0x%08lX)", GetExceptionCode());
+		return false;
+	}
+}
+
 struct Salvato {
 	RECT r;
 	std::vector<uint32_t> pixel;
@@ -1080,6 +1115,32 @@ void pnt_disegna_in_scala(HDC dc, float scala, void (*disegna)(HDC))
 	} __finally {
 		g_scala = prima;
 	}
+}
+
+const PntIcona* pnt_suggerimento_nativo(const std::string& testo)
+{
+	static std::string precedente;
+	static PntIcona immagine;
+	if (testo == precedente)
+		return immagine.w ? &immagine : nullptr;
+	precedente = testo;
+	int w, h;
+	if (!disegna_balloon(testo.c_str(), w, h)) {
+		immagine.w = 0;
+		return nullptr;
+	}
+	immagine.w = w;
+	immagine.h = h;
+	immagine.pixel.resize(size_t(w) * h);
+	// Il gioco applica lo sfondo 0x88000000 solo durante la composizione.
+	const uint32_t fondo = g_tmp_fin.bit[0] & 0xffffff;
+	for (int y = 0; y < h; ++y) {
+		for (int x = 0; x < w; ++x) {
+			const auto rgb = g_tmp_fin.bit[y * g_tmp_fin.w + x] & 0xffffff;
+			immagine.pixel[y * w + x] = rgb == fondo ? 0x88000000u : 0xff000000u | rgb;
+		}
+	}
+	return &immagine;
 }
 
 float pnt_scala()

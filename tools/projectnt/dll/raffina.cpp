@@ -475,7 +475,15 @@ void inventario(HDC dc, int fondo)
 			tema_riga(dc, r, 0, true);
 		icona_inventario(dc, x_icona, y + 2, v.id);
 		const string quantita = to_string(v.numero);
-		testo(dc, box(x_icona - 6, y + 18, 24, 11), quantita, C::Testo, 10, false, DT_RIGHT);
+		const RECT numero = box(x_icona - 6, y + 17, 24, 13);
+		const auto font = pnt_font(11, false);
+		constexpr UINT stile = DT_RIGHT | DT_VCENTER | DT_SINGLELINE;
+		for (POINT spostamento : { POINT{-1, 0}, POINT{1, 0}, POINT{0, -1}, POINT{0, 1} }) {
+			RECT bordo = numero;
+			OffsetRect(&bordo, spostamento.x, spostamento.y);
+			pnt_scrivi(dc, bordo, quantita.c_str(), RGB(255, 255, 255), font, stile);
+		}
+		pnt_scrivi(dc, numero, quantita.c_str(), RGB(0, 0, 0), font, stile);
 		const string label = "+" + to_string(v.livello) + " " + nome_inventario(v);
 		nome_riga(dc, box(x_nome, y, X_FORNACE - dx - x_nome - 2, 30), label);
 		if (!g.conferma && !g.inviata) {
