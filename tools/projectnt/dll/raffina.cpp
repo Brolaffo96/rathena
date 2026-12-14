@@ -628,7 +628,10 @@ RECT controlli_livello(HDC dc, bool grafica)
 	COLORREF colore = RGB(0, 0, 0);
 	if (!g.attesa && g.conto.gruppi && livello_aumentato())
 		colore = tutti_garantiti(g.conto) ? RGB(41, 99, 222) : tema_colore(C::Rosso);
-	pnt_scrivi(dc, selettore, ("+" + to_string(q.livello)).c_str(), colore,
+	const int scarto = pnt_s(2);
+	RECT numero = selettore;
+	OffsetRect(&numero, 0, scarto);
+	pnt_scrivi(dc, numero, ("+" + to_string(q.livello)).c_str(), colore,
 	           pnt_font(13, true), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 	for (int verso : { -1, 1 }) {
 		const bool destra = verso > 0;
@@ -639,7 +642,7 @@ RECT controlli_livello(HDC dc, bool grafica)
 		else
 			area.right = area.left + pnt_s(23);
 		RECT icona = area;
-		OffsetRect(&icona, 0, pnt_s(2));
+		OffsetRect(&icona, 0, scarto);
 		tema_freccia_orizzontale(dc, icona, destra, attiva);
 		if (attiva)
 			g.aree.push_back({ area, Livello, verso });
