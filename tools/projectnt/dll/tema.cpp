@@ -125,7 +125,7 @@ const PntIcona* pezzo_skin(const char* nome)
 		return nullptr;
 	auto [i, nuovo] = g_pezzi_skin.try_emplace(nome);
 	if (nuovo)
-		pnt_bmp_locale(g_cartella_skin + nome + ".bmp", i->second);
+		pnt_bmp_locale(g_cartella_skin + (nome[0] == '^' ? std::string(nome + 1) : std::string("basic_interface\\") + nome) + ".bmp", i->second);
 	return i->second.w ? &i->second : nullptr;
 }
 
@@ -200,7 +200,7 @@ void aggiorna_skin()
 	for (const auto& p : g_pezzi_skin)
 		pnt_libera_bitmap(&p.second);
 	g_pezzi_skin.clear();
-	g_cartella_skin = nome.empty() ? std::string() : base + "skin\\" + nome + "\\basic_interface\\";
+	g_cartella_skin = nome.empty() ? std::string() : base + "skin\\" + nome + "\\";
 }
 
 // Riprende la tinta della barra per intestazioni e selezione. [tema] ha sempre la precedenza.
@@ -478,6 +478,35 @@ void tema_tendina(HDC dc, const RECT& r)
 void tema_intestazione(HDC dc, const RECT& r)
 {
 	pnt_riempi(dc, r, tema_colore(PntColore::Titolo));
+}
+
+void tema_scheda_equip(HDC dc, const RECT& r, bool arma, bool attiva)
+{
+	// Nomi CP949 di basic_interface: spada e corazza, a colori (-1) o grigie (-2).
+	const char* nome = arma ? (attiva ? "\xB9\xAB\xB1\xE2-1" : "\xB9\xAB\xB1\xE2-2")
+	                        : (attiva ? "\xC0\xC7\xBB\xF3-1" : "\xC0\xC7\xBB\xF3-2");
+	if (const auto* t = pezzo(nome))
+		pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, t);
+	else
+		tema_bottone(dc, r, arma ? "W" : "A", attiva ? PntStato::Acceso : PntStato::Normale, true);
+}
+
+void tema_scorrimento(HDC dc, const RECT& barra, const RECT& cursore)
+{
+	const int w = barra.right - barra.left;
+	const int bordo = w * 4 / 13;
+	auto parte = [&](const char* nome, int y, int fine, bool fondo = false) {
+		if (const auto* t = pezzo(nome))
+			pnt_disegna_pezzo(dc, barra.left, y, w, fine - y, t);
+		else
+			pnt_riempi(dc, { barra.left, y, barra.right, fine }, tema_colore(fondo ? PntColore::Pannello : PntColore::Bordo));
+	};
+	parte("^scroll0up", barra.top, barra.top + w);
+	parte("^scroll0mid", barra.top + w, barra.bottom - w, true);
+	parte("^scroll0down", barra.bottom - w, barra.bottom);
+	parte("^scroll0bar_up", cursore.top, cursore.top + bordo);
+	parte("^scroll0bar_mid", cursore.top + bordo, cursore.bottom - bordo);
+	parte("^scroll0bar_down", cursore.bottom - bordo, cursore.bottom);
 }
 
 void tema_riga(HDC dc, const RECT& r, int indice, bool sopra)

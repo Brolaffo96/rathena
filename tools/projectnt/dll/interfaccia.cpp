@@ -1378,7 +1378,9 @@ void interfaccia_disegna(HDC dc, int larghezza, int altezza)
 	for (Nostra& n : NOSTRE) {
 		n.prima = n.aperta();
 		// semitrasparente solo se la finestra si sposta: non mentre si trascina un cursore delle impostazioni
-		aggiorna_alfa(n.strato, n.prima && n.trascinata() && !(n.trascinata == impostazioni_trascinata && impostazioni_cursore()));
+		aggiorna_alfa(n.strato, n.prima && n.trascinata() &&
+		              !(n.trascinata == impostazioni_trascinata && impostazioni_cursore()) &&
+		              !(n.trascinata == raffina_trascinata && raffina_scorrimento()));
 	}
 	g_conf_prima = conf;
 	aggiorna_alfa(g_strato_conf, conferma_trascinata());

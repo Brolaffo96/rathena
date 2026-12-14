@@ -324,6 +324,7 @@ static bool invia_lista(map_session_data& sd, Sessione& s, uint16 tipo = rete::Z
 			v.livello = it.refine;
 			v.speciale = speciale(it);
 			v.massimo = r.massimo;
+			v.categoria = sd.inventory_data[r.prima.indice]->type == IT_WEAPON ? rete::Arma : rete::Armatura;
 			memcpy(v.carte, it.card, sizeof(v.carte));
 		}
 		if (!dll::manda(sd, tipo, &lista, offsetof(rete::Lista, voci) + n * sizeof(rete::Voce)))

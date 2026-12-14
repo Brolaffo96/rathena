@@ -5,7 +5,6 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
-#include <numeric>
 
 namespace {
 namespace rete = projectnt::raffina::rete;
@@ -18,7 +17,7 @@ constexpr int Y_AZIONI = H - 36;
 constexpr int Y_FORNACE = Y_AZIONI - 301; // la fornace termina sul bordo della barra
 constexpr int Y_COPIE = Y_CORPO + 26;
 
-enum Azione { Titolo, Riduci, Chiudi, Riga, Pagina, Livello, Copie, Dettaglio, Raffina, Indietro, AccettaCarte, Conferma, Ritorno, PaginaEsito };
+enum Azione { Titolo, Riduci, Chiudi, Riga, Categoria, Scorri, Cursore, Livello, Copie, Dettaglio, Raffina, Indietro, AccettaCarte, Conferma, Ritorno, PaginaEsito };
 constexpr int RIGHE_ESITO = 6;
 constexpr int INIZIO_ESITO = 14;
 constexpr DWORD PASSO_MS = 100, DURATA_COLPO = INIZIO_ESITO * PASSO_MS;
@@ -44,7 +43,11 @@ struct Finestra {
 	std::vector<Area> aree;
 	bool clic_sospesi = false;
 	int x = -1, y = -1, dx = 0, dy = 0, mx = -1, my = -1;
-	int pagina = 0, dettaglio = 0;
+	rete::Categoria categoria = rete::Sconosciuta;
+	bool disponibili[3] = {};
+	int prima = 0, dettaglio = 0;
+	int corsa = 0, presa = 0;
+	bool scorre = false;
 	DWORD inizio_colpo = 0, inizio_esito = 0;
 	int fotogramma = -1;
 	int fotogramma_riposo = -1;
@@ -57,10 +60,18 @@ struct Finestra {
 
 uint32_t ultimo_oggetto = 0;
 
-void ordina_inventario()
+void ordina_inventario(rete::Categoria categoria = rete::Sconosciuta)
 {
-	g.ordine.resize(g.righe.size());
-	std::iota(g.ordine.begin(), g.ordine.end(), 0);
+	g.ordine.clear();
+	std::fill_n(g.disponibili, 3, false);
+	g.prima = 0;
+	g.categoria = categoria;
+	for (int i = 0; i < static_cast<int>(g.righe.size()); ++i) {
+		const auto tipo = g.righe[i].categoria;
+		g.disponibili[tipo <= rete::Armatura ? tipo : rete::Sconosciuta] = true;
+		if (categoria == rete::Sconosciuta || tipo == categoria)
+			g.ordine.push_back(i);
+	}
 	std::stable_sort(g.ordine.begin(), g.ordine.end(), [](int i, int j) {
 		const auto& a = g.righe[i];
 		const auto& b = g.righe[j];
@@ -69,6 +80,13 @@ void ordina_inventario()
 			return prima;
 		return a.livello > b.livello;
 	});
+	// Il primo oggetto determina la scheda iniziale. Server precedenti: lista unica.
+	if (categoria == rete::Sconosciuta && !g.ordine.empty() && !g.disponibili[0]) {
+		g.categoria = g.righe[g.ordine.front()].categoria;
+		g.ordine.erase(std::remove_if(g.ordine.begin(), g.ordine.end(), [](int i) {
+			return g.righe[i].categoria != g.categoria;
+		}), g.ordine.end());
+	}
 }
 
 float scala()
@@ -283,13 +301,67 @@ void pagine(HDC dc, int x, int y, int pagina, int pagine, Azione a)
 	if (pagine < 2)
 		return;
 	const string numero = to_string(pagina + 1) + " / " + to_string(pagine);
-	if (a == Pagina) {
-		contatore(dc, box(x, y, 130, 24), numero, 13, a, pagina, pagina > 0, pagina + 1 < pagine);
-		return;
-	}
 	tasto(dc, box(x, y, 30, 24), "<", a, pagina - 1, pagina > 0);
 	testo(dc, box(x + 30, y, 70, 24), numero, C::Debole, 13, true, DT_CENTER);
 	tasto(dc, box(x + 100, y, 30, 24), ">", a, pagina + 1, pagina + 1 < pagine);
+}
+
+int limite_inventario()
+{
+	return std::max(0, static_cast<int>(g.ordine.size()) - RIGHE);
+}
+
+void barra_inventario(HDC dc)
+{
+	const RECT barra = box(271, 55, 13, 37 * RIGHE);
+	const int lato = barra.right - barra.left;
+	const int alto = barra.bottom - barra.top - 2 * lato;
+	const int h = std::max(lato, alto * RIGHE / static_cast<int>(g.ordine.size()));
+	const int limite = limite_inventario();
+	const int corsa = alto - h;
+	const int y = barra.top + lato + MulDiv(g.prima, corsa, limite);
+	const RECT cursore = { barra.left, y, barra.right, y + h };
+	tema_scorrimento(dc, barra, cursore);
+	auto zona = [&](int inizio, int fine, int passo) {
+		if (fine > inizio)
+			g.aree.push_back({ { barra.left, inizio, barra.right, fine }, Scorri, passo });
+	};
+	zona(barra.top, barra.top + lato, -1);
+	zona(barra.bottom - lato, barra.bottom, 1);
+	zona(barra.top + lato, y, -RIGHE);
+	zona(y + h, barra.bottom - lato, RIGHE);
+	g.aree.push_back({ cursore, Cursore, corsa });
+}
+
+void scheda(HDC dc, rete::Categoria tipo, int x)
+{
+	const bool attiva = g.categoria == tipo;
+	const bool disponibile = g.disponibili[tipo] && !g.conferma && !g.inviata;
+	RECT r = box(x, 31, 23, 23);
+	tema_scheda_equip(dc, r, tipo == rete::Arma, attiva);
+	if (!attiva && disponibile)
+		g.aree.push_back({ r, Categoria, tipo });
+}
+
+void icona_inventario(HDC dc, int x, int y, uint32_t id)
+{
+	const auto* icona = oggetto_icona(id);
+	if (!icona)
+		return;
+	// itemwin_mid ha il fondo bianco. Qui l'ombra deve lasciare visibile il colore della riga.
+	static const PntIcona ombra = [] {
+		PntIcona t{ 28, 14, {} };
+		for (int y = -13; y <= 13; y += 2) {
+			for (int x = -27; x <= 27; x += 2) {
+				const int a = std::clamp((784 - x * x - 4 * y * y) / 9, 0, 72);
+				t.pixel.push_back((uint32_t(a) << 24) | ((a / 3) << 16) | ((a / 2) << 8) | (a * 3 / 4));
+			}
+		}
+		return t;
+	}();
+	RECT r = box(x - 2, y + 9, 28, 14);
+	pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, &ombra);
+	tema_icona(dc, box(x, y, 24, 24), icona);
 }
 
 // La lista a sinistra mantiene la stessa posizione anche nei risultati.
@@ -298,23 +370,29 @@ void inventario(HDC dc)
 	tema_intestazione(dc, box(1, 30, 284, 25));
 	const bool esito = g.risultato.sessione != 0;
 	testo(dc, box(10, 30, 146, 25), esito ? "Before refinement" : "Inventory", C::Testo, 13, true);
-	pagine(dc, 155, 30, g.pagina, (static_cast<int>(g.righe.size()) + RIGHE - 1) / RIGHE, Pagina);
+	const int dx = limite_inventario() ? 14 : 0;
+	if (g.categoria != rete::Sconosciuta) {
+		scheda(dc, rete::Arma, 230);
+		scheda(dc, rete::Armatura, 256);
+	}
+	if (dx)
+		barra_inventario(dc);
 	for (int j = 0; j < RIGHE; ++j) {
-		int posizione = g.pagina * RIGHE + j;
+		int posizione = g.prima + j;
 		if (posizione >= static_cast<int>(g.ordine.size()))
 			break;
 		int i = g.ordine[posizione];
 		const auto& v = g.righe[i];
 		int y = 55 + 37 * j;
-		RECT r = box(1, y, 284, 37);
+		RECT r = box(1, y, 284 - dx, 37);
 		bool selezionato = i == g.scelta.riga;
 		tema_riga(dc, r, j, selezionato || (sopra(r) && !g.conferma));
-		tema_icona(dc, box(7, y + 6, 24, 24), oggetto_icona(v.id));
+		icona_inventario(dc, 7, y + 6, v.id);
 		string info = note(v);
 		int h = info.empty() ? 37 : 21;
-		testo(dc, box(37, y, 201, h), etichetta(v), selezionato ? C::Accento : C::Testo, 13, selezionato);
-		testo(dc, box(37, y + 19, 242, 17), info, carte_inserite(v) ? C::Arancio : C::Rosso, 12);
-		testo(dc, box(238, y, 40, h), "x" + to_string(v.numero), C::Debole, 13, false, DT_RIGHT);
+		testo(dc, box(37, y, 201 - dx, h), etichetta(v), selezionato ? C::Accento : C::Testo, 13, selezionato);
+		testo(dc, box(37, y + 19, 242 - dx, 17), info, carte_inserite(v) ? C::Arancio : C::Rosso, 12);
+		testo(dc, box(238 - dx, y, 40, h), "x" + to_string(v.numero), C::Debole, 13, false, DT_RIGHT);
 		if (!g.conferma && !esito)
 			g.aree.push_back({ r, Riga, i });
 	}
@@ -744,7 +822,19 @@ void clic(Area a, int x, int y)
 			return;
 		case Riduci: g.ridotta = !g.ridotta; break;
 		case Chiudi: annulla(); return;
-		case Pagina: g.pagina = a.valore; break;
+		case Categoria:
+			ordina_inventario(static_cast<rete::Categoria>(a.valore));
+			q.tutte = 0;
+			seleziona(g.ordine.front(), 0);
+			break;
+		case Scorri:
+			g.prima = std::clamp(g.prima + a.valore, 0, limite_inventario());
+			break;
+		case Cursore:
+			g.scorre = true;
+			g.corsa = a.valore;
+			g.presa = y - MulDiv(g.prima, g.corsa, limite_inventario());
+			return;
 		case Dettaglio: g.dettaglio = a.valore; break;
 		case Ritorno:
 			if (g.ritorno || !g.risultato.ritorno)
@@ -866,7 +956,8 @@ bool raffina_animazione(DWORD ora)
 }
 
 bool raffina_aperta() { return g.aperta; }
-bool raffina_trascinata() { return g.trascina; }
+bool raffina_trascinata() { return g.trascina || g.scorre; }
+bool raffina_scorrimento() { return g.scorre; }
 
 bool raffina_rect(RECT& r)
 {
@@ -898,13 +989,13 @@ void raffina_disegna(HDC dc)
 bool raffina_sopra(int x, int y)
 {
 	RECT r;
-	return g.trascina || (raffina_rect(r) && pnt_dentro(r, x, y));
+	return raffina_trascinata() || (raffina_rect(r) && pnt_dentro(r, x, y));
 }
 
 bool raffina_mano(int x, int y)
 {
 	const Area* a = g.aperta && !g.trascina ? controllo(x, y) : nullptr;
-	return a && a->azione != Titolo;
+	return g.scorre || (a && a->azione != Titolo);
 }
 
 bool raffina_mouse(UINT msg, int x, int y, WPARAM wp)
@@ -914,18 +1005,24 @@ bool raffina_mouse(UINT msg, int x, int y, WPARAM wp)
 	if (msg == WM_MOUSEMOVE) {
 		g.mx = x;
 		g.my = y;
-		if (g.trascina) {
+		if (g.scorre) {
+			const int riga = MulDiv(std::clamp(y - g.presa, 0, g.corsa), limite_inventario(), g.corsa);
+			if (g.prima != riga) {
+				g.prima = riga;
+				aggiorna_controlli();
+			}
+		} else if (g.trascina) {
 			g.x = x - g.dx;
 			g.y = y - g.dy;
 		}
 		return false;
 	}
 	if (msg == WM_LBUTTONUP)
-		g.trascina = false;
+		g.trascina = g.scorre = false;
 	if (msg == WM_LBUTTONDOWN || msg == WM_LBUTTONDBLCLK) {
 		g.fuoco = true;
 		const Area* a = g.clic_sospesi ? nullptr : controllo(x, y);
-		if (a && (msg == WM_LBUTTONDOWN || a->azione == Livello)) {
+		if (a && (msg == WM_LBUTTONDOWN || a->azione == Livello || a->azione == Scorri)) {
 			clic(*a, x, y);
 			return true;
 		}
@@ -935,14 +1032,14 @@ bool raffina_mouse(UINT msg, int x, int y, WPARAM wp)
 		if (x >= g.x + int(X_FORNACE * scala() + .5f))
 			g.dettaglio = std::clamp(g.dettaglio + delta, 0, std::max(0, g.conto.materiali - 1));
 		else if (y < g.y + PNT_ALTEZZA_TITOLO + (277 - Y_CORPO) * scala())
-			g.pagina = std::clamp(g.pagina + delta, 0, (int(g.righe.size()) - 1) / RIGHE);
+			g.prima = std::clamp(g.prima + delta, 0, limite_inventario());
 		else
 			g.pagina_esito = std::clamp(g.pagina_esito + delta, 0, (int(g.livelli.size()) - 1) / RIGHE_ESITO);
 		aggiorna_controlli();
 	} else if (msg == WM_MOUSEWHEEL && !g.ridotta && !g.inviata && g.esito.empty()) {
 		int delta = GET_WHEEL_DELTA_WPARAM(wp) > 0 ? -1 : 1;
 		if (x < g.x + int(X_FORNACE * scala() + .5f) && !g.conferma)
-			g.pagina = std::clamp(g.pagina + delta, 0, (int(g.righe.size()) - 1) / RIGHE);
+			g.prima = std::clamp(g.prima + delta, 0, limite_inventario());
 		else
 			g.dettaglio = std::clamp(g.dettaglio + delta, 0, (g.conto.gruppi + g.conto.materiali - 1) / DETTAGLI);
 		aggiorna_controlli();
