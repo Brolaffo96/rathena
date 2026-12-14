@@ -404,29 +404,6 @@ void icona_inventario(HDC dc, int x, int y, uint32_t id)
 	tema_icona(dc, box(x, y, 24, 24), icona);
 }
 
-constexpr int X_LIVELLO = 231;
-
-void livello_riga(HDC dc, int i, int y, RECT riga)
-{
-	const auto& v = g.righe[i];
-	const bool scelta = i == g.scelta.riga;
-	const int target = scelta ? g.scelta.livello : v.livello + 1;
-	const bool forte = target > v.livello + 1;
-	const string attuale = "+" + to_string(v.livello) + "/";
-	const string obiettivo = "+" + to_string(target);
-	const int sx = pnt_larghezza_testo(dc, attuale.c_str(), pnt_font(13, false));
-	const int dx = pnt_larghezza_testo(dc, obiettivo.c_str(), pnt_font(13, forte));
-	RECT testo_livello = box(X_LIVELLO, y, 0, 37);
-	testo_livello.left -= (sx + dx) / 2;
-	testo_livello.right = testo_livello.left + sx;
-	testo(dc, testo_livello, attuale, C::Testo, 13);
-	testo_livello.left = testo_livello.right;
-	testo_livello.right += dx;
-	testo(dc, testo_livello, obiettivo, C::Testo, 13, forte);
-	if (!g.conferma && !g.inviata)
-		g.aree.push_back({ riga, Riga, i });
-}
-
 void imbuto(HDC dc)
 {
 	// Etichetta senza cornice: solo le sei schede sono cliccabili.
@@ -454,7 +431,6 @@ void inventario(HDC dc, int fondo)
 	scheda(dc, rete::Mantello, 108, 2503, "G");
 	scheda(dc, rete::Scudo,    135, 2101, "Sh");
 	scheda(dc, rete::Scarpe,   162, 2403, "S");
-	testo(dc, box(X_LIVELLO - 45, Y_CORPO, 90, 25), "Refine Level", C::Testo, 13, true, DT_CENTER);
 	const int dx = limite_inventario() ? 14 : 0;
 	for (int j = 0; j < RIGHE; ++j) {
 		int posizione = g.prima + j;
@@ -469,8 +445,9 @@ void inventario(HDC dc, int fondo)
 		bool selezionato = i == g.scelta.riga;
 		tema_riga(dc, box(1, cima, 284, altezza), j, selezionato || (sopra(r) && !g.conferma));
 		icona_inventario(dc, 5, y + 6, v.id);
-		nome_riga(dc, box(32, y, X_LIVELLO - 41 - 32, 37), to_string(v.numero) + "x " + nome_inventario(v));
-		livello_riga(dc, i, y, r);
+		nome_riga(dc, box(32, y, X_FORNACE - dx - 32 - 5, 37), to_string(v.numero) + "x " + nome_inventario(v));
+		if (!g.conferma && !g.inviata)
+			g.aree.push_back({ r, Riga, i });
 	}
 	if (dx)
 		barra_inventario(dc, fondo - Y_LISTA);
