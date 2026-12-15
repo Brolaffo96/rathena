@@ -685,7 +685,7 @@ RECT cornice_controllo(HDC dc, int x, int centro_y, int larghezza, int altezza, 
 		// Il bordo sopra la percentuale oscilla di un pixel nei quattro fotogrammi di riposo.
 		constexpr int spostamento[] = { 0, 1, 0, -1 };
 		const int scarto = spostamento[g.fotogramma_riposo];
-		// Specchia le quattro righe della sfumatura sotto la cornice di All.
+		// Specchia le quattro righe della sfumatura sotto i comandi laterali.
 		for (int i = 0; i < 4; ++i) {
 			const int margine = i < 2 ? 3 : 1;
 			const int ombra = larghezza - 1 - 2 * margine;
@@ -713,20 +713,26 @@ RECT cornice_controllo(HDC dc, int x, int centro_y, int larghezza, int altezza, 
 
 RECT controlli_livello(HDC dc, bool grafica)
 {
+	// Due cornici simmetriche, allineate al bordo inferiore del pulsante Refine.
+	constexpr int x = 7, y = 280, larghezza = 68, altezza = 23;
 	const auto& q = g.scelta;
+	const RECT livello = cornice_controllo(dc, x, y, larghezza, altezza, grafica);
+	const bool rischio = g.scelta_conto.riga == q.riga && g.scelta_conto.livello == q.livello &&
+	                     g.conto.gruppi && !tutti_garantiti(g.conto);
+	const COLORREF colore = !livello_aumentato() ? RGB(16, 33, 66) :
+	                        rischio ? tema_colore(C::Rosso) : RGB(41, 99, 222);
+	const string numero = g.righe.empty() ? "--" : "+" + to_string(q.livello);
+	pnt_scrivi(dc, livello, numero.c_str(), colore, pnt_font(12, true), DT_SINGLELINE | DT_CENTER | DT_VCENTER);
 	for (int verso : { -1, 1 }) {
 		const bool destra = verso > 0;
 		const bool attiva = q.riga < g.righe.size() && !g.conferma && !g.inviata &&
 		                    (destra ? q.livello < g.righe[q.riga].massimo : livello_aumentato());
-		// Nella vista senza fornace le frecce affiancano invece il titolo.
-		const RECT area = grafica ? pannello(destra ? 157 : 81, 195, 24, 24)
-		                          : pannello(destra ? 238 : 0, 0, 24, 25);
+		const RECT area = pannello(destra ? x + larghezza - 24 : x, y - 12, 24, 24);
 		tema_freccia_orizzontale(dc, area, destra, attiva);
 		if (attiva)
 			g.aree.push_back({ area, Livello, verso });
 	}
-	// Allinea il bordo inferiore al pulsante, esclusa la sua ultima riga d'ombra.
-	return cornice_controllo(dc, 189, grafica ? 280 : 269, 60, 23, grafica);
+	return cornice_controllo(dc, 262 - x - larghezza, y, larghezza, altezza, grafica);
 }
 
 void disegna_moneta(HDC dc, RECT r)
@@ -833,34 +839,17 @@ void nome_fornace(HDC dc, const PntIcona* sfondo)
 	if (g.righe.empty())
 		return;
 	const auto& voce = g.righe[g.scelta.riga];
-	const bool aumenta = livello_aumentato();
-	const string attuale = "+" + to_string(voce.livello) + (aumenta ? " > " : "");
-	const string prossimo = aumenta ? "+" + to_string(g.scelta.livello) : "";
-	const string oggetto = " " + nome(voce.id);
+	const string oggetto = "+" + to_string(voce.livello) + " " + nome(voce.id);
 	const auto font = pnt_font(12, true);
-	const int prima = pnt_larghezza_testo(dc, attuale.c_str(), font);
-	const int dopo = aumenta ? pnt_larghezza_testo(dc, prossimo.c_str(), font) : 0;
-	const int larghezza = prima + dopo + pnt_larghezza_testo(dc, oggetto.c_str(), font);
-	RECT titolo = sfondo ? pannello(8, 228, 246, 17) : pannello(24, 0, 214, 25);
-	titolo.left = std::max<int>(titolo.left, (titolo.left + titolo.right - larghezza) / 2);
+	const RECT titolo = sfondo ? pannello(8, 228, 246, 17) : pannello(24, 0, 214, 25);
 	if (sfondo) {
 		// La fascia copre il bordo inferiore dello slot e sfuma ai lati del nome.
 		const RECT fascia = pannello(8, 226, 246, 16);
+		const int larghezza = pnt_larghezza_testo(dc, oggetto.c_str(), font);
 		const int ampiezza = std::clamp<int>(larghezza + pnt_s(30), pnt_s(150), fascia.right - fascia.left);
 		pnt_disegna_pezzo(dc, (fascia.left + fascia.right - ampiezza) / 2, fascia.top, ampiezza, fascia.bottom - fascia.top, sfondo);
 	}
-	constexpr COLORREF blu = RGB(16, 33, 66);
-	constexpr UINT stile = DT_SINGLELINE | DT_VCENTER;
-	pnt_scrivi(dc, titolo, attuale.c_str(), blu, font, stile);
-	titolo.left += prima;
-	if (aumenta) {
-		const bool rischio = g.scelta_conto.riga == g.scelta.riga &&
-		                     g.scelta_conto.livello == g.scelta.livello &&
-		                     g.conto.gruppi && !tutti_garantiti(g.conto);
-		pnt_scrivi(dc, titolo, prossimo.c_str(), rischio ? tema_colore(C::Rosso) : RGB(41, 99, 222), font, stile);
-		titolo.left += dopo;
-	}
-	pnt_scrivi(dc, titolo, oggetto.c_str(), blu, font, stile | DT_END_ELLIPSIS);
+	pnt_scrivi(dc, titolo, oggetto.c_str(), RGB(16, 33, 66), font, DT_SINGLELINE | DT_VCENTER | DT_CENTER | DT_END_ELLIPSIS);
 }
 
 bool fornace(HDC dc, bool manca_materiale)
