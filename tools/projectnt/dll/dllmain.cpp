@@ -491,6 +491,7 @@ void schede_inventario_avvio(); // schede_inventario.cpp: Interface > Inventory 
 void junk_avvio(); // junk.cpp: Interface > Inventory, scheda Junk e vendita agli NPC
 void sovrapposizioni_avvio(); // sovrapposizioni.cpp: scheda Overlays (AoE cells, Square, Circle)
 void quicken_avvio(); // quicken.cpp: Overlays > Disable Quicken yellow
+void lanci_avvio(); // lanci.cpp: scheda Casts (area dei lanci a terra)
 
 BOOL APIENTRY DllMain(HMODULE modulo, DWORD motivo, LPVOID)
 {
@@ -518,6 +519,7 @@ BOOL APIENTRY DllMain(HMODULE modulo, DWORD motivo, LPVOID)
 		junk_avvio(); // Interface > Inventory: scheda Junk e Junk nella vendita agli NPC (junk.cpp)
 		sovrapposizioni_avvio(); // scheda Overlays: AoE cells, Square, Circle (sovrapposizioni.cpp)
 		quicken_avvio(); // Overlays > Disable Quicken yellow (quicken.cpp)
+		lanci_avvio(); // scheda Casts: area dei lanci a terra (lanci.cpp)
 		telecamera_avvio(); // telecamera.cpp: prova della telecamera (solo diagnosi locale)
 		diagnosi_d3d_avvio(); // diagnosi_d3d.cpp: prima del disegno (aggancia DirectDraw7 quando nasce)
 		inventario_dd_avvio(); // inventario_dd.cpp: tutti i metodi di DirectDraw usati (solo diagnosi locale)

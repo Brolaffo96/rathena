@@ -41,6 +41,7 @@ const uint16_t ZC_LOOT_MOSTRI = 30, ZC_LOOT_DROP = 31; // scheda Loot: ricerca d
 const uint16_t ZC_BEAM = 40; // scheda Beams: lista personale (voci_beam.cpp)
 const uint16_t ZC_MIEI = 41; // id del mio homunculus e mercenario (numeri_danno.cpp)
 const uint16_t ZC_LATENZA = 42; // risposta a CZ_LATENZA: ping e ora del server (minimappa.cpp)
+const uint16_t ZC_LANCIO = 43, ZC_LANCIO_VIA = 44; // scheda Casts: aree dei lanci a terra (lanci.cpp)
 
 const uintptr_t CONNESSIONE = 0x90bac0;
 const uintptr_t RECV_PACKET = 0x90b560;
@@ -146,6 +147,10 @@ void ricevuto(const char* buf, int len)
 		case ZC_LATENZA:
 			minimappa_latenza(buf + 6, len - 6);
 			break;
+		case ZC_LANCIO:
+		case ZC_LANCIO_VIA:
+			lanci_pacchetto(tipo, buf + 6, len - 6);
+			break;
 		case ZC_BEAM:
 			beam_pacchetto(tipo, buf + 6, len - 6);
 			break;
@@ -213,6 +218,7 @@ bool __fastcall mio_recv(void* conn, void* /*edx*/, char* buf, int* len)
 			// aggiornano.
 			if (id == 0x0091 || id == 0x0092 || id == 0x0AC7) {
 				celle_mappa_cambiata(); // la texture delle piastrelle va richiesta sulla mappa nuova
+				lanci_mappa_cambiata(); // le aree dei lanci della mappa vecchia spariscono
 				catalogo_chiudi();
 				conferma_chiudi();
 				impostazioni_chiudi(); // anche Project NT Settings (Simone, 06/12/2026)

@@ -62,6 +62,7 @@
     <ClCompile Include="junk.cpp" />
     <ClCompile Include="sovrapposizioni.cpp" />
     <ClCompile Include="quicken.cpp" />
+    <ClCompile Include="lanci.cpp" />
     <ClCompile Include="bersaglio.cpp" />
     <ClCompile Include="menu_esc.cpp" />
     <ClCompile Include="caccia.cpp" />
