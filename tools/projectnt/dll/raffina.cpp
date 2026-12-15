@@ -1005,6 +1005,7 @@ void dettagli(HDC dc, bool aggiorna, bool manca_materiale)
 	const bool stessa_riga = p.sessione && g.scelta_conto.riga == g.scelta.riga;
 	const bool attiva = stessa_riga && p.compatibili > 1 && !g.conferma && !g.inviata;
 	RECT label = tutte;
+	OffsetRect(&label, 0, 1);
 	label.left = (tutte.left + tutte.right - pnt_s(13) - pnt_larghezza_testo(dc, "All", pnt_font(13, true))) / 2;
 	if (const auto* icona = pnt_pezzo_ui(g.scelta.tutte ? "^tipbox\\checkbox_check" : "^tipbox\\checkbox")) {
 		const int lato = pnt_s(10);
