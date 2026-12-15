@@ -220,6 +220,7 @@ void disegna_sopra(IDirectDrawSurface7* superficie)
 		SetTextColor(dc, RGB(120, 230, 255));
 		TextOutA(dc, x, y, g_avviso, n);
 	}
+	minimappa_disegna(dc, larghezza, g_fps); // minimappa.cpp: FPS / ping / ora sotto la minimappa
 	SelectObject(dc, font_prima);
 	telecamera_disegna(dc); // telecamera.cpp: prova della telecamera (solo con projectnt_diagnosi.ini)
 	interfaccia_disegna(dc, larghezza, altezza); // finestre nostre (catalogo, conferma)
@@ -482,6 +483,8 @@ void voci_buff_avvio(); // voci_buff.cpp: scheda Effects (animazioni delle skill
 void numeri_danno_avvio(); // numeri_danno.cpp: Skill Effects > Damage numbers
 void bersaglio_avvio(); // bersaglio.cpp: scheda Targeting (area di clic, Ctrl per attaccare)
 void voci_interfaccia_avvio(); // voci_interfaccia.cpp: Interface > cursore, zoom, insegne
+void minimappa_avvio(); // minimappa.cpp: Interface > Minimap
+void barre_mvp_avvio(); // barre_mvp.cpp: Interface > HP bars
 
 BOOL APIENTRY DllMain(HMODULE modulo, DWORD motivo, LPVOID)
 {
@@ -503,6 +506,8 @@ BOOL APIENTRY DllMain(HMODULE modulo, DWORD motivo, LPVOID)
 		numeri_danno_avvio(); // Skill Effects > Damage numbers (numeri_danno.cpp)
 		bersaglio_avvio(); // scheda Targeting (bersaglio.cpp)
 		voci_interfaccia_avvio(); // Interface: cursore, zoom, insegne (voci_interfaccia.cpp)
+		minimappa_avvio(); // Interface > Minimap: misura, FPS / ping / ora (minimappa.cpp)
+		barre_mvp_avvio(); // Interface > HP bars: barre grandi degli MVP (barre_mvp.cpp)
 		telecamera_avvio(); // telecamera.cpp: prova della telecamera (solo diagnosi locale)
 		diagnosi_d3d_avvio(); // diagnosi_d3d.cpp: prima del disegno (aggancia DirectDraw7 quando nasce)
 		inventario_dd_avvio(); // inventario_dd.cpp: tutti i metodi di DirectDraw usati (solo diagnosi locale)
