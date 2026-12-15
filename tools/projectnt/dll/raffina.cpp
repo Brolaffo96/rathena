@@ -23,7 +23,7 @@ constexpr int Y_PULSANTI = Y_AZIONI + 3;
 constexpr int Y_STORICO = Y_LISTA + 96;
 constexpr int Y_STATO = Y_AZIONI - 30;
 
-enum Azione { Titolo, Riduci, Chiudi, Riga, Categoria, Scorri, Cursore, Livello, Copie, Dettaglio, Raffina, Indietro, AccettaCarte, Conferma, Ritorno, PaginaEsito, AiutoTassi };
+enum Azione { Titolo, Riduci, Chiudi, Riga, Categoria, Scorri, Cursore, Livello, Copie, Dettaglio, Raffina, Indietro, AccettaCarte, Conferma, Ritorno, PaginaEsito };
 constexpr int RIGHE_ESITO = 6;
 constexpr int INIZIO_ESITO = 14;
 constexpr DWORD PASSO_MS = 100, DURATA_COLPO = INIZIO_ESITO * PASSO_MS;
@@ -1025,7 +1025,6 @@ void aiuto_tassi(HDC dc, bool aggiorna)
 	const RECT pulsante = pannello(220, 12, 18, 18);
 	const bool mostra = !g.trascina && !g.scorre && sopra(pulsante);
 	tema_bottone(dc, pulsante, "?", mostra ? PntStato::Sopra : PntStato::Normale, false);
-	g.aree.push_back({ pulsante, AiutoTassi });
 	if (!mostra)
 		return;
 
@@ -1484,7 +1483,6 @@ void clic(Area a, int x, int y)
 {
 	auto& q = g.scelta;
 	switch (a.azione) {
-		case AiutoTassi: break;
 		case Titolo:
 			g.trascina = true;
 			g.dx = x - g.x;
