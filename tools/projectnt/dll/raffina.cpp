@@ -359,8 +359,6 @@ void apri_ritorno(bool continua)
 		g.prima = std::min(int(pos - g.ordine.begin()), std::max(0, int(g.ordine.size()) - RIGHE));
 	} else if (!g.ordine.empty())
 		seleziona(g.ordine.front(), 0);
-	else
-		g.esito = "No eligible equipment. Unequip the item first.";
 }
 
 void lista(const char* dati, int n, bool ritorno)
@@ -419,8 +417,6 @@ void lista(const char* dati, int n, bool ritorno)
 		g.aperta = true;
 		if (l.totale)
 			seleziona(g.ordine.front(), 0);
-		else
-			g.esito = "No eligible equipment. Unequip the item first.";
 	}
 }
 
@@ -566,6 +562,12 @@ void inventario(HDC dc, int fondo)
 	scheda(dc, rete::Mantello, 4 * PASSO_FILTRO, 2503, "G");
 	scheda(dc, rete::Scudo,    5 * PASSO_FILTRO, 2101, "Sh");
 	scheda(dc, rete::Scarpe,   6 * PASSO_FILTRO, 2403, "S");
+	if (g.righe.empty()) {
+		const int centro = (Y_LISTA + fondo) / 2;
+		testo(dc, box(4, centro - 20, X_FORNACE - 8, 20), "No eligible equipment.", C::Testo, 12, true, DT_CENTER);
+		testo(dc, box(4, centro, X_FORNACE - 8, 20), "Unequip the item first.", C::Debole, 12, false, DT_CENTER);
+		return;
+	}
 	const int dx = limite_inventario() ? 14 : 0;
 	constexpr int x_icona = 8, x_nome = x_icona + 29;
 	string suggerimento;
@@ -712,10 +714,10 @@ RECT cornice_controllo(HDC dc, int x, int centro_y, int larghezza, int altezza, 
 RECT controlli_livello(HDC dc, bool grafica)
 {
 	const auto& q = g.scelta;
-	const auto& voce = g.righe[q.riga];
 	for (int verso : { -1, 1 }) {
 		const bool destra = verso > 0;
-		const bool attiva = !g.conferma && !g.inviata && (destra ? q.livello < voce.massimo : livello_aumentato());
+		const bool attiva = q.riga < g.righe.size() && !g.conferma && !g.inviata &&
+		                    (destra ? q.livello < g.righe[q.riga].massimo : livello_aumentato());
 		// Nella vista senza fornace le frecce affiancano invece il titolo.
 		const RECT area = grafica ? pannello(destra ? 157 : 81, 195, 24, 24)
 		                          : pannello(destra ? 238 : 0, 0, 24, 25);
@@ -828,6 +830,8 @@ void scritta_raffina(HDC dc, bool spento)
 
 void nome_fornace(HDC dc, const PntIcona* sfondo)
 {
+	if (g.righe.empty())
+		return;
 	const auto& voce = g.righe[g.scelta.riga];
 	const bool aumenta = livello_aumentato();
 	const string attuale = "+" + to_string(voce.livello) + (aumenta ? " > " : "");
@@ -863,7 +867,8 @@ bool fornace(HDC dc, bool manca_materiale)
 {
 	const auto& p = g.conto;
 	const bool riposo_senza_costi = !p.gruppi && !p.materiali;
-	if ((!riposo_senza_costi && (p.gruppi != 1 || p.materiali != 1)) || g.scelta_conto.riga >= g.righe.size())
+	if ((!riposo_senza_costi && (p.gruppi != 1 || p.materiali != 1)) ||
+	    (!g.righe.empty() && g.scelta_conto.riga >= g.righe.size()))
 		return false;
 
 	static const char* const fotogrammi[] = {
@@ -894,8 +899,8 @@ bool fornace(HDC dc, bool manca_materiale)
 	const RECT materiale = pannello(110, 38, 42, 49);
 	pezzo(selezione, 103, 31, selezione->w, selezione->h);
 	const auto& m = p.costo[0];
-	const auto& voce = g.righe[g.scelta_conto.riga];
-	const auto anteprima = g.minerali.find(voce.id);
+	const auto id = g.righe.empty() ? 0 : g.righe[g.scelta_conto.riga].id;
+	const auto anteprima = g.minerali.find(id);
 	const auto minerale = riposo_senza_costi && anteprima != g.minerali.end() ? anteprima->second : m.id;
 	if (riposo_senza_costi)
 		pnt_scrivi(dc, pannello(63, 11, 136, 21), "Success --%", RGB(24, 41, 66), pnt_font(12, true), DT_SINGLELINE | DT_CENTER | DT_VCENTER);
@@ -903,7 +908,8 @@ bool fornace(HDC dc, bool manca_materiale)
 		percentuale_fornace(dc, p.da[0]);
 	if (minerale)
 		tema_icona(dc, pannello(119, 51, 24, 24), oggetto_icona(minerale));
-	oggetto_fornace(dc, voce.id, p.totale);
+	if (id)
+		oggetto_fornace(dc, id, p.totale);
 	// Targhette sfumate per la quantita' e il nome sui bordi scuri della fornace.
 	auto crea_targhetta = [](int opacita) {
 		PntIcona t{ 246, 1, {} };
@@ -939,7 +945,7 @@ bool fornace(HDC dc, bool manca_materiale)
 
 	pnt_disegna_pezzo(dc, pulsante.left, pulsante.top, pulsante.right - pulsante.left, pulsante.bottom - pulsante.top, bottone);
 	scritta_raffina(dc, spento);
-	const string costo = riposo_senza_costi && *p.errore ? "--" : to_string(p.zeny);
+	const string costo = !id || (riposo_senza_costi && *p.errore) ? "--" : to_string(p.zeny);
 	const RECT prezzo = pannello(107, 272, 59, 16);
 	const int px = pnt_larghezza_testo(dc, costo.c_str(), pnt_font(13, true)) > prezzo.right - prezzo.left ? 11 : 13;
 	pnt_scrivi(dc, prezzo, costo.c_str(), RGB(255, 255, 255), pnt_font(px, true), DT_VCENTER | DT_SINGLELINE | DT_RIGHT);
@@ -1354,16 +1360,15 @@ void disegna(HDC dc)
 	}
 
 	tema_barra_azioni(dc, box(0, Y_AZIONI, W, H - Y_AZIONI), true);
-	if (!g.esito.empty()) {
+	if (!g.esito.empty() && !g.righe.empty()) {
 		const auto& s = g.esito;
 		size_t a = s.find('\n');
-		if (!g.righe.empty())
-			testo(dc, box(10, 115, W - 20, 40), nome(g.righe[g.scelta.riga].id), C::Accento, 20, true, DT_CENTER);
+		testo(dc, box(10, 115, W - 20, 40), nome(g.righe[g.scelta.riga].id), C::Accento, 20, true, DT_CENTER);
 		tema_campo(dc, box(8, 153, W - 16, 145), false);
 		testo(dc, box(13, a == string::npos ? 203 : 178, W - 26, 44), s.substr(0, a), C::Testo, 18, true, DT_CENTER);
 		if (a != string::npos)
 			testo(dc, box(13, 228, W - 26, 44), s.substr(a + 1), C::Testo, 18, true, DT_CENTER);
-		tasto(dc, box(W - 94, Y_PULSANTI, 86, 24), "Close", Chiudi);
+		tasto(dc, pulsante_piede(0), "Close", Chiudi);
 		return;
 	}
 
@@ -1371,7 +1376,9 @@ void disegna(HDC dc)
 	const bool manca_materiale = !aggiorna && std::strcmp(g.conto.errore, "Not enough materials.") == 0;
 	dettagli(dc, aggiorna, manca_materiale);
 	controlli(dc, aggiorna || (g.conto.gruppi && *g.conto.errore && !manca_materiale));
-	if (g.conferma)
+	if (g.righe.empty())
+		tasto(dc, pulsante_piede(0), "Close", Chiudi);
+	else if (g.conferma)
 		pulsanti_conferma(dc);
 	else
 		pulsante_annulla(dc);
