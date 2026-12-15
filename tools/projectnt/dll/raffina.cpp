@@ -829,13 +829,12 @@ void nome_fornace(HDC dc, const PntIcona* sfondo)
 	const int dopo = aumenta ? pnt_larghezza_testo(dc, prossimo.c_str(), font) : 0;
 	const int larghezza = prima + dopo + pnt_larghezza_testo(dc, oggetto.c_str(), font);
 	RECT titolo = sfondo ? pannello(8, 228, 246, 17) : pannello(24, 0, 214, 25);
-	const int minimo = sfondo ? pannello(62, 228, 1, 17).left : titolo.left;
-	titolo.left = std::max<int>(minimo, (titolo.left + titolo.right - larghezza) / 2);
+	titolo.left = std::max<int>(titolo.left, (titolo.left + titolo.right - larghezza) / 2);
 	if (sfondo) {
 		// La fascia copre il bordo inferiore dello slot e sfuma ai lati del nome.
-		const RECT fascia = pannello(56, 226, 198, 16);
-		const int fine = std::clamp<int>(titolo.left + larghezza + pnt_s(15), fascia.left + pnt_s(150), fascia.right);
-		pnt_disegna_pezzo(dc, fascia.left, fascia.top, fine - fascia.left, fascia.bottom - fascia.top, sfondo);
+		const RECT fascia = pannello(8, 226, 246, 16);
+		const int ampiezza = std::clamp<int>(larghezza + pnt_s(30), pnt_s(150), fascia.right - fascia.left);
+		pnt_disegna_pezzo(dc, (fascia.left + fascia.right - ampiezza) / 2, fascia.top, ampiezza, fascia.bottom - fascia.top, sfondo);
 	}
 	constexpr COLORREF blu = RGB(16, 33, 66);
 	constexpr UINT stile = DT_SINGLELINE | DT_VCENTER;
@@ -880,7 +879,7 @@ bool fornace(HDC dc, bool manca_materiale)
 	};
 	pezzo(fuoco, 0, 0, 262, 301);
 	// Il contorno visibile misura 40 x 46, esclusi i margini trasparenti.
-	const RECT materiale = pannello(18, 238, 42, 49);
+	const RECT materiale = pannello(110, 38, 42, 49);
 	pnt_disegna_pezzo(dc, materiale.left, materiale.top, materiale.right - materiale.left,
 	                 materiale.bottom - materiale.top, esagono_materiale(selezione, !livello_aumentato()));
 	const auto& m = p.costo[0];
@@ -892,7 +891,7 @@ bool fornace(HDC dc, bool manca_materiale)
 	else
 		percentuale_fornace(dc, p.da[0]);
 	if (minerale)
-		tema_icona(dc, pannello(27, 250, 24, 24), oggetto_icona(minerale));
+		tema_icona(dc, pannello(119, 51, 24, 24), oggetto_icona(minerale));
 	oggetto_fornace(dc, voce.id, p.totale);
 	// Targhette sfumate per la quantita' e il nome sui bordi scuri della fornace.
 	auto crea_targhetta = [](int opacita) {
@@ -911,8 +910,8 @@ bool fornace(HDC dc, bool manca_materiale)
 		richiesti = scorta_ore != g.scorte_minerali.end() ? to_string(scorta_ore->second) : "--";
 	} else
 		richiesti = (mostra_scorta ? "/" : "x") + to_string(m.numero);
-	pezzo(&targhetta, 3, 286, 72, 15);
-	RECT quantita = pannello(3, 286, 72, 15);
+	pezzo(&targhetta, 66, 89, 130, 15);
+	RECT quantita = pannello(66, 88, 130, 17);
 	int px_ore = 12;
 	const string conteggio = scorta + richiesti;
 	while (px_ore > 10 && pnt_larghezza_testo(dc, conteggio.c_str(), pnt_font(px_ore, false)) > quantita.right - quantita.left)
