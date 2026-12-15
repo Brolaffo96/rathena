@@ -39,8 +39,8 @@ namespace projectnt::dll {
 
 inline constexpr uint16 PACCHETTO_ZC = 0x0CFE; // server -> DLL
 inline constexpr uint16 PACCHETTO_CZ = 0x0CFF; // DLL -> server
-inline constexpr uint16 PROTOCOLLO = 11;       // 2: catalogo, 3: costo a distanza, 4: impostazioni,
-                                               // 5: liste e voci, 6: raffinazione, 7: storico, 8: ritorno alla lista, 9: scorte, 10: copie, 11: Zeny spesi
+inline constexpr uint16 PROTOCOLLO = 12;       // 2: catalogo, 3: costo a distanza, 4: impostazioni,
+                                               // 5: liste e voci, 6: raffinazione, 7: storico, 8: ritorno alla lista, 9: scorte, 10: copie, 11: Zeny spesi, 12: tassi per livello
 
 // Tipi DLL -> server
 inline constexpr uint16 CZ_CIAO = 1; // <protocollo>.W <versione della DLL>.?B (testo)

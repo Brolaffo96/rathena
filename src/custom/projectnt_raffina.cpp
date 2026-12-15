@@ -507,7 +507,19 @@ static void invia_preventivo(map_session_data& sd, Sessione& s, const rete::Rich
 		r.codice = s.codice = nuovo_id();
 	else
 		safestrncpy(r.errore, p.errore.c_str(), sizeof(r.errore));
-	dll::manda(sd, rete::ZC_PREVENTIVO, &r, scorte ? sizeof(r) : offsetof(rete::Riepilogo, disponibili));
+	size_t lunghezza = scorte ? offsetof(rete::Riepilogo, livello_equip) : offsetof(rete::Riepilogo, disponibili);
+	if (sd.pnt_dll >= rete::VERSIONE_TASSI && !p.copie.empty()) {
+		const auto& copia = p.copie.front();
+		const auto& dati = *sd.inventory_data[copia.indice];
+		r.livello_equip = dati.type == IT_WEAPON ? dati.weapon_level : dati.armor_level;
+		item prova = copia.oggetto;
+		for (prova.refine = 0; prova.refine < MAX_REFINE; ++prova.refine) {
+			const auto* costo = passo(dati, prova);
+			r.tassi[prova.refine] = costo ? costo->chance : UINT16_MAX;
+		}
+		lunghezza = sizeof(r);
+	}
+	dll::manda(sd, rete::ZC_PREVENTIVO, &r, lunghezza);
 }
 
 void ricevi(map_session_data& sd, uint16 tipo, const void* dati, size_t n) {

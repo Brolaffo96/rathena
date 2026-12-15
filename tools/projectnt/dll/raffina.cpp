@@ -23,7 +23,7 @@ constexpr int Y_PULSANTI = Y_AZIONI + 3;
 constexpr int Y_STORICO = Y_LISTA + 96;
 constexpr int Y_STATO = Y_AZIONI - 30;
 
-enum Azione { Titolo, Riduci, Chiudi, Riga, Categoria, Scorri, Cursore, Livello, Copie, Dettaglio, Raffina, Indietro, AccettaCarte, Conferma, Ritorno, PaginaEsito };
+enum Azione { Titolo, Riduci, Chiudi, Riga, Categoria, Scorri, Cursore, Livello, Copie, Dettaglio, Raffina, Indietro, AccettaCarte, Conferma, Ritorno, PaginaEsito, AiutoTassi };
 constexpr int RIGHE_ESITO = 6;
 constexpr int INIZIO_ESITO = 14;
 constexpr DWORD PASSO_MS = 100, DURATA_COLPO = INIZIO_ESITO * PASSO_MS;
@@ -267,8 +267,11 @@ void chiedi()
 	if (!livello_aumentato()) {
 		// Nessun tentativo: azzera il preventivo e scarta eventuali risposte in volo.
 		g.aggiorna = g.attesa;
+		const auto precedente = g.conto;
 		g.scelta_conto = g.scelta;
 		g.conto = {};
+		g.conto.livello_equip = precedente.livello_equip;
+		std::copy_n(precedente.tassi, rete::LIVELLI, g.conto.tassi);
 		g.conto.sessione = g.scelta.sessione;
 		const auto& voce = g.righe[g.scelta.riga];
 		for (const auto& v : g.righe)
@@ -1014,6 +1017,53 @@ bool grafica_fornace(HDC dc, const char* nome, RECT r)
 	return true;
 }
 
+void aiuto_tassi(HDC dc, bool aggiorna)
+{
+	const auto& p = g.conto;
+	if (!p.livello_equip || g.scelta.riga >= g.righe.size())
+		return;
+	const RECT pulsante = pannello(220, 12, 18, 18);
+	const bool mostra = !g.trascina && !g.scorre && sopra(pulsante);
+	tema_bottone(dc, pulsante, "?", mostra ? PntStato::Sopra : PntStato::Normale, false);
+	g.aree.push_back({ pulsante, AiutoTassi });
+	if (!mostra)
+		return;
+
+	const auto& v = g.righe[g.scelta.riga];
+	const bool totale = !aggiorna && p.gruppi == 1 && g.scelta_conto.livello == g.scelta.livello;
+	const int righe = v.massimo > 10 ? (v.massimo + 1) / 2 : v.massimo;
+	const int w = v.massimo > 10 ? 246 : 188;
+	const int x = 250 - w, y = 34, passo = 14, fondo = y + 23 + righe * passo;
+	const RECT r = pannello(x, y, w, fondo - y + (totale ? 26 : 6));
+	tema_ombra(dc, r);
+	pnt_riempi(dc, r, RGB(255, 255, 238));
+	pnt_bordo(dc, r, tema_colore(C::Bordo));
+	const string tipo = v.categoria == rete::Arma ? "Weapon" : "Armor";
+	testo(dc, pannello(x + 8, y + 3, w - 16, 17), tipo + " Lv. " + to_string(p.livello_equip), C::Testo, 13, true);
+	testo(dc, pannello(x + 8, y + 3, w - 16, 17), "Per step", C::Testo, 13, true, DT_RIGHT);
+	auto intervallo = [](int da, int a) { return "+" + to_string(da) + " to +" + to_string(a); };
+	for (int i = 0; i < v.massimo; ++i) {
+		const int sx = x + 8 + (i / righe) * 120;
+		const int sy = y + 23 + (i % righe) * passo;
+		const int larghezza = v.massimo > 10 ? 110 : w - 16;
+		const bool incluso = i >= v.livello && i < g.scelta.livello;
+		if (incluso)
+			pnt_riempi(dc, pannello(sx - 4, sy, larghezza + 8, passo), RGB(221, 233, 255));
+		const RECT linea = pannello(sx, sy, larghezza, passo);
+		char tasso[16] = "--";
+		if (p.tassi[i] <= 10000)
+			std::snprintf(tasso, sizeof(tasso), "%.4g%%", p.tassi[i] / 100.0);
+		testo(dc, linea, intervallo(i, i + 1), C::Testo, 13, incluso);
+		testo(dc, linea, tasso, C::Testo, 13, incluso, DT_RIGHT);
+	}
+	if (totale) {
+		const RECT linea = pannello(x + 8, fondo + 6, w - 16, 16);
+		tema_separatore(dc, linea.left, linea.right, pannello(x, fondo + 3, w, 1).top);
+		testo(dc, linea, "Total " + intervallo(v.livello, g.scelta.livello), C::Testo, 13, true);
+		testo(dc, linea, p.da[0].probabilita, C::Arancio, 13, true, DT_RIGHT);
+	}
+}
+
 void dettagli(HDC dc, bool aggiorna, bool manca_materiale)
 {
 	const auto& p = g.conto;
@@ -1070,6 +1120,8 @@ void dettagli(HDC dc, bool aggiorna, bool manca_materiale)
 	} else if (!*p.errore || manca_materiale) {
 		testo(dc, box(10, Y_PULSANTI, W - 168, 24), "You keep unused ore and Zeny.", C::Testo, 13);
 	}
+	if (grafica && stessa_riga)
+		aiuto_tassi(dc, aggiorna);
 }
 
 // Un colpo per l'intero lotto. Se il server tarda, resta sull'ultimo fotogramma
@@ -1432,6 +1484,7 @@ void clic(Area a, int x, int y)
 {
 	auto& q = g.scelta;
 	switch (a.azione) {
+		case AiutoTassi: break;
 		case Titolo:
 			g.trascina = true;
 			g.dx = x - g.x;
@@ -1557,9 +1610,11 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 		if (prossima)
 			prepara_prossima();
 	} else if (tipo == rete::ZC_PREVENTIVO && (g.attesa || (g.anteprima && g.ritorno)) &&
-	           (n == sizeof(rete::Riepilogo) || n == offsetof(rete::Riepilogo, disponibili))) {
+	           (n == sizeof(rete::Riepilogo) || n == offsetof(rete::Riepilogo, livello_equip) ||
+	            n == offsetof(rete::Riepilogo, disponibili))) {
 		rete::Riepilogo p = {};
 		memcpy(&p, dati, n);
+		const bool scorte = n >= offsetof(rete::Riepilogo, livello_equip);
 		if (g.anteprima) {
 			if (!g.prossima.sessione || p.sessione != g.prossima.sessione)
 				return;
@@ -1568,7 +1623,7 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 				p.da[0].probabilita[sizeof(p.da[0].probabilita) - 1] = 0;
 				p.errore[sizeof(p.errore) - 1] = 0;
 				g.preventivo_prossimo = p;
-				g.scorte = n == sizeof(p);
+				g.scorte = scorte;
 			}
 			pnt_ridisegna();
 			return;
@@ -1581,7 +1636,7 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 		g.attesa = false;
 		if (!g.aggiorna && g.scelta.riga < g.righe.size() && p.materiali == 1) {
 			g.minerali[g.righe[g.scelta.riga].id] = p.costo[0].id;
-			if (n == sizeof(p))
+			if (scorte)
 				g.scorte_minerali[p.costo[0].id] = p.disponibili[0];
 		}
 		if (!g.aggiorna && !livello_aumentato()) {
@@ -1603,7 +1658,7 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 			chiedi();
 		else {
 			g.conto = p;
-			g.scorte = n == sizeof(p);
+			g.scorte = scorte;
 			g.scelta_conto = g.scelta;
 			g.dettaglio = 0;
 		}

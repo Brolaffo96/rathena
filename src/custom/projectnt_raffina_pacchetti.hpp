@@ -12,6 +12,7 @@ constexpr uint16_t VERSIONE_RITORNO = 8;
 constexpr uint16_t VERSIONE_SCORTE = 9;
 constexpr uint16_t VERSIONE_COPIE = 10;
 constexpr uint16_t VERSIONE_ZENY = 11;
+constexpr uint16_t VERSIONE_TASSI = 12;
 constexpr uint16_t ZC_COPIE = 54;
 constexpr uint16_t CZ_SCELTA = 50, CZ_CONFERMA = 51, CZ_ANNULLA = 52, CZ_RITORNO = 53;
 constexpr uint16_t ZC_LISTA = 50, ZC_PREVENTIVO = 51, ZC_ESITO = 52, ZC_RITORNO = 53;
@@ -70,6 +71,8 @@ struct Riepilogo {
 	Materiale costo[LIVELLI];
 	char errore[96];
 	uint32_t disponibili[LIVELLI]; // dal protocollo 9, stesso ordine di costo
+	// Dal protocollo 12. L'indice k indica il passo da +k a +(k+1).
+	uint16_t livello_equip, tassi[LIVELLI]; // su 10000, 65535 se non configurato
 };
 
 struct Esito {
