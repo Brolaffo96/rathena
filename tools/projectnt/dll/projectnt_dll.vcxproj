@@ -56,6 +56,8 @@
     <ClCompile Include="crash.cpp" />
     <ClCompile Include="numeri_danno.cpp" />
     <ClCompile Include="voci_interfaccia.cpp" />
+    <ClCompile Include="minimappa.cpp" />
+    <ClCompile Include="barre_mvp.cpp" />
     <ClCompile Include="bersaglio.cpp" />
     <ClCompile Include="menu_esc.cpp" />
     <ClCompile Include="caccia.cpp" />

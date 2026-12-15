@@ -343,6 +343,14 @@ void impostazioni_clic_fuori(UINT msg);
 bool impostazioni_tasto(UINT msg, WPARAM wp, LPARAM lp);
 void impostazioni_chiudi();
 
+// minimappa.cpp (Interface > Minimap): misura, FPS / ping / ora sotto la minimappa
+void minimappa_benvenuto(uint16_t protocollo);          // pacchetti.cpp: ZC_BENVENUTO
+void minimappa_latenza(const char* dati, int n);         // pacchetti.cpp: ZC_LATENZA
+void minimappa_disegna(HDC dc, int larghezza, int fps); // dllmain.cpp: a ogni fotogramma, font gia' scelto
+// barre_mvp.cpp (Interface > HP bars): barre HP grandi sotto gli MVP
+void barre_mvp_pacchetto(const char* buf, int n); // pacchetti.cpp: ogni pacchetto del server (guarda 0x09FD-0x09FF)
+void barre_mvp_cambio_mappa();
+
 // caricamenti.cpp (solo diagnosi, [diagnosi] caricamenti = 1): tempi di CFile::Open per fotogramma
 double caricamenti_inizio();
 void caricamenti_fine(double inizio, const char* nome);

@@ -26,8 +26,8 @@ namespace {
 
 const uint16_t PACCHETTO_ZC = 0x0CFE;
 const uint16_t PACCHETTO_CZ = 0x0CFF;
-const uint16_t PROTOCOLLO = 5; // 2: catalogo del mercato, 3: costo a distanza (righe da 136 byte, ZC_CAT_FEE), 4: impostazioni,
-                               // 5: liste e voci del personaggio (BENVENUTO con il char_id)
+const uint16_t PROTOCOLLO = 6; // 2: catalogo del mercato, 3: costo a distanza (righe da 136 byte, ZC_CAT_FEE), 4: impostazioni,
+                               // 5: liste e voci del personaggio (BENVENUTO con il char_id), 6: ping (CZ/ZC_LATENZA)
 // ZC_ACCEPT_ENTER: con PACKETVER 20220406 rAthena manda 0x02EB (0x0A18 solo per i client 2014-2016, 0x0073 i vecchi)
 const uint16_t ZC_ACCEPT_ENTER[] = { 0x02EB, 0x0A18, 0x0073 };
 const uint16_t EFST_SKE = 160; // notte (src/map/status.hpp, enum efst_type)
@@ -40,6 +40,7 @@ const uint16_t ZC_CAT_APRI = 5, ZC_CAT_RISULTATI = 6, ZC_CAT_CONTE = 7, ZC_CAT_A
 const uint16_t ZC_LOOT_MOSTRI = 30, ZC_LOOT_DROP = 31; // scheda Loot: ricerca dei mostri (loot_mostri.cpp)
 const uint16_t ZC_BEAM = 40; // scheda Beams: lista personale (voci_beam.cpp)
 const uint16_t ZC_MIEI = 41; // id del mio homunculus e mercenario (numeri_danno.cpp)
+const uint16_t ZC_LATENZA = 42; // risposta a CZ_LATENZA: ping e ora del server (minimappa.cpp)
 
 const uintptr_t CONNESSIONE = 0x90bac0;
 const uintptr_t RECV_PACKET = 0x90b560;
@@ -95,6 +96,7 @@ void ricevuto(const char* buf, int len)
 			// si chiedono le voci dell'account; il char_id (dal protocollo 5) per le voci del personaggio
 			impostazioni_benvenuto(len >= 8 ? leggi<uint16_t>(buf, 6) : 0, len >= 12 ? leggi<uint32_t>(buf, 8) : 0);
 			beam_benvenuto(); // voci_beam.cpp: la lista dei beam si richiede (magari e' un altro account)
+			minimappa_benvenuto(len >= 8 ? leggi<uint16_t>(buf, 6) : 0); // il ping serve il protocollo 6
 			break;
 		case ZC_PING: {
 			if (len < 10)
@@ -140,6 +142,9 @@ void ricevuto(const char* buf, int len)
 			break;
 		case ZC_MIEI:
 			numeri_danno_miei(buf + 6, len - 6);
+			break;
+		case ZC_LATENZA:
+			minimappa_latenza(buf + 6, len - 6);
 			break;
 		case ZC_BEAM:
 			beam_pacchetto(tipo, buf + 6, len - 6);
@@ -201,6 +206,7 @@ bool __fastcall mio_recv(void* conn, void* /*edx*/, char* buf, int* len)
 		__try {
 			conferma_visto(buf, n); // lista del negozio e zeny (per la conferma d'acquisto)
 			opacita_pacchetto(buf, n); // skill usate: opacita' delle loro animazioni (effetti_opacita.cpp)
+			barre_mvp_pacchetto(buf, n); // mostri che appaiono: chi e' un MVP (barre_mvp.cpp)
 			// Cambio di mappa (ZC_NPCACK_MAPMOVE 0x0091, ZC_NPCACK_SERVERMOVE 0x0092 / 0x0AC7): le finestre nostre si
 			// chiudono, altrimenti restavano sopra la schermata di caricamento (Simone, 05/12/2026); riaprendole si
 			// aggiornano.
@@ -208,6 +214,7 @@ bool __fastcall mio_recv(void* conn, void* /*edx*/, char* buf, int* len)
 				catalogo_chiudi();
 				conferma_chiudi();
 				impostazioni_chiudi(); // anche Project NT Settings (Simone, 06/12/2026)
+				barre_mvp_cambio_mappa();
 			}
 		} __except (EXCEPTION_EXECUTE_HANDLER) {
 		}
