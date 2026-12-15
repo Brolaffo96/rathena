@@ -606,7 +606,9 @@ void tema_angolo(HDC dc, const RECT& f)
 
 void tema_freccia_orizzontale(HDC dc, const RECT& r, bool destra, bool attiva)
 {
-	const auto* icona = pnt_pezzo_ui(destra ? "^select_character\\chr_arrow_r_out" : "^select_character\\chr_arrow_l_out");
+	const auto* icona = pnt_pezzo_ui(destra ? "^scroll1right" : "^scroll1left");
+	if (!icona)
+		icona = pnt_pezzo_ui(destra ? "^select_character\\chr_arrow_r_out" : "^select_character\\chr_arrow_l_out");
 	if (icona && !attiva) {
 		static PntIcona originali[2], grigie[2];
 		auto& originale = originali[destra];
