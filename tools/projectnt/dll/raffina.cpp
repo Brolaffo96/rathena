@@ -835,7 +835,10 @@ void nome_fornace(HDC dc, const PntIcona* sfondo)
 	pnt_scrivi(dc, titolo, attuale.c_str(), blu, font, stile);
 	titolo.left += prima;
 	if (aumenta) {
-		pnt_scrivi(dc, titolo, prossimo.c_str(), tema_colore(C::Rosso), font, stile);
+		const bool rischio = g.scelta_conto.riga == g.scelta.riga &&
+		                     g.scelta_conto.livello == g.scelta.livello &&
+		                     g.conto.gruppi && !tutti_garantiti(g.conto);
+		pnt_scrivi(dc, titolo, prossimo.c_str(), rischio ? tema_colore(C::Rosso) : RGB(41, 99, 222), font, stile);
 		titolo.left += dopo;
 	}
 	pnt_scrivi(dc, titolo, oggetto.c_str(), blu, font, stile | DT_END_ELLIPSIS);
