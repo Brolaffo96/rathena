@@ -16,6 +16,7 @@
 #pragma once
 
 #include <cstring>
+#include <ctime>
 #include <string>
 
 #include <common/showmsg.hpp>
@@ -62,6 +63,7 @@ inline constexpr uint16 CZ_IMP_LISTA_CHIEDI = 13; // <n>.B <chiave>.24B * n: lis
 inline constexpr uint16 CZ_LOOT_CERCA = 30;  // <testo>.24B: mostri per la scheda Loot (projectnt_loot_mostri.hpp)
 inline constexpr uint16 CZ_LOOT_MOSTRO = 31; // <mob_id>.L: drop di un mostro
 inline constexpr uint16 CZ_BEAM = 40;        // <azione>.B <nameid>.L <colore>.B: lista dei beam (projectnt_beam.hpp)
+inline constexpr uint16 CZ_LATENZA = 42;     // <tick della DLL>.L: ping e ora sotto la minimappa (tools/projectnt/dll/minimappa.cpp)
 inline constexpr uint16 CZ_IMP_LISTA_CAMBIA = 14; // <azione>.B (1 aggiungi, 2 togli, 3 svuota) <chiave>.24B <valore>.32B
 // Tipi server -> DLL
 inline constexpr uint16 ZC_BENVENUTO = 1; // <protocollo>.W <char_id>.L (per le voci del personaggio della DLL)
@@ -87,6 +89,7 @@ inline constexpr uint16 ZC_LOOT_DROP = 31;   // risposta a CZ_LOOT_MOSTRO
 inline constexpr uint16 ZC_BEAM = 40;        // <n>.B (<nameid>.L <colore>.B) * n: risposta a CZ_BEAM
 inline constexpr uint16 ZC_MIEI = 41;        // <homunculus>.L <mercenario>.L: id dei miei sulla mappa (0 = nessuno), per i
                                              // numeri di danno "solo i miei" (tools/projectnt/dll/numeri_danno.cpp)
+inline constexpr uint16 ZC_LATENZA = 42;     // <tick della DLL>.L <secondi dalla mezzanotte del server>.L: risposta subito a CZ_LATENZA
 inline constexpr uint16 ZC_IMP_LISTA = 18;     // <chiave>.24B <parte>.B <ultima>.B <n>.B <valore>.32B * n (50 per parte)
 
 // Stati delle celle di ZC_CELLE (mercato: dove si puo' aprire il negozio)
@@ -312,6 +315,24 @@ inline void ricevi(int32 fd, map_session_data* sd) {
 			std::vector<char> r;
 			if (sd->state.active && loot_mostri::rispondi(*sd, tipo, RFIFOP(fd, 6), len - 6, CZ_LOOT_CERCA, CZ_LOOT_MOSTRO, r))
 				manda(*sd, tipo == CZ_LOOT_CERCA ? ZC_LOOT_MOSTRI : ZC_LOOT_DROP, r.data(), r.size());
+			break;
+		}
+		case CZ_LATENZA: { // Interface > Minimap: si risponde subito (la DLL misura il tempo di andata e ritorno)
+			if (len < 10)
+				return;
+			char r[8];
+			uint32 tick = RFIFOL(fd, 6);
+			time_t adesso = time(nullptr);
+			struct tm ora;
+#ifdef _WIN32
+			localtime_s(&ora, &adesso);
+#else
+			localtime_r(&adesso, &ora);
+#endif
+			uint32 secondi = static_cast<uint32>(ora.tm_hour * 3600 + ora.tm_min * 60 + ora.tm_sec);
+			memcpy(r, &tick, 4);
+			memcpy(r + 4, &secondi, 4);
+			manda(*sd, ZC_LATENZA, r, sizeof(r));
 			break;
 		}
 		case CZ_BEAM: { // scheda Beams: lista personale con il colore di ogni oggetto

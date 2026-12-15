@@ -1220,6 +1220,32 @@ Larger / Largest = misura minima del riquadro x 1, 1,5, 2, 3), Items before mons
 (`annuncia_riuscito`) lo fa anche da `successrefitem` (NPC) e da Weapon Refine; i livelli annunciati sono quelli con
 `BroadcastSuccess` in `db/import/refine.yml` (ora +10 per armature e armi 1-4; il refine.yml pre-re non ne ha).
 
+## Project NT Settings, scheda Interface: secondo giro del gruppo N (15/12/2026, provato da Simone)
+
+`minimappa.cpp` e `barre_mvp.cpp` (DLL), CZ/ZC_LATENZA in `src/custom/projectnt_dll.hpp` (protocollo 6).
+- **Minimappa:** non e' una finestra. La disegna CGameMode::DrawMiniMap (0x76d120, chiamata da 0x7797aa se
+  [0xee8970] != 0, cioe' minimappa accesa con Ctrl + Tab): quadrato di 128 pixel a 16 dal bordo destro e da quello in
+  alto (centro = larghezza - 0x90 + 64), texture con 0x6613a0, zoom in [0xee8814]. I segnalini (freccia, party,
+  gilda, boss, warp, quest) li mette 0x76e220 con gli stessi numeri (doppi 64 / 16 / 144 in 0xd33260/58/68, float 128
+  in 0xd298fc, quest'ultimo usato anche altrove). Sopra c'e' UIMinimapZoomWnd (vtable 0xd275b0, id 0xE,
+  [UIWindowMgr + 0x1a8]): finestra trasparente (riempita di 0xff00ff) con le coordinate (OnDraw 0x5927e0, testo a
+  (19, 128)) e i 5 pulsanti in basso (OnCreate 0x587ee0, y = 128); creata da MakeWindow (0x637944) con
+  Resize(128, 140) e Move(larghezza - 145, 17). Niente clic sulla mappa (OnLBtnDown vuoto).
+  **Minimap size** cambia tutti quei numeri (elenco in minimappa.cpp) e ricrea la finestrella (DeleteWindow +
+  MakeWindow 0xE). Anche il pulsante del Cash Shop (UInCash_CallWnd, [UIWindowMgr + 0x230], 43x43 a larghezza -
+  0xbb, y 16) e quello sotto ([UIWindowMgr + 0x424], y 71) seguono la misura (Move a larghezza - (59 + lato)), e la
+  colonna delle icone dei buff (effetto 164, 0x707760: y = 0x96 + riga * 35; clic e descrizione in 0x795650) scende di
+  lato - 128, piu' 16 se e' accesa la riga FPS/ping/ora. Le icone gia' a schermo si spostano al prossimo cambio di
+  buff o di mappa (da rifare col gruppo Q dei buff). UIRoMapWnd (0x5cefb0) e' la mappa del mondo, UIMiniMapWnd (0xa76890) la mappa grande 512x512.
+- **FPS / ping / ora** sotto la finestrella delle coordinate (in alto a destra se la minimappa e' spenta). Ping:
+  CZ_LATENZA <tick> ogni 2 s, il server risponde subito ZC_LATENZA <tick> <secondi dalla mezzanotte del server>.
+  Ora del PC o del server (quella delle missioni giornaliere).
+- **Barre HP grandi degli MVP:** chi e' MVP lo dice gia' il server (isBoss = 2 in 0x09FF +0x51, 0x09FE +0x50,
+  0x09FD +0x57; letti cosi' anche dal client in 0x7f2930, 0x7f1a50, 0x7f0be0): la DLL tiene gli id dei mostri,
+  l'AID a +5 (= [attore + 0x110]); il GID a +9 e' il char_id, 0 per i mostri (prima prova fallita per questo). Barra =
+  UIMonsterGage (vtable 0xd19640) in [attore + 0x304], creata da 0x75b9e7 a 60x5; 0x74ddf0 (thiscall sull'attore,
+  agganciata) la mostra e la centra a ogni fotogramma con la sua larghezza: basta Resize (0xa8d8c0) prima.
+
 ## Crash con centinaia di mostri (14/12/2026)
 
 - Prova di Simone a prt_in con centinaia di mostri e Meteor Storm: crash per memoria finita (0xE06D7363, bad_alloc)
