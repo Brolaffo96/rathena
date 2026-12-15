@@ -720,15 +720,18 @@ void titolo_controllo(HDC dc, RECT area, const char* titolo, const string& aiuto
 	RECT r = area;
 	r.bottom = area.top;
 	r.top -= pnt_s(21);
+	area.top = r.top;
+	if (!g.trascina && !g.scorre && sopra(area)) {
+		// Sostituisci il titolo senza coprire il nome dell'oggetto.
+		tema_suggerimento_oggetto(dc, pannello(0, 245, 262, 56), area.left, r.bottom, aiuto);
+		return;
+	}
 	const auto font = pnt_font(11, true);
 	constexpr UINT stile = DT_SINGLELINE | DT_CENTER | DT_VCENTER;
 	OffsetRect(&r, 0, 1);
 	pnt_scrivi(dc, r, titolo, RGB(27, 42, 80), font, stile);
 	OffsetRect(&r, 0, -1);
 	pnt_scrivi(dc, r, titolo, RGB(255, 255, 255), font, stile);
-	area.top = r.top;
-	if (!g.trascina && !g.scorre && sopra(area))
-		tema_suggerimento_oggetto(dc, pannello(0, 0, 262, 301), area.left, area.top, aiuto);
 }
 
 RECT controlli_livello(HDC dc, bool grafica)
@@ -738,7 +741,7 @@ RECT controlli_livello(HDC dc, bool grafica)
 	const auto& q = g.scelta;
 	const RECT livello = cornice_controllo(dc, x, y, larghezza, altezza, grafica);
 	if (grafica)
-		titolo_controllo(dc, livello, "Target level", "Choose the level to refine to.");
+		titolo_controllo(dc, livello, "Target level", "Set the target refine level.");
 	const bool rischio = g.scelta_conto.riga == q.riga && g.scelta_conto.livello == q.livello &&
 	                     g.conto.gruppi && !tutti_garantiti(g.conto);
 	const COLORREF colore = !livello_aumentato() ? RGB(16, 33, 66) :
@@ -1024,9 +1027,9 @@ void dettagli(HDC dc, bool aggiorna, bool manca_materiale)
 	const bool attiva = stessa_riga && p.compatibili > 1 && !g.conferma && !g.inviata;
 	const string quantita = stessa_riga && p.compatibili ? "All (" + to_string(p.compatibili) + ")" : "All";
 	if (grafica)
-		titolo_controllo(dc, tutte, "Quantity", !stessa_riga || !p.compatibili || g.righe.empty() ? "Refine all copies at the same level." :
+		titolo_controllo(dc, tutte, "Quantity", !stessa_riga || !p.compatibili || g.righe.empty() ? "Refine all matching items." :
 			p.compatibili == 1 ? "Only one matching item." :
-			"Refine all " + to_string(p.compatibili) + " copies currently at +" + to_string(g.righe[g.scelta.riga].livello) + ".");
+			"Refine all " + to_string(p.compatibili) + " matching items.");
 	RECT label = tutte;
 	OffsetRect(&label, 0, 1);
 	int px = 12;
