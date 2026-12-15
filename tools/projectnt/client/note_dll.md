@@ -1169,6 +1169,39 @@ Larger / Largest = misura minima del riquadro x 1, 1,5, 2, 3), Items before mons
   UIMonsterGage (vtable 0xd19640) in [attore + 0x304], creata da 0x75b9e7 a 60x5; 0x74ddf0 (thiscall sull'attore,
   agganciata) la mostra e la centra a ogni fotogramma con la sua larghezza: basta Resize (0xa8d8c0) prima.
 
+## Project NT Settings, scheda Interface: terzo giro del gruppo N (15/12/2026, provato da Simone)
+
+`minimappa.cpp` (Info font size), `schede_inventario.cpp` (icone delle schede), `junk.cpp` (scheda Junk). I colori
+dell'elemento sulle carte Simone ha deciso di non farli.
+- **Info font size:** font Tahoma grassetto 10-20 px per la riga FPS/ping/ora (altezza della riga = font + 1).
+- **Schede dell'inventario:** UIItemWnd ([UIWindowMgr + 0x1bc], vtable 0xd266c8) ha in [+0xf8] un UITabControl
+  (vtable 0xd1b278, OnDraw 0x55d1f0) con Use/Eqp/Etc/Fav (msgstringtable 0x5b9, 0x802, 0x5bf, 0x803), aggiunte da
+  OnCreate (0x606870) con AddTab 0x5691d0 (thiscall (testo): testo, colore -1, altezza; rimette la scheda scelta [+0x7c]
+  a 0). Per ogni scheda 0x54ef20: sfondo con 0x560870 (colore [+0xc0][i] se non e' -1, se no [+0x90] accesa / [+0x94]
+  spente; Fav ha 0xffdece) e testo verticale con 0xa95b30 (chiamata a 0x54f0be). **I colori sono COLORREF
+  (0x00BBGGRR)**: per fondere un'icona (pixel 0xAARRGGBB) rosso e blu vanno scambiati (0xffdece e' l'azzurrino di
+  Fav; letto senza scambio faceva un riquadro giallo). Altezze in [+0xcc] (int), schede = std::string fra [+0xb4] e
+  [+0xb8]; la scheda i parte da y = somma di (altezza - 1). Le 8 immagini tab_item_0N.bmp sono del magazzino (UITab),
+  non dell'inventario. Con la voce accesa il testo si salta e si copiano icone (Red Potion, Sword, Jellopy) e due
+  disegnate da codice (stella gialla per Fav, cestino per Junk); suggerimento col nome della scheda sotto il mouse se
+  l'inventario e' in cima in quel punto (`pnt_gravity_sotto` in interfaccia.cpp).
+- **Scheda Junk** (`junk.cpp`, lista "junk" dell'account in pnt_impostazioni_liste, voce "Put junk in the NPC sell
+  list"): AddTab("Junk") dopo OnCreate; la scheda salvata in [[UIItemWnd + 0xd0] + 0x14] era accettata solo fino a 3
+  (0x623618 `cmp [ecx+0x14], 3`): ora 4. Oggetti mostrati = std::list<ITEM_INFO> in [UIItemWnd + 0xc8] (nodo +0 next,
+  +4 prev, +8 ITEM_INFO, 0xf0 byte), riempita dai pezzi di UIItemWnd::SendMsg (0x61b290, msg 0x17 = rifai) secondo la
+  scheda [UIItemWnd + 0xec]: tutti finiscono con 0x6162e0 (barra di scorrimento, agganciata: li' si tolgono i junk o,
+  sulla scheda 4, si mettono solo quelli). Lista del client: erase(&ret, first, last) 0x5ad690, push_back 0x5ad8c0.
+  Inventario della sessione: [0x1133c50 + 0x16b0] (+0x16b4 quanti). ITEM_INFO: +0x04 indice, +0x10 quantita', +0x1c
+  carte, +0x2c id (testo), +0x60 raffinamento, +0x74 preferito, +0x8c opzioni. Rilascio sulle schede: UIItemWnd
+  vtable + 0x24 (0x600ae0): trascinamento tipo 1, [drag + 4] indice, [drag + 0x84] finestra d'arrivo, scheda con
+  0x550830 (x, y), preferito con CZ 0x0907 (indice.W, si'/no.B); alla fine il client chiude il trascinamento con
+  SendMsg 0x12 della modalita' (0x6617e0 su 0xe8e300, vtable + 0x18): senza, l'oggetto restava sul cursore.
+  Vendita agli NPC: UIItemShopWnd ([UIWindowMgr + 0x234], vtable 0xd25f20) = vendibili [sessione + 0x16b8],
+  UIItemSellWnd ([UIWindowMgr + 0x240], vtable 0xd2616c) = da vendere [sessione + 0x16d0]; il client sposta un oggetto
+  (SendMsg 0x26 della vendita) con 0x84eb60(&oggetto) e 0x8512d0(&oggetto), poi SendMsg 0x17 alle due finestre.
+  La DLL lo fa per ogni junk quando la finestra della vendita compare. Avvisi in chat con 0x642fb0.
+  Da vedere: le munizioni indossate (non ho trovato il campo "indossato" dell'ITEM_INFO).
+
 ## Crash con centinaia di mostri (14/12/2026)
 
 - Prova di Simone a prt_in con centinaia di mostri e Meteor Storm: crash per memoria finita (0xE06D7363, bad_alloc)

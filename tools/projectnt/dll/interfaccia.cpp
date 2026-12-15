@@ -1139,6 +1139,20 @@ int pnt_mouse_y()
 	return g_my;
 }
 
+// Finestra di Gravity che sta in cima nel punto (0 se nessuna o se c'e' sopra una finestra nostra). La lista del
+// gestore va dalla piu' in basso alla piu' in alto (come in clic_su_gravity).
+uintptr_t pnt_gravity_sotto(int x, int y)
+{
+	if (bersaglio(x, y) >= 0)
+		return 0;
+	static FinG fin[MAX_FIN];
+	int n = leggi_finestre(fin, MAX_FIN, g_larghezza, g_altezza);
+	for (int i = n - 1; i >= 0; --i)
+		if (pnt_dentro(fin[i].r, x, y))
+			return fin[i].p;
+	return 0;
+}
+
 // --- Ogni fotogramma -----------------------------------------------------------------------------------------------
 
 // Tempi delle finestre nostre per profilo.cpp: ridisegni (rendi) e copie sullo schermo (AlphaBlend)
