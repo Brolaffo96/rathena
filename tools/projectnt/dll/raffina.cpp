@@ -1038,8 +1038,8 @@ void aiuto_tassi(HDC dc, bool aggiorna)
 	tema_ombra(dc, r);
 	pnt_riempi(dc, r, RGB(255, 255, 238));
 	pnt_bordo(dc, r, tema_colore(C::Bordo));
-	const string tipo = v.categoria == rete::Arma ? "Weapon" : "Armor";
-	testo(dc, pannello(x + 8, y + 3, w - 16, 17), tipo + " Lv. " + to_string(p.livello_equip), C::Testo, 13, true);
+	const string tipo = v.categoria == rete::Arma ? "Weapon Lv. " + to_string(p.livello_equip) : "Armor";
+	testo(dc, pannello(x + 8, y + 3, w - 16, 17), tipo, C::Testo, 13, true);
 	testo(dc, pannello(x + 8, y + 3, w - 16, 17), "Per step", C::Testo, 13, true, DT_RIGHT);
 	auto intervallo = [](int da, int a) { return "+" + to_string(da) + " to +" + to_string(a); };
 	for (int i = 0; i < v.massimo; ++i) {
