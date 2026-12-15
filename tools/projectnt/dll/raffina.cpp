@@ -130,11 +130,6 @@ string nome(uint32_t id, const string& suffisso = {})
 	return o->nome + suffisso + (o->slot > 0 ? " [" + to_string(o->slot) + "]" : "");
 }
 
-string etichetta(const rete::Voce& v)
-{
-	return "+" + to_string(v.livello) + " " + nome(v.id);
-}
-
 bool carte_inserite(const rete::Voce& v)
 {
 	// Come nel catalogo, il primo campo distingue i dati di creazione dalle carte inserite.
@@ -688,7 +683,7 @@ RECT cornice_controllo(HDC dc, int x, int centro_y, int larghezza, int altezza, 
 		// Il bordo sopra la percentuale oscilla di un pixel nei quattro fotogrammi di riposo.
 		constexpr int spostamento[] = { 0, 1, 0, -1 };
 		const int scarto = spostamento[g.fotogramma_riposo];
-		// Specchia le quattro righe della sfumatura sotto le cornici di All e delle frecce.
+		// Specchia le quattro righe della sfumatura sotto la cornice di All.
 		for (int i = 0; i < 4; ++i) {
 			const int margine = i < 2 ? 3 : 1;
 			const int ombra = larghezza - 1 - 2 * margine;
@@ -718,34 +713,17 @@ RECT controlli_livello(HDC dc, bool grafica)
 {
 	const auto& q = g.scelta;
 	const auto& voce = g.righe[q.riga];
-	const RECT cornice = cornice_controllo(dc, 184, 270, 70, 48, grafica);
-	RECT selettore = cornice, tutte = cornice;
-	selettore.top += pnt_s(4);
-	selettore.bottom = tutte.top = (cornice.top + cornice.bottom) / 2 + pnt_s(1);
-	tutte.bottom -= pnt_s(3);
-	COLORREF colore = RGB(0, 0, 0);
-	if (!g.attesa && g.conto.gruppi && livello_aumentato())
-		colore = tutti_garantiti(g.conto) ? RGB(41, 99, 222) : tema_colore(C::Rosso);
-	const int scarto = pnt_s(2);
-	RECT numero = selettore;
-	OffsetRect(&numero, 0, scarto);
-	pnt_scrivi(dc, numero, ("+" + to_string(q.livello)).c_str(), colore,
-	           pnt_font(13, true), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 	for (int verso : { -1, 1 }) {
 		const bool destra = verso > 0;
 		const bool attiva = !g.conferma && !g.inviata && (destra ? q.livello < voce.massimo : livello_aumentato());
-		RECT area = selettore;
-		if (destra)
-			area.left = area.right - pnt_s(23);
-		else
-			area.right = area.left + pnt_s(23);
-		RECT icona = area;
-		OffsetRect(&icona, -verso * pnt_s(2), scarto);
-		tema_freccia_orizzontale(dc, icona, destra, attiva);
+		// Nella vista senza fornace le frecce affiancano invece il titolo.
+		const RECT area = grafica ? pannello(destra ? 157 : 81, 195, 24, 24)
+		                          : pannello(destra ? 238 : 0, 0, 24, 25);
+		tema_freccia_orizzontale(dc, area, destra, attiva);
 		if (attiva)
 			g.aree.push_back({ area, Livello, verso });
 	}
-	return tutte;
+	return cornice_controllo(dc, 189, 269, 60, 23, grafica);
 }
 
 void disegna_moneta(HDC dc, RECT r)
@@ -839,6 +817,37 @@ void scritta_raffina(HDC dc, bool spento)
 	pnt_scrivi(dc, azione, etichetta_azione.c_str(), spento ? RGB(74, 99, 148) : RGB(16, 24, 57), pnt_font(carattere, true), DT_SINGLELINE | DT_CENTER | DT_VCENTER);
 }
 
+void nome_fornace(HDC dc, const PntIcona* sfondo)
+{
+	const auto& voce = g.righe[g.scelta.riga];
+	const bool aumenta = livello_aumentato();
+	const string attuale = "+" + to_string(voce.livello) + (aumenta ? " > " : "");
+	const string prossimo = aumenta ? "+" + to_string(g.scelta.livello) : "";
+	const string oggetto = " " + nome(voce.id);
+	const auto font = pnt_font(12, true);
+	const int prima = pnt_larghezza_testo(dc, attuale.c_str(), font);
+	const int dopo = aumenta ? pnt_larghezza_testo(dc, prossimo.c_str(), font) : 0;
+	const int larghezza = prima + dopo + pnt_larghezza_testo(dc, oggetto.c_str(), font);
+	RECT titolo = sfondo ? pannello(8, 228, 246, 17) : pannello(24, 0, 214, 25);
+	const int minimo = sfondo ? pannello(62, 228, 1, 17).left : titolo.left;
+	titolo.left = std::max<int>(minimo, (titolo.left + titolo.right - larghezza) / 2);
+	if (sfondo) {
+		// La fascia copre il bordo inferiore dello slot e sfuma ai lati del nome.
+		const RECT fascia = pannello(56, 226, 198, 16);
+		const int fine = std::clamp<int>(titolo.left + larghezza + pnt_s(15), fascia.left + pnt_s(150), fascia.right);
+		pnt_disegna_pezzo(dc, fascia.left, fascia.top, fine - fascia.left, fascia.bottom - fascia.top, sfondo);
+	}
+	constexpr COLORREF blu = RGB(16, 33, 66);
+	constexpr UINT stile = DT_SINGLELINE | DT_VCENTER;
+	pnt_scrivi(dc, titolo, attuale.c_str(), blu, font, stile);
+	titolo.left += prima;
+	if (aumenta) {
+		pnt_scrivi(dc, titolo, prossimo.c_str(), tema_colore(C::Rosso), font, stile);
+		titolo.left += dopo;
+	}
+	pnt_scrivi(dc, titolo, oggetto.c_str(), blu, font, stile | DT_END_ELLIPSIS);
+}
+
 bool fornace(HDC dc, bool manca_materiale)
 {
 	const auto& p = g.conto;
@@ -916,17 +925,7 @@ bool fornace(HDC dc, bool manca_materiale)
 		quantita.left += larghezza;
 	}
 	testo(dc, quantita, richiesti, !g.scorte && manca_materiale ? C::Rosso : C::Testo, px_ore);
-	const string nome_oggetto = etichetta(voce);
-	RECT titolo = pannello(8, 228, 246, 17);
-	const auto font_nome = pnt_font(12, true);
-	const int larghezza_nome = pnt_larghezza_testo(dc, nome_oggetto.c_str(), font_nome);
-	const int spazio = titolo.right - titolo.left - larghezza_nome;
-	titolo.left = std::max(pannello(62, 228, 1, 17).left, titolo.left + spazio / 2);
-	// La fascia copre il bordo inferiore dello slot e sfuma ai lati del nome.
-	const RECT fascia = pannello(56, 226, 198, 16);
-	const int fine = std::clamp<int>(titolo.left + larghezza_nome + pnt_s(15), fascia.left + pnt_s(150), fascia.right);
-	pnt_disegna_pezzo(dc, fascia.left, fascia.top, fine - fascia.left, fascia.bottom - fascia.top, &targhetta_nome);
-	pnt_scrivi(dc, titolo, nome_oggetto.c_str(), RGB(16, 33, 66), font_nome, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+	nome_fornace(dc, &targhetta_nome);
 
 	pnt_disegna_pezzo(dc, pulsante.left, pulsante.top, pulsante.right - pulsante.left, pulsante.bottom - pulsante.top, bottone);
 	scritta_raffina(dc, spento);
@@ -948,7 +947,7 @@ void tabella_costi(HDC dc, bool manca_materiale)
 {
 	const auto& p = g.conto;
 	tema_intestazione(dc, pannello(0, 0, 262, 25));
-	testo(dc, pannello(8, 0, 244, 25), etichetta(g.righe[g.scelta.riga]), C::Testo, 13, true);
+	nome_fornace(dc, nullptr);
 	const int n = p.gruppi + p.materiali;
 	for (int j = 0; j < DETTAGLI; ++j) {
 		int i = g.dettaglio * DETTAGLI + j;
