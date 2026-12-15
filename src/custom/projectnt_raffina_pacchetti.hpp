@@ -13,6 +13,7 @@ constexpr uint16_t VERSIONE_SCORTE = 9;
 constexpr uint16_t VERSIONE_COPIE = 10;
 constexpr uint16_t VERSIONE_ZENY = 11;
 constexpr uint16_t VERSIONE_TASSI = 12;
+constexpr uint16_t VERSIONE_CONSENSO = 13;
 constexpr uint16_t ZC_COPIE = 54;
 constexpr uint16_t CZ_SCELTA = 50, CZ_CONFERMA = 51, CZ_ANNULLA = 52, CZ_RITORNO = 53;
 constexpr uint16_t ZC_LISTA = 50, ZC_PREVENTIVO = 51, ZC_ESITO = 52, ZC_RITORNO = 53;
@@ -50,6 +51,7 @@ struct Richiesta {
 
 struct Conferma {
 	uint32_t sessione, codice;
+	uint8_t consenso_carte; // dal protocollo 13
 };
 
 struct Gruppo {
@@ -73,6 +75,8 @@ struct Riepilogo {
 	uint32_t disponibili[LIVELLI]; // dal protocollo 9, stesso ordine di costo
 	// Dal protocollo 12. L'indice k indica il passo da +k a +(k+1).
 	uint16_t livello_equip, tassi[LIVELLI]; // su 10000, 65535 se non configurato
+	// Dal protocollo 13. Tutte le copie hanno lo stesso livello iniziale e obiettivo.
+	uint8_t garantito, con_carte, manca_materiale, scaduto;
 };
 
 struct Esito {

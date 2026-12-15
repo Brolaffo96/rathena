@@ -45,11 +45,15 @@ int __fastcall mio_sendmsg(void* gioco, void*, int msg, int val1, int val2, int 
 	// CGameMode 2022: 0x11 rilascia l'oggetto, 0x12 termina il trascinamento
 	// senza avviare uno scarto a terra (che attenderebbe la risposta del server).
 	if (msg == 0x11 && raffina_aperta()) {
-		const auto* dati = static_cast<const uint8_t*>(gioco);
-		const int tipo = *reinterpret_cast<const int*>(dati + 0x300);
-		const int indice = *reinterpret_cast<const int*>(dati + 0x304);
+		// Leggi entrambi i campi in una volta. Se non sono accessibili resta
+		// attivo il controllo sull'invio di CZ_ITEM_THROW2 in pacchetti.cpp.
+		struct { int tipo, indice; } dati;
+		if (!gioco || !ReadProcessMemory(GetCurrentProcess(), static_cast<const uint8_t*>(gioco) + 0x300,
+		                                &dati, sizeof(dati), nullptr))
+			return g_sendmsg(gioco, msg, val1, val2, val3, val4);
+		const int indice = dati.indice;
 		POINT punto;
-		if (tipo == 1 && indice >= 2 && indice <= UINT16_MAX && pnt_annulla_scarto(punto)) {
+		if (dati.tipo == 1 && indice >= 2 && indice <= UINT16_MAX && pnt_annulla_scarto(punto)) {
 			raffina_rilascia(punto.x, punto.y, static_cast<uint16_t>(indice));
 			return g_sendmsg(gioco, 0x12, 0, 0, 0, 0);
 		}

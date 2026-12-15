@@ -16,6 +16,7 @@
 // - 0x7a0570  CGameMode::PollNetworkStatus: RecvPacket in un ciclo, buffer globale 0x1121a10, poi switch sull'id;
 //             un id fuori dallo switch va a 0x7aab1f -> 0x90b650 (svuota la coda)
 #include "projectnt.hpp"
+#include "../../../src/custom/projectnt_protocollo.hpp"
 #include "../../../src/custom/projectnt_raffina_pacchetti.hpp"
 
 #include <cstring>
@@ -27,7 +28,7 @@ namespace {
 
 const uint16_t PACCHETTO_ZC = 0x0CFE;
 const uint16_t PACCHETTO_CZ = 0x0CFF;
-const uint16_t PROTOCOLLO = 12; // 2: catalogo, 3: costo a distanza, 4: impostazioni, 5: liste e voci, 6: raffinazione, 7: storico, 8: ritorno alla lista, 9: scorte, 10: copie, 11: Zeny spesi, 12: tassi per livello
+using projectnt::dll::PROTOCOLLO;
 // ZC_ACCEPT_ENTER: con PACKETVER 20220406 rAthena manda 0x02EB (0x0A18 solo per i client 2014-2016, 0x0073 i vecchi)
 const uint16_t ZC_ACCEPT_ENTER[] = { 0x02EB, 0x0A18, 0x0073 };
 const uint16_t EFST_SKE = 160; // notte (src/map/status.hpp, enum efst_type)
@@ -177,41 +178,6 @@ void manda_ciao()
 	pnt_log("pacchetti: entrati nel map-server, CIAO %s", ok ? "mandato" : "NON mandato");
 }
 
-// Solo il menu del fabbro. Lascia al client la normale gestione degli altri close2.
-uint32_t fabbro = 0;
-bool scelta_fabbro = false;
-
-bool dialogo_fabbro(uint16_t id, const char* buf, int n)
-{
-	if (id == 0xb4 || id == 0xb7 || id == 0x91 || id == 0x92 || id == 0xac7) {
-		constexpr char menu[] = "Yes, a single item:Yes, multiple items";
-		fabbro = id == 0xb7 && n == 8 + sizeof(menu) && !memcmp(buf + 8, menu, sizeof(menu))
-			? leggi<uint32_t>(buf, 4) : 0;
-		scelta_fabbro = false;
-	}
-	if (id != 0xb6 || !fabbro)
-		return false;
-	const uint32_t npc = fabbro;
-	fabbro = 0;
-	if (!scelta_fabbro || n != 6 || leggi<uint32_t>(buf, 2) != npc)
-		return false;
-
-	// Client 2022: lo stesso messaggio del tasto Close. Chiude dialogo e menu,
-	// libera il mouse e invia CZ_CLOSE_DIALOG per riprendere lo script.
-	using Messaggio = int(__thiscall*)(void*, int, uint32_t, int, int, int);
-	__try {
-		auto modo = *reinterpret_cast<void**>(0xe8e304);
-		if (!modo || *reinterpret_cast<uintptr_t*>(modo) != 0xd3246c)
-			return false;
-		// voci_mostri puo' aver gia' agganciato SendMsg.
-		auto invia = (*reinterpret_cast<Messaggio**>(modo))[6];
-		invia(modo, 0x59, npc, 0, 0, 0);
-		return true;
-	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		return false;
-	}
-}
-
 // thiscall imitata con fastcall: "this" arriva in ecx, edx non si usa
 bool __fastcall mio_recv(void* conn, void* /*edx*/, char* buf, int* len)
 {
@@ -222,8 +188,6 @@ bool __fastcall mio_recv(void* conn, void* /*edx*/, char* buf, int* len)
 		if (len != nullptr)
 			*len = n;
 		uint16_t id = leggi<uint16_t>(buf, 0);
-		if (dialogo_fabbro(id, buf, n))
-			continue;
 		if (id == PACCHETTO_ZC) {
 			__try {
 				ricevuto(buf, n);
@@ -267,8 +231,6 @@ bool __fastcall mio_send(void* conn, void* /*edx*/, int len, char* buf)
 {
 	bool fermato = false;
 	__try {
-		if (fabbro && buf && len == 7 && leggi<uint16_t>(buf, 0) == 0xb8)
-			scelta_fabbro = leggi<uint32_t>(buf, 2) == fabbro && (buf[6] == 1 || buf[6] == 2);
 		// CZ_ITEM_THROW2 (client 2022): termina il trascinamento senza gettare l'oggetto a terra.
 		POINT rilascio;
 		if (buf && len == 6 && leggi<uint16_t>(buf, 0) == 0x0363 && pnt_annulla_scarto(rilascio)) {

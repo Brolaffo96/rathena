@@ -1087,9 +1087,9 @@ tutto quello che il traduttore deve saper fare. Un solo tipo di oggetto per inte
   Da capire chi lo fa (Lock/GetDC sul bersaglio, con chi chiama) e mandare solo i pezzi cambiati, o disegnare quelle
   scritte in un altro modo: potrebbe essere una buona parte della distanza da MyRO (~160 FPS).
 
-## Raffinazione automatica (protocollo 8)
+## Raffinazione automatica (protocollo 13)
 
-Parla con **Auto Refiner** a `izlude,134,92` con l'oggetto in inventario. Il fabbro classico resta disponibile.
+Parla con **Auto Refiner** a `izlude,134,92` con l'oggetto in inventario. Anche Hollgrehenn a prt_in,63,60 apre il Multi Refiner dopo il saluto se la funzione e' caricata.
 Con la DLL aggiornata si apre **Refine**. La versione 6 riceve il riepilogo testuale.
 Senza DLL o con protocollo anteriore alla versione 6 si usano i menu dello stesso NPC.
 
@@ -1098,8 +1098,8 @@ Auto Refiner usa soltanto i costi **Normal** di `refine_db` per il server pre-re
 incluse le copie speciali. Aumentare l'obiettivo non estende la selezione ad altri livelli.
 Il preventivo richiede il materiale per tutto il percorso e la tariffa completa in Zeny.
 Alla conferma il server estrae un solo numero per copia e lo confronta con le probabilita' cumulative.
-La prima soglia non superata determina il tentativo fallito. Si paga l'intera tariffa in Zeny,
-ma si consumano solo i materiali fino a quel tentativo incluso. Il resto rimane in inventario.
+La prima soglia non superata determina il tentativo fallito. Si consumano materiali e Zeny
+solo fino a quel tentativo incluso. Il resto rimane in inventario.
 Non vengono mai assegnati livelli intermedi.
 
 Il risultato mostra i totali dell'ultima operazione. **Refinement history** indica, per ciascun livello
@@ -1107,14 +1107,13 @@ tentato a rischio, quante copie lo hanno raggiunto e quante si sono rotte nel te
 puo' riuscire a un livello e rompersi al successivo. I passaggi al 100% non compaiono nello storico,
 ma restano selezionabili come obiettivi e richiedono materiali e Zeny. Con le tabelle pre-renewal
 lo storico parte da +5 per le armature e da +8, +7, +6 e +5 per le armi di livello 1, 2, 3 e 4.
-**Materials** affianca lo storico e distingue le quantita' usate da quelle conservate. Le due colonne
-mostrano fino a dieci righe ciascuna. Solo per tabelle piu' lunghe servono le frecce o la rotella.
-**Back** accanto a **Close** ricarica l'inventario dal fabbro. La finestra resta nella stessa posizione
-e riparte in modalita' singola. Se non restano oggetti idonei lo segnala. Il protocollo 7 mostra i risultati
-senza il pulsante di ritorno.
+Il riepilogo sopra lo storico indica materiali e Zeny usati e conservati.
+**Back** ricarica l'inventario dal fabbro. Dopo un successo singolo, se la copia e' ancora idonea,
+**Refine** permette di proseguire di un livello. Il costo del tentativo successivo e' distinto da quello precedente.
+La finestra e il dialogo NPC chiedono conferma solo per i tentativi a rischio.
 
 **Aspetto della finestra**. Refine usa lo stesso sistema di finestre di Project NT Settings e del catalogo.
-Si trascina dalla barra del titolo. Il pulsante di riduzione conserva la scelta e non prolunga la sessione.
+Si trascina dalla barra del titolo. Il pulsante di riduzione conserva la scelta.
 Al ridisegno `tema_con_skin` legge la selezione attiva del client. Solo se il codice del client non
 viene riconosciuto o la lettura fallisce usa `SkinName` in `savedata/OptionInfo.lua`.
 Il cambio di skin libera i pezzi della precedente. Con Basic Skin si usano direttamente i GRF.
@@ -1122,9 +1121,8 @@ Il cambio di skin libera i pezzi della precedente. Con Basic Skin si usano diret
 di Project NT usano Tahoma normale da 12 px con ombra a un pixel, come Inventory. Il testo delle
 finestre usa `NONANTIALIASED_QUALITY` anche con ClearType attivo. La scala di Project NT regola
 il contenuto sotto la barra.
-Sui pulsanti attivi, comprese chiusura e riduzione, e sulle righe selezionabili compare la mano
-di `cursors.act` (azione 2, ferma al primo fotogramma). Il cursore nativo e il disegno di riserva usano le stesse aree dei clic.
-Sulla barra libera, sui controlli disattivati e durante il trascinamento della finestra resta la freccia.
+Sui pulsanti attivi compare la mano, ferma fino al clic. Sulle righe, sul punto interrogativo
+e sui controlli disattivati resta la freccia.
 Il tema cerca in `skin/<nome>/basic_interface/` i BMP titlebar, sys_base, sys_close, sys_mini, txtbox, btn, btnbar (variante 3)
 e itemwin_mid. Ogni pezzo mancante o illeggibile usa la risorsa dei GRF e poi il disegno di riserva.
 I colori espliciti in `[tema]` di `projectnt.ini` hanno precedenza sulle tinte ricavate dalla barra del titolo.
@@ -1135,17 +1133,21 @@ I formati sono in `src/custom/projectnt_raffina_pacchetti.hpp`. Sul canale 0x0CF
 rispettivamente la lista (blocchi da 32 righe), il preventivo e il risultato. Su 0x0CFF gli stessi numeri inviano
 la scelta, la conferma e l'annullamento. Il client mostra i dati del server e prende nomi e icone da `oggetti.cpp`.
 Dal protocollo 8 un risultato completato include l'id della nuova sessione. **Back** invia questo id
-col tipo 53. Il server ricontrolla distanza e scadenza e risponde col tipo 53 usando i blocchi della lista
+col tipo 53. Il server ricontrolla la distanza e risponde col tipo 53 usando i blocchi della lista
 oppure il solo id se la sessione e' scaduta. La conferma precedente non si puo' riutilizzare.
 Ogni nuova scelta invalida il codice precedente. Il server ricalcola il preventivo alla conferma e respinge
-cambi di copie, costi o probabilita'. La sessione dura cinque minuti e richiede la vicinanza al fabbro.
+cambi di copie, costi o probabilita'. La sessione richiede la vicinanza al fabbro e non ha un limite di tempo.
+Dal protocollo 13 il preventivo specifica garanzia, presenza di carte, materiali insufficienti e sessione scaduta.
+La conferma comprende il consenso per le carte, obbligatorio per le copie con carte a rischio.
+Le DLL precedenti mantengono i formati originali. Il server rifiuta un lotto a rischio con carte
+se include copie assenti dalla lista iniziale e la DLL non supporta il nuovo consenso.
 
 ### Prova in locale
 
 1. Con un personaggio di prova usa `@warp prt_in 61 56`. Prepara dieci Knife [3] (1201) a +0, tre a +4,
    una a +10 e una indossata. Porta Phracon (1010) e Zeny. Verifica che ci siano solo due righe, x10 e x3.
 2. Scegli +7 su una copia +0. Con la tabella pre-renewal attuale servono 7 Phracon e 350 Zeny.
-   Premi **Refine**, torna indietro e controlla che sia tutto intatto. Ripeti e conferma una sola volta.
+   Premi **Refine**. Il +7 garantito parte senza conferma, anche nel dialogo NPC.
 3. Premi **Back** nei risultati. Scegli il Knife +7, obiettivo +9 e **All copies**. Verifica che compaia una
    sola copia, con 2 Phracon e 100 Zeny. Seleziona poi la riga +4 e porta di nuovo l'obiettivo a +9.
    Verifica che compaiano solo le tre copie +4, con 15 Phracon e 750 Zeny.
@@ -1155,7 +1157,12 @@ cambi di copie, costi o probabilita'. La sessione dura cinque minuti e richiede 
    Ripeti la prova con il dialogo NPC e verifica anche il fabbro classico.
 5. Prova un'armatura da +0 a +7 con 7 Elunium e 14.000 Zeny. La probabilita' cumulativa e' del 9,6%.
    Se si rompe tentando +5, verifica insieme la distruzione a +5 e i 2 Elunium conservati.
-   La tariffa di 14.000 Zeny viene addebitata per intero. Premi **Back** e verifica che l'armatura non compaia piu'.
+   Verifica 10.000 Zeny spesi e 4.000 conservati. Premi **Back** e verifica che l'armatura non compaia piu'.
+6. Apri la finestra con due copie identiche senza carte. Disequipaggia una terza copia con carte dello stesso
+   livello di raffinazione e scegli **All** con un obiettivo a rischio. La conferma richiede il consenso.
+   Se cambi le copie dopo il preventivo, il server deve rifiutare senza consumare nulla.
+7. Dopo un successo singolo con carte scegli **Refine** verso un livello a rischio. Verifica il nuovo
+   obiettivo, la percentuale, i costi, l'avviso e il consenso. **Back** ripristina il risultato precedente.
 
 ## Menu di ESC (UIEscOptionWnd), ricerca del 13/12/2026 (per il pulsante "Project NT Settings")
 

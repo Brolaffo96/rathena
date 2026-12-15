@@ -236,7 +236,8 @@ bool conferma_tasto(UINT msg, WPARAM wp, LPARAM lp);
 
 // --- Tema delle finestre nostre (tema.cpp): colori per ruolo da projectnt.ini [tema], pezzi delle finestre ---
 enum class PntColore { Sfondo, Pannello, Titolo, RigaAlt, Sopra, Bordo, Testo, Debole, Accento, Verde, Arancio, Rosso, Campo,
-                       TestoAcceso, Ombra, Quanti };
+                       TestoAcceso, Ombra, FiltroBordo, FiltroFondo, Garantito, Separatore, TitoloFornace, OmbraEtichetta,
+                       TestoChiaro, NomeFornace, RefineSpento, Refine, Aiuto, AiutoRiga, Avviso, EsitoSpento, Quanti };
 enum class PntStato { Normale, Sopra, Acceso, AccesoSopra, Spento };
 COLORREF tema_colore(PntColore c);
 void tema_finestra(HDC dc, const RECT& f);

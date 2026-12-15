@@ -60,6 +60,7 @@ struct Preventivo {
 	std::array<std::tuple<uint16, t_itemid, uint32>, MAX_REFINE> passi = {}; // probabilita' su 10000, materiale, Zeny
 	int64 zeny = 0;
 	int32 speciali = 0;
+	bool garantito = true, con_carte = false, manca_materiale = false;
 	int32 compatibili = 0;
 	// I prelievi si ricalcolano alla conferma, anche se il materiale ha cambiato posto.
 	std::vector<std::pair<int32, int32>> prelievi;
@@ -160,8 +161,10 @@ static std::string verifica_costi(map_session_data& sd, Preventivo& p) {
 			p.prelievi.emplace_back(i, n);
 			quanti -= n;
 		}
-		if (quanti)
+		if (quanti) {
+			p.manca_materiale = true;
 			return "Not enough materials.";
+		}
 	}
 	return "";
 }
@@ -210,11 +213,15 @@ static std::string calcola(map_session_data& sd, Scelta scelta, Preventivo& p) {
 		inclusa |= i == prima.indice;
 		p.copie.push_back({ i, it });
 		p.speciali += speciale(it);
+		if (!itemdb_isspecial(it.card[0]))
+			for (auto carta : it.card)
+				p.con_carte |= carta != 0;
 		auto& gruppo = p.probabilita[it.refine];
 		++gruppo.first;
 		gruppo.second = probabilita;
 		for (int32 k = it.refine; k < scelta.livello; ++k) {
 			p.passi[k] = { costi[k]->chance, costi[k]->nameid, costi[k]->zeny };
+			p.garantito &= costi[k]->chance >= 10000;
 			p.zeny += costi[k]->zeny;
 			if (costi[k]->nameid)
 				++p.materiali[costi[k]->nameid];
@@ -446,13 +453,17 @@ int32 preventivo(map_session_data& sd, int32 indice, int32 livello, bool tutte) 
 		mes("Bring the full amount. You keep unused ore and Zeny.");
 		if (p.speciali)
 			mes("^CC0000Special items included (cards, options, grade, bound or favorite) x" + to_string(p.speciali) + "^000000");
-		mes("^CC0000Items at risk: " + to_string(p.copie.size()) + ". Failure destroys the item and its cards!^000000");
+		if (p.con_carte && !p.garantito)
+			mes("^CC0000This selection includes slotted cards.^000000");
+		if (!p.garantito)
+			mes("^CC0000Items at risk: " + to_string(p.copie.size()) + ". Failure destroys the item and its cards!^000000");
 	}
 	if (!p.errore.empty()) {
 		mes(p.errore);
 		return 0;
 	}
-	return static_cast<int32>(p.copie.size());
+	// Zero indica errore, un numero negativo evita la conferma per i passi garantiti.
+	return (p.garantito ? -1 : 1) * static_cast<int32>(p.copie.size());
 }
 
 std::string conferma(map_session_data& sd) {
@@ -485,6 +496,18 @@ static void invia_preventivo(map_session_data& sd, Sessione& s, const rete::Rich
 	p.errore = q.tipo == REFINE_COST_NORMAL ? calcola(sd, { q.riga, q.livello, q.tutte != 0, q.posizione }, p) : CAMBIATO;
 
 	rete::Riepilogo r = {};
+	// Le DLL precedenti decidono il consenso dalla lista iniziale. Non aggiungere
+	// copie con carte che non figuravano in quella lista.
+	if (sd.pnt_dll < rete::VERSIONE_CONSENSO && p.con_carte && !p.garantito && q.tutte && p.errore.empty()) {
+		for (const auto& copia : p.copie) {
+			if (std::none_of(s.righe.begin(), s.righe.end(), [&](const Riga& riga) {
+				return riga.prima == copia || std::find(riga.altre.begin(), riga.altre.end(), copia) != riga.altre.end();
+			})) {
+				p.errore = CAMBIATO;
+				break;
+			}
+		}
+	}
 	r.sessione = s.id;
 	r.compatibili = p.compatibili;
 	r.totale = static_cast<uint16>(p.copie.size());
@@ -517,6 +540,13 @@ static void invia_preventivo(map_session_data& sd, Sessione& s, const rete::Rich
 			const auto* costo = passo(dati, prova);
 			r.tassi[prova.refine] = costo ? costo->chance : UINT16_MAX;
 		}
+		lunghezza = offsetof(rete::Riepilogo, garantito);
+	}
+	if (sd.pnt_dll >= rete::VERSIONE_CONSENSO) {
+		r.garantito = p.garantito && !p.copie.empty();
+		r.con_carte = p.con_carte;
+		r.manca_materiale = p.manca_materiale;
+		r.scaduto = p.errore == SCADUTO;
 		lunghezza = sizeof(r);
 	}
 	dll::manda(sd, rete::ZC_PREVENTIVO, &r, lunghezza);
@@ -557,14 +587,21 @@ void ricevi(map_session_data& sd, uint16 tipo, const void* dati, size_t n) {
 		memcpy(&q, dati, n);
 		if (q.sessione == s->id && q.tutte <= 1)
 			invia_preventivo(sd, *s, q);
-	} else if (tipo == rete::CZ_CONFERMA && n == sizeof(rete::Conferma)) {
-		rete::Conferma c;
+	} else if (tipo == rete::CZ_CONFERMA) {
+		const bool consenso = sd.pnt_dll >= rete::VERSIONE_CONSENSO;
+		if (n != (consenso ? sizeof(rete::Conferma) : offsetof(rete::Conferma, consenso_carte)))
+			return;
+		rete::Conferma c = {};
 		memcpy(&c, dati, n);
 		if (c.sessione != s->id || !s->codice || c.codice != s->codice)
 			return;
 		rete::Esito e = {};
 		e.sessione = c.sessione;
-		safestrncpy(e.testo, esegui(sd, e).c_str(), sizeof(e.testo));
+		if (consenso && s->preventivo.con_carte && !s->preventivo.garantito && c.consenso_carte != 1) {
+			s->codice = 0;
+			safestrncpy(e.testo, "Carded items require confirmation.", sizeof(e.testo));
+		} else
+			safestrncpy(e.testo, esegui(sd, e).c_str(), sizeof(e.testo));
 		size_t lunghezza = sd.pnt_dll >= rete::VERSIONE_STORICO ? offsetof(rete::Esito, ritorno) : offsetof(rete::Esito, riuscite);
 		if (sd.pnt_dll >= rete::VERSIONE_RITORNO) {
 			lunghezza = sd.pnt_dll >= rete::VERSIONE_ZENY ? sizeof(e) : offsetof(rete::Esito, zeny_spesi);

@@ -529,6 +529,7 @@ prt_in,63,60,0	script	Hollgrehenn	4_M_03,{
 		mes "I'm a blacksmith who can refine weapons and equipment.";
 		mes "Do you have any items that you'd like to refine?";
 		close2;
+		// Project NT: usa il Multi Refiner se caricato, altrimenti conserva il fabbro classico.
 		if (is_function("F_PNT_MultiRefiner"))
 			callfunc "F_PNT_MultiRefiner";
 		else

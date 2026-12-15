@@ -27,7 +27,9 @@
 namespace {
 
 const char* NOMI[] = { "sfondo", "pannello", "titolo", "riga_alt", "sopra", "bordo", "testo", "debole", "accento",
-                       "verde", "arancio", "rosso", "campo", "testo_acceso", "ombra" };
+                       "verde", "arancio", "rosso", "campo", "testo_acceso", "ombra",
+                       "filtro_bordo", "filtro_fondo", "garantito", "separatore", "titolo_fornace", "ombra_etichetta",
+                       "testo_chiaro", "nome_fornace", "refine_spento", "refine", "aiuto", "aiuto_riga", "avviso", "esito_spento" };
 const int N_COLORI = static_cast<int>(sizeof(NOMI) / sizeof(NOMI[0]));
 static_assert(N_COLORI == static_cast<int>(PntColore::Quanti), "un nome per ogni colore");
 
@@ -48,7 +50,22 @@ const COLORREF PREDEFINITI[] = {
 	RGB(255, 255, 255), // campo
 	RGB(0, 0, 0),       // testo_acceso (sui pulsanti accesi: i pezzi di Gravity sono chiari)
 	RGB(150, 158, 176), // ombra
+	RGB(69, 105, 185), // FiltroBordo
+	RGB(175, 196, 240), // FiltroFondo
+	RGB(41, 99, 222), // Garantito
+	RGB(198, 198, 198), // Separatore
+	RGB(24, 41, 66), // TitoloFornace
+	RGB(27, 42, 80), // OmbraEtichetta
+	RGB(255, 255, 255), // TestoChiaro
+	RGB(16, 33, 66), // NomeFornace
+	RGB(74, 99, 148), // RefineSpento
+	RGB(16, 24, 57), // Refine
+	RGB(255, 255, 238), // Aiuto
+	RGB(221, 233, 255), // AiutoRiga
+	RGB(24, 41, 198), // Avviso
+	RGB(42, 56, 87), // EsitoSpento
 };
+static_assert(sizeof(PREDEFINITI) / sizeof(PREDEFINITI[0]) == N_COLORI);
 
 COLORREF g_colori[N_COLORI];
 bool g_personale[N_COLORI];

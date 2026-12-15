@@ -52,8 +52,11 @@ function	script	F_PNT_MultiRefiner	{
 	.@num = pnt_raffina_preventivo(.@r, .@liv, .@tutte);
 	if (!.@num)
 		close;
-	if (select("Cancel:Refine " + .@num + " item(s)") != 2)
-		close;
+	// Solo i preventivi a rischio restituiscono un conteggio positivo.
+	if (.@num > 0) {
+		if (select("Cancel:Refine " + .@num + " item(s)") != 2)
+			close;
+	}
 	.@risultato$ = pnt_raffina_conferma();
 	next;
 	mes "[Auto Refiner]";
