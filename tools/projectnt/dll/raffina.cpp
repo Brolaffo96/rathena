@@ -809,9 +809,21 @@ void scritta_raffina(HDC dc, bool spento)
 	int carattere = 12;
 	while (carattere > 10 && pnt_larghezza_testo(dc, etichetta_azione.c_str(), pnt_font(carattere, true)) > azione.right - azione.left)
 		--carattere;
-	const COLORREF colore = spento ? RGB(74, 99, 148) :
-	                       g.conto.totale > 1 ? tema_colore(C::Rosso) : RGB(16, 24, 57);
-	pnt_scrivi(dc, azione, etichetta_azione.c_str(), colore, pnt_font(carattere, true), DT_SINGLELINE | DT_CENTER | DT_VCENTER);
+	const auto font = pnt_font(carattere, true);
+	const COLORREF colore = spento ? RGB(74, 99, 148) : RGB(16, 24, 57);
+	constexpr UINT stile = DT_SINGLELINE | DT_VCENTER;
+	if (spento || g.conto.totale <= 1) {
+		pnt_scrivi(dc, azione, etichetta_azione.c_str(), colore, font, stile | DT_CENTER);
+		return;
+	}
+	RECT testo = azione;
+	testo.left += (azione.right - azione.left - pnt_larghezza_testo(dc, etichetta_azione.c_str(), font)) / 2;
+	pnt_scrivi(dc, testo, "Refine", colore, font, stile);
+	testo.left += pnt_larghezza_testo(dc, "Refine ", font);
+	const string numero = to_string(g.conto.totale);
+	pnt_scrivi(dc, testo, numero.c_str(), tema_colore(C::Rosso), font, stile);
+	testo.left += pnt_larghezza_testo(dc, numero.c_str(), font);
+	pnt_scrivi(dc, testo, " ea.", colore, font, stile);
 }
 
 void nome_fornace(HDC dc, const PntIcona* sfondo)
