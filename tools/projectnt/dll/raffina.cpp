@@ -747,51 +747,41 @@ void disegna_moneta(HDC dc, RECT r)
 	pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, &moneta);
 }
 
-const PntIcona* esagono_materiale(const PntIcona* base, bool riposo)
+int bordo_esagono(int y)
 {
-	// Il bordo esterno della bitmap originale include pezzi dello sfondo.
-	// In alto a destra la spunta occupa tutto l'angolo.
-	if (!base || base->w != 46 || base->h != 53)
-		return base;
-	static PntIcona originali[2], sagome[2];
-	auto& originale = originali[riposo];
-	auto& sagoma = sagome[riposo];
-	if (originale.pixel != base->pixel) {
-		pnt_libera_bitmap(&sagoma);
-		originale = sagoma = *base;
-		// Le diagonali sono antialiasate sul bianco. Ricava la copertura dal
-		// canale rosso (il piu' contrastato) e premoltiplica il blu del bordo.
-		const uint32_t blu = base->pixel[26 * 46 + 3];
-		const int contrasto = 255 - int((blu >> 16) & 255);
-		for (int y = 0; y < 53; ++y) {
-			const int distanza = std::max({0, 13 - y, y - 38});
-			const int bordo = 1 + (distanza * 7 + 2) / 4;
-			for (int x = 0; x < 46; ++x) {
-				auto& pixel = sagoma.pixel[y * 46 + x];
-				const int lato = y < 13 ? x : std::min(x, 45 - x);
-				if (y == 0 || y > 50 || x == 0 || x == 45 || lato < bordo - 1)
-					pixel = 0;
-				else if (distanza && lato <= bordo + 1 && contrasto) {
-					const int a = std::min(255, (255 - int((pixel >> 16) & 255)) * 255 / contrasto);
-					auto canale = [&](int shift) { return (((blu >> shift) & 255) * a + 127) / 255; };
-					pixel = (uint32_t(a) << 24) | (canale(16) << 16) | (canale(8) << 8) | canale(0);
-				}
-				// A riposo schiarisci solo la cornice, rispettando l'alfa premoltiplicata.
-				if (riposo && pixel && (std::min(x, 45 - x) < bordo + 6 || (x >= 32 && y <= 12))) {
-					const int a = pixel >> 24;
-					const int rosso = (pixel >> 16) & 255;
-					if (rosso * 255 >= 108 * a) {
-						// Inverti la spunta bianca sulla cornice chiara.
-						const int spunta = x >= 34 && y <= 11 ? std::max(0, rosso - 135) : 0;
-						const int tinta = a - spunta;
-						auto schiarisci = [&](int shift) { return (((blu >> shift) & 255) * a / 255 + tinta) / 2; };
-						pixel = (pixel & 0xff000000u) | (schiarisci(16) << 16) | (schiarisci(8) << 8) | schiarisci(0);
-					}
-				}
+	return (std::max({0, 11 - y, y - 34}) * 19 + 5) / 11;
+}
+
+const PntIcona* esagono_materiale()
+{
+	static PntIcona slot;
+	if (!slot.pixel.empty())
+		return &slot;
+	const auto* base = pnt_pezzo_ui("^refining_renewal\\bg_refiningA_ready_02");
+	if (!base || base->w != 262 || base->h != 301)
+		return nullptr;
+
+	// Ritaglia la cornice vuota (40 x 46) senza lo sfondo del fotogramma.
+	// L'ombra nera sfuma negli 8 pixel esterni, sopra la fiamma animata.
+	slot.w = 56;
+	slot.h = 62;
+	slot.pixel.reserve(slot.w * slot.h);
+	for (int y = -8; y < 54; ++y) {
+		const int bordo = bordo_esagono(y);
+		for (int x = -8; x < 48; ++x) {
+			if (x >= bordo && x < 40 - bordo) {
+				slot.pixel.push_back(base->pixel[(122 + y) * base->w + 72 + x]);
+			} else {
+				// Distanza dal lato verticale o inclinato, in mezzi pixel.
+				const int dx = std::abs(2 * x - 39);
+				const int dy = std::abs(2 * y - 45);
+				const int distanza = std::max(dx - 40, (11 * dx + 19 * dy - 878) / 22);
+				const int luce = std::clamp(16 - distanza, 0, 16);
+				slot.pixel.push_back(uint32_t(luce * luce / 4) << 24);
 			}
 		}
 	}
-	return &sagoma;
+	return &slot;
 }
 
 void oggetto_fornace(HDC dc, uint32_t id, int numero)
@@ -859,7 +849,7 @@ bool fornace(HDC dc, bool manca_materiale)
 		"^refining_renewal\\bg_refining_wait_02", "^refining_renewal\\bg_refining_wait_03"
 	};
 	const auto* base = pnt_pezzo_ui(fotogrammi[0]);
-	const auto* selezione = pnt_pezzo_ui("^refining_renewal\\slot_select_blue0");
+	const auto* selezione = esagono_materiale();
 	const RECT pulsante = pannello(83, 245, 96, 48);
 	const bool attivo = !g.conferma && !g.inviata && preventivo_pronto();
 	const bool spento = g.inviata || (!g.conferma && !attivo && !(g.attesa && p.codice));
@@ -880,8 +870,7 @@ bool fornace(HDC dc, bool manca_materiale)
 	pezzo(fuoco, 0, 0, 262, 301);
 	// Il contorno visibile misura 40 x 46, esclusi i margini trasparenti.
 	const RECT materiale = pannello(110, 38, 42, 49);
-	pnt_disegna_pezzo(dc, materiale.left, materiale.top, materiale.right - materiale.left,
-	                 materiale.bottom - materiale.top, esagono_materiale(selezione, !livello_aumentato()));
+	pezzo(selezione, 103, 31, selezione->w, selezione->h);
 	const auto& m = p.costo[0];
 	const auto& voce = g.righe[g.scelta_conto.riga];
 	const auto anteprima = g.minerali.find(voce.id);
@@ -1073,7 +1062,7 @@ void copri_esagono(HDC dc, int frame)
 			minerale.h = 46;
 			minerale.pixel.resize(40 * 46);
 			for (int y = 0; y < 46; ++y) {
-				const int bordo = (std::max({0, 11 - y, y - 34}) * 19 + 5) / 11;
+				const int bordo = bordo_esagono(y);
 				for (int x = bordo; x < 40 - bordo; ++x)
 					minerale.pixel[y * 40 + x] = base->pixel[(142 + y) * 262 + 111 + x];
 			}
