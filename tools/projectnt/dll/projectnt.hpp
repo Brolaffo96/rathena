@@ -143,6 +143,9 @@ bool tema_riquadro(HDC dc, const RECT& r, const char* base);
 // Slot dell'inventario (ombra azzurrina, itemwin_mid) con l'icona sopra; lato = 32 * pnt_k()
 void tema_slot(HDC dc, int x, int y, const PntIcona* icona);
 void tema_suggerimento(HDC dc, int x, int y, const char* testo); // riquadretto vicino al mouse
+int pnt_mouse_x(); // interfaccia.cpp: mouse nella finestra del gioco
+int pnt_mouse_y();
+uintptr_t pnt_gravity_sotto(int x, int y); // finestra di Gravity in cima nel punto (0: nessuna o una nostra sopra)
 void tema_tratteggio(HDC dc, int x0, int x1, int y); // linea tratteggiata (come le righe della posta)
 
 // --- Finestre nostre (interfaccia.cpp): disegno GDI scalato, mouse e tastiera dalla finestra del gioco ---
@@ -347,6 +350,8 @@ void impostazioni_chiudi();
 void minimappa_benvenuto(uint16_t protocollo);          // pacchetti.cpp: ZC_BENVENUTO
 void minimappa_latenza(const char* dati, int n);         // pacchetti.cpp: ZC_LATENZA
 void minimappa_disegna(HDC dc, int larghezza, int fps); // dllmain.cpp: a ogni fotogramma, font gia' scelto
+void schede_inventario_disegna(HDC dc); // dllmain.cpp: suggerimento sulle schede dell'inventario
+void junk_fotogramma(); // dllmain.cpp: a ogni fotogramma (junk.cpp)
 // barre_mvp.cpp (Interface > HP bars): barre HP grandi sotto gli MVP
 void barre_mvp_pacchetto(const char* buf, int n); // pacchetti.cpp: ogni pacchetto del server (guarda 0x09FD-0x09FF)
 void barre_mvp_cambio_mappa();
