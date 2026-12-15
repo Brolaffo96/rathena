@@ -1261,3 +1261,20 @@ dell'elemento sulle carte Simone ha deciso di non farli.
 - DLL: `lanci.cpp`, disegno da `celle.cpp` con le piastrelle del mercato; si svuota al cambio di mappa. Voci per
   personaggio: Style (Off / Classic / Grow from centre / Clock), Monsters, My skills, Other players, Monster color,
   Player color, Opacity, Flash when it hits, Line at the fill front.
+
+## Project NT Settings, scheda Buffs: gruppo Q, primo giro (16/12/2026, provato da Simone)
+
+- Icone degli stati nostre: `icone_buff.cpp` (disegno, barre, agganci) e `voci_icone_buff.cpp` (voci, ricerca di Hidden
+  buffs). Solo DLL, tutto per personaggio. In testa a `icone_buff.cpp` c'e' come fa il client.
+- Stati attivi: vettore [0xeebfbc, 0xeebfc0), 0x14 byte: +0 EFST, +4 scadenza (timeGetTime; 0 o 999999 = nessuna).
+- 0x707760 (effetto delle icone) agganciata: con le nostre accese vede l'elenco vuoto; [effetto + 0x174] = 1 le rifa'.
+  0x87c350(efst, priorita' 0-4) da' il nome dell'immagine (TGA 32x32 in data\texture\effect).
+- 0x795650 (descrizione sotto il mouse) agganciata: si scrive il nostro ordine in 0x113925c, si passa il punto della
+  griglia originale e si sposta il fumetto [CGameMode + 0x5ec] accanto alla nostra icona.
+- Barre: una, o due con Separate debuffs; verticali o orizzontali, opacita' e posto di ognuna. Posto salvato come distanza
+  dal bordo piu' vicino (`icone_*_x/y`: 0 = sotto la minimappa, 1 + d da sinistra/sopra, 100000 + d da destra/sotto).
+  Si trascinano solo con "Move the bars" acceso (`icone_buff_mouse`, chiamata da interfaccia.cpp).
+- `pnt_gravity_escludi` (interfaccia.cpp): ritaglia via le finestre di Gravity, cosi' le icone restano sotto.
+- Tipi e nomi dei buff: `tools/projectnt/buff_elenco.py` -> `buff_elenco.inc`; da rifare quando cambiano gli stati
+  (status.yml) o la traduzione.
+- Manca il secondo giro: finestra dei buff osservati (icone grandi, grigie o lampeggianti se il buff manca o sta per finire).

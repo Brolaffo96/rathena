@@ -221,6 +221,7 @@ void disegna_sopra(IDirectDrawSurface7* superficie)
 		TextOutA(dc, x, y, g_avviso, n);
 	}
 	minimappa_disegna(dc, larghezza, g_fps); // minimappa.cpp: FPS / ping / ora sotto la minimappa
+	icone_buff_disegna(dc, larghezza, altezza); // icone_buff.cpp: icone dei buff (scheda Buffs)
 	schede_inventario_disegna(dc); // schede_inventario.cpp: nome della scheda dell'inventario sotto il mouse
 	junk_fotogramma(); // junk.cpp: Junk nella vendita agli NPC quando se ne apre una
 	SelectObject(dc, font_prima);
@@ -491,6 +492,7 @@ void schede_inventario_avvio(); // schede_inventario.cpp: Interface > Inventory 
 void junk_avvio(); // junk.cpp: Interface > Inventory, scheda Junk e vendita agli NPC
 void sovrapposizioni_avvio(); // sovrapposizioni.cpp: scheda Overlays (AoE cells, Square, Circle)
 void quicken_avvio(); // quicken.cpp: Overlays > Disable Quicken yellow
+void icone_buff_avvio(); // icone_buff.cpp: scheda Buffs (icone dei buff)
 void lanci_avvio(); // lanci.cpp: scheda Casts (area dei lanci a terra)
 
 BOOL APIENTRY DllMain(HMODULE modulo, DWORD motivo, LPVOID)
@@ -519,6 +521,7 @@ BOOL APIENTRY DllMain(HMODULE modulo, DWORD motivo, LPVOID)
 		junk_avvio(); // Interface > Inventory: scheda Junk e Junk nella vendita agli NPC (junk.cpp)
 		sovrapposizioni_avvio(); // scheda Overlays: AoE cells, Square, Circle (sovrapposizioni.cpp)
 		quicken_avvio(); // Overlays > Disable Quicken yellow (quicken.cpp)
+		icone_buff_avvio(); // scheda Buffs: icone dei buff con tempo e cornici (icone_buff.cpp)
 		lanci_avvio(); // scheda Casts: area dei lanci a terra (lanci.cpp)
 		telecamera_avvio(); // telecamera.cpp: prova della telecamera (solo diagnosi locale)
 		diagnosi_d3d_avvio(); // diagnosi_d3d.cpp: prima del disegno (aggancia DirectDraw7 quando nasce)

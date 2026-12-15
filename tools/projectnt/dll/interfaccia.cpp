@@ -737,6 +737,7 @@ bool gestisci_dentro(UINT msg, WPARAM wp, LPARAM lp)
 		if (aperte && (prima || dentro_strati(g_mx, g_my) || qualcuna_trascinata() || conferma_trascinata()))
 			g_mouse_sporco = true;
 		conferma_mouse(msg, g_mx, g_my, wp);
+		icone_buff_mouse(msg, g_mx, g_my, wp); // barre dei buff (icone_buff.cpp)
 		chat_mouse(msg, g_mx, g_my); // si trascina il bordo destro della chat (chat.cpp); il movimento passa sempre
 		// il mouse c'e' solo per la finestra che lo riceve: sotto un'altra finestra (nostra o di Gravity) niente evidenziati
 		int b = bersaglio(g_mx, g_my);
@@ -756,6 +757,8 @@ bool gestisci_dentro(UINT msg, WPARAM wp, LPARAM lp)
 		}
 		if ((msg == WM_LBUTTONUP || (msg == WM_LBUTTONDOWN && bersaglio(g_mx, g_my) < 0)) && chat_mouse(msg, g_mx, g_my))
 			return true; // bordo destro della chat (chat.cpp)
+		if ((msg == WM_LBUTTONUP || bersaglio(g_mx, g_my) < 0) && icone_buff_mouse(msg, g_mx, g_my, wp))
+			return true; // barre dei buff che si spostano (icone_buff.cpp)
 		bool giu = msg == WM_LBUTTONDOWN || msg == WM_RBUTTONDOWN || msg == WM_LBUTTONDBLCLK || msg == WM_RBUTTONDBLCLK;
 		int b = bersaglio(g_mx, g_my);
 		if (b >= 0) {
@@ -1151,6 +1154,22 @@ uintptr_t pnt_gravity_sotto(int x, int y)
 		if (pnt_dentro(fin[i].r, x, y))
 			return fin[i].p;
 	return 0;
+}
+
+// Toglie dal dc le finestre di Gravity visibili che toccano l'area (icone_buff.cpp: le icone stanno sotto a tutte, come
+// quelle del client). Restituisce quante sono. Nomi e fumetti non contano (sopra_al_mondo).
+int pnt_gravity_escludi(HDC dc, const RECT& area)
+{
+	static FinG fin[MAX_FIN];
+	int n = leggi_finestre(fin, MAX_FIN, g_larghezza, g_altezza), quante = 0;
+	for (int i = 0; i < n; ++i) {
+		RECT x;
+		if (!IntersectRect(&x, &fin[i].r, &area))
+			continue;
+		ExcludeClipRect(dc, x.left, x.top, x.right, x.bottom);
+		++quante;
+	}
+	return quante;
 }
 
 // --- Ogni fotogramma -----------------------------------------------------------------------------------------------
