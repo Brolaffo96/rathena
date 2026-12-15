@@ -767,17 +767,21 @@ const PntIcona* esagono_materiale()
 	slot.h = 62;
 	slot.pixel.reserve(slot.w * slot.h);
 	for (int y = -8; y < 54; ++y) {
-		const int bordo = bordo_esagono(y);
 		for (int x = -8; x < 48; ++x) {
-			if (x >= bordo && x < 40 - bordo) {
+			// Distanza firmata dal lato piu' vicino (diagonali a 30 gradi).
+			const float dx = std::abs(x - 19.5f);
+			const float dy = std::abs(y - 22.5f);
+			const float distanza = std::max(dx - 20.f, (dx + 1.73205f * dy - 40.f) * .5f);
+			if (distanza <= -1.f) {
 				slot.pixel.push_back(base->pixel[(122 + y) * base->w + 72 + x]);
 			} else {
-				// Distanza dal lato verticale o inclinato, in mezzi pixel.
-				const int dx = std::abs(2 * x - 39);
-				const int dy = std::abs(2 * y - 45);
-				const int distanza = std::max(dx - 40, (11 * dx + 19 * dy - 878) / 22);
-				const int luce = std::clamp(16 - distanza, 0, 16);
-				slot.pixel.push_back(uint32_t(luce * luce / 4) << 24);
+				// Il contorno del fotogramma incorpora lo sfondo. Ricostruisci
+				// la copertura del tratto blu scuro sopra l'ombra, in BGRA premoltiplicato.
+				const float bordo = std::clamp(.5f - distanza, 0.f, 1.f);
+				const float ombra = std::clamp(8.f - distanza, 0.f, 8.f);
+				const auto alfa = uint32_t(255 * bordo + ombra * ombra * (1 - bordo) + .5f);
+				slot.pixel.push_back((alfa << 24) | (uint32_t(52 * bordo) << 16) |
+				                     (uint32_t(56 * bordo) << 8) | uint32_t(81 * bordo));
 			}
 		}
 	}
@@ -899,8 +903,8 @@ bool fornace(HDC dc, bool manca_materiale)
 		richiesti = scorta_ore != g.scorte_minerali.end() ? to_string(scorta_ore->second) : "--";
 	} else
 		richiesti = (mostra_scorta ? "/" : "x") + to_string(m.numero);
-	pezzo(&targhetta, 66, 89, 130, 15);
-	RECT quantita = pannello(66, 88, 130, 17);
+	pezzo(&targhetta, 66, 86, 130, 15);
+	RECT quantita = pannello(66, 85, 130, 17);
 	int px_ore = 12;
 	const string conteggio = scorta + richiesti;
 	while (px_ore > 10 && pnt_larghezza_testo(dc, conteggio.c_str(), pnt_font(px_ore, false)) > quantita.right - quantita.left)
