@@ -87,6 +87,12 @@ void impostazioni_avvio();     // impostazioni.cpp: finestra Project NT Settings
 
 // Dal server (pacchetti.cpp -> celle.cpp)
 void celle_ricevute(const char* dati, int n);
+// celle.cpp: piastrella sulla cella (x, y) del terreno, colore ARGB; vale solo dentro sovrapposizioni_disegna
+void celle_disegna_cella(int x, int y, uint32_t colore);
+void celle_mappa_cambiata(); // pacchetti.cpp: cambio di mappa (le texture della mappa vecchia sono liberate)
+// sovrapposizioni.cpp (scheda Overlays): disegno sul terreno (da celle.cpp) e aree a terra dai pacchetti
+void sovrapposizioni_disegna(uintptr_t mondo, uintptr_t terreno);
+void sovrapposizioni_pacchetto(const char* buf, int n);
 void celle_via();
 
 // Chiamate a ogni fotogramma (dal thread del gioco, prima che il fotogramma vada sullo schermo)
@@ -293,6 +299,8 @@ struct PntVoce {
 	int predefinito = 0;
 	int minimo = 0, massimo = 1, passo = 1; // Numero e Cursore; Lista: massimo = elementi
 	const char* unita = nullptr;            // Numero e Cursore: testo dopo il valore ("px", "%", ...)
+	const char* zero = nullptr;             // Numero e Cursore: testo al posto del valore 0 (es. "Off")
+	std::string (*testo)(int valore) = nullptr; // Numero e Cursore: testo del valore scritto dal modulo (al posto di unita)
 	int decimali = 0;                       // Numero e Cursore: valore mostrato diviso per 10^decimali (zeri finali tolti)
 	std::vector<int> tacche;                // Cursore: si ferma solo su questi valori (crescenti), a distanze uguali
 	std::vector<std::string> scelte;        // Scelta: valore = indice; Pulsante: scelte[0] = testo del pulsante

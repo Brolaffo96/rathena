@@ -1218,3 +1218,30 @@ dell'elemento sulle carte Simone ha deciso di non farli.
 - Riga "memoria" ogni 60 s: anche memoria privata, oggetti GDI/USER e, col motore New, superfici e texture.
 - Motore New: le superfici a 32 bit non hanno piu' un DIB ciascuna (un oggetto GDI per texture); il DIB si crea solo
   in GetDC (`assicura_dib` in `motore_superfici.cpp`).
+
+## Project NT Settings, scheda Overlays: gruppo O (15/12/2026, provato da Simone)
+
+- `sovrapposizioni.cpp`. Voci per personaggio (Simone): Ground skills > AoE cells + Color + Opacity (45%); Ranges
+  around you > Square (lato 3-31 dispari, testo "15 (15 x 15 cells)") e Circle (raggio 1-15, "4 (radius 4 cells)"),
+  ognuno con Color e Opacity (75%). Disegno con le piastrelle del mercato: `celle.cpp` chiama
+  `sovrapposizioni_disegna(mondo, terreno)` dentro il disegno del mondo (CView 0x667ec0) e offre
+  `celle_disegna_cella(x, y, argb)` (0x6572c0 con la texture `projectnt\cella.tga`).
+- Cella del personaggio: piedi [attore + 0x10] x, [+ 0x18] z; terreno C3dGround15 [+8] larghezza e [+0xc] altezza in
+  quadrati del GND, [+0x10] lato (10). cella = floor(pos / (lato / 2)) + (larghezza / 2) * 2 (contrario di 0x656630,
+  angoli di una cella; provato da Simone: centrato).
+- Celle AoE dal server: ZC_SKILL_ENTRY5 0x09ca (unita' +4, x +12, y +14, tipo +16, raggio +20, visibile +21), via con
+  0x0120 e al cambio di mappa. Saltati Warp Portal (0x80, 0x81) e unita' finte (0x7e). Le unita' con raggio si
+  sovrappongono (Lord of Vermilion): le celle si raccolgono, si ordinano e si disegnano una volta sola (prima il centro
+  diventava piu' scuro).
+- **Crash corretto (anche per il mercato):** la texture delle piastrelle (GetTexture 0x4eb3e0) si teneva per sempre;
+  al cambio di mappa / relog il client la libera e SetTexture del motore leggeva memoria liberata (crash a
+  renderer.cpp 833, lettura a 0x3). Ora si richiede quando cambia il terreno e a ogni 0x0091/0x0092/0x0ac7
+  (`celle_mappa_cambiata`).
+- `impostazioni.cpp`: PntVoce.zero (testo al posto di 0, "Off"), PntVoce.testo (testo del valore scritto dal modulo);
+  la colonna del valore dei cursori e' larga quanto il testo.
+- `quicken.cpp`, Overlays > Characters > Disable Quicken yellow (PC). Il giallo e' l'effetto 0x82 (Spear Quicken
+  0xfa) nello spazio 0xa6 dell'attore. Gestore degli EFST (switch a 0x755320): EFST 2 e 161 -> 0x755339, EFST 68 ->
+  0x7553db; `je 0x75bc13` a 0x755385 e 0x755426 (0f 84) diventa jmp + nop. Personaggi che entrano in vista con opt3
+  OPT3_QUICKEN: `test bl, 1; je` a 0x7e9366 -> jmp corto a 0x7e9369. Byte controllati prima, riscritti a ogni cambio.
+- Kaspersky (15/12/2026) ha bloccato una DLL di prova come VHO:Backdoor.Win32.Farfli.gen: falso positivo
+  (avp.com SCAN pulito). Vedi "Progetti futuri" punto 25 (firma digitale).
