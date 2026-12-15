@@ -897,6 +897,8 @@ bool gestisci_dentro(UINT msg, WPARAM wp, LPARAM lp)
 		bool giu = msg == WM_LBUTTONDOWN || msg == WM_RBUTTONDOWN || msg == WM_LBUTTONDBLCLK || msg == WM_RBUTTONDBLCLK;
 		int b = bersaglio(g_mx, g_my);
 		if (b >= 0) {
+			if ((msg == WM_LBUTTONDOWN || msg == WM_LBUTTONDBLCLK) && NOSTRE[b].mano && NOSTRE[b].mano(g_mx, g_my))
+				cursore_clic();
 			if (giu) {
 				g_sopra.clear(); // clic su una finestra nostra: torna sopra a tutte, e sopra alle altre nostre
 				porta_su(b);

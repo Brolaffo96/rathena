@@ -272,6 +272,8 @@ bool prepara_pezzo(const Strato& s, Pezzo& pezzo)
 	return true;
 }
 
+ULONGLONG inizio_clic = 0;
+
 Fotogramma* scegli_fotogramma(int azione, int indice, PntCursore forma)
 {
 	if (!g_provato)
@@ -279,11 +281,17 @@ Fotogramma* scegli_fotogramma(int azione, int indice, PntCursore forma)
 	if (!g_pronto)
 		return nullptr;
 	if (forma != PntCursore::Gioco) {
-		// Mano ferma sulla punta del primo fotogramma, freccia animata come nel gioco.
+		// La mano riproduce un solo ciclo al clic e resta ferma durante il passaggio.
 		azione = forma == PntCursore::Mano ? 2 : 0;
 		if (azione >= static_cast<int>(g_azioni.size()) || g_azioni[azione].empty())
 			return nullptr;
-		indice = forma == PntCursore::Mano ? 0 : static_cast<int>((GetTickCount() / 96) % g_azioni[azione].size());
+		const auto n = g_azioni[azione].size();
+		if (forma == PntCursore::Mano) {
+			// cursors.act, azione 2: riposo seguito da due fotogrammi da 100 ms.
+			const auto passo = 1 + (GetTickCount64() - inizio_clic) / 100;
+			indice = inizio_clic && passo < n ? static_cast<int>(passo) : 0;
+		} else
+			indice = static_cast<int>((GetTickCount() / 96) % n);
 	}
 	if (azione < 0 || azione >= static_cast<int>(g_azioni.size()) ||
 	    indice < 0 || indice >= static_cast<int>(g_azioni[azione].size()))
@@ -309,6 +317,11 @@ bool disegna_sprite(HDC dc, int x, int y, PntCursore forma)
 }
 
 } // namespace
+
+void cursore_clic()
+{
+	inizio_clic = GetTickCount64();
+}
 
 void cursore_disegna(HDC dc, int x, int y, PntCursore forma)
 {

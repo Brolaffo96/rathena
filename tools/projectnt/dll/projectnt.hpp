@@ -133,6 +133,7 @@ bool cursore_messaggio(HWND finestra, UINT msg, WPARAM wp, LPARAM lp);
 bool cursore_fine_fotogramma(); // true se Windows sta gia' mostrando il cursore
 enum class PntCursore { Gioco, Freccia, Mano };
 PntCursore cursore_finestre();
+void cursore_clic();
 void cursore_disegna(HDC dc, int x, int y, PntCursore forma);
 
 void profilo_avvio(); // profilo.cpp: misura delle finestre di Gravity (projectnt_diagnosi.ini [diagnosi] profilo = 1)
