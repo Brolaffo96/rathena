@@ -49,6 +49,9 @@ struct Finestra {
 	std::vector<int> livelli; // indici dei soli tentativi a rischio
 	int pagina_esito = 0;
 	bool ritorno = false;
+	bool anteprima = false;
+	rete::Richiesta prossima = {};
+	rete::Riepilogo preventivo_prossimo = {};
 	std::vector<rete::Voce> aggiornate;
 	std::vector<Area> aree;
 	bool clic_sospesi = false;
@@ -305,6 +308,61 @@ void seleziona(int indice, int livello)
 	chiedi();
 }
 
+// Il server conserva la posizione dell'oggetto riuscito, anche quando viene
+// raggruppato con altre copie. Non scegliere mai un'altra copia per nome.
+void prepara_prossima()
+{
+	if (!g.anteprima || g.prossima.sessione)
+		return;
+	const auto& prima = g.righe[g.scelta.riga];
+	const auto posizione = g.scelta.posizione ? g.scelta.posizione : prima.posizione;
+	if (!posizione)
+		return;
+	for (size_t i = 0; i < g.aggiornate.size(); ++i) {
+		const auto& v = g.aggiornate[i];
+		if (v.id != prima.id || v.livello != g.scelta.livello || memcmp(v.carte, prima.carte, sizeof(v.carte)))
+			continue;
+		const bool copia = v.posizione != posizione;
+		if (copia && std::none_of(g.copie.begin(), g.copie.end(), [&](const auto& c) {
+			return c.first == posizione && c.second == i;
+		}))
+			continue;
+		auto& q = g.prossima;
+		q.sessione = g.risultato.ritorno;
+		q.riga = static_cast<uint16_t>(i);
+		q.livello = v.livello + 1;
+		q.posizione = copia ? posizione : 0;
+		g.ritorno = pnt_manda(rete::CZ_SCELTA, &q, copia ? sizeof(q) : offsetof(rete::Richiesta, posizione));
+		return;
+	}
+}
+
+void apri_ritorno(bool continua)
+{
+	Finestra nuova;
+	nuova.x = g.x;
+	nuova.y = g.y;
+	nuova.ridotta = g.ridotta;
+	nuova.aperta = true;
+	nuova.scelta.sessione = g.risultato.ritorno;
+	nuova.righe = std::move(g.aggiornate);
+	nuova.copie = std::move(g.copie);
+	if (continua) {
+		nuova.scelta = nuova.scelta_conto = g.prossima;
+		nuova.conto = g.preventivo_prossimo;
+		nuova.scorte = g.scorte;
+	}
+	g = std::move(nuova);
+	ordina_inventario();
+	if (continua) {
+		const auto pos = std::find(g.ordine.begin(), g.ordine.end(), g.scelta.riga);
+		g.prima = std::min(int(pos - g.ordine.begin()), std::max(0, int(g.ordine.size()) - RIGHE));
+	} else if (!g.ordine.empty())
+		seleziona(g.ordine.front(), 0);
+	else
+		g.esito = "No eligible equipment. Unequip the item first.";
+}
+
 void lista(const char* dati, int n, bool ritorno)
 {
 	if (ritorno && !g.ritorno)
@@ -312,7 +370,11 @@ void lista(const char* dati, int n, bool ritorno)
 	if (ritorno && n == sizeof(uint32_t)) {
 		uint32_t id;
 		memcpy(&id, dati, n);
-		if (id == g.risultato.ritorno)
+		if (id == g.risultato.ritorno && g.anteprima) {
+			// La richiesta automatica non deve far scomparire l'esito.
+			g.anteprima = g.ritorno = false;
+			g.risultato.ritorno = 0;
+		} else if (id == g.risultato.ritorno)
 			raffina_chiudi();
 		return;
 	}
@@ -336,13 +398,13 @@ void lista(const char* dati, int n, bool ritorno)
 		g.aggiornate.insert(g.aggiornate.end(), l.voci, l.voci + quanti);
 		if (g.aggiornate.size() != l.totale)
 			return;
-		Finestra nuova;
-		nuova.x = g.x;
-		nuova.y = g.y;
-		nuova.ridotta = g.ridotta;
-		nuova.scelta.sessione = l.sessione;
-		nuova.righe = std::move(g.aggiornate);
-		g = std::move(nuova);
+		g.copie.clear();
+		g.ritorno = false;
+		if (g.anteprima)
+			prepara_prossima();
+		else
+			apri_ritorno(false);
+		return;
 	} else {
 		if (!l.inizio) {
 			g = {};
@@ -1078,6 +1140,21 @@ void colpo(HDC dc)
 
 void azione_esito(HDC dc, bool indietro, bool successo)
 {
+	const auto& p = g.preventivo_prossimo;
+	if (!indietro && g.anteprima && p.gruppi == 1) {
+		const RECT area = pannello(140, 250, 101, 50);
+		const bool attivo = p.codice != 0;
+		grafica_fornace(dc, attivo ? "^refining_renewal\\bt_refining_again_success_normal" :
+		                            "^refining_renewal\\bt_refining_again_success_disable", area);
+		const auto colore = attivo ? C::Testo : C::Debole;
+		testo(dc, pannello(142, 256, 97, 16), "Refine", colore, 13, true, DT_CENTER);
+		testo(dc, pannello(142, 271, 97, 13), string("Rate : ") + p.da[0].probabilita, colore, 11, false, DT_CENTER);
+		pnt_scrivi(dc, pannello(144, 285, 93, 14), to_string(p.zeny).c_str(), RGB(255, 255, 255),
+		           pnt_font(12, true), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+		if (attivo)
+			g.aree.push_back({ area, Raffina });
+		return;
+	}
 	const RECT r = pannello(indietro ? 18 : 140, 250, 101, 38);
 	const bool attivo = indietro ? (g.risultato.ritorno && !g.ritorno) : successo;
 	const char* etichetta = indietro ? (g.ritorno ? "Loading..." : "Back") : (successo ? "Close" : "Refine");
@@ -1103,7 +1180,7 @@ void esito_fornace(HDC dc)
 	std::snprintf(file, sizeof(file), "^refining_renewal\\bg_refining_%s_%02d", riuscite ? "success" : "fail", indice);
 	if (!grafica_fornace(dc, file, pannello(0, 0, 262, 301)))
 		grafica_fornace(dc, "^refining_renewal\\bg_refining_wait_00", pannello(0, 0, 262, 301));
-	else if (const auto* sfondo = pnt_pezzo_ui(file); sfondo && sfondo->w == 262 && sfondo->h == 301) {
+	else if (const auto* sfondo = pnt_pezzo_ui(file); !g.preventivo_prossimo.gruppi && sfondo && sfondo->w == 262 && sfondo->h == 301) {
 		// Copri l'incavo del costo sotto il pulsante destro con il fondo specchiato di Back.
 		static std::unordered_map<const PntIcona*, PntIcona> fasce;
 		auto& fascia = fasce[sfondo];
@@ -1314,6 +1391,10 @@ void clic(Area a, int x, int y)
 		case Ritorno:
 			if (g.ritorno || !g.risultato.ritorno)
 				return;
+			if (g.anteprima) {
+				apri_ritorno(false);
+				break;
+			}
 			g.ritorno = pnt_manda(rete::CZ_RITORNO, &g.risultato.ritorno, sizeof(g.risultato.ritorno));
 			if (!g.ritorno) {
 				g.risultato = {};
@@ -1334,6 +1415,8 @@ void clic(Area a, int x, int y)
 			g.carte_accettate = !g.carte_accettate;
 			break;
 		case Raffina:
+			if (g.anteprima && g.preventivo_prossimo.codice)
+				apri_ritorno(true);
 			if (g.inviata || !preventivo_pronto())
 				return;
 			g.conferma = true;
@@ -1377,16 +1460,33 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 		if (n <= base || n > sizeof(p) || (n - base) % sizeof(p.copie[0]))
 			return;
 		memcpy(&p, dati, n);
-		if (p.sessione != g.scelta.sessione)
+		const bool prossima = g.anteprima && p.sessione == g.risultato.ritorno;
+		if (!prossima && p.sessione != g.scelta.sessione)
 			return;
+		const auto& righe = prossima ? g.aggiornate : g.righe;
 		const int numero = (n - base) / sizeof(p.copie[0]);
 		for (int i = 0; i < numero; ++i)
-			if (p.copie[i].riga < g.righe.size() && p.copie[i].posizione)
+			if (p.copie[i].riga < righe.size() && p.copie[i].posizione)
 				g.copie.emplace_back(p.copie[i].posizione, p.copie[i].riga);
-	} else if (tipo == rete::ZC_PREVENTIVO && g.attesa &&
+		if (prossima)
+			prepara_prossima();
+	} else if (tipo == rete::ZC_PREVENTIVO && (g.attesa || (g.anteprima && g.ritorno)) &&
 	           (n == sizeof(rete::Riepilogo) || n == offsetof(rete::Riepilogo, disponibili))) {
 		rete::Riepilogo p = {};
 		memcpy(&p, dati, n);
+		if (g.anteprima) {
+			if (!g.prossima.sessione || p.sessione != g.prossima.sessione)
+				return;
+			g.ritorno = false;
+			if (p.gruppi == 1 && p.totale == 1 && p.da[0].da == g.scelta.livello && p.materiali == 1) {
+				p.da[0].probabilita[sizeof(p.da[0].probabilita) - 1] = 0;
+				p.errore[sizeof(p.errore) - 1] = 0;
+				g.preventivo_prossimo = p;
+				g.scorte = n == sizeof(p);
+			}
+			pnt_ridisegna();
+			return;
+		}
 		if (p.sessione != g.scelta.sessione || p.gruppi > rete::LIVELLI || p.materiali > rete::LIVELLI)
 			return;
 		p.errore[sizeof(p.errore) - 1] = 0;
@@ -1448,6 +1548,8 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 			g.dettaglio = 0;
 			ultimo_oggetto = g.righe[g.scelta.riga].id;
 			g.risultato = e;
+			if (e.ritorno && e.riuscite == 1 && totale == 1 && g.scelta.livello < g.righe[g.scelta.riga].massimo)
+				g.anteprima = g.ritorno = pnt_manda(rete::CZ_RITORNO, &e.ritorno, sizeof(e.ritorno));
 			g.mostra_zeny = n == sizeof(e) && e.zeny_spesi <= g.conto.zeny;
 			for (int k = 0; k < g.scelta.livello; ++k)
 				if (e.rotte[k] || e.raggiunte[k])
