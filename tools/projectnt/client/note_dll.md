@@ -1201,6 +1201,25 @@ Larger / Largest = misura minima del riquadro x 1, 1,5, 2, 3), Items before mons
 - Clic e cursore: 0x779f90; senza Ctrl il clic su un mostro diventa un clic sul terreno, tranne mentre si sceglie il
   bersaglio di una skill ([CGameMode + 0x400] != 0).
 
+## Project NT Settings, scheda Interface: primo giro del gruppo N (15/12/2026, provato da Simone)
+
+`voci_interfaccia.cpp` (voci) + `cursore.cpp` + `src/custom/projectnt_insegne.hpp` (server).
+- **Mouse cursor:** dimensione 100-250% e colore. `cursore_imposta(scala, colore)` cambia `g_scala` (immagine e
+  posizione degli strati di cursors.act) e `g_tinta` (ricolora per luminosita': lum = (r*77 + g*150 + b*29) >> 8,
+  colore * lum / 255), poi butta le varianti e i cursori di Windows gia' fatti (lato massimo 256).
+- **Camera > Invert the mouse wheel zoom:** la rotella del fotogramma sta in [0xe9ab94] (CMouse 0xe9ab78 + 0x1c).
+  Lo zoom di CGameMode e' a 0x781bb7 (`cmp [0xe9ab94],0` = `83 3d 94 ab e9 00 00`, poi `jle` 7e 0a a 0x781bbe):
+  la voce cambia solo quel byte (7e <-> 7f). Le finestre (0x63fcdf, 0x63feb2), Shift + rotella (0x7819ad) e
+  0x77ad01 leggono lo stesso valore e non cambiano. Si controllano i byte prima di scrivere.
+- **Shops > Hide shop signs** (account, server): `projectnt::insegne::filtra` toglie ZC_STORE_ENTRY e
+  ZC_BUYING_STORE_ENTRY (in `clif_send_sub` e nel caso SELF), tranne le insegne proprie e dei propri cloni del
+  mercato (`mercato::proprietario`). Al cambio della voce le insegne intorno si tolgono / rimandano subito
+  (`mercato::insegna_per` per i cloni).
+
+**Annuncio dei +10 (15/12/2026):** rAthena annuncia solo dalla Refine UI. `src/custom/projectnt_raffina.hpp`
+(`annuncia_riuscito`) lo fa anche da `successrefitem` (NPC) e da Weapon Refine; i livelli annunciati sono quelli con
+`BroadcastSuccess` in `db/import/refine.yml` (ora +10 per armature e armi 1-4; il refine.yml pre-re non ne ha).
+
 ## Crash con centinaia di mostri (14/12/2026)
 
 - Prova di Simone a prt_in con centinaia di mostri e Meteor Storm: crash per memoria finita (0xE06D7363, bad_alloc)

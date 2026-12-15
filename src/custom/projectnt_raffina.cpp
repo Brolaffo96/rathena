@@ -1,6 +1,6 @@
 // Project NT: un solo tiro per copia, dal livello attuale a quello scelto.
 // L'NPC e la finestra usano lo stesso preventivo. Nessun dato economico arriva dal client.
-#include "projectnt_raffina.hpp"
+#include "projectnt_multi_refiner.hpp"
 
 #include <algorithm>
 #include <array>

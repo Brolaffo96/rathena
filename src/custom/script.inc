@@ -125,7 +125,7 @@ BUILDIN_FUNC(pnt_negozio_modifica)
 	return SCRIPT_CMD_SUCCESS;
 }
 
-#include <custom/projectnt_raffina.hpp>
+#include <custom/projectnt_multi_refiner.hpp>
 
 // Project NT: dialogo di raffinazione automatica (npc/custom/projectnt/raffina.txt).
 BUILDIN_FUNC(pnt_raffina_apri)

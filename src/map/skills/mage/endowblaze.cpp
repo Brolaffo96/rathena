@@ -9,6 +9,8 @@
 #include "map/pc.hpp"
 #include "map/status.hpp"
 
+#include <custom/projectnt_sage.hpp> // Project NT: skill del Sage
+
 SkillEndowBlaze::SkillEndowBlaze() : SkillImpl(SA_FLAMELAUNCHER) {
 }
 
@@ -27,7 +29,7 @@ void SkillEndowBlaze::castendNoDamageId(block_list *src, block_list *target, uin
 	clif_skill_nodamage(src, *target, getSkillId(), skill_lv, sc_start(src, target, type, 100, skill_lv, skill_get_time(getSkillId(), skill_lv)));
 #else
 	// 100% success rate at lv4 & 5, but lasts longer at lv5
-	if(!clif_skill_nodamage(src,*target,getSkillId(),skill_lv, sc_start(src,target,type,(60+skill_lv*10),skill_lv, skill_get_time(getSkillId(),skill_lv)))) {
+	if(!clif_skill_nodamage(src,*target,getSkillId(),skill_lv, sc_start(src,target,type,projectnt::sage::endow_probabilita(skill_lv),skill_lv, /* Project NT: era 60+skill_lv*10 */ skill_get_time(getSkillId(),skill_lv)))) {
 		if (dstsd){
 			int16 index = dstsd->equip_index[EQI_HAND_R];
 			if (index != -1 && dstsd->inventory_data[index] && dstsd->inventory_data[index]->type == IT_WEAPON)

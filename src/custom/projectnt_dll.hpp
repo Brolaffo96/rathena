@@ -33,7 +33,7 @@
 #include "projectnt_loot_mostri.hpp"
 #include "projectnt_mercato.hpp"
 #include "projectnt_protocollo.hpp"
-#include "projectnt_raffina.hpp"
+#include "projectnt_multi_refiner.hpp"
 #include "projectnt_raffina_pacchetti.hpp"
 
 namespace projectnt::dll {

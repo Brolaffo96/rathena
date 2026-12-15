@@ -2412,8 +2412,10 @@ int64 battle_addmastery(map_session_data *sd,block_list *target,int64 dmg,int32 
 #endif
 			break;
 		case W_BOOK:
+#ifdef RENEWAL // Project NT: Advanced Book da' MATK (projectnt_sage.hpp), niente danno aggiunto
 			if((skill = pc_checkskill(sd,SA_ADVANCEDBOOK)) > 0)
 				damage += (skill * 3);
+#endif
 			break;
 		case W_KATAR:
 #ifdef RENEWAL // Project NT: ATK in status_calc_pc

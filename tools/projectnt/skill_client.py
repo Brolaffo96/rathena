@@ -60,6 +60,15 @@ INFO = {
     "AS_SPLASHER": {"SpAmount": "{ 22, 24, 26, 28, 30, 32, 34, 36, 38, 40 }"},
     "BS_WEAPONPERFECT": {"SpAmount": "{ 10, 12, 14, 16, 18 }"},
     "BS_OVERTHRUST": {"SpAmount": "{ 10, 12, 14, 16, 18 }"},
+    # Sage (15/12/2026): le quattro Endow a un livello (SP e portata restano per i vecchi livelli, come Providence);
+    # Volcano, Deluge e Violent Gale le chiedono a 1
+    "SA_FLAMELAUNCHER": {"MaxLv": "1"},
+    "SA_FROSTWEAPON": {"MaxLv": "1"},
+    "SA_LIGHTNINGLOADER": {"MaxLv": "1"},
+    "SA_SEISMICWEAPON": {"MaxLv": "1"},
+    "SA_VOLCANO": {"_NeedSkillList": "{\n\t\t\t{ SKID.SA_FLAMELAUNCHER,1 }\n\t\t}"},
+    "SA_DELUGE": {"_NeedSkillList": "{\n\t\t\t{ SKID.SA_FROSTWEAPON,1 }\n\t\t}"},
+    "SA_VIOLENTGALE": {"_NeedSkillList": "{\n\t\t\t{ SKID.SA_LIGHTNINGLOADER,1 }\n\t\t}"},
 }
 
 # skilltreeview.lub: skill tolte o spostate fra le schede (oltre alle NUOVE). "togli": nomi; "metti": posizione -> nome
@@ -69,6 +78,8 @@ ALBERO = {
     # Preserve dal Rogue (13/12/2026): nella scheda del Rogue accanto a Plagiarism, tolta da quella dello Stalker
     "JT_ROGUE": {"metti": {37: "ST_PRESERVE"}},
     "JT_ROGUE_H": {"togli": ["ST_PRESERVE"]},
+    # Tomahawk Throwing (15/12/2026): skill platinum del Blacksmith, in alto a destra nella sua scheda
+    "JT_BLACKSMITH": {"metti": {6: "ITM_TOMAHAWK"}},
 }
 
 
@@ -642,6 +653,60 @@ DESCRIZIONI.update({
         "note": "SP: 20 at Level 1, +2 per level (38 at Level 10).",
     },
 })
+# Sage e Tomahawk (proposte accettate il 15/12/2026, src/custom/projectnt_sage.hpp)
+_ENDOW = ("Endows the weapon of a party member with {} element for 30 minutes. Always succeeds. "
+          "Consumes 1 {}.")
+_AUTOSPELL_LV = [
+    "Level 4 Cold, Fire or Lightning Bolt",
+    "Level 7 Bolts",
+    "Level 7 Bolts, Level 2 Earth Spike",
+    "Level 7 Bolts, Level 4 Earth Spike",
+    "+ Level 5 Soul Strike",
+    "+ Level 10 Soul Strike",
+    "+ Level 2 Fire Ball",
+    "+ Level 4 Fire Ball",
+    "+ Level 5 Thunderstorm",
+    "+ Level 2 Heaven's Drive",
+]
+DESCRIZIONI.update({
+    "SA_ADVANCEDBOOK": {
+        "desc": "Increases MATK and Attack Speed while using a Book.",
+        "lv": _lv([(3 * i, f"{0.5 * i:g}") for i in range(1, 11)], "MATK +{}, ASPD +{}%"),
+    },
+    "SA_FREECAST": {
+        "desc": "Enables moving and attacking during the casting of magic spells.",
+        "lv": _lv([(35 + 5 * i, 50 + 5 * i) for i in range(1, 11)], "{}% Move Speed, {}% ASPD"),
+    },
+    "SA_AUTOSPELL": {
+        "desc": "Autocasts the chosen magic spell by a certain chance while attacking enemies with physical "
+                "attacks. Higher levels add more spells to the list; each level casts the spell at the level "
+                "shown (or the level you learned, if lower). Spells cast through Auto Spell only consume 2/3 "
+                "of the required SP. Spells that are not learned by the caster cannot be cast.",
+        "lv": [f"{s} ({10 + 4 * n}% chance)" for n, s in enumerate(_AUTOSPELL_LV, 1)],
+    },
+    "SA_FLAMELAUNCHER": {"max": 1, "desc": _ENDOW.format("Fire", "Red Blood"), "lv": ["100% success, 30 minutes"]},
+    "SA_FROSTWEAPON": {"max": 1, "desc": _ENDOW.format("Water", "Crystal Blue"), "lv": ["100% success, 30 minutes"]},
+    "SA_LIGHTNINGLOADER": {"max": 1, "desc": _ENDOW.format("Wind", "Wind of Verdure"),
+                           "lv": ["100% success, 30 minutes"]},
+    "SA_SEISMICWEAPON": {"max": 1, "desc": _ENDOW.format("Earth", "Green Live"), "lv": ["100% success, 30 minutes"]},
+    "SA_VOLCANO": {"req": "Flare Launcher 1", "tieni_testo": True, "tieni_livelli": True},
+    "SA_DELUGE": {"req": "Frost Weapon 1", "tieni_testo": True, "tieni_livelli": True},
+    "SA_VIOLENTGALE": {"req": "Lightning Loader 1", "tieni_testo": True, "tieni_livelli": True},
+    "SA_DISPELL": {
+        "desc": "Has a chance of canceling all magic effects cast on a target, including the equipment "
+                "protections of Alchemist and Creator (Chemical Protection). Against players the chance is "
+                "much lower. Consumes 1 Yellow Gemstone.",
+        "lv": _lv([(50 + 10 * i, 5 + 5 * i) for i in range(1, 6)], "{}% success chance ({}% on players)"),
+    },
+    "ITM_TOMAHAWK": {
+        "testa": ["^CC3399Requirement: Platinum Skill NPC^000000", "Skill Form: ^3F0099Active^000000",
+                  "Type: ^FF0000Offensive^000000", "Target: ^6666CC1 Enemy^000000"],
+        "desc": "Throws your weapon at an enemy up to 9 cells away, like the skill of the Tomahawk axe: "
+                "a ranged attack with all the stats of a regular attack. Blacksmith and Whitesmith only.",
+        "lv": ["100% ATK, 1 SP"],
+    },
+})
+
 DESCRIZIONI.setdefault("BD_RICHMANKIM", {
     "tieni_testo": True, "tieni_livelli": True,
     "note": "Project NT: the ensemble covers an 11x11 area (was 9x9)."})
