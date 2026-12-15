@@ -4,6 +4,7 @@
 #include "unit.hpp"
 
 #include <custom/projectnt_mostri.hpp> // Project NT: nomi delle skill dei mostri (scheda Monsters)
+#include <custom/projectnt_lanci.hpp> // Project NT: area dei lanci a terra (scheda Casts)
 
 #include <cstdlib>
 #include <cstring>
@@ -2787,6 +2788,7 @@ int32 unit_skilluse_pos2( block_list *src, int16 skill_x, int16 skill_y, uint16 
 	// In official this is triggered even if no cast time.
 	clif_skillcasting(*src, nullptr, skill_x, skill_y, skill_id, skill_lv, static_cast<e_element>(skill_get_ele(skill_id, skill_lv)), casttime);
 	projectnt::mostri::annuncia(*src, skill_id); // Project NT: nome della skill sopra la testa (scheda Monsters)
+	projectnt::lanci::inizio(*src, skill_id, skill_lv, skill_x, skill_y, casttime); // Project NT: area del lancio (scheda Casts)
 
 	if( casttime > 0 ) {
 		ud->skilltimer = add_timer( tick+casttime, skill_castend_pos, src->id, 0 );
@@ -3495,6 +3497,7 @@ int32 unit_skillcastcancel(block_list *bl, char type)
 	}
 
 	clif_skillcastcancel( *bl );
+	projectnt::lanci::annulla(*bl); // Project NT: toglie l'area del lancio (scheda Casts)
 
 	return 1;
 }

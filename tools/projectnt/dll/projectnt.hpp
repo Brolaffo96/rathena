@@ -93,6 +93,10 @@ void celle_mappa_cambiata(); // pacchetti.cpp: cambio di mappa (le texture della
 // sovrapposizioni.cpp (scheda Overlays): disegno sul terreno (da celle.cpp) e aree a terra dai pacchetti
 void sovrapposizioni_disegna(uintptr_t mondo, uintptr_t terreno);
 void sovrapposizioni_pacchetto(const char* buf, int n);
+// lanci.cpp (scheda Casts): area dei lanci a terra dal server (ZC_LANCIO 43 / ZC_LANCIO_VIA 44), disegnata da celle.cpp
+void lanci_disegna();
+void lanci_pacchetto(uint16_t tipo, const char* dati, int n);
+void lanci_mappa_cambiata();
 void celle_via();
 
 // Chiamate a ogni fotogramma (dal thread del gioco, prima che il fotogramma vada sullo schermo)

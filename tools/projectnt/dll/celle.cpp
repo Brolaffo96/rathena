@@ -226,6 +226,7 @@ void disegna_celle(uintptr_t vista)
 	g_pennello.matrice = reinterpret_cast<void*>(vista + 0x98);
 	g_pennello.tex = g_tex_ok ? texture() : nullptr;
 	sovrapposizioni_disegna(mondo, terreno);
+	lanci_disegna(); // scheda Casts: area dei lanci a terra (lanci.cpp)
 	g_pennello.terreno = 0;
 	if (g_lato == 0)
 		return;

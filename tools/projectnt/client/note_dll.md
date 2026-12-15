@@ -1245,3 +1245,19 @@ dell'elemento sulle carte Simone ha deciso di non farli.
   OPT3_QUICKEN: `test bl, 1; je` a 0x7e9366 -> jmp corto a 0x7e9369. Byte controllati prima, riscritti a ogni cambio.
 - Kaspersky (15/12/2026) ha bloccato una DLL di prova come VHO:Backdoor.Win32.Farfli.gen: falso positivo
   (avp.com SCAN pulito). Vedi "Progetti futuri" punto 25 (firma digitale).
+- Giallo di Quicken al relog (corretto il 15/12/2026, provato da Simone): entrando in gioco il client rilegge gli stati
+  gia' attivi in un terzo punto (switch a 0x83c961, tabella 0x83f918): EFST 2 -> 0x83c98f, 161 -> 0x83c9ee, 68 ->
+  0x83cae4. L'inizio di ogni caso diventa `jmp 0x83f8f0` (dove il client va se l'effetto non si crea).
+
+## Project NT Settings, scheda Casts: gruppo P (15/12/2026, provato da Simone)
+
+- Area delle skill a terra mentre vengono lanciate, che si riempie fino alla fine del lancio. Server:
+  `src/custom/projectnt_lanci.hpp`, chiamato da `unit.cpp` (`inizio` in unit_skilluse_pos2 dopo clif_skillcasting,
+  `annulla` in unit_skillcastcancel). Solo le skill a terra con un tempo di lancio; niente skill su un bersaglio.
+- Celle: layout delle unita' a quel livello e in quella direzione (`skill_get_unit_layout`, non dichiarata in skill.hpp)
+  allargato di Unit Range, piu' il quadrato di Splash; al massimo 15 celle dal centro.
+- Pacchetti, solo a chi ha la DLL: ZC_LANCIO 43 `<chi>.L <tipo>.B <skill>.W <x>.W <y>.W <durata ms>.L <n>.W
+  (<dx>.B <dy>.B)*n` (tipo 0 mostro, 1 io, 2 un altro) e ZC_LANCIO_VIA 44 `<chi>.L` (lancio interrotto).
+- DLL: `lanci.cpp`, disegno da `celle.cpp` con le piastrelle del mercato; si svuota al cambio di mappa. Voci per
+  personaggio: Style (Off / Classic / Grow from centre / Clock), Monsters, My skills, Other players, Monster color,
+  Player color, Opacity, Flash when it hits, Line at the fill front.
