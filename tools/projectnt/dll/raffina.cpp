@@ -917,14 +917,14 @@ bool fornace(HDC dc, bool manca_materiale)
 	}
 	testo(dc, quantita, richiesti, !g.scorte && manca_materiale ? C::Rosso : C::Testo, px_ore);
 	const string nome_oggetto = etichetta(voce);
-	RECT titolo = pannello(8, 229, 246, 17);
+	RECT titolo = pannello(8, 228, 246, 17);
 	const auto font_nome = pnt_font(12, true);
 	const int larghezza_nome = pnt_larghezza_testo(dc, nome_oggetto.c_str(), font_nome);
 	const int spazio = titolo.right - titolo.left - larghezza_nome;
 	titolo.left = std::max(pannello(62, 228, 1, 17).left, titolo.left + spazio / 2);
 	// La fascia copre il bordo inferiore dello slot e sfuma ai lati del nome.
-	const RECT fascia = pannello(60, 226, 194, 16);
-	const int fine = std::clamp<int>(titolo.left + larghezza_nome + pnt_s(12), fascia.left + pnt_s(142), fascia.right);
+	const RECT fascia = pannello(56, 226, 198, 16);
+	const int fine = std::clamp<int>(titolo.left + larghezza_nome + pnt_s(15), fascia.left + pnt_s(150), fascia.right);
 	pnt_disegna_pezzo(dc, fascia.left, fascia.top, fine - fascia.left, fascia.bottom - fascia.top, &targhetta_nome);
 	pnt_scrivi(dc, titolo, nome_oggetto.c_str(), RGB(16, 33, 66), font_nome, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
 
