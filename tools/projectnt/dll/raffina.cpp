@@ -65,6 +65,7 @@ struct Finestra {
 	int fotogramma = -1;
 	int fotogramma_riposo = -1;
 	bool aperta = false, trascina = false, fuoco = true, conferma = false;
+	bool conferma_prossima = false;
 	bool con_carte = false, carte_accettate = false;
 	bool attesa = false, aggiorna = false, inviata = false;
 	bool ridotta = false;
@@ -256,7 +257,11 @@ bool preventivo_pronto()
 
 bool conferma_pronta()
 {
-	return g.conferma && !g.inviata && preventivo_pronto() && (!g.con_carte || g.carte_accettate);
+	if (g.con_carte && !g.carte_accettate)
+		return false;
+	if (g.conferma_prossima)
+		return g.anteprima && g.preventivo_prossimo.codice != 0;
+	return g.conferma && !g.inviata && preventivo_pronto();
 }
 
 // Una sola richiesta in volo. Se il giocatore cambia scelta, scarta la risposta e chiedi l'ultima.
@@ -622,6 +627,21 @@ void probabilita(HDC dc, RECT r, const rete::Gruppo& a, UINT allinea)
 {
 	const COLORREF colore = garantito(a) ? RGB(41, 99, 222) : tema_colore(C::Rosso);
 	pnt_scrivi(dc, r, a.probabilita, colore, pnt_font(13, true), DT_VCENTER | DT_SINGLELINE | allinea);
+}
+
+void consenso_carte(HDC dc)
+{
+	const RECT r = box(6, Y_PULSANTI, W - 162, 24);
+	tema_spunta(dc, r, "", g.carte_accettate, false);
+	testo(dc, box(25, Y_PULSANTI, W - 181, 24), "I agree to refine carded items.", C::Testo, 12, true);
+	g.aree.push_back({ r, AccettaCarte });
+}
+
+void pulsanti_conferma(HDC dc)
+{
+	// Posizione distinta dal pulsante sulla fornace, anche con un doppio clic.
+	tasto(dc, pulsante_piede(1), "Confirm", Conferma, 0, conferma_pronta());
+	tasto(dc, pulsante_piede(0), "Back", Indietro);
 }
 
 void controlli(HDC dc, bool stato)
@@ -991,10 +1011,7 @@ void dettagli(HDC dc, bool aggiorna, bool manca_materiale)
 	else if (*p.errore && !manca_materiale && p.gruppi)
 		pnt_scrivi(dc, stato, p.errore, tema_colore(C::Rosso), pnt_font(13, true), DT_CENTER | DT_VCENTER | DT_WORDBREAK);
 	if (g.conferma && !g.inviata && g.con_carte) {
-		const RECT r = box(6, Y_PULSANTI, W - 162, 24);
-		tema_spunta(dc, r, "", g.carte_accettate, false);
-		testo(dc, box(25, Y_PULSANTI, W - 181, 24), "I agree to refine carded items.", C::Testo, 12, true);
-		g.aree.push_back({ r, AccettaCarte });
+		consenso_carte(dc);
 	} else if (rischio) {
 		grafica_fornace(dc, "^refining_renewal\\ico_notice", box(6, Y_AZIONI + 8, 14, 13));
 		const char* avviso = "Equipment and slotted cards will disappear when refine fails.";
@@ -1151,14 +1168,14 @@ void azione_esito(HDC dc, bool indietro, bool successo)
 		testo(dc, pannello(142, 271, 97, 13), string("Rate : ") + p.da[0].probabilita, colore, 11, false, DT_CENTER);
 		pnt_scrivi(dc, pannello(144, 285, 93, 14), to_string(p.zeny).c_str(), RGB(255, 255, 255),
 		           pnt_font(12, true), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-		if (attivo)
+		if (attivo && !g.conferma_prossima)
 			g.aree.push_back({ area, Raffina });
 		return;
 	}
 	const RECT r = pannello(indietro ? 18 : 140, 250, 101, 38);
 	const bool attivo = indietro ? (g.risultato.ritorno && !g.ritorno) : successo;
 	const char* etichetta = indietro ? (g.ritorno ? "Loading..." : "Back") : (successo ? "Close" : "Refine");
-	const Azione azione = indietro ? Ritorno : Chiudi;
+	const Azione azione = indietro ? (g.conferma_prossima ? Indietro : Ritorno) : Chiudi;
 	char file[96];
 	std::snprintf(file, sizeof(file), "^refining_renewal\\bt_refining_return_%s_%s",
 	              successo ? "success" : "fail", indietro && g.ritorno ? "press" : "normal");
@@ -1219,9 +1236,18 @@ void risultati(HDC dc)
 	testo(dc, box(5, Y_CORPO, 61, 25), "Total " + to_string(p.totale), C::Testo, 12, true);
 	const auto& voce = g.righe[g.scelta.riga];
 	testo(dc, box(65, Y_CORPO, 119, 25), "Refine +" + to_string(voce.livello) + " to +" + to_string(g.scelta.livello), C::Testo, 13, true, DT_RIGHT);
-	testo(dc, box(6, Y_PULSANTI, 38, 24), "Total:", C::Testo, 12, true);
-	testo(dc, box(46, Y_PULSANTI, 96, 24), "Succeeded " + to_string(e.riuscite), C::Verde, 12);
-	testo(dc, box(142, Y_PULSANTI, 96, 24), "Destroyed " + to_string(p.totale - e.riuscite), C::Rosso, 12);
+	if (g.conferma_prossima) {
+		if (g.con_carte)
+			consenso_carte(dc);
+		else
+			testo(dc, box(6, Y_PULSANTI, W - 162, 24), "Refine to +" + to_string(g.prossima.livello) +
+			      "? Failure destroys the item.", C::Rosso, 12);
+		pulsanti_conferma(dc);
+	} else {
+		testo(dc, box(6, Y_PULSANTI, 38, 24), "Total:", C::Testo, 12, true);
+		testo(dc, box(46, Y_PULSANTI, 96, 24), "Succeeded " + to_string(e.riuscite), C::Verde, 12);
+		testo(dc, box(142, Y_PULSANTI, 96, 24), "Destroyed " + to_string(p.totale - e.riuscite), C::Rosso, 12);
+	}
 	const int y_materiale = Y_LISTA + 4;
 	if (g.dettaglio < p.materiali) {
 		const int i = g.dettaglio;
@@ -1325,11 +1351,9 @@ void disegna(HDC dc)
 	const bool manca_materiale = !aggiorna && std::strcmp(g.conto.errore, "Not enough materials.") == 0;
 	dettagli(dc, aggiorna, manca_materiale);
 	controlli(dc, aggiorna || (g.conto.gruppi && *g.conto.errore && !manca_materiale));
-	if (g.conferma) {
-		// Posizione distinta dal pulsante sulla fornace, anche con un doppio clic.
-		tasto(dc, pulsante_piede(1), "Confirm", Conferma, 0, conferma_pronta());
-		tasto(dc, pulsante_piede(0), "Back", Indietro);
-	} else
+	if (g.conferma)
+		pulsanti_conferma(dc);
+	else
 		pulsante_annulla(dc);
 }
 
@@ -1410,13 +1434,25 @@ void clic(Area a, int x, int y)
 			q.tutte = !q.tutte;
 			chiedi();
 			break;
-		case Indietro: g.conferma = false; break;
+		case Indietro:
+			g.conferma_prossima = false;
+			g.conferma = false;
+			g.carte_accettate = false;
+			break;
 		case AccettaCarte:
 			g.carte_accettate = !g.carte_accettate;
 			break;
 		case Raffina:
-			if (g.anteprima && g.preventivo_prossimo.codice)
+			if (g.anteprima && g.preventivo_prossimo.codice) {
+				// Conserva l'esito finche' il giocatore non conferma il prossimo tentativo.
+				if (!tutti_garantiti(g.preventivo_prossimo)) {
+					g.conferma_prossima = true;
+					g.con_carte = carte_inserite(g.aggiornate[g.prossima.riga]);
+					g.carte_accettate = false;
+					break;
+				}
 				apri_ritorno(true);
+			}
 			if (g.inviata || !preventivo_pronto())
 				return;
 			g.conferma = true;
@@ -1430,6 +1466,10 @@ void clic(Area a, int x, int y)
 		case Conferma: {
 			if (!conferma_pronta())
 				return;
+			if (g.conferma_prossima) {
+				apri_ritorno(true);
+				g.conferma = true;
+			}
 			rete::Conferma c{ q.sessione, g.conto.codice };
 			g.inizio_colpo = GetTickCount();
 			g.inviata = true;
@@ -1718,7 +1758,7 @@ bool raffina_tasto(UINT msg, WPARAM wp, LPARAM)
 {
 	if (!g.aperta || !g.fuoco || msg != WM_KEYDOWN || wp != VK_ESCAPE)
 		return false;
-	if (g.conferma && !g.inviata)
+	if (g.conferma_prossima || (g.conferma && !g.inviata))
 		clic({ {}, Indietro }, 0, 0);
 	else
 		annulla();
