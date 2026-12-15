@@ -723,7 +723,8 @@ RECT controlli_livello(HDC dc, bool grafica)
 		if (attiva)
 			g.aree.push_back({ area, Livello, verso });
 	}
-	return cornice_controllo(dc, 189, 269, 60, 23, grafica);
+	// Allinea il bordo inferiore al pulsante, esclusa la sua ultima riga d'ombra.
+	return cornice_controllo(dc, 189, grafica ? 280 : 269, 60, 23, grafica);
 }
 
 void disegna_moneta(HDC dc, RECT r)
