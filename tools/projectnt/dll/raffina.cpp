@@ -666,7 +666,7 @@ int riposo(DWORD ora)
 
 void percentuale_fornace(HDC dc, const rete::Gruppo& a)
 {
-	RECT titolo = pannello(63, 10, 136, 21);
+	RECT titolo = pannello(63, 11, 136, 21);
 	const int label = pnt_larghezza_testo(dc, "Success ", pnt_font(12, true));
 	const int valore = pnt_larghezza_testo(dc, a.probabilita, pnt_font(12, true));
 	if (label + valore <= titolo.right - titolo.left) {
@@ -829,6 +829,16 @@ string etichetta_raffina()
 	return g.conto.totale > 1 ? "Refine " + to_string(g.conto.totale) + " ea." : "Refine";
 }
 
+void scritta_raffina(HDC dc, bool spento)
+{
+	const RECT azione = pannello(86, 254, 90, 18);
+	const string etichetta_azione = etichetta_raffina();
+	int carattere = 12;
+	while (carattere > 10 && pnt_larghezza_testo(dc, etichetta_azione.c_str(), pnt_font(carattere, true)) > azione.right - azione.left)
+		--carattere;
+	pnt_scrivi(dc, azione, etichetta_azione.c_str(), spento ? RGB(74, 99, 148) : RGB(16, 24, 57), pnt_font(carattere, true), DT_SINGLELINE | DT_CENTER | DT_VCENTER);
+}
+
 bool fornace(HDC dc, bool manca_materiale)
 {
 	const auto& p = g.conto;
@@ -842,7 +852,7 @@ bool fornace(HDC dc, bool manca_materiale)
 	};
 	const auto* base = pnt_pezzo_ui(fotogrammi[0]);
 	const auto* selezione = pnt_pezzo_ui("^refining_renewal\\slot_select_blue0");
-	const RECT pulsante = pannello(83, 246, 96, 48);
+	const RECT pulsante = pannello(83, 245, 96, 48);
 	const bool attivo = !g.conferma && !g.inviata && preventivo_pronto();
 	const bool spento = g.inviata || (!g.conferma && !attivo && !(g.attesa && p.codice));
 	const auto* bottone = pnt_pezzo_ui(spento ? "^refining_renewal\\bt_refining_disable" :
@@ -869,7 +879,7 @@ bool fornace(HDC dc, bool manca_materiale)
 	const auto anteprima = g.minerali.find(voce.id);
 	const auto minerale = riposo_senza_costi && anteprima != g.minerali.end() ? anteprima->second : m.id;
 	if (riposo_senza_costi)
-		pnt_scrivi(dc, pannello(63, 10, 136, 21), "Success --", RGB(24, 41, 66), pnt_font(12, true), DT_SINGLELINE | DT_CENTER | DT_VCENTER);
+		pnt_scrivi(dc, pannello(63, 11, 136, 21), "Success --", RGB(24, 41, 66), pnt_font(12, true), DT_SINGLELINE | DT_CENTER | DT_VCENTER);
 	else
 		percentuale_fornace(dc, p.da[0]);
 	if (minerale)
@@ -906,21 +916,16 @@ bool fornace(HDC dc, bool manca_materiale)
 	testo(dc, quantita, richiesti, !g.scorte && manca_materiale ? C::Rosso : C::Testo, px_ore);
 	pezzo(&targhetta, 60, 230, 194, 13);
 	const string nome_oggetto = etichetta(voce);
-	RECT titolo = pannello(8, 229, 246, 17);
+	RECT titolo = pannello(8, 228, 246, 17);
 	const auto font_nome = pnt_font(12, true);
 	const int spazio = titolo.right - titolo.left - pnt_larghezza_testo(dc, nome_oggetto.c_str(), font_nome);
 	titolo.left = std::max(pannello(62, 228, 1, 17).left, titolo.left + spazio / 2);
 	pnt_scrivi(dc, titolo, nome_oggetto.c_str(), RGB(16, 33, 66), font_nome, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
 
-	pezzo(bottone, 83, 246, 96, 48);
-	const RECT azione = pannello(86, 253, 90, 18);
-	const string etichetta_azione = etichetta_raffina();
-	int carattere = 12;
-	while (carattere > 10 && pnt_larghezza_testo(dc, etichetta_azione.c_str(), pnt_font(carattere, true)) > azione.right - azione.left)
-		--carattere;
-	pnt_scrivi(dc, azione, etichetta_azione.c_str(), RGB(16, 24, 57), pnt_font(carattere, true), DT_SINGLELINE | DT_CENTER | DT_VCENTER);
+	pnt_disegna_pezzo(dc, pulsante.left, pulsante.top, pulsante.right - pulsante.left, pulsante.bottom - pulsante.top, bottone);
+	scritta_raffina(dc, spento);
 	const string costo = riposo_senza_costi && *p.errore ? "--" : to_string(p.zeny);
-	const RECT prezzo = pannello(107, 271, 64, 16);
+	const RECT prezzo = pannello(107, 272, 59, 16);
 	const int px = pnt_larghezza_testo(dc, costo.c_str(), pnt_font(13, true)) > prezzo.right - prezzo.left ? 11 : 13;
 	pnt_scrivi(dc, prezzo, costo.c_str(), RGB(255, 255, 255), pnt_font(px, true), DT_VCENTER | DT_SINGLELINE | DT_RIGHT);
 	if (attivo)
@@ -1151,8 +1156,8 @@ void colpo(HDC dc)
 	if (g.fotogramma < 4 && g.conto.gruppi == 1)
 		percentuale_fornace(dc, g.conto.da[0]);
 	oggetto_fornace(dc, g.righe[g.scelta.riga].id, g.conto.totale);
-	grafica_fornace(dc, "^refining_renewal\\bt_refining_disable", pannello(83, 246, 96, 48));
-	testo(dc, pannello(86, 253, 90, 18), etichetta_raffina(), C::Debole, 12, true, DT_CENTER);
+	grafica_fornace(dc, "^refining_renewal\\bt_refining_disable", pannello(83, 245, 96, 48));
+	scritta_raffina(dc, true);
 }
 
 void azione_esito(HDC dc, bool indietro, bool successo)
