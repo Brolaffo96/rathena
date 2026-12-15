@@ -880,7 +880,7 @@ bool fornace(HDC dc, bool manca_materiale)
 	const auto anteprima = g.minerali.find(voce.id);
 	const auto minerale = riposo_senza_costi && anteprima != g.minerali.end() ? anteprima->second : m.id;
 	if (riposo_senza_costi)
-		pnt_scrivi(dc, pannello(63, 11, 136, 21), "Success --", RGB(24, 41, 66), pnt_font(12, true), DT_SINGLELINE | DT_CENTER | DT_VCENTER);
+		pnt_scrivi(dc, pannello(63, 11, 136, 21), "Success --%", RGB(24, 41, 66), pnt_font(12, true), DT_SINGLELINE | DT_CENTER | DT_VCENTER);
 	else
 		percentuale_fornace(dc, p.da[0]);
 	if (minerale)
