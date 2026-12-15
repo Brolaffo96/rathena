@@ -1118,8 +1118,8 @@ void esito_fornace(HDC dc)
 		pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, &fascia);
 	}
 	const string livello = "+" + to_string(g.scelta.livello);
-	testo(dc, pannello(62, 9, 138, 21), misto ? "Mixed results" : riuscite ? "Success " + livello : "Upgrade failed!",
-	      riuscite && !misto ? C::Verde : C::Testo, 13, true, DT_CENTER);
+	testo(dc, pannello(62, 9, 138, 21), misto ? "Mixed results" : riuscite ? "Upgrade success!" : "Upgrade failed!",
+	      C::Testo, 13, true, DT_CENTER);
 	string descrizione = g.conto.totale == 1 ? "The item has been destroyed." : "All items have been destroyed.";
 	const auto id = g.righe[g.scelta.riga].id;
 	oggetto_fornace(dc, id, riuscite);
