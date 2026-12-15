@@ -809,7 +809,9 @@ void scritta_raffina(HDC dc, bool spento)
 	int carattere = 12;
 	while (carattere > 10 && pnt_larghezza_testo(dc, etichetta_azione.c_str(), pnt_font(carattere, true)) > azione.right - azione.left)
 		--carattere;
-	pnt_scrivi(dc, azione, etichetta_azione.c_str(), spento ? RGB(74, 99, 148) : RGB(16, 24, 57), pnt_font(carattere, true), DT_SINGLELINE | DT_CENTER | DT_VCENTER);
+	const COLORREF colore = spento ? RGB(74, 99, 148) :
+	                       g.conto.totale > 1 ? tema_colore(C::Rosso) : RGB(16, 24, 57);
+	pnt_scrivi(dc, azione, etichetta_azione.c_str(), colore, pnt_font(carattere, true), DT_SINGLELINE | DT_CENTER | DT_VCENTER);
 }
 
 void nome_fornace(HDC dc, const PntIcona* sfondo)
