@@ -886,12 +886,14 @@ bool fornace(HDC dc, bool manca_materiale)
 		tema_icona(dc, pannello(27, 250, 24, 24), oggetto_icona(minerale));
 	oggetto_fornace(dc, voce.id, p.totale);
 	// Targhette sfumate per la quantita' e il nome sui bordi scuri della fornace.
-	static const PntIcona targhetta = [] {
+	auto crea_targhetta = [](int opacita) {
 		PntIcona t{ 246, 1, {} };
 		for (int i = 0; i < t.w; ++i)
-			t.pixel.push_back(0x01010101u * std::min({ 200, i * 4, (t.w - 1 - i) * 4 }));
+			t.pixel.push_back(0x01010101u * std::min({ opacita, i * 4, (t.w - 1 - i) * 4 }));
 		return t;
-	}();
+	};
+	static const PntIcona targhetta = crea_targhetta(200);
+	static const PntIcona targhetta_nome = crea_targhetta(235);
 	const bool mostra_scorta = g.scorte && !riposo_senza_costi;
 	const string scorta = mostra_scorta ? to_string(p.disponibili[0]) : "";
 	string richiesti;
@@ -914,12 +916,16 @@ bool fornace(HDC dc, bool manca_materiale)
 		quantita.left += larghezza;
 	}
 	testo(dc, quantita, richiesti, !g.scorte && manca_materiale ? C::Rosso : C::Testo, px_ore);
-	pezzo(&targhetta, 60, 230, 194, 13);
 	const string nome_oggetto = etichetta(voce);
-	RECT titolo = pannello(8, 228, 246, 17);
+	RECT titolo = pannello(8, 229, 246, 17);
 	const auto font_nome = pnt_font(12, true);
-	const int spazio = titolo.right - titolo.left - pnt_larghezza_testo(dc, nome_oggetto.c_str(), font_nome);
+	const int larghezza_nome = pnt_larghezza_testo(dc, nome_oggetto.c_str(), font_nome);
+	const int spazio = titolo.right - titolo.left - larghezza_nome;
 	titolo.left = std::max(pannello(62, 228, 1, 17).left, titolo.left + spazio / 2);
+	// La fascia copre il bordo inferiore dello slot e sfuma ai lati del nome.
+	const RECT fascia = pannello(60, 226, 194, 16);
+	const int fine = std::clamp<int>(titolo.left + larghezza_nome + pnt_s(12), fascia.left + pnt_s(142), fascia.right);
+	pnt_disegna_pezzo(dc, fascia.left, fascia.top, fine - fascia.left, fascia.bottom - fascia.top, &targhetta_nome);
 	pnt_scrivi(dc, titolo, nome_oggetto.c_str(), RGB(16, 33, 66), font_nome, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
 
 	pnt_disegna_pezzo(dc, pulsante.left, pulsante.top, pulsante.right - pulsante.left, pulsante.bottom - pulsante.top, bottone);
