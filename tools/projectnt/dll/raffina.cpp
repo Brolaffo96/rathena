@@ -1024,7 +1024,8 @@ void aiuto_tassi(HDC dc, bool aggiorna)
 		return;
 	const RECT pulsante = pannello(220, 12, 18, 18);
 	const bool mostra = !g.trascina && !g.scorre && sopra(pulsante);
-	tema_bottone(dc, pulsante, "?", mostra ? PntStato::Sopra : PntStato::Normale, false);
+	tema_bottone(dc, pulsante, "", mostra ? PntStato::Sopra : PntStato::Normale, false);
+	pnt_scrivi(dc, pulsante, "?", RGB(24, 41, 66), pnt_font(12, true), DT_SINGLELINE | DT_CENTER | DT_VCENTER);
 	if (!mostra)
 		return;
 
