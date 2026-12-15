@@ -1236,7 +1236,7 @@ void esito_fornace(HDC dc)
 	      C::Testo, 13, true, DT_CENTER);
 	string descrizione = g.conto.totale == 1 ? "The item has been destroyed." : "All items have been destroyed.";
 	const auto id = g.righe[g.scelta.riga].id;
-	oggetto_fornace(dc, id, riuscite);
+	oggetto_fornace(dc, id, riuscite ? riuscite : g.conto.totale);
 	if (riuscite)
 		descrizione = livello + " " + nome(id);
 	testo(dc, pannello(6, 229, 250, 18), descrizione, C::Testo, 13, true, DT_CENTER);
