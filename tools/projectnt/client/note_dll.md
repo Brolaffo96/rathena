@@ -1247,6 +1247,39 @@ Larger / Largest = misura minima del riquadro x 1, 1,5, 2, 3), Items before mons
   UIMonsterGage (vtable 0xd19640) in [attore + 0x304], creata da 0x75b9e7 a 60x5; 0x74ddf0 (thiscall sull'attore,
   agganciata) la mostra e la centra a ogni fotogramma con la sua larghezza: basta Resize (0xa8d8c0) prima.
 
+## Project NT Settings, scheda Interface: terzo giro del gruppo N (15/12/2026, provato da Simone)
+
+`minimappa.cpp` (Info font size), `schede_inventario.cpp` (icone delle schede), `junk.cpp` (scheda Junk). I colori
+dell'elemento sulle carte Simone ha deciso di non farli.
+- **Info font size:** font Tahoma grassetto 10-20 px per la riga FPS/ping/ora (altezza della riga = font + 1).
+- **Schede dell'inventario:** UIItemWnd ([UIWindowMgr + 0x1bc], vtable 0xd266c8) ha in [+0xf8] un UITabControl
+  (vtable 0xd1b278, OnDraw 0x55d1f0) con Use/Eqp/Etc/Fav (msgstringtable 0x5b9, 0x802, 0x5bf, 0x803), aggiunte da
+  OnCreate (0x606870) con AddTab 0x5691d0 (thiscall (testo): testo, colore -1, altezza; rimette la scheda scelta [+0x7c]
+  a 0). Per ogni scheda 0x54ef20: sfondo con 0x560870 (colore [+0xc0][i] se non e' -1, se no [+0x90] accesa / [+0x94]
+  spente; Fav ha 0xffdece) e testo verticale con 0xa95b30 (chiamata a 0x54f0be). **I colori sono COLORREF
+  (0x00BBGGRR)**: per fondere un'icona (pixel 0xAARRGGBB) rosso e blu vanno scambiati (0xffdece e' l'azzurrino di
+  Fav; letto senza scambio faceva un riquadro giallo). Altezze in [+0xcc] (int), schede = std::string fra [+0xb4] e
+  [+0xb8]; la scheda i parte da y = somma di (altezza - 1). Le 8 immagini tab_item_0N.bmp sono del magazzino (UITab),
+  non dell'inventario. Con la voce accesa il testo si salta e si copiano icone (Red Potion, Sword, Jellopy) e due
+  disegnate da codice (stella gialla per Fav, cestino per Junk); suggerimento col nome della scheda sotto il mouse se
+  l'inventario e' in cima in quel punto (`pnt_gravity_sotto` in interfaccia.cpp).
+- **Scheda Junk** (`junk.cpp`, lista "junk" dell'account in pnt_impostazioni_liste, voce "Put junk in the NPC sell
+  list"): AddTab("Junk") dopo OnCreate; la scheda salvata in [[UIItemWnd + 0xd0] + 0x14] era accettata solo fino a 3
+  (0x623618 `cmp [ecx+0x14], 3`): ora 4. Oggetti mostrati = std::list<ITEM_INFO> in [UIItemWnd + 0xc8] (nodo +0 next,
+  +4 prev, +8 ITEM_INFO, 0xf0 byte), riempita dai pezzi di UIItemWnd::SendMsg (0x61b290, msg 0x17 = rifai) secondo la
+  scheda [UIItemWnd + 0xec]: tutti finiscono con 0x6162e0 (barra di scorrimento, agganciata: li' si tolgono i junk o,
+  sulla scheda 4, si mettono solo quelli). Lista del client: erase(&ret, first, last) 0x5ad690, push_back 0x5ad8c0.
+  Inventario della sessione: [0x1133c50 + 0x16b0] (+0x16b4 quanti). ITEM_INFO: +0x04 indice, +0x10 quantita', +0x1c
+  carte, +0x2c id (testo), +0x60 raffinamento, +0x74 preferito, +0x8c opzioni. Rilascio sulle schede: UIItemWnd
+  vtable + 0x24 (0x600ae0): trascinamento tipo 1, [drag + 4] indice, [drag + 0x84] finestra d'arrivo, scheda con
+  0x550830 (x, y), preferito con CZ 0x0907 (indice.W, si'/no.B); alla fine il client chiude il trascinamento con
+  SendMsg 0x12 della modalita' (0x6617e0 su 0xe8e300, vtable + 0x18): senza, l'oggetto restava sul cursore.
+  Vendita agli NPC: UIItemShopWnd ([UIWindowMgr + 0x234], vtable 0xd25f20) = vendibili [sessione + 0x16b8],
+  UIItemSellWnd ([UIWindowMgr + 0x240], vtable 0xd2616c) = da vendere [sessione + 0x16d0]; il client sposta un oggetto
+  (SendMsg 0x26 della vendita) con 0x84eb60(&oggetto) e 0x8512d0(&oggetto), poi SendMsg 0x17 alle due finestre.
+  La DLL lo fa per ogni junk quando la finestra della vendita compare. Avvisi in chat con 0x642fb0.
+  Da vedere: le munizioni indossate (non ho trovato il campo "indossato" dell'ITEM_INFO).
+
 ## Crash con centinaia di mostri (14/12/2026)
 
 - Prova di Simone a prt_in con centinaia di mostri e Meteor Storm: crash per memoria finita (0xE06D7363, bad_alloc)
@@ -1263,3 +1296,63 @@ Larger / Largest = misura minima del riquadro x 1, 1,5, 2, 3), Items before mons
 - Riga "memoria" ogni 60 s: anche memoria privata, oggetti GDI/USER e, col motore New, superfici e texture.
 - Motore New: le superfici a 32 bit non hanno piu' un DIB ciascuna (un oggetto GDI per texture); il DIB si crea solo
   in GetDC (`assicura_dib` in `motore_superfici.cpp`).
+
+## Project NT Settings, scheda Overlays: gruppo O (15/12/2026, provato da Simone)
+
+- `sovrapposizioni.cpp`. Voci per personaggio (Simone): Ground skills > AoE cells + Color + Opacity (45%); Ranges
+  around you > Square (lato 3-31 dispari, testo "15 (15 x 15 cells)") e Circle (raggio 1-15, "4 (radius 4 cells)"),
+  ognuno con Color e Opacity (75%). Disegno con le piastrelle del mercato: `celle.cpp` chiama
+  `sovrapposizioni_disegna(mondo, terreno)` dentro il disegno del mondo (CView 0x667ec0) e offre
+  `celle_disegna_cella(x, y, argb)` (0x6572c0 con la texture `projectnt\cella.tga`).
+- Cella del personaggio: piedi [attore + 0x10] x, [+ 0x18] z; terreno C3dGround15 [+8] larghezza e [+0xc] altezza in
+  quadrati del GND, [+0x10] lato (10). cella = floor(pos / (lato / 2)) + (larghezza / 2) * 2 (contrario di 0x656630,
+  angoli di una cella; provato da Simone: centrato).
+- Celle AoE dal server: ZC_SKILL_ENTRY5 0x09ca (unita' +4, x +12, y +14, tipo +16, raggio +20, visibile +21), via con
+  0x0120 e al cambio di mappa. Saltati Warp Portal (0x80, 0x81) e unita' finte (0x7e). Le unita' con raggio si
+  sovrappongono (Lord of Vermilion): le celle si raccolgono, si ordinano e si disegnano una volta sola (prima il centro
+  diventava piu' scuro).
+- **Crash corretto (anche per il mercato):** la texture delle piastrelle (GetTexture 0x4eb3e0) si teneva per sempre;
+  al cambio di mappa / relog il client la libera e SetTexture del motore leggeva memoria liberata (crash a
+  renderer.cpp 833, lettura a 0x3). Ora si richiede quando cambia il terreno e a ogni 0x0091/0x0092/0x0ac7
+  (`celle_mappa_cambiata`).
+- `impostazioni.cpp`: PntVoce.zero (testo al posto di 0, "Off"), PntVoce.testo (testo del valore scritto dal modulo);
+  la colonna del valore dei cursori e' larga quanto il testo.
+- `quicken.cpp`, Overlays > Characters > Disable Quicken yellow (PC). Il giallo e' l'effetto 0x82 (Spear Quicken
+  0xfa) nello spazio 0xa6 dell'attore. Gestore degli EFST (switch a 0x755320): EFST 2 e 161 -> 0x755339, EFST 68 ->
+  0x7553db; `je 0x75bc13` a 0x755385 e 0x755426 (0f 84) diventa jmp + nop. Personaggi che entrano in vista con opt3
+  OPT3_QUICKEN: `test bl, 1; je` a 0x7e9366 -> jmp corto a 0x7e9369. Byte controllati prima, riscritti a ogni cambio.
+- Kaspersky (15/12/2026) ha bloccato una DLL di prova come VHO:Backdoor.Win32.Farfli.gen: falso positivo
+  (avp.com SCAN pulito). Vedi "Progetti futuri" punto 25 (firma digitale).
+- Giallo di Quicken al relog (corretto il 15/12/2026, provato da Simone): entrando in gioco il client rilegge gli stati
+  gia' attivi in un terzo punto (switch a 0x83c961, tabella 0x83f918): EFST 2 -> 0x83c98f, 161 -> 0x83c9ee, 68 ->
+  0x83cae4. L'inizio di ogni caso diventa `jmp 0x83f8f0` (dove il client va se l'effetto non si crea).
+
+## Project NT Settings, scheda Casts: gruppo P (15/12/2026, provato da Simone)
+
+- Area delle skill a terra mentre vengono lanciate, che si riempie fino alla fine del lancio. Server:
+  `src/custom/projectnt_lanci.hpp`, chiamato da `unit.cpp` (`inizio` in unit_skilluse_pos2 dopo clif_skillcasting,
+  `annulla` in unit_skillcastcancel). Solo le skill a terra con un tempo di lancio; niente skill su un bersaglio.
+- Celle: layout delle unita' a quel livello e in quella direzione (`skill_get_unit_layout`, non dichiarata in skill.hpp)
+  allargato di Unit Range, piu' il quadrato di Splash; al massimo 15 celle dal centro.
+- Pacchetti, solo a chi ha la DLL: ZC_LANCIO 43 `<chi>.L <tipo>.B <skill>.W <x>.W <y>.W <durata ms>.L <n>.W
+  (<dx>.B <dy>.B)*n` (tipo 0 mostro, 1 io, 2 un altro) e ZC_LANCIO_VIA 44 `<chi>.L` (lancio interrotto).
+- DLL: `lanci.cpp`, disegno da `celle.cpp` con le piastrelle del mercato; si svuota al cambio di mappa. Voci per
+  personaggio: Style (Off / Classic / Grow from centre / Clock), Monsters, My skills, Other players, Monster color,
+  Player color, Opacity, Flash when it hits, Line at the fill front.
+
+## Project NT Settings, scheda Buffs: gruppo Q, primo giro (16/12/2026, provato da Simone)
+
+- Icone degli stati nostre: `icone_buff.cpp` (disegno, barre, agganci) e `voci_icone_buff.cpp` (voci, ricerca di Hidden
+  buffs). Solo DLL, tutto per personaggio. In testa a `icone_buff.cpp` c'e' come fa il client.
+- Stati attivi: vettore [0xeebfbc, 0xeebfc0), 0x14 byte: +0 EFST, +4 scadenza (timeGetTime; 0 o 999999 = nessuna).
+- 0x707760 (effetto delle icone) agganciata: con le nostre accese vede l'elenco vuoto; [effetto + 0x174] = 1 le rifa'.
+  0x87c350(efst, priorita' 0-4) da' il nome dell'immagine (TGA 32x32 in data\texture\effect).
+- 0x795650 (descrizione sotto il mouse) agganciata: si scrive il nostro ordine in 0x113925c, si passa il punto della
+  griglia originale e si sposta il fumetto [CGameMode + 0x5ec] accanto alla nostra icona.
+- Barre: una, o due con Separate debuffs; verticali o orizzontali, opacita' e posto di ognuna. Posto salvato come distanza
+  dal bordo piu' vicino (`icone_*_x/y`: 0 = sotto la minimappa, 1 + d da sinistra/sopra, 100000 + d da destra/sotto).
+  Si trascinano solo con "Move the bars" acceso (`icone_buff_mouse`, chiamata da interfaccia.cpp).
+- `pnt_gravity_escludi` (interfaccia.cpp): ritaglia via le finestre di Gravity, cosi' le icone restano sotto.
+- Tipi e nomi dei buff: `tools/projectnt/buff_elenco.py` -> `buff_elenco.inc`; da rifare quando cambiano gli stati
+  (status.yml) o la traduzione.
+- Manca il secondo giro: finestra dei buff osservati (icone grandi, grigie o lampeggianti se il buff manca o sta per finire).

@@ -88,6 +88,16 @@ void impostazioni_avvio();     // impostazioni.cpp: finestra Project NT Settings
 
 // Dal server (pacchetti.cpp -> celle.cpp)
 void celle_ricevute(const char* dati, int n);
+// celle.cpp: piastrella sulla cella (x, y) del terreno, colore ARGB; vale solo dentro sovrapposizioni_disegna
+void celle_disegna_cella(int x, int y, uint32_t colore);
+void celle_mappa_cambiata(); // pacchetti.cpp: cambio di mappa (le texture della mappa vecchia sono liberate)
+// sovrapposizioni.cpp (scheda Overlays): disegno sul terreno (da celle.cpp) e aree a terra dai pacchetti
+void sovrapposizioni_disegna(uintptr_t mondo, uintptr_t terreno);
+void sovrapposizioni_pacchetto(const char* buf, int n);
+// lanci.cpp (scheda Casts): area dei lanci a terra dal server (ZC_LANCIO 43 / ZC_LANCIO_VIA 44), disegnata da celle.cpp
+void lanci_disegna();
+void lanci_pacchetto(uint16_t tipo, const char* dati, int n);
+void lanci_mappa_cambiata();
 void celle_via();
 
 // Chiamate a ogni fotogramma (dal thread del gioco, prima che il fotogramma vada sullo schermo)
@@ -150,10 +160,14 @@ void tema_slot(HDC dc, int x, int y, const PntIcona* icona);
 void tema_slot(HDC dc, const RECT& r, const PntIcona* icona);
 void tema_con_skin(HDC dc, void (*disegna)(HDC));
 void tema_barra_azioni(HDC dc, const RECT& r, bool compatta = false);
-void tema_suggerimento(HDC dc, int x, int y, const char* testo);
+void tema_suggerimento(HDC dc, int x, int y, const char* testo); // riquadretto vicino al mouse
 void tema_suggerimento_oggetto(HDC dc, const RECT& finestra, int x, int y, const std::string& testo);
 constexpr uint32_t PNT_SFONDO_SUGGERIMENTO_OGGETTO = 0x80000000u; // nero al 50%
 const PntIcona* pnt_suggerimento_nativo(const std::string& testo);
+int pnt_mouse_x(); // interfaccia.cpp: mouse nella finestra del gioco
+int pnt_mouse_y();
+int pnt_gravity_escludi(HDC dc, const RECT& area); // ritaglia via le finestre di Gravity sopra l'area; quante sono
+uintptr_t pnt_gravity_sotto(int x, int y); // finestra di Gravity in cima nel punto (0: nessuna o una nostra sopra)
 void tema_tratteggio(HDC dc, int x0, int x1, int y); // linea tratteggiata (come le righe della posta)
 
 // --- Finestre nostre (interfaccia.cpp): disegno GDI scalato, mouse e tastiera dalla finestra del gioco ---
@@ -318,6 +332,8 @@ struct PntVoce {
 	int predefinito = 0;
 	int minimo = 0, massimo = 1, passo = 1; // Numero e Cursore; Lista: massimo = elementi
 	const char* unita = nullptr;            // Numero e Cursore: testo dopo il valore ("px", "%", ...)
+	const char* zero = nullptr;             // Numero e Cursore: testo al posto del valore 0 (es. "Off")
+	std::string (*testo)(int valore) = nullptr; // Numero e Cursore: testo del valore scritto dal modulo (al posto di unita)
 	int decimali = 0;                       // Numero e Cursore: valore mostrato diviso per 10^decimali (zeri finali tolti)
 	std::vector<int> tacche;                // Cursore: si ferma solo su questi valori (crescenti), a distanze uguali
 	std::vector<std::string> scelte;        // Scelta: valore = indice; Pulsante: scelte[0] = testo del pulsante
@@ -392,6 +408,10 @@ void raffina_chiudi();
 void minimappa_benvenuto(uint16_t protocollo);          // pacchetti.cpp: ZC_BENVENUTO
 void minimappa_latenza(const char* dati, int n);         // pacchetti.cpp: ZC_LATENZA
 void minimappa_disegna(HDC dc, int larghezza, int fps); // dllmain.cpp: a ogni fotogramma, font gia' scelto
+void icone_buff_disegna(HDC dc, int larghezza, int altezza); // icone_buff.cpp (scheda Buffs): icone degli stati
+bool icone_buff_mouse(UINT msg, int x, int y, WPARAM wp); // interfaccia.cpp: barre dei buff trascinabili (true = preso)
+void schede_inventario_disegna(HDC dc); // dllmain.cpp: suggerimento sulle schede dell'inventario
+void junk_fotogramma(); // dllmain.cpp: a ogni fotogramma (junk.cpp)
 // barre_mvp.cpp (Interface > HP bars): barre HP grandi sotto gli MVP
 void barre_mvp_pacchetto(const char* buf, int n); // pacchetti.cpp: ogni pacchetto del server (guarda 0x09FD-0x09FF)
 void barre_mvp_cambio_mappa();

@@ -28,7 +28,8 @@
 // 2) FPS, ping e ora sotto la minimappa (sotto la finestrella delle coordinate; in alto a destra se la minimappa e'
 //    spenta). Ping: la DLL manda CZ_LATENZA <tick> ogni 2 s, il server risponde subito ZC_LATENZA <tick> <secondi
 //    dalla mezzanotte del server> (src/custom/projectnt_dll.hpp): tempo di andata e ritorno (comprende il fotogramma
-//    in cui il client legge la risposta) e ora del server.
+//    in cui il client legge la risposta) e ora del server. Info font size: misura della scritta (10-20 pixel, 15
+//    come prima della voce); la riga per le icone dei buff e' alta un pixel in piu'.
 #include "projectnt.hpp"
 
 #include <cstdio>
@@ -72,7 +73,12 @@ const Immediato IMMEDIATI[] = {
 	{ 0x795e2c, GIU, 0xab },     // lea eax, [edi + 0xab]
 };
 const uintptr_t PULSANTI_SINISTRA[] = { 0x230, 0x424 }; // campi del gestore delle finestre
-const int ALTEZZA_RIGA = 16; // della scritta FPS / ping / ora, per le icone dei buff
+const int FONT_PREDEFINITO = 15; // pixel della scritta FPS / ping / ora (Info font size), come prima della voce
+// Altezza della riga FPS / ping / ora, per le icone dei buff: segue Info font size (16 con il font di 15 pixel).
+int altezza_riga()
+{
+	return pnt_impostazione("minimappa_font") + 1;
+}
 const uintptr_t META_F = 0xd33274;   // float 64
 const uintptr_t META_D = 0xd33260;   // double 64
 const uintptr_t FONDO_D = 0xd33268;  // double 144
@@ -199,7 +205,7 @@ void applica_scala(int pct)
 	if (pct < 100)
 		pct = 100;
 	int lato = (LATO_ORIGINALE * pct + 50) / 100;
-	int giu = lato - LATO_ORIGINALE + (riga_accesa() ? ALTEZZA_RIGA : 0);
+	int giu = lato - LATO_ORIGINALE + (riga_accesa() ? altezza_riga() : 0);
 	if (lato == g_lato && giu == g_giu)
 		return;
 	bool lato_cambiato = lato != g_lato;
@@ -247,7 +253,7 @@ void scala_cambiata(int pct)
 	}
 }
 
-// FPS / ping / ora accesi o spenti: le icone dei buff scendono o salgono di una riga
+// FPS / ping / ora accesi o spenti, o un'altra misura del font: le icone dei buff scendono o salgono
 void riga_cambiata(int)
 {
 	__try {
@@ -268,6 +274,27 @@ DWORD g_ultimo_ping = 0;
 int g_ping = -1;             // ms, -1 = non ancora
 uint32_t g_server_sec = 0;   // secondi dalla mezzanotte del server alla risposta
 DWORD g_server_tick = 0;     // GetTickCount alla risposta (0 = mai)
+
+// Font della scritta (Tahoma grassetto, come la riga in alto della DLL), rifatto solo quando cambia la misura.
+HFONT font_info()
+{
+	static HFONT font = nullptr;
+	static int misura = 0;
+	int px = pnt_impostazione("minimappa_font");
+	if (px < 10 || px > 20)
+		px = FONT_PREDEFINITO;
+	if (font == nullptr || px != misura) {
+		HFONT nuovo = CreateFontA(-px, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE, ANSI_CHARSET, OUT_DEFAULT_PRECIS,
+		                          CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH, "Tahoma");
+		if (nuovo == nullptr)
+			return font;
+		if (font != nullptr)
+			DeleteObject(font);
+		font = nuovo;
+		misura = px;
+	}
+	return font;
+}
 
 bool in_gioco()
 {
@@ -367,6 +394,8 @@ void minimappa_disegna(HDC dc, int larghezza, int fps)
 
 	int destra = larghezza - 17, y = 17;
 	posizione(destra, y);
+	HFONT font = font_info();
+	HGDIOBJ prima = font != nullptr ? SelectObject(dc, font) : nullptr;
 	int n = static_cast<int>(strlen(testo));
 	SIZE dim;
 	GetTextExtentPoint32A(dc, testo, n, &dim);
@@ -377,6 +406,8 @@ void minimappa_disegna(HDC dc, int larghezza, int fps)
 	TextOutA(dc, x + 1, y + 1, testo, n);
 	SetTextColor(dc, RGB(255, 255, 255));
 	TextOutA(dc, x, y, testo, n);
+	if (prima != nullptr)
+		SelectObject(dc, prima);
 }
 
 void minimappa_avvio()
@@ -421,6 +452,20 @@ void minimappa_avvio()
 	v.titolo = "Clock under the minimap";
 	v.tipo = PntVoceTipo::Scelta;
 	v.scelte = { "Off", "PC time", "Server time" };
+	v.cambiata = &riga_cambiata;
+	pnt_voce(v);
+
+	v = PntVoce();
+	v.scheda = "Interface";
+	v.gruppo = "Minimap";
+	v.chiave = "minimappa_font";
+	v.titolo = "Info font size";
+	v.tipo = PntVoceTipo::Cursore;
+	v.predefinito = FONT_PREDEFINITO;
+	v.minimo = 10;
+	v.massimo = 20;
+	v.passo = 1;
+	v.unita = " px";
 	v.cambiata = &riga_cambiata;
 	pnt_voce(v);
 

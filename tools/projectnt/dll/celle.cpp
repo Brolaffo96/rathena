@@ -183,16 +183,52 @@ bool cella_mouse(int& x, int& y)
 	return x >= 0 && y >= 0;
 }
 
+// Disegno di una piastrella da fuori (celle_disegna_cella): valido solo durante disegna_celle
+struct Pennello {
+	uintptr_t terreno = 0;
+	void* matrice = nullptr;
+	void* tex = nullptr;
+} g_pennello;
+
+void piastrella(int x, int y, uint32_t colore)
+{
+	if (g_pennello.terreno == 0 || (colore >> 24) == 0 || x < 0 || y < 0)
+		return;
+	auto t = reinterpret_cast<void*>(g_pennello.terreno);
+	if (g_pennello.tex != nullptr)
+		reinterpret_cast<tCellaTex>(CELLA_TEXTURE)(t, g_pennello.matrice, x, y, colore, g_pennello.tex,
+		                                          reinterpret_cast<const float*>(UV));
+	else
+		reinterpret_cast<tCellaGrid>(leggi<uintptr_t>(leggi<uintptr_t>(g_pennello.terreno, 0), 0x38))(t, g_pennello.matrice, x, y, colore);
+}
+
 void disegna_celle(uintptr_t vista)
 {
 	controlla_ini();
-	if (g_lato == 0 || leggi<uint32_t>(vista, 0) != VISTA_VTABLE)
+	if (leggi<uint32_t>(vista, 0) != VISTA_VTABLE)
 		return;
 	auto mondo = leggi<uintptr_t>(vista, 0x1b0);
 	if (!leggibile(mondo) || leggi<uint32_t>(mondo, 0) != MONDO_VTABLE)
 		return;
 	auto terreno = leggi<uintptr_t>(mondo, 0x28);
 	if (!leggibile(terreno) || leggi<uint32_t>(terreno, 0) != TERRENO_VTABLE)
+		return;
+	// Mappa nuova (terreno diverso): il client ha liberato le texture della mappa vecchia, la nostra va richiesta di
+	// nuovo (prima si teneva il puntatore vecchio: crash in SetTexture dopo un teletrasporto, 15/12/2026)
+	static uintptr_t terreno_texture = 0;
+	if (terreno != terreno_texture) {
+		terreno_texture = terreno;
+		g_tex_cercata = false;
+		g_tex = nullptr;
+	}
+	// scheda Overlays (sovrapposizioni.cpp): sotto le celle del mercato
+	g_pennello.terreno = terreno;
+	g_pennello.matrice = reinterpret_cast<void*>(vista + 0x98);
+	g_pennello.tex = g_tex_ok ? texture() : nullptr;
+	sovrapposizioni_disegna(mondo, terreno);
+	lanci_disegna(); // scheda Casts: area dei lanci a terra (lanci.cpp)
+	g_pennello.terreno = 0;
+	if (g_lato == 0)
 		return;
 	if (g_terreno == 0) {
 		g_terreno = terreno;
@@ -256,6 +292,17 @@ void __fastcall mio_disegna(void* vista, void* /*edx*/)
 }
 
 } // namespace
+
+void celle_mappa_cambiata()
+{
+	g_tex_cercata = false;
+	g_tex = nullptr;
+}
+
+void celle_disegna_cella(int x, int y, uint32_t colore)
+{
+	piastrella(x, y, colore);
+}
 
 void celle_ricevute(const char* dati, int n)
 {
