@@ -715,8 +715,6 @@ RECT cornice_controllo(HDC dc, int x, int centro_y, int larghezza, int altezza, 
 	return area;
 }
 
-constexpr COLORREF INCHIOSTRO_FORNACE = RGB(16, 24, 57);
-
 void titolo_controllo(HDC dc, RECT area, const char* titolo, const string& aiuto)
 {
 	RECT r = area;
@@ -725,9 +723,9 @@ void titolo_controllo(HDC dc, RECT area, const char* titolo, const string& aiuto
 	const auto font = pnt_font(11, true);
 	constexpr UINT stile = DT_SINGLELINE | DT_CENTER | DT_VCENTER;
 	OffsetRect(&r, 0, 1);
-	pnt_scrivi(dc, r, titolo, RGB(224, 233, 255), font, stile);
+	pnt_scrivi(dc, r, titolo, RGB(27, 42, 80), font, stile);
 	OffsetRect(&r, 0, -1);
-	pnt_scrivi(dc, r, titolo, INCHIOSTRO_FORNACE, font, stile);
+	pnt_scrivi(dc, r, titolo, RGB(255, 255, 255), font, stile);
 	area.top = r.top;
 	if (!g.trascina && !g.scorre && sopra(area))
 		tema_suggerimento_oggetto(dc, pannello(0, 0, 262, 301), area.left, pannello(0, 228, 1, 1).top, aiuto);
@@ -842,7 +840,7 @@ void scritta_raffina(HDC dc, bool spento)
 	while (carattere > 10 && pnt_larghezza_testo(dc, etichetta_azione.c_str(), pnt_font(carattere, true)) > azione.right - azione.left)
 		--carattere;
 	const auto font = pnt_font(carattere, true);
-	const COLORREF colore = spento ? RGB(74, 99, 148) : INCHIOSTRO_FORNACE;
+	const COLORREF colore = spento ? RGB(74, 99, 148) : RGB(16, 24, 57);
 	constexpr UINT stile = DT_SINGLELINE | DT_VCENTER;
 	if (spento || g.conto.totale <= 1) {
 		pnt_scrivi(dc, azione, etichetta_azione.c_str(), colore, font, stile | DT_CENTER);
