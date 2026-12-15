@@ -625,7 +625,7 @@ void tema_freccia_orizzontale(HDC dc, const RECT& r, bool destra, bool attiva)
 	}
 	const int w = pnt_s(icona ? icona->w : 11.f);
 	const int h = pnt_s(icona ? icona->h : 11.f);
-	const int x = (r.left + r.right - w) / 2, y = (r.top + r.bottom - h) / 2;
+	const int x = (r.left + r.right - w) / 2, y = (r.top + r.bottom - h) / 2 + 1;
 	if (icona) {
 		pnt_disegna_pezzo(dc, x, y, w, h, icona);
 		return;
