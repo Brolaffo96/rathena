@@ -275,7 +275,7 @@ void chiedi()
 			if (v.id == voce.id && v.livello == voce.livello)
 				g.conto.compatibili += v.numero;
 		g.conto.totale = g.scelta.tutte ? g.conto.compatibili : 1;
-		// Prima selezione: chiedi al server il minerale del primo passo.
+		// Tornando al livello attuale, recupera il minerale se ancora ignoto.
 		// Non conservare il codice di conferma o i costi di questa anteprima.
 		if (g.minerali.count(voce.id))
 			return;
@@ -295,7 +295,7 @@ void chiedi()
 		g.esito = "Connection lost. Talk to the refiner again.";
 }
 
-void seleziona(int indice, int livello)
+void seleziona(int indice, int livello = -1)
 {
 	const auto& v = g.righe[indice];
 	auto& q = g.scelta;
@@ -304,6 +304,10 @@ void seleziona(int indice, int livello)
 		q.posizione = 0;
 	}
 	q.riga = static_cast<uint16_t>(indice);
+	if (g.scelta_conto.riga != q.riga)
+		g.conto = {};
+	if (livello < 0)
+		livello = v.livello + 1;
 	q.livello = static_cast<uint8_t>(std::clamp(livello, int(v.livello), int(v.massimo)));
 	chiedi();
 }
@@ -358,7 +362,7 @@ void apri_ritorno(bool continua)
 		const auto pos = std::find(g.ordine.begin(), g.ordine.end(), g.scelta.riga);
 		g.prima = std::min(int(pos - g.ordine.begin()), std::max(0, int(g.ordine.size()) - RIGHE));
 	} else if (!g.ordine.empty())
-		seleziona(g.ordine.front(), 0);
+		seleziona(g.ordine.front());
 }
 
 void lista(const char* dati, int n, bool ritorno)
@@ -416,7 +420,7 @@ void lista(const char* dati, int n, bool ritorno)
 		ordina_inventario();
 		g.aperta = true;
 		if (l.totale)
-			seleziona(g.ordine.front(), 0);
+			seleziona(g.ordine.front());
 	}
 }
 
@@ -711,12 +715,32 @@ RECT cornice_controllo(HDC dc, int x, int centro_y, int larghezza, int altezza, 
 	return area;
 }
 
+constexpr COLORREF INCHIOSTRO_FORNACE = RGB(16, 24, 57);
+
+void titolo_controllo(HDC dc, RECT area, const char* titolo, const string& aiuto)
+{
+	RECT r = area;
+	r.bottom = area.top;
+	r.top -= pnt_s(21);
+	const auto font = pnt_font(11, true);
+	constexpr UINT stile = DT_SINGLELINE | DT_CENTER | DT_VCENTER;
+	OffsetRect(&r, 0, 1);
+	pnt_scrivi(dc, r, titolo, RGB(224, 233, 255), font, stile);
+	OffsetRect(&r, 0, -1);
+	pnt_scrivi(dc, r, titolo, INCHIOSTRO_FORNACE, font, stile);
+	area.top = r.top;
+	if (!g.trascina && !g.scorre && sopra(area))
+		tema_suggerimento_oggetto(dc, pannello(0, 0, 262, 301), area.left, pannello(0, 228, 1, 1).top, aiuto);
+}
+
 RECT controlli_livello(HDC dc, bool grafica)
 {
 	// Due cornici simmetriche, allineate al bordo inferiore del pulsante Refine.
 	constexpr int x = 7, y = 280, larghezza = 68, altezza = 23;
 	const auto& q = g.scelta;
 	const RECT livello = cornice_controllo(dc, x, y, larghezza, altezza, grafica);
+	if (grafica)
+		titolo_controllo(dc, livello, "Target level", "Choose the level to refine to.");
 	const bool rischio = g.scelta_conto.riga == q.riga && g.scelta_conto.livello == q.livello &&
 	                     g.conto.gruppi && !tutti_garantiti(g.conto);
 	const COLORREF colore = !livello_aumentato() ? RGB(16, 33, 66) :
@@ -818,7 +842,7 @@ void scritta_raffina(HDC dc, bool spento)
 	while (carattere > 10 && pnt_larghezza_testo(dc, etichetta_azione.c_str(), pnt_font(carattere, true)) > azione.right - azione.left)
 		--carattere;
 	const auto font = pnt_font(carattere, true);
-	const COLORREF colore = spento ? RGB(74, 99, 148) : RGB(16, 24, 57);
+	const COLORREF colore = spento ? RGB(74, 99, 148) : INCHIOSTRO_FORNACE;
 	constexpr UINT stile = DT_SINGLELINE | DT_VCENTER;
 	if (spento || g.conto.totale <= 1) {
 		pnt_scrivi(dc, azione, etichetta_azione.c_str(), colore, font, stile | DT_CENTER);
@@ -888,7 +912,7 @@ bool fornace(HDC dc, bool manca_materiale)
 	const RECT materiale = pannello(110, 38, 42, 49);
 	pezzo(selezione, 103, 31, selezione->w, selezione->h);
 	const auto& m = p.costo[0];
-	const auto id = g.righe.empty() ? 0 : g.righe[g.scelta_conto.riga].id;
+	const auto id = g.righe.empty() ? 0 : g.righe[g.scelta.riga].id;
 	const auto anteprima = g.minerali.find(id);
 	const auto minerale = riposo_senza_costi && anteprima != g.minerali.end() ? anteprima->second : m.id;
 	if (riposo_senza_costi)
@@ -934,7 +958,7 @@ bool fornace(HDC dc, bool manca_materiale)
 
 	pnt_disegna_pezzo(dc, pulsante.left, pulsante.top, pulsante.right - pulsante.left, pulsante.bottom - pulsante.top, bottone);
 	scritta_raffina(dc, spento);
-	const string costo = !id || (riposo_senza_costi && *p.errore) ? "--" : to_string(p.zeny);
+	const string costo = !id || (riposo_senza_costi && (*p.errore || g.attesa)) ? "--" : to_string(p.zeny);
 	const RECT prezzo = pannello(107, 272, 59, 16);
 	const int px = pnt_larghezza_testo(dc, costo.c_str(), pnt_font(13, true)) > prezzo.right - prezzo.left ? 11 : 13;
 	pnt_scrivi(dc, prezzo, costo.c_str(), RGB(255, 255, 255), pnt_font(px, true), DT_VCENTER | DT_SINGLELINE | DT_RIGHT);
@@ -992,10 +1016,6 @@ bool grafica_fornace(HDC dc, const char* nome, RECT r)
 void dettagli(HDC dc, bool aggiorna, bool manca_materiale)
 {
 	const auto& p = g.conto;
-	if (g.attesa && !p.sessione) {
-		testo(dc, pannello(0, 125, 262, 45), "Checking inventory...", C::Debole, 13, false, DT_CENTER);
-		return;
-	}
 	const bool grafica = fornace(dc, manca_materiale);
 	if (!grafica)
 		tabella_costi(dc, manca_materiale);
@@ -1004,9 +1024,17 @@ void dettagli(HDC dc, bool aggiorna, bool manca_materiale)
 	// Il server conta le copie compatibili anche nel preventivo singolo.
 	const bool stessa_riga = p.sessione && g.scelta_conto.riga == g.scelta.riga;
 	const bool attiva = stessa_riga && p.compatibili > 1 && !g.conferma && !g.inviata;
+	const string quantita = stessa_riga && p.compatibili ? "All (" + to_string(p.compatibili) + ")" : "All";
+	if (grafica)
+		titolo_controllo(dc, tutte, "Quantity", !stessa_riga || !p.compatibili || g.righe.empty() ? "Refine all copies at the same level." :
+			p.compatibili == 1 ? "Only one matching item." :
+			"Refine all " + to_string(p.compatibili) + " copies currently at +" + to_string(g.righe[g.scelta.riga].livello) + ".");
 	RECT label = tutte;
 	OffsetRect(&label, 0, 1);
-	label.left = (tutte.left + tutte.right - pnt_s(13) - pnt_larghezza_testo(dc, "All", pnt_font(13, true))) / 2;
+	int px = 12;
+	while (px > 9 && pnt_larghezza_testo(dc, quantita.c_str(), pnt_font(px, true)) > tutte.right - tutte.left - pnt_s(23))
+		--px;
+	label.left = (tutte.left + tutte.right - pnt_s(13) - pnt_larghezza_testo(dc, quantita.c_str(), pnt_font(px, true))) / 2;
 	if (const auto* icona = pnt_pezzo_ui(g.scelta.tutte ? "^tipbox\\checkbox_check" : "^tipbox\\checkbox")) {
 		const int lato = pnt_s(10);
 		pnt_disegna_pezzo(dc, label.left, (label.top + label.bottom - lato) / 2, lato, lato, icona);
@@ -1016,7 +1044,7 @@ void dettagli(HDC dc, bool aggiorna, bool manca_materiale)
 		label.left += std::max(pnt_s(16), 14 * pnt_k()) + pnt_s(2);
 	}
 	const C colore = attiva || g.scelta.tutte ? C::Testo : C::Debole;
-	testo(dc, label, "All", colore, 13, g.scelta.tutte);
+	testo(dc, label, quantita, colore, px, g.scelta.tutte);
 	if (attiva)
 		g.aree.push_back({ tutte, Copie });
 
@@ -1416,7 +1444,7 @@ void clic(Area a, int x, int y)
 			if (pos != g.ordine.end()) {
 				g.prima = std::min(static_cast<int>(pos - g.ordine.begin()), limite_inventario());
 			} else {
-				seleziona(g.ordine.front(), 0);
+				seleziona(g.ordine.front());
 			}
 			break;
 		}
@@ -1444,7 +1472,7 @@ void clic(Area a, int x, int y)
 			break;
 		case PaginaEsito: g.pagina_esito = a.valore; break;
 		case Riga:
-			seleziona(a.valore, 0);
+			seleziona(a.valore);
 			break;
 		case Livello: seleziona(q.riga, q.livello + a.valore); break;
 		case Copie:
@@ -1651,7 +1679,7 @@ void raffina_rilascia(int x, int y, uint16_t indice)
 	g.scelta.riga = static_cast<uint16_t>(riga);
 	if (voce == g.righe.end())
 		g.scelta.posizione = posizione;
-	seleziona(riga, 0);
+	seleziona(riga);
 	aggiorna_controlli();
 }
 
