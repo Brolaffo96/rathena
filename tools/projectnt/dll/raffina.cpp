@@ -728,7 +728,7 @@ void titolo_controllo(HDC dc, RECT area, const char* titolo, const string& aiuto
 	pnt_scrivi(dc, r, titolo, RGB(255, 255, 255), font, stile);
 	area.top = r.top;
 	if (!g.trascina && !g.scorre && sopra(area))
-		tema_suggerimento_oggetto(dc, pannello(0, 0, 262, 301), area.left, pannello(0, 228, 1, 1).top, aiuto);
+		tema_suggerimento_oggetto(dc, pannello(0, 0, 262, 301), area.left, area.top, aiuto);
 }
 
 RECT controlli_livello(HDC dc, bool grafica)
