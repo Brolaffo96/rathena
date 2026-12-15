@@ -207,10 +207,12 @@ bool __fastcall mio_recv(void* conn, void* /*edx*/, char* buf, int* len)
 			conferma_visto(buf, n); // lista del negozio e zeny (per la conferma d'acquisto)
 			opacita_pacchetto(buf, n); // skill usate: opacita' delle loro animazioni (effetti_opacita.cpp)
 			barre_mvp_pacchetto(buf, n); // mostri che appaiono: chi e' un MVP (barre_mvp.cpp)
+			sovrapposizioni_pacchetto(buf, n); // aree a terra per le AoE cells (sovrapposizioni.cpp)
 			// Cambio di mappa (ZC_NPCACK_MAPMOVE 0x0091, ZC_NPCACK_SERVERMOVE 0x0092 / 0x0AC7): le finestre nostre si
 			// chiudono, altrimenti restavano sopra la schermata di caricamento (Simone, 05/12/2026); riaprendole si
 			// aggiornano.
 			if (id == 0x0091 || id == 0x0092 || id == 0x0AC7) {
+				celle_mappa_cambiata(); // la texture delle piastrelle va richiesta sulla mappa nuova
 				catalogo_chiudi();
 				conferma_chiudi();
 				impostazioni_chiudi(); // anche Project NT Settings (Simone, 06/12/2026)
