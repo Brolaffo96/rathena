@@ -1091,6 +1091,7 @@ tutto quello che il traduttore deve saper fare. Un solo tipo di oggetto per inte
 
 Parla con **Auto Refiner** a `izlude,134,92` con l'oggetto in inventario. Anche Hollgrehenn a prt_in,63,60 apre il Multi Refiner dopo il saluto se la funzione e' caricata.
 Con la DLL aggiornata si apre **Refine**. La versione 6 riceve il riepilogo testuale.
+Con i permessi per `@refineui2` puoi aprire il Multi Refiner senza NPC. `@refineui` apre la finestra classica.
 Senza DLL o con protocollo anteriore alla versione 6 si usano i menu dello stesso NPC.
 
 Auto Refiner usa soltanto i costi **Normal** di `refine_db` per il server pre-renewal.

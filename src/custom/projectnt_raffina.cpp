@@ -75,14 +75,15 @@ struct Sessione {
 	Preventivo preventivo;
 };
 
-static bool vicino(map_session_data& sd, int32 npc) {
+// Solo @refineui2 apre senza NPC. Le sessioni del fabbro restano legate alla sua posizione.
+static bool sessione_valida(map_session_data& sd, int32 npc) {
 	return sd.state.active && !pc_isdead(&sd) && !pc_cant_act2(&sd) && !sd.state.mail_writing && !sd.chatID &&
-	       (!sd.npc_id || sd.npc_id == npc) && npc_checknear(&sd, map_id2nd(npc)) != nullptr;
+	       (!sd.npc_id || sd.npc_id == npc) && (!npc || npc_checknear(&sd, map_id2nd(npc)) != nullptr);
 }
 
 static const Riga* cerca(map_session_data& sd, int32 indice) {
 	auto& s = sd.pnt_raffina;
-	if (!s || indice < 0 || indice >= s->righe.size() || !vicino(sd, s->npc))
+	if (!s || indice < 0 || indice >= s->righe.size() || !sessione_valida(sd, s->npc))
 		return nullptr;
 	return &s->righe[indice];
 }
@@ -388,8 +389,7 @@ static bool invia_lista(map_session_data& sd, Sessione& s, uint16 tipo = rete::Z
 }
 
 int32 apri(map_session_data& sd, int32 npc) {
-	sd.pnt_raffina.reset();
-	if (!vicino(sd, npc))
+	if (!sessione_valida(sd, npc))
 		return 0;
 	auto s = std::make_shared<Sessione>();
 	s->npc = npc;
@@ -570,7 +570,7 @@ void ricevi(map_session_data& sd, uint16 tipo, const void* dati, size_t n) {
 		memcpy(&id, dati, n);
 		if (id != s->id)
 			return;
-		if (!vicino(sd, s->npc)) {
+		if (!sessione_valida(sd, s->npc)) {
 			sd.pnt_raffina.reset();
 			dll::manda(sd, rete::ZC_RITORNO, &id, sizeof(id)); // solo id: sessione scaduta
 			return;

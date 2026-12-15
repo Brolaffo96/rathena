@@ -1099,9 +1099,9 @@ Body:
   - Command: refineui
     Help: |
       Opens the refine UI.
-  - Command: refineui
+  - Command: refineui2
     Help: |
-      Opens the refine UI.
+      Opens the Project NT Multi Refiner.
   - Command: refresh
     Help: |
       Synchronizes the position and state between client and server.

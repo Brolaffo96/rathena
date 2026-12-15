@@ -171,10 +171,10 @@ std::unordered_map<uint32_t, NomeCarta> nomi_carte()
 	return nomi;
 }
 
-string nome_inventario(const rete::Voce& v)
+string nome_equipaggiamento(const rete::Voce& v, bool fornace)
 {
 	if (!carte_inserite(v))
-		return nome(v.id) + (v.speciale ? " (Special item)" : "");
+		return nome(v.id) + (!fornace && v.speciale ? " (Special item)" : "");
 	static const auto nomi = nomi_carte();
 	static const char* const multipli[] = {"", "Double ", "Triple ", "Quadruple "};
 	string prima, dopo;
@@ -190,6 +190,10 @@ string nome_inventario(const rete::Voce& v)
 			dopo += " " + quantita + carta->second.testo;
 		else
 			prima += quantita + carta->second.testo + " ";
+	}
+	if (fornace) {
+		if (const auto* base = oggetto(v.id))
+			return prima + base->nome + dopo;
 	}
 	return prima + nome(v.id, dopo);
 }
@@ -585,7 +589,7 @@ void inventario(HDC dc, int fondo)
 		icona_inventario(dc, x_icona, y + 2, v.id);
 		const string quantita = to_string(v.numero);
 		quantita_icona(dc, box(x_icona, y + 2, 24, 24), quantita);
-		const string label = "+" + to_string(v.livello) + " " + nome_inventario(v);
+		const string label = "+" + to_string(v.livello) + " " + nome_equipaggiamento(v, false);
 		nome_riga(dc, box(x_nome, y, X_FORNACE - dx - x_nome - 2, 30), label,
 		          tema_colore(selezionata ? C::Sopra : C::Sfondo));
 		if (!g.conferma && !g.inviata) {
@@ -852,7 +856,7 @@ void nome_fornace(HDC dc, const PntIcona* sfondo)
 	if (g.righe.empty())
 		return;
 	const auto& voce = g.righe[g.scelta.riga];
-	const string oggetto = "+" + to_string(voce.livello) + " " + nome(voce.id);
+	const string oggetto = "+" + to_string(voce.livello) + " " + nome_equipaggiamento(voce, true);
 	const auto font = pnt_font(12, true);
 	const RECT titolo = sfondo ? pannello(8, 228, 246, 17) : pannello(24, 0, 214, 25);
 	if (sfondo) {
@@ -1300,7 +1304,7 @@ void esito_fornace(HDC dc)
 	const auto id = g.righe[g.scelta.riga].id;
 	oggetto_fornace(dc, id, riuscite ? riuscite : g.conto.totale);
 	if (riuscite)
-		descrizione = livello + " " + nome(id);
+		descrizione = livello + " " + nome_equipaggiamento(g.righe[g.scelta.riga], true);
 	testo(dc, pannello(6, 229, 250, 18), descrizione, C::Testo, 13, true, DT_CENTER);
 	azione_esito(dc, true, riuscite != 0);
 	azione_esito(dc, false, riuscite != 0);
