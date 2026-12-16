@@ -36,7 +36,7 @@ struct Area {
 struct Finestra {
 	POINT rilascio = {-1, -1};
 	std::vector<rete::Voce> righe;
-	std::vector<std::pair<uint16_t, uint16_t>> copie; // posizione e riga delle copie raggruppate
+	std::vector<rete::Posizioni::Copia> copie; // posizione e riga delle copie raggruppate
 	std::vector<int> ordine; // posizione a video -> indice originale del server
 	rete::Richiesta scelta = {};
 	rete::PreventivoLetto preventivo = {};
@@ -361,7 +361,7 @@ void prepara_prossima()
 			continue;
 		const bool copia = v.posizione != posizione;
 		if (copia && std::none_of(g.copie.begin(), g.copie.end(), [&](const auto& c) {
-			return c.first == posizione && c.second == i;
+			return c.posizione == posizione && c.riga == i;
 		}))
 			continue;
 		auto& q = g.prossima;
@@ -395,8 +395,8 @@ int riga_posizione(uint16_t posizione)
 	});
 	if (voce != g.righe.end())
 		return static_cast<int>(voce - g.righe.begin());
-	auto copia = std::find_if(g.copie.begin(), g.copie.end(), [&](const auto& c) { return c.first == posizione; });
-	return copia == g.copie.end() ? -1 : copia->second;
+	auto copia = std::find_if(g.copie.begin(), g.copie.end(), [&](const auto& c) { return c.posizione == posizione; });
+	return copia == g.copie.end() ? -1 : copia->riga;
 }
 
 bool seleziona_posizione(uint16_t posizione)
@@ -1422,7 +1422,7 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 		const auto& righe = prossima || rilascio ? g.aggiornate : g.righe;
 		for (int i = 0; i < numero; ++i)
 			if (p.copie[i].riga < righe.size() && p.copie[i].posizione)
-				g.copie.emplace_back(p.copie[i].posizione, p.copie[i].riga);
+				g.copie.push_back(p.copie[i]);
 		if (rilascio)
 			completa_rilascio();
 		else if (prossima)

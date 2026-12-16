@@ -53,8 +53,11 @@ struct Lista {
 };
 
 struct Posizioni {
+	struct Copia {
+		uint16_t posizione, riga;
+	};
 	uint32_t sessione;
-	struct { uint16_t posizione, riga; } copie[BLOCCO]; // solo le copie oltre la prima
+	Copia copie[BLOCCO]; // solo le copie oltre la prima
 };
 
 struct Richiesta {
