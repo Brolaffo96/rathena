@@ -316,7 +316,7 @@ void prepara_singola(int versione, bool anteprima = false, bool con_carta = fals
 		lista.voci[0].speciale = rete::Speciale;
 		lista.voci[0].carte[0] = 4001;
 	}
-	raffina_pacchetto(anteprima ? rete::ZC_RITORNO : rete::ZC_LISTA, (const char*)&lista, offsetof(rete::Lista, voci) + sizeof(rete::Voce));
+	raffina_pacchetto(anteprima ? rete::ZC_RITORNO : rete::tipo_lista(versione, true), (const char*)&lista, offsetof(rete::Lista, voci) + sizeof(rete::Voce));
 	// Una risposta tardiva alla lista non deve annullare il preventivo successivo.
 	if (anteprima && versione == 15)
 		raffina_pacchetto(rete::ZC_RITORNO, (const char*)&sessione, sizeof(sessione));
@@ -332,7 +332,7 @@ void prepara_singola(int versione, bool anteprima = false, bool con_carta = fals
 }
 
 void prova_fuoco_conferma() {
-	raffina_benvenuto(16, 1, true);
+	raffina_benvenuto(16, 1);
 	prepara_singola(16);
 	clic("Increase");
 	rete::Riepilogo p{1, 22, 1, 1, 0, 100, 1, 1};
@@ -355,7 +355,7 @@ void prova_fuoco_conferma() {
 }
 
 void prova_riga_stabile(int versione) {
-	raffina_benvenuto(versione, 1, true);
+	raffina_benvenuto(versione, 1);
 	prepara_singola(versione);
 	disegna();
 	const RECT prima = schermo.at("Riga selezionata");
@@ -482,6 +482,13 @@ void prova_ritorno(int versione, bool ripeti) {
 	} else if (inviato != (versione >= 14 ? rete::CZ_RITORNO : rete::CZ_SCELTA)) {
 		fprintf(stderr, "Back v%d: richiesta %d errata dopo anteprima\n", versione, inviato);
 		exit(1);
+	} else if (versione >= 16) {
+		prepara_singola(versione, true);
+		disegna();
+		assert(schermo.count("Classic"));
+		sessione_classica = 0;
+		clic("Classic");
+		assert(!raffina_aperta() && sessione_classica == e.ritorno);
 	}
 	raffina_chiudi();
 }
@@ -772,12 +779,14 @@ void prova_tutte_per_carte(bool con_carte) {
 }
 
 void prova_classico(int versione, bool vuoto, bool abilitato = true) {
-	raffina_benvenuto(versione, 1, abilitato);
 	rete::Lista lista{1234, 0, 1};
 	lista.voci[0] = {1201, 1, 1, 7, 0, 10, rete::Arma};
 	if (vuoto)
 		lista.totale = 0;
-	raffina_pacchetto(rete::ZC_LISTA, (const char*)&lista, offsetof(rete::Lista, voci) + lista.totale * sizeof(rete::Voce));
+	const auto tipo = rete::tipo_lista(versione, abilitato);
+	assert(tipo == (versione >= 16 && abilitato ? rete::ZC_LISTA_CLASSICO : rete::ZC_LISTA));
+	raffina_pacchetto(tipo, (const char*)&lista, offsetof(rete::Lista, voci) + lista.totale * sizeof(rete::Voce));
+	assert(raffina_aperta());
 	disegna();
 	if (versione < 16 || !abilitato) {
 		if (schermo.count("Classic")) {
@@ -793,9 +802,12 @@ void prova_classico(int versione, bool vuoto, bool abilitato = true) {
 }
 
 int main() {
+	// Un reload di feature.refineui tra due aperture non richiede un nuovo login.
+	raffina_benvenuto(16, 1);
 	prova_classico(16, false);
-	prova_classico(16, true);
 	prova_classico(16, false, false);
+	prova_classico(16, true);
+	raffina_benvenuto(15, 1);
 	prova_classico(15, false);
 	prova_tutte_per_carte(false);
 	prova_tutte_per_carte(true);
@@ -827,6 +839,7 @@ int main() {
 	prova_consumi();
 	prova_ritorno(13, false);
 	prova_ritorno(14, false);
+	prova_ritorno(16, false);
 	prova_ritorno(12, true);
 	prova_ritorno(15, true);
 	prova_consenso_ripetizione();

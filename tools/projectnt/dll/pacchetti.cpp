@@ -99,7 +99,7 @@ void ricevuto(const char* buf, int len)
 			// si chiedono le voci dell'account; il char_id (dal protocollo 5) per le voci del personaggio
 			uint32_t char_id = len >= 12 ? leggi<uint32_t>(buf, 8) : 0;
 			impostazioni_benvenuto(protocollo, char_id);
-			raffina_benvenuto(protocollo, char_id, len >= 13 && buf[12] != 0);
+			raffina_benvenuto(protocollo, char_id);
 			beam_benvenuto(); // voci_beam.cpp: la lista dei beam si richiede (magari e' un altro account)
 			minimappa_benvenuto(protocollo); // il ping serve il protocollo 6
 			break;
@@ -160,6 +160,7 @@ void ricevuto(const char* buf, int len)
 			beam_pacchetto(tipo, buf + 6, len - 6);
 			break;
 		case projectnt::raffina::rete::ZC_LISTA:
+		case projectnt::raffina::rete::ZC_LISTA_CLASSICO:
 		case projectnt::raffina::rete::ZC_PREVENTIVO:
 		case projectnt::raffina::rete::ZC_ESITO:
 		case projectnt::raffina::rete::ZC_RITORNO:

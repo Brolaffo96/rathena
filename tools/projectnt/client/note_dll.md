@@ -1101,9 +1101,9 @@ tutto quello che il traduttore deve saper fare. Un solo tipo di oggetto per inte
 Con `feature.refineui` attivo i sette fabbri di `npc/merchants/refine.txt` usano lo stesso comando `refineui()`.
 Con server e DLL dal protocollo 16 si apre il Multi Refiner, legato al fabbro con cui hai parlato.
 Se la DLL manca, e' precedente alla v16 o non si riesce a inviare la lista, si apre la finestra classica.
-Alla DLL v16 o successiva il server invia un byte in piu' alla fine di `ZC_BENVENUTO` (1 se
-`feature.refineui` e' attivo, 0 altrimenti). Le DLL precedenti ricevono il saluto invariato.
-Il pulsante **Classic** compare solo se il server dichiara almeno la v16 e invia 1.
+Solo dalla v16 in poi il server invia `ZC_LISTA_CLASSICO` (55) quando `feature.refineui` e'
+attivo: il corpo e' identico a `ZC_LISTA` e la lista viene rinnovata a ogni apertura della finestra.
+Con la funzione disattivata il server invia la normale `ZC_LISTA`. `ZC_BENVENUTO` resta invariato.
 Il pulsante **Classic** nella schermata di scelta chiude la sessione Multi senza spese e apre la finestra
 originale. Questa applica le regole di `refine.yml` per i minerali speciali (Enriched in pre-renewal,
 HD dove abilitati), compresi i costi, le probabilita' e gli effetti di un fallimento.
@@ -1221,9 +1221,10 @@ test_esito.exe
    una a +10 e una indossata. Porta Phracon (1010) e Zeny. Verifica che ci siano solo due righe, x10 e x3.
 2. Scegli +7 su una copia +0. Con la tabella pre-renewal attuale servono 7 Phracon e 350 Zeny.
    Premi **Refine**. Il +7 garantito parte senza conferma, anche nel dialogo NPC.
-3. Premi **Back** nei risultati. Scegli il Knife +7, obiettivo +9 e **All copies**. Verifica che compaia una
-   sola copia, con 2 Phracon e 100 Zeny. Seleziona poi la riga +4 e porta di nuovo l'obiettivo a +9.
-   Verifica che compaiano solo le tre copie +4, con 15 Phracon e 750 Zeny.
+3. Premi **Back** nei risultati. Scegli il Knife +7 e porta l'obiettivo a +9: **All** deve risultare
+   disabilitato. Verifica che compaia una sola copia, con 2 Phracon e 100 Zeny. Seleziona poi la riga +4,
+   porta di nuovo l'obiettivo a +9 e attiva **All**: compaiono solo le tre copie +4,
+   con 15 Phracon e 750 Zeny.
    Senza materiali o Zeny sufficienti non deve partire alcun tiro.
 4. Conferma con materiali sufficienti. La somma di successi e distruzioni deve essere 3. I successi sono a +9.
    Le nove copie +0, quella +7, quella +10 e quella indossata restano intatte.

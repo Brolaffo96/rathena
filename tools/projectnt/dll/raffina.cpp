@@ -72,6 +72,7 @@ struct Finestra {
 	int fotogramma = -1;
 	int fotogramma_riposo = -1;
 	bool aperta = false, trascina = false, fuoco = true;
+	bool classico = false;
 	Fase fase = Fase::Scelta;
 	bool carte_accettate = false;
 	bool attesa = false, preventivo_in_coda = false;
@@ -89,7 +90,6 @@ struct Finestra {
 
 uint32_t ultimo_oggetto = 0;
 bool supporta_aggiornamento_lista = false;
-bool supporta_classico = false;
 
 rete::Categoria categoria_filtro(const rete::Voce& v)
 {
@@ -481,6 +481,7 @@ void apri_ritorno(bool continua)
 	nuova.x = g.x;
 	nuova.y = g.y;
 	nuova.ridotta = g.ridotta;
+	nuova.classico = g.classico;
 	nuova.aperta = true;
 	nuova.corrente.scelta.sessione = g.risultato.ritorno;
 	nuova.righe = std::move(g.aggiornate);
@@ -526,8 +527,9 @@ void completa_rilascio()
 		seleziona(g.ordine.front());
 }
 
-void lista(const char* dati, int n, bool ritorno)
+void lista(const char* dati, int n, uint16_t tipo)
 {
+	const bool ritorno = tipo == rete::ZC_RITORNO;
 	if (ritorno && g.attesa_ritorno != AttesaRitorno::Lista)
 		return;
 	const auto sessione_attesa = g.posizione_attesa ? g.corrente.scelta.sessione : g.risultato.ritorno;
@@ -566,6 +568,7 @@ void lista(const char* dati, int n, bool ritorno)
 	} else {
 		if (!l.inizio) {
 			g = {};
+			g.classico = tipo == rete::ZC_LISTA_CLASSICO;
 			g.corrente.scelta.sessione = l.sessione;
 		}
 		if (g.aperta || g.corrente.scelta.sessione != l.sessione || l.inizio != g.righe.size())
@@ -1071,7 +1074,7 @@ void dettagli(HDC dc, bool aggiorna, bool manca_materiale)
 	// I messaggi restano nel piede senza muovere le righe sotto il puntatore.
 	const bool rischio = p.gruppi && !tutti_garantiti(p);
 	const bool errore = *p.errore && !manca_materiale;
-	const int fine_testo = x_pulsante_piede(g.fase == Fase::Conferma || supporta_classico ? 1 : 0) - 4;
+	const int fine_testo = x_pulsante_piede(g.fase == Fase::Conferma || g.classico ? 1 : 0) - 4;
 	if (aggiorna)
 		testo(dc, box(10, Y_PULSANTI, fine_testo - 10, 24), "Updating quote...", C::Debole, 13);
 	else if (errore)
@@ -1311,7 +1314,7 @@ void disegna(HDC dc)
 	const bool manca_materiale = !aggiorna && g.corrente.preventivo.conto.manca_materiale;
 	dettagli(dc, aggiorna, manca_materiale);
 	inventario(dc);
-	if (supporta_classico && g.fase == Fase::Scelta)
+	if (g.classico && g.fase == Fase::Scelta)
 		tasto(dc, pulsante_piede(1), "Classic", Classico);
 	if (g.righe.empty())
 		tasto(dc, pulsante_piede(0), "Close", Chiudi);
@@ -1360,7 +1363,7 @@ void clic(Area a, int x, int y)
 		case Riduci: g.ridotta = !g.ridotta; break;
 		case Chiudi: annulla(); return;
 		case Classico:
-			if (supporta_classico && g.fase == Fase::Scelta && pnt_manda(rete::CZ_CLASSICO, &q.sessione, sizeof(q.sessione)))
+			if (g.classico && g.fase == Fase::Scelta && pnt_manda(rete::CZ_CLASSICO, &q.sessione, sizeof(q.sessione)))
 				raffina_chiudi();
 			return;
 		case Categoria: {
@@ -1438,11 +1441,10 @@ void clic(Area a, int x, int y)
 }
 } // namespace
 
-void raffina_benvenuto(uint16_t protocollo, uint32_t char_id, bool classico)
+void raffina_benvenuto(uint16_t protocollo, uint32_t char_id)
 {
 	// Dalla v14 RITORNO aggiorna anche una lista aperta, prima del primo preventivo.
 	supporta_aggiornamento_lista = rete::supporta_aggiornamento_lista(protocollo);
-	supporta_classico = classico && protocollo >= rete::VERSIONE_CLASSICO;
 	static uint32_t personaggio = 0;
 	if (!char_id || personaggio != char_id)
 		ultimo_oggetto = 0;
@@ -1451,8 +1453,8 @@ void raffina_benvenuto(uint16_t protocollo, uint32_t char_id, bool classico)
 
 void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 {
-	if (tipo == rete::ZC_LISTA || tipo == rete::ZC_RITORNO) {
-		lista(dati, n, tipo == rete::ZC_RITORNO);
+	if (tipo == rete::ZC_LISTA || tipo == rete::ZC_LISTA_CLASSICO || tipo == rete::ZC_RITORNO) {
+		lista(dati, n, tipo);
 	} else if (tipo == rete::ZC_COPIE && g.aperta) {
 		rete::Posizioni p;
 		int numero;

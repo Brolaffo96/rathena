@@ -348,7 +348,7 @@ static uint32 nuovo_id() {
 	return ultimo;
 }
 
-static bool invia_lista(map_session_data& sd, Sessione& s, uint16 tipo = rete::ZC_LISTA) {
+static bool invia_lista(map_session_data& sd, Sessione& s, uint16 tipo) {
 	static_assert(MAX_REFINE <= rete::LIVELLI && MAX_SLOTS == 4);
 	rete::Lista lista = {};
 	lista.sessione = s.id;
@@ -417,7 +417,7 @@ int32 apri(map_session_data& sd, int32 npc) {
 	sd.pnt_raffina = s;
 	if (sd.pnt_dll >= rete::VERSIONE) {
 		s->id = nuovo_id();
-		if (invia_lista(sd, *s))
+		if (invia_lista(sd, *s, rete::tipo_lista(sd.pnt_dll, battle_config.feature_refineui)))
 			return -1;
 		s->id = 0;
 	}

@@ -40,6 +40,11 @@ constexpr uint16_t ZC_PREVENTIVO = 51; // <riepilogo>.?B (dimensione_riepilogo)
 constexpr uint16_t ZC_ESITO = 52; // <esito>.?B (dimensione_esito)
 constexpr uint16_t ZC_RITORNO = 53; // <sessione>.L [ <inizio>.W <totale>.W { <voce>.29B }* ] (v8+, solo id se scaduta)
 constexpr uint16_t ZC_COPIE = 54; // <sessione>.L { <posizione>.W <riga>.W }* (v10+)
+constexpr uint16_t ZC_LISTA_CLASSICO = 55; // come ZC_LISTA, con la scelta della finestra originale (v16+)
+
+constexpr uint16_t tipo_lista(uint16_t versione, bool classico) {
+	return versione >= VERSIONE_CLASSICO && classico ? ZC_LISTA_CLASSICO : ZC_LISTA;
+}
 
 constexpr int LIVELLI = 20, BLOCCO = 32;
 constexpr char SCADUTO[] = "Refine session expired. Talk to the refiner again.";
