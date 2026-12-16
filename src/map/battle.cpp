@@ -5223,7 +5223,8 @@ static void battle_calc_weapon_final_atk_modifiers(struct Damage* wd, block_list
 	int32 skill_damage = 0;
 
 	//Reject Sword bugreport:4493 by Daegaladh
-	if(wd->damage && tsc && tsc->getSCE(SC_REJECTSWORD) &&
+	// Project NT (16/12/2026): non funziona contro MVP e Mini Boss
+	if(wd->damage && tsc && tsc->getSCE(SC_REJECTSWORD) && !(src->type == BL_MOB && status_get_class_(src) == CLASS_BOSS) &&
 		(src->type!=BL_PC || (
 			((TBL_PC *)src)->weapontype1 == W_DAGGER ||
 			((TBL_PC *)src)->weapontype1 == W_1HSWORD ||

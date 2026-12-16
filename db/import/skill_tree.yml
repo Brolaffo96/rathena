@@ -41,26 +41,6 @@ Header:
   Version: 1
 
 Body:
-  # Project NT: Sharp Shooting, stessi requisiti dello Sniper
-  - Job: Clown
-    Tree:
-      - Name: SN_SHARPSHOOTING
-        MaxLevel: 5
-        Requires:
-          - Name: AC_CONCENTRATION
-            Level: 10
-          - Name: AC_DOUBLE
-            Level: 5
-  # Project NT: Sharp Shooting, stessi requisiti dello Sniper
-  - Job: Gypsy
-    Tree:
-      - Name: SN_SHARPSHOOTING
-        MaxLevel: 5
-        Requires:
-          - Name: AC_CONCENTRATION
-            Level: 10
-          - Name: AC_DOUBLE
-            Level: 5
   # Project NT (30/11/2026): Providence e Gospel hanno un solo livello
   - Job: Crusader
     Tree:
@@ -245,3 +225,41 @@ Body:
     Tree:
       - Name: ITM_TOMAHAWK
         MaxLevel: 1
+  # ----- Proposte accettate il 16/12/2026 -----
+  # (Sharp Shooting tolta a Clown e Gypsy: chi l'aveva riprende i punti al login)
+  # Full Adrenaline Rush: skill platinum, senza requisiti
+  - Job: Blacksmith
+    Tree:
+      - Name: BS_ADRENALINE2
+        MaxLevel: 1
+        Requires:
+          - Name: BS_ADRENALINE
+            Level: 0
+  # Weapon Refine: 5 livelli, +2 per livello (Lv 5: fino a +10)
+  - Job: Whitesmith
+    Tree:
+      - Name: WS_WEAPONREFINE
+        MaxLevel: 5
+  # Memorize senza Auto Spell
+  - Job: Professor
+    Tree:
+      - Name: PF_MEMORIZE
+        MaxLevel: 1
+        Requires:
+          - Name: SA_AUTOSPELL
+            Level: 0
+  # Fluid Harmony: si impara con Poem of Bragi 10 (Bard) o Service for You 10 (Dancer)
+  - Job: Bard
+    Tree:
+      - Name: BA_FLUIDHARMONY
+        MaxLevel: 1
+        Requires:
+          - Name: BA_POEMBRAGI
+            Level: 10
+  - Job: Dancer
+    Tree:
+      - Name: DC_FLUIDHARMONY
+        MaxLevel: 1
+        Requires:
+          - Name: DC_SERVICEFORYOU
+            Level: 10

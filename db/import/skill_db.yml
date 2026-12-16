@@ -188,10 +188,6 @@ Body:
           Amount: 11
         - Level: 10
           Amount: 12
-  # Soul Destroyer ad area
-  - Id: 379
-    DamageFlags:
-      Splash: true
   # Throw Spirit Sphere: portata +1
   - Id: 267
     Range: 10
@@ -204,17 +200,11 @@ Body:
     TargetType: Self
     SplashArea: -1
     Duration1: 120000
-  # Sharp Shooting anche con strumento e frusta
-  - Id: 382
-    Requires:
-      Weapon:
-        Musical: true
-        Whip: true
   # Arrow Vulcan: ci si puo' muovere finita l'animazione del primo colpo
   # (tolti i 2 s di AfterCastWalkDelay; restano i 0,3 s di default_walk_delay)
   - Id: 394
     AfterCastWalkDelay: 0
-    # Bragi (e gli altri buff) riducono l'After Cast Delay, come per le altre skill
+    # Bragi (al massimo il 50%, skill.cpp) e gli altri buff riducono l'After Cast Delay
     CastDelayFlags:
       IgnoreStatus: false
   # ----- Project NT: proposte accettate del foglio delle skill (30/11/2026) -----
@@ -471,10 +461,10 @@ Body:
     TargetType: Self
     Flags:
       NoTargetSelf: false
-  # Gospel: un solo livello con l'effetto del livello 10 (battlechant.cpp), SP del livello 10
+  # Gospel: un solo livello con l'effetto del livello 10 (battlechant.cpp), 180 SP (16/12/2026)
   - Id: 369
     Requires:
-      SpCost: 100
+      SpCost: 180
   # ----- Proposte accettate il 01/12/2026 -----
   # (Musical Strike torna a 1 colpo: tolta la voce con 2 colpi)
   # Finger Offensive: consuma una sola sfera a ogni livello (i colpi restano 1-5, throwspiritsphere.cpp)
@@ -893,3 +883,94 @@ Body:
     Flags:
       IsNpc: false
       IsQuest: true
+  # ----- Proposte accettate il 16/12/2026 -----
+  # Gravitation Field: niente ritardo dopo il lancio (chi la lancia resta libero, gravitationfield.cpp), ma una sola
+  # area attiva per giocatore (prima era cosi' per forza, perche' restava bloccato fino alla fine)
+  - Id: 484
+    AfterCastActDelay: 0
+    ActiveInstance: 1
+  # Mind Breaker: anche sui membri del party, SP 30 ... 70 (effetto in mindbreaker.cpp, divieti in skill_nocast_db.txt)
+  - Id: 402
+    TargetType: Support
+    Flags:
+      NoTargetSelf: true
+    Requires:
+      SpCost:
+        - Level: 1
+          Amount: 30
+        - Level: 2
+          Amount: 40
+        - Level: 3
+          Amount: 50
+        - Level: 4
+          Amount: 60
+        - Level: 5
+          Amount: 70
+  # Cart Boost: 30 SP, 150 s
+  - Id: 387
+    Duration1: 150000
+    Requires:
+      SpCost: 30
+  # Full Adrenaline Rush: skill platinum di Blacksmith e Whitesmith (Platinum Skill NPC), senza Soul Linker
+  - Id: 459
+    Flags:
+      IsSpirit: false
+      IsQuest: true
+  # Fluid Harmony (skill nuove, projectnt_armonia.hpp): Poem of Bragi e Service for You insieme, al livello 10.
+  # L'area (Unit) e' quella della canzone della classe: decide l'animazione a terra.
+  - Id: 4904
+    Name: BA_FLUIDHARMONY
+    Description: Fluid Harmony
+    MaxLevel: 1
+    Type: Misc
+    TargetType: Self
+    DamageFlags:
+      NoDamage: true
+    Flags:
+      IsSong: true
+      IgnoreLandProtector: true
+    Hit: Single
+    HitCount: 1
+    Duration1: 180000
+    Duration2: 60000
+    Requires:
+      SpCost: 170
+      Weapon:
+        Musical: true
+        Whip: true
+    Unit:
+      Id: Poembragi
+      Layout: 4
+      Interval: -1
+      Flag:
+        NoMob: true
+        Song: true
+    Status: PoemBragi
+  - Id: 4905
+    Name: DC_FLUIDHARMONY
+    Description: Fluid Harmony
+    MaxLevel: 1
+    Type: Misc
+    TargetType: Self
+    DamageFlags:
+      NoDamage: true
+    Flags:
+      IsSong: true
+      IgnoreLandProtector: true
+    Hit: Single
+    HitCount: 1
+    Duration1: 180000
+    Duration2: 60000
+    Requires:
+      SpCost: 170
+      Weapon:
+        Musical: true
+        Whip: true
+    Unit:
+      Id: Serviceforyou
+      Layout: 4
+      Interval: -1
+      Flag:
+        NoMob: true
+        Dance: true
+    Status: Service4U

@@ -7,6 +7,8 @@
 
 #include "map/status.hpp"
 
+#include <custom/projectnt_skills.hpp>
+
 SkillGravitationField::SkillGravitationField() : SkillImpl(HW_GRAVITATION) {
 }
 
@@ -25,7 +27,8 @@ void SkillGravitationField::castendPos2(block_list* src, int32 x, int32 y, uint1
 	std::shared_ptr<s_skill_unit_group> sg;
 	sc_type type = skill_get_sc(getSkillId());
 
-	if ((sg = skill_unitsetting(src,getSkillId(),skill_lv,x,y,0)))
+	// Project NT (16/12/2026): il giocatore che la lancia resta libero di muoversi e agire (niente stato su di se')
+	if ((sg = skill_unitsetting(src,getSkillId(),skill_lv,x,y,0)) && !projectnt::is_player(src))
 		sc_start4(src,src,type,100,skill_lv,0,BCT_SELF,sg->group_id,skill_get_time(getSkillId(),skill_lv));
 	flag|=1;
 #endif

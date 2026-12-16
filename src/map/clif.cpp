@@ -7334,7 +7334,7 @@ void clif_item_refine_list( map_session_data& sd ){
 	p->packetType = HEADER_ZC_NOTIFY_WEAPONITEMLIST;
 	p->packetLength = sizeof( *p );
 
-	uint16 skill_lv = pc_checkskill( &sd, WS_WEAPONREFINE );
+	uint16 skill_lv = projectnt::weaponrefine_max( pc_checkskill( &sd, WS_WEAPONREFINE ) ); // Project NT: +2 per livello
 
 	int32 refine_item[MAX_WEAPON_LEVEL];
 
