@@ -7,7 +7,6 @@
 #include <array>
 #include <cstring>
 #include <iterator>
-#include <map>
 #include <memory>
 #include <random>
 #include <tuple>
@@ -57,10 +56,9 @@ struct Preventivo {
 	Scelta scelta = {};
 	std::vector<Copia> copie;
 	double probabilita = 0; // tutte le copie partono dallo stesso livello
-	std::map<t_itemid, int32> materiali;
 	// Stesso oggetto e tipo di costo per tutte le copie. Conserva anche le soglie dei singoli livelli.
+	Consumo massimo;
 	Passi passi = {};
-	int64 zeny = 0;
 	int32 speciali = 0;
 	bool scaduto = false;
 	bool garantito = true, con_carte = false, manca_materiale = false;
@@ -176,9 +174,9 @@ static int32 quantita_materiale(const map_session_data& sd, int32 i, t_itemid id
 
 // Nessun consumo fino alla verifica di TUTTE le pile e di tutti gli zeny. pc_delitem non sposta gli altri indici.
 static std::string verifica_costi(map_session_data& sd, Preventivo& p) {
-	if (p.zeny > MAX_ZENY || p.zeny > sd.status.zeny)
+	if (p.massimo.zeny > MAX_ZENY || p.massimo.zeny > sd.status.zeny)
 		return "Not enough zeny.";
-	for (auto [id, quanti] : p.materiali) {
+	for (auto [id, quanti] : p.massimo.materiali) {
 		for (int32 i = 0; i < MAX_INVENTORY && quanti > 0; ++i) {
 			const int32 n = std::min(quanti, quantita_materiale(sd, i, id));
 			if (!n)
@@ -247,9 +245,7 @@ static std::string calcola(map_session_data& sd, Scelta scelta, Preventivo& p) {
 		for (int32 k = it.refine; k < scelta.livello; ++k) {
 			p.passi[k] = { costi[k]->chance, costi[k]->nameid, costi[k]->zeny };
 			p.garantito &= costi[k]->chance >= 10000;
-			p.zeny += costi[k]->zeny;
-			if (costi[k]->nameid)
-				++p.materiali[costi[k]->nameid];
+			p.massimo.aggiungi(p.passi[k]);
 		}
 	}
 	return inclusa ? verifica_costi(sd, p) : CAMBIATO;
@@ -278,7 +274,8 @@ static std::string esegui(map_session_data& sd, rete::Esito& esito, bool consens
 	sd.pnt_raffina.reset(); // conferma monouso, anche in caso di errore
 	if (!errore.empty())
 		return errore;
-	if (p.copie != prima.copie || p.materiali != prima.materiali || p.zeny != prima.zeny || p.passi != prima.passi)
+	if (p.copie != prima.copie || p.passi != prima.passi ||
+	    p.massimo.materiali != prima.massimo.materiali || p.massimo.zeny != prima.massimo.zeny)
 		return CAMBIATO;
 
 	std::uniform_real_distribution<double> tiro(0.0, 1.0);
@@ -302,7 +299,7 @@ static std::string esegui(map_session_data& sd, rete::Esito& esito, bool consens
 	esito.zeny_spesi = static_cast<uint32>(consumo.zeny);
 	auto& usati = consumo.materiali;
 	size_t m = 0;
-	for (const auto& costo : p.materiali)
+	for (const auto& costo : p.massimo.materiali)
 		esito.usati[m++] = usati[costo.first];
 	// Preleva dalle sole pile gia' verificate, lasciando in inventario il resto.
 	for (auto [i, n] : p.prelievi) {
@@ -462,9 +459,9 @@ int32 preventivo(map_session_data& sd, int32 indice, int32 livello, bool tutte) 
 		mes(std::string(itemdb_ename(r->prima.oggetto.nameid)) + (p.carte_diverse() ? " (mixed cards)" : "") + " to +" + to_string(livello));
 		mes(to_string(p.copie.size()) + " from +" + to_string(p.copie.front().oggetto.refine) +
 		    " at " + percentuale(p.probabilita) + " each");
-		for (auto [id, n] : p.materiali)
+		for (auto [id, n] : p.massimo.materiali)
 			mes(to_string(n) + " x " + itemdb_ename(id));
-		mes("Maximum cost: " + to_string(p.zeny) + " Zeny");
+		mes("Maximum cost: " + to_string(p.massimo.zeny) + " Zeny");
 		mes("Bring the full amount. You keep unused ore and Zeny.");
 		if (p.speciali)
 			mes("^CC0000Special items included (cards, options, grade, bound or favorite) x" + to_string(p.speciali) + "^000000");
@@ -507,11 +504,11 @@ std::string conferma(map_session_data& sd, bool tutte, bool consenso_carte) {
 	}
 	if (completato(e)) {
 		size_t m = 0;
-		for (auto [id, n] : s->preventivo.materiali) {
+		for (auto [id, n] : s->preventivo.massimo.materiali) {
 			auto usati = e.usati[m++];
 			testo += "\n" + std::string(itemdb_ename(id)) + ": " + to_string(usati) + " used, " + to_string(n - usati) + " kept";
 		}
-		testo += "\n" + ricevuta_zeny(s->preventivo.zeny, e.zeny_spesi);
+		testo += "\n" + ricevuta_zeny(s->preventivo.massimo.zeny, e.zeny_spesi);
 	}
 	return testo;
 }
@@ -539,7 +536,7 @@ static void invia_preventivo(map_session_data& sd, Sessione& s, const rete::Rich
 	r.compatibili = p.compatibili;
 	r.totale = static_cast<uint16>(p.copie.size());
 	r.speciali = p.speciali;
-	r.zeny = p.zeny;
+	r.zeny = p.massimo.zeny;
 	if (!p.copie.empty()) {
 		auto& g = r.da[r.gruppi++];
 		g.da = p.copie.front().oggetto.refine;
@@ -547,7 +544,7 @@ static void invia_preventivo(map_session_data& sd, Sessione& s, const rete::Rich
 		safestrncpy(g.probabilita, percentuale(p.probabilita).c_str(), sizeof(g.probabilita));
 	}
 	const bool scorte = sd.pnt_dll >= rete::VERSIONE_SCORTE;
-	for (auto [id, numero] : p.materiali) {
+	for (auto [id, numero] : p.massimo.materiali) {
 		if (scorte)
 			for (int32 i = 0; i < MAX_INVENTORY; ++i)
 				r.disponibili[r.materiali] += quantita_materiale(sd, i, id);

@@ -29,22 +29,26 @@ inline bool completato(const rete::Esito& e) {
 struct Consumo {
 	std::map<uint32_t, int32_t> materiali;
 	int64_t zeny = 0;
+
+	void aggiungi(const Passo& passo) {
+		zeny += passo.zeny;
+		if (passo.materiale)
+			++materiali[passo.materiale];
+	}
 };
 
 // Un solo tiro per copia. Il costo comprende il passo fallito e si ferma alla prima rottura.
 inline bool risolvi(const Passi& passi, int da, int obiettivo, double tiro, Consumo& consumo, rete::Esito& esito) {
 	double soglia = 1;
 	for (int k = da; k < obiettivo; ++k) {
-		auto [probabilita, materiale, zeny] = passi[k];
-		consumo.zeny += zeny;
-		if (materiale)
-			++consumo.materiali[materiale];
-		soglia *= probabilita / 10000.0;
+		const auto& passo = passi[k];
+		consumo.aggiungi(passo);
+		soglia *= passo.probabilita / 10000.0;
 		if (tiro >= soglia) {
 			++esito.rotte[k];
 			return false;
 		}
-		if (probabilita < 10000)
+		if (passo.probabilita < 10000)
 			++esito.raggiunte[k];
 	}
 	++esito.riuscite;
