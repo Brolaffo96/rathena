@@ -530,6 +530,9 @@ bool disegna_balloon(const char* testo, int& w, int& h)
 		const auto* gestore = reinterpret_cast<const uintptr_t*>(GESTORE_FINESTRE);
 		if (!pnt_leggibile(gestore, sizeof(*gestore)) || *gestore != 0xd27a48 || !pnt_leggibile(vt, 0x48) ||
 		    vt[0] != 0x5255c0 || vt[1] != 0x5333a0 || vt[0x44 / 4] != 0x52e9f0 ||
+		    !firma_balloon(vt[0], "\x55\x8b\xec\x6a\xff\x68\x6c\x95\xbb\x00") ||
+		    !firma_balloon(vt[1], "\x55\x8b\xec\x56\xff\x75\x0c\x8b\xf1\xff\x75\x08") ||
+		    !firma_balloon(vt[0x44 / 4], "\x55\x8b\xec\x83\xec\x10\x56\x8b\xf1\x8b\x86\x84\x00\x00\x00") ||
 		    !firma_balloon(0xa8d8c0, "\x55\x8b\xec\x53\x8b\xd9\x56\x57\x8b\x4b\x24") ||
 		    !firma_balloon(0x522b40, "\x55\x8b\xec\x6a\xff\x68\x66\x7f\xbb\x00") ||
 		    !firma_balloon(0x5376d0, "\x55\x8b\xec\x83\xec\x08\x53\x8b\xd9"))
