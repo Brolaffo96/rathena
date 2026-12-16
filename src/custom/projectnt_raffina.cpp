@@ -457,6 +457,17 @@ int32 preventivo(map_session_data& sd, int32 indice, int32 livello, bool tutte) 
 	auto mes = [&](const std::string& testo) { clif_scriptmes(sd, s.npc, testo.c_str()); };
 	if (!p.copie.empty()) {
 		mes(std::string(itemdb_ename(r->prima.oggetto.nameid)) + (p.carte_diverse() ? " (mixed cards)" : "") + " to +" + to_string(livello));
+		if (!tutte && p.con_carte) {
+			std::string carte;
+			for (auto id : p.copie.front().oggetto.card) {
+				if (!id)
+					continue;
+				if (!carte.empty())
+					carte += ", ";
+				carte += itemdb_ename(id);
+			}
+			mes("Cards: " + carte);
+		}
 		mes(to_string(p.copie.size()) + " from +" + to_string(p.copie.front().oggetto.refine) +
 		    " at " + percentuale(p.probabilita) + " each");
 		for (auto [id, n] : p.massimo.materiali)

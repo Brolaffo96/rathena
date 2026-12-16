@@ -1114,6 +1114,8 @@ Il riepilogo sopra lo storico indica materiali e Zeny usati e conservati.
 **Back** ricarica l'inventario dal fabbro. Dopo un successo singolo, se la copia e' ancora idonea,
 **Refine** permette di proseguire di un livello. Il costo del tentativo successivo e' distinto da quello precedente.
 La finestra e il dialogo NPC chiedono conferma solo per i tentativi a rischio.
+Nel dialogo senza DLL, **Single** elenca le carte della copia scelta in ordine di slot, comprese
+le ripetizioni. **All** segnala "mixed cards" se le copie hanno carte diverse.
 
 **Aspetto della finestra**. Refine usa lo stesso sistema di finestre di Project NT Settings e del catalogo.
 Si trascina dalla barra del titolo. Il pulsante di riduzione conserva la scelta.
