@@ -1491,13 +1491,11 @@ void disegna(HDC dc)
 
 	tema_barra_azioni(dc, box(0, Y_AZIONI, W, H - Y_AZIONI), true);
 	if (!g.esito.empty() && !g.righe.empty()) {
-		const auto& s = g.esito;
-		size_t a = s.find('\n');
-		testo(dc, box(10, 115, W - 20, 40), nome(g.righe[g.scelta.riga].id), C::Accento, 20, true, DT_CENTER);
-		tema_campo(dc, box(8, 153, W - 16, 145), false);
-		testo(dc, box(13, a == string::npos ? 203 : 178, W - 26, 44), s.substr(0, a), C::Testo, 18, true, DT_CENTER);
-		if (a != string::npos)
-			testo(dc, box(13, 228, W - 26, 44), s.substr(a + 1), C::Testo, 18, true, DT_CENTER);
+		// Anche per gli esiti solo testuali conserva la fornace, senza riattivare il preventivo.
+		if (!fornace(dc, false))
+			tabella_costi(dc, false);
+		pnt_scrivi(dc, box(8, Y_CORPO, X_FORNACE - 16, Y_AZIONI - Y_CORPO), g.esito.c_str(),
+		           tema_colore(C::Testo), pnt_font(13, true), DT_CENTER | DT_VCENTER | DT_WORDBREAK);
 		tasto(dc, pulsante_piede(0), "Close", Chiudi);
 		return;
 	}
@@ -1817,8 +1815,8 @@ bool raffina_animazione(DWORD ora)
 {
 	if (!g.aperta || g.ridotta)
 		return false;
-	if (g.inviata)
-		return g.fotogramma != fotogramma(ora);
+	if (g.inviata && g.fotogramma != fotogramma(ora))
+		return true;
 	return g.fotogramma_riposo >= 0 && g.fotogramma_riposo != riposo(ora);
 }
 

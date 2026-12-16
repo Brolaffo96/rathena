@@ -11,6 +11,7 @@ static_assert(6 < rete::VERSIONE && 7 >= rete::VERSIONE, "Il client ping v6 usa 
 
 // Client senza risorse grafiche. Osserva le scritte e usa le relative aree per i clic.
 static std::map<std::string, RECT> schermo;
+static std::map<std::string, UINT> formato;
 static uint16_t inviato;
 static rete::Richiesta scelta;
 bool pnt_manda(uint16_t tipo, const void* dati, size_t n) {
@@ -23,7 +24,10 @@ const PntOggetto* oggetto(uint32_t id) {
 	static const PntOggetto knife{1201, "Knife", "", 3}, card{4001, "Poring Card"};
 	return id == knife.id ? &knife : &card;
 }
-void pnt_scrivi(HDC, const RECT& r, const char* s, COLORREF, HFONT, UINT) { schermo[s] = r; }
+void pnt_scrivi(HDC, const RECT& r, const char* s, COLORREF, HFONT, UINT stile) {
+	schermo[s] = r;
+	formato[s] = stile;
+}
 void tema_testo(HDC, const RECT& r, const char* s, PntColore, int, bool, UINT) { schermo[s] = r; }
 void tema_bottone(HDC, const RECT& r, const char* s, PntStato, bool, bool) { schermo[s] = r; }
 void tema_con_skin(HDC dc, void (*f)(HDC)) { f(dc); }
@@ -67,6 +71,7 @@ void tema_separatore(HDC, int, int, int) {}
 
 void disegna() {
 	schermo.clear();
+	formato.clear();
 	raffina_disegna(nullptr);
 }
 void clic(const char* testo) {
@@ -150,7 +155,7 @@ void prova(bool carte_diverse, int versione) {
 	raffina_chiudi();
 }
 
-void prova_scadenza(bool precedente) {
+void conferma_singola(int versione) {
 	rete::Lista lista{1, 0, 1};
 	lista.voci[0] = {1201, 1, 1, 3, 0, 10, rete::Arma};
 	raffina_pacchetto(rete::ZC_LISTA, (const char*)&lista, offsetof(rete::Lista, voci) + sizeof(rete::Voce));
@@ -158,14 +163,34 @@ void prova_scadenza(bool precedente) {
 	p.da[0] = {1, 3, "100%"};
 	p.costo[0] = {1010, 1};
 	p.garantito = 1;
-	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, rete::dimensione_riepilogo(precedente ? 14 : 15));
+	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, rete::dimensione_riepilogo(versione));
 	clic("Refine");
+}
+
+void prova_scadenza(bool precedente) {
+	conferma_singola(precedente ? 14 : 15);
 	unsigned char dati[320] = {1};
 	strcpy_s(reinterpret_cast<char*>(dati + 4), 128, precedente ? rete::SCADUTO : "Session ended");
 	dati[319] = 1;
 	raffina_pacchetto(rete::ZC_ESITO, (const char*)dati, precedente ? 319 : 320);
 	if (raffina_aperta())
 		exit(4);
+}
+
+void prova_preventivo_cambiato() {
+	conferma_singola(15);
+	rete::Esito e{1, "Inventory or rates changed. Talk to the refiner again."};
+	raffina_pacchetto(rete::ZC_ESITO, (const char*)&e, sizeof(e));
+	disegna();
+	RECT finestra{};
+	if (!raffina_rect(finestra) || !schermo.count(e.testo) ||
+	    schermo.at(e.testo).right > (finestra.left + finestra.right) / 2 ||
+	    !(formato[e.testo] & DT_WORDBREAK) || !schermo.count("+3 Knife [3]")) {
+		fprintf(stderr, "Il messaggio deve andare a capo nella lista, con l'oggetto ancora nella fornace.\n");
+		exit(5);
+	}
+	clic("Close");
+	assert(!raffina_aperta());
 }
 
 void prova_ritorno(int versione) {
@@ -232,6 +257,7 @@ int main() {
 	prova_scarto();
 	prova_scadenza(true);
 	prova_scadenza(false);
+	prova_preventivo_cambiato();
 	prova_consumi();
 	prova_ritorno(13);
 	prova_ritorno(14);

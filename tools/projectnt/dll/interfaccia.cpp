@@ -1200,6 +1200,20 @@ void pnt_scrivi(HDC dc, const RECT& r, const char* testo, COLORREF c, HFONT f, U
 	HGDIOBJ prima = SelectObject(dc, f);
 	SetBkMode(dc, TRANSPARENT);
 	SetTextColor(dc, c);
+	// Solo i messaggi su piu' righe richiedono DrawText. DT_VCENTER da solo
+	// funziona su una riga, quindi centriamo il blocco dopo averlo misurato.
+	if (formato & DT_WORDBREAK) {
+		RECT area = r;
+		const UINT stile = (formato & ~DT_VCENTER) | DT_NOPREFIX;
+		if (formato & DT_VCENTER) {
+			RECT misura_testo = r;
+			const int altezza = DrawTextA(dc, testo, n, &misura_testo, stile | DT_CALCRECT);
+			area.top += std::max(0L, (r.bottom - r.top - altezza) / 2);
+		}
+		DrawTextA(dc, testo, n, &area, stile);
+		SelectObject(dc, prima);
+		return;
+	}
 	SIZE dim = misura(dc, f, testo, n);
 	int w = r.right - r.left;
 	std::string corto;
