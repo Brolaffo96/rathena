@@ -1136,6 +1136,9 @@ la scelta, la conferma e l'annullamento. Il client mostra i dati del server e pr
 Dal protocollo 8 un risultato completato include l'id della nuova sessione. **Back** invia questo id
 col tipo 53. Il server ricontrolla la distanza e risponde col tipo 53 usando i blocchi della lista
 oppure il solo id se la sessione e' scaduta. La conferma precedente non si puo' riutilizzare.
+Dopo un successo singolo la finestra richiede subito la lista per il prossimo tentativo.
+Con un server precedente al protocollo 14, **Back** riusa questa anteprima. Dal 14 richiede
+una lista aggiornata e annulla il preventivo dell'anteprima.
 Ogni nuova scelta invalida il codice precedente. Il server ricalcola il preventivo alla conferma e respinge
 cambi di copie, costi o probabilita'. La sessione richiede la vicinanza al fabbro e non ha un limite di tempo.
 Dal protocollo 14 il risultato riporta le carte delle copie riuscite se sono tutte uguali.
@@ -1146,6 +1149,15 @@ Le DLL precedenti mantengono i formati originali. Il server rifiuta un lotto a r
 se include copie assenti dalla lista iniziale e la DLL non supporta il nuovo consenso.
 
 ### Prova in locale
+
+Dalla radice, esegui `node --test tools/projectnt/test_raffina.mjs` per il dialogo NPC.
+Per verificare consumi, carte e compatibilita' dei risultati senza avviare il gioco,
+usa un prompt MSVC x86 con le asserzioni attive e avvia il test dopo la compilazione.
+
+```bat
+cl /EHsc /std:c++17 tools/projectnt/test_esito.cpp tools/projectnt/dll/raffina.cpp user32.lib gdi32.lib
+test_esito.exe
+```
 
 1. Con un personaggio di prova usa `@warp prt_in 61 56`. Prepara dieci Knife [3] (1201) a +0, tre a +4,
    una a +10 e una indossata. Porta Phracon (1010) e Zeny. Verifica che ci siano solo due righe, x10 e x3.
