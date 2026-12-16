@@ -265,12 +265,14 @@ void prova_preventivo_in_attesa() {
 	raffina_chiudi();
 }
 
-void prepara_singola(int versione) {
-	rete::Lista lista{1, 0, 1};
-	lista.voci[0] = {1201, 1, 1, 3, 0, 10, rete::Arma};
-	raffina_pacchetto(rete::ZC_LISTA, (const char*)&lista, offsetof(rete::Lista, voci) + sizeof(rete::Voce));
-	rete::Riepilogo p{1, 1, 1, 1, 0, 50, 1, 1};
-	p.da[0] = {1, 3, "100%"};
+void prepara_singola(int versione, bool anteprima = false) {
+	const uint32_t sessione = anteprima ? 2 : 1;
+	const uint8_t livello = anteprima ? 4 : 3;
+	rete::Lista lista{sessione, 0, 1};
+	lista.voci[0] = {1201, 1, 1, livello, 0, 10, rete::Arma};
+	raffina_pacchetto(anteprima ? rete::ZC_RITORNO : rete::ZC_LISTA, (const char*)&lista, offsetof(rete::Lista, voci) + sizeof(rete::Voce));
+	rete::Riepilogo p{sessione, 1, 1, 1, 0, 50, 1, 1};
+	p.da[0] = {1, livello, "100%"};
 	p.costo[0] = {1010, 1};
 	p.garantito = 1;
 	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, rete::dimensione_riepilogo(versione));
@@ -312,23 +314,12 @@ void prova_preventivo_cambiato(bool dopo_conferma) {
 }
 
 void prova_ritorno(int versione) {
-	rete::Lista lista{1, 0, 1};
-	lista.voci[0] = {1201, 1, 1, 3, 0, 10, rete::Arma};
-	const auto dimensione = offsetof(rete::Lista, voci) + sizeof(rete::Voce);
-	raffina_pacchetto(rete::ZC_LISTA, (const char*)&lista, dimensione);
-	rete::Riepilogo p{1, 1, 1, 1, 0, 50, 1, 1};
-	p.da[0] = {1, 3, "100%"};
-	p.costo[0] = {1010, 1};
-	p.garantito = 1;
-	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, sizeof(p));
+	prepara_singola(versione);
 	clic("Refine");
 	rete::Esito e{1, "Success", 1};
 	e.ritorno = 2;
 	raffina_pacchetto(rete::ZC_ESITO, (const char*)&e, rete::dimensione_esito(versione));
-	lista.sessione = p.sessione = 2;
-	lista.voci[0].livello = p.da[0].da = 4;
-	raffina_pacchetto(rete::ZC_RITORNO, (const char*)&lista, dimensione);
-	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, sizeof(p));
+	prepara_singola(versione, true);
 	Sleep(1500);
 	inviato = 0;
 	clic("Back");
