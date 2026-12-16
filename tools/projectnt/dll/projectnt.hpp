@@ -185,6 +185,7 @@ uintptr_t pnt_gravity_sotto(int x, int y); // finestra di Gravity in cima nel pu
 void tema_tratteggio(HDC dc, int x0, int x1, int y); // linea tratteggiata (come le righe della posta)
 
 // --- Finestre nostre (interfaccia.cpp): disegno GDI scalato, mouse e tastiera dalla finestra del gioco ---
+bool interfaccia_input_attivo();
 void interfaccia_disegna(HDC dc, int larghezza, int altezza); // a ogni fotogramma (dllmain.cpp)
 float pnt_scala();
 void pnt_disegna_in_scala(HDC dc, float scala, void (*disegna)(HDC));

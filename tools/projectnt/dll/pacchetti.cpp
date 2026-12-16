@@ -179,8 +179,9 @@ void ricevuto(const char* buf, int len)
 void manda_ciao()
 {
 	char dati[2 + 16] = {};
-	// Senza il controllo dello scarto a terra il fabbro deve usare il dialogo NPC (v6).
-	const uint16_t protocollo = g_send ? PROTOCOLLO : 6;
+	// Il rilascio del mouse e il controllo dell'invio servono entrambi per
+	// evitare lo scarto a terra. Se ne manca uno resta il dialogo NPC (v6).
+	const uint16_t protocollo = g_send && interfaccia_input_attivo() ? PROTOCOLLO : 6;
 	memcpy(dati, &protocollo, sizeof(protocollo));
 	const char* v = pnt_versione();
 	size_t n = strlen(v);

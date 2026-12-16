@@ -1493,6 +1493,11 @@ PntCursore cursore_finestre()
 	return mano && mano(g_mx, g_my) ? PntCursore::Mano : PntCursore::Freccia;
 }
 
+bool interfaccia_input_attivo()
+{
+	return g_proc_gioco && IsWindow(g_hwnd);
+}
+
 void interfaccia_disegna(HDC dc, int larghezza, int altezza)
 {
 	g_larghezza = larghezza;
