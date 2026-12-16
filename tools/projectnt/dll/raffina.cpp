@@ -111,11 +111,16 @@ float scala()
 	                  (pnt_schermo_altezza() - PNT_ALTEZZA_TITOLO) / float(H - Y_CORPO + 8) });
 }
 
+RECT box(int x, int y, int w, int h, float s)
+{
+	const int cima = g.y + PNT_ALTEZZA_TITOLO;
+	return { g.x + pnt_s(float(x), s), cima + pnt_s(float(y - Y_CORPO), s),
+	         g.x + pnt_s(float(x + w), s), cima + pnt_s(float(y + h - Y_CORPO), s) };
+}
+
 RECT box(int x, int y, int w, int h)
 {
-	int cima = g.y + PNT_ALTEZZA_TITOLO;
-	return { g.x + pnt_s(float(x)), cima + pnt_s(float(y - Y_CORPO)),
-	         g.x + pnt_s(float(x + w)), cima + pnt_s(float(y + h - Y_CORPO)) };
+	return box(x, y, w, h, pnt_scala());
 }
 
 void testo(HDC dc, RECT r, const string& s, C c = C::Testo, int px = 14, bool forte = false, UINT allinea = DT_LEFT)
@@ -1553,9 +1558,7 @@ void raffina_rilascia(int x, int y, uint16_t indice)
 	RECT r;
 	if (x < 0 || y < 0 || !g.aperta || g.ridotta || g.inviata || g.conferma || !g.esito.empty() || indice < 2 || !raffina_rect(r))
 		return;
-	r.left += int(X_FORNACE * scala() + .5f);
-	r.top += PNT_ALTEZZA_TITOLO;
-	r.bottom = r.top + int(301 * scala() + .5f);
+	r = box(X_FORNACE, Y_CORPO, W - X_FORNACE, Y_AZIONI - Y_CORPO, scala());
 	if (!pnt_dentro(r, x, y) || g.posizione_attesa)
 		return;
 	// CZ_ITEM_THROW2 parte da 2, mentre la lista del raffinatore parte da 1.
@@ -1593,10 +1596,13 @@ bool raffina_scorrimento() { return g.scorre; }
 
 bool raffina_rect(RECT& r)
 {
-	if (!g.aperta || scala() <= 0)
+	if (!g.aperta)
 		return false;
-	int w = int(W * scala() + .5f);
-	int h = PNT_ALTEZZA_TITOLO + (g.ridotta ? 0 : int((H - Y_CORPO) * scala() + .5f));
+	const float s = scala();
+	if (s <= 0)
+		return false;
+	const int w = pnt_s(W, s);
+	const int h = PNT_ALTEZZA_TITOLO + (g.ridotta ? 0 : pnt_s(H - Y_CORPO, s));
 	int dx = pnt_schermo_larghezza() - w;
 	int dy = std::max(0, pnt_schermo_altezza() - h);
 	if (g.x == -1 && g.y == -1 && !g.trascina) {
@@ -1672,22 +1678,27 @@ bool raffina_mouse(UINT msg, int x, int y, WPARAM wp)
 			return true;
 		}
 	}
-	if (msg == WM_MOUSEWHEEL && !g.ridotta && g.risultato.sessione && g.fotogramma >= INIZIO_ESITO) {
-		int delta = GET_WHEEL_DELTA_WPARAM(wp) > 0 ? -1 : 1;
-		if (x >= g.x + int(X_FORNACE * scala() + .5f) || y >= g.y + PNT_ALTEZZA_TITOLO + (Y_AZIONI - Y_CORPO) * scala())
+	if (msg == WM_MOUSEWHEEL && !g.ridotta) {
+		const float s = scala();
+		if (!pnt_dentro(box(0, Y_CORPO, W, Y_AZIONI - Y_CORPO, s), x, y))
 			return true;
-		if (y < g.y + PNT_ALTEZZA_TITOLO + (Y_STORICO - Y_CORPO) * scala())
-			g.dettaglio = std::clamp(g.dettaglio + delta, 0, std::max(0, g.preventivo.conto.materiali - 1));
-		else
-			g.pagina_esito = std::clamp(g.pagina_esito + delta, 0, (int(g.livelli.size()) - 1) / RIGHE_ESITO);
-		aggiorna_controlli();
-	} else if (msg == WM_MOUSEWHEEL && !g.ridotta && !g.inviata && g.esito.empty()) {
-		int delta = GET_WHEEL_DELTA_WPARAM(wp) > 0 ? -1 : 1;
-		if (x < g.x + int(X_FORNACE * scala() + .5f) && !g.conferma)
-			g.prima = std::clamp(g.prima + delta, 0, limite_inventario());
-		else
-			g.dettaglio = std::clamp(g.dettaglio + delta, 0, (g.preventivo.conto.gruppi + g.preventivo.conto.materiali - 1) / DETTAGLI);
-		aggiorna_controlli();
+		const int delta = GET_WHEEL_DELTA_WPARAM(wp) > 0 ? -1 : 1;
+		const bool sinistra = x < g.x + pnt_s(X_FORNACE, s);
+		if (g.risultato.sessione && g.fotogramma >= INIZIO_ESITO) {
+			if (!sinistra)
+				return true;
+			if (pnt_dentro(box(0, Y_CORPO, X_FORNACE, Y_STORICO - Y_CORPO, s), x, y))
+				g.dettaglio = std::clamp(g.dettaglio + delta, 0, std::max(0, g.preventivo.conto.materiali - 1));
+			else
+				g.pagina_esito = std::clamp(g.pagina_esito + delta, 0, (int(g.livelli.size()) - 1) / RIGHE_ESITO);
+			aggiorna_controlli();
+		} else if (!g.inviata && g.esito.empty()) {
+			if (sinistra && !g.conferma)
+				g.prima = std::clamp(g.prima + delta, 0, limite_inventario());
+			else
+				g.dettaglio = std::clamp(g.dettaglio + delta, 0, (g.preventivo.conto.gruppi + g.preventivo.conto.materiali - 1) / DETTAGLI);
+			aggiorna_controlli();
+		}
 	}
 	return true;
 }

@@ -1149,7 +1149,7 @@ float pnt_scala()
 
 int pnt_s(float v)
 {
-	return static_cast<int>(v * g_scala + (v >= 0 ? 0.5f : -0.5f));
+	return pnt_s(v, g_scala);
 }
 
 HFONT pnt_font(int px, bool grassetto)

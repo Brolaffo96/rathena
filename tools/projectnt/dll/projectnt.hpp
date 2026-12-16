@@ -182,6 +182,9 @@ void tema_tratteggio(HDC dc, int x0, int x1, int y); // linea tratteggiata (come
 void interfaccia_disegna(HDC dc, int larghezza, int altezza); // a ogni fotogramma (dllmain.cpp)
 float pnt_scala();
 void pnt_disegna_in_scala(HDC dc, float scala, void (*disegna)(HDC));
+inline int pnt_s(float v, float scala) {
+	return static_cast<int>(v * scala + (v >= 0 ? 0.5f : -0.5f));
+}
 int pnt_s(float v);                       // misura scalata
 HFONT pnt_font(int px, bool grassetto);   // Tahoma, px a scala 1
 HFONT pnt_font_pixel(int px, bool grassetto); // dimensioni fisse del client
