@@ -9,6 +9,7 @@ class map_session_data;
 namespace projectnt::raffina {
 
 int32 apri(map_session_data& sd, int32 npc);
+bool dialogo_attivo(const map_session_data& sd);
 std::string voce(map_session_data& sd, int32 indice);
 std::string livelli(map_session_data& sd, int32 indice);
 // Per il dialogo: 0 garantito, 1 solo oggetti, 2 anche carte.

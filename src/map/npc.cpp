@@ -3,6 +3,7 @@
 
 #include "npc.hpp"
 #include <custom/projectnt_mercato.hpp> // Project NT: mercato
+#include <custom/projectnt_multi_refiner.hpp> // Project NT: raffinazione
 
 #include <cerrno>
 #include <cstdlib>
@@ -1155,7 +1156,7 @@ TIMER_FUNC(npc_secure_timeout_timer){
 		//case NPCT_WAIT: var starts with this value
 	}
 
-	if( DIFF_TICK(cur_tick,sd->npc_idle_tick) > (timeout*1000) ) {
+	if( DIFF_TICK(cur_tick,sd->npc_idle_tick) > (timeout*1000) && !projectnt::raffina::dialogo_attivo(*sd) ) { // Project NT: raffinazione
 		pc_close_npc(sd,1);
 	} else if(sd->st && (sd->st->state == END || sd->st->state == CLOSE)){
 		// stop timer the script is already ending

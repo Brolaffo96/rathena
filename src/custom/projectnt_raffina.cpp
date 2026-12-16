@@ -21,6 +21,7 @@
 #include "map/log.hpp"
 #include "map/npc.hpp"
 #include "map/pc.hpp"
+#include "map/script.hpp"
 #include "map/status.hpp"
 #include "projectnt_dll.hpp"
 
@@ -90,6 +91,13 @@ struct Sessione {
 	Preventivo preventivo;
 	std::unique_ptr<Preventivo> singola; // Solo per la scelta fra i due preventivi dell'NPC.
 };
+
+// La sessione può sopravvivere a Esc. Non estendere il timeout di altri dialoghi dello stesso NPC.
+bool dialogo_attivo(const map_session_data& sd) {
+	const auto& s = sd.pnt_raffina;
+	return s && !s->id && s->npc == sd.npc_id && sd.st && sd.st->script &&
+	       sd.st->script == strdb_get(script_get_userfunc_db(), "F_PNT_MultiRefiner");
+}
 
 // Solo @refineui2 apre senza NPC. Le sessioni del fabbro restano legate alla sua posizione.
 static bool sessione_valida(map_session_data& sd, int32 npc) {
