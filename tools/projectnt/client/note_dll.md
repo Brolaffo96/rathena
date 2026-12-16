@@ -139,9 +139,7 @@ la vtable e' subito dopo il puntatore al CompleteObjectLocator.
 - `conferma.cpp`: conferma d'acquisto nei negozi (ferma 0x0801 in SendPacket, sostituisce la finestrella di Gravity).
   All'arrivo della lista 0x0b3d chiede al server le mediane degli oggetti (CZ_CAT_ABITUALI 8 -> ZC_CAT_ABITUALI 12),
   cosi' l'avviso vale anche senza aver cercato l'oggetto nel catalogo. Una volta al giorno per oggetto: la
-  risposta porta la prossima mezzanotte del server e la DLL svuota le mediane solo allora. Per provare lo scarto, rilascia una pila sulla finestra, chiudi il fabbro prima di confermare
-la quantita' e verifica che nulla cada a terra. Un nuovo trascinamento deve funzionare normalmente.
-Si trascina dalla barra del titolo.
+  risposta porta la prossima mezzanotte del server e la DLL svuota le mediane solo allora. Si trascina dalla barra del titolo.
 - `tema.cpp`: colori (ruoli, `[tema]` di projectnt.ini) e pezzi delle finestre nostre; le finestre non disegnano da sole.
 
 ## Catalogo, parte B (05/12/2026)
@@ -1186,6 +1184,9 @@ test_esito.exe
    Se cambi le copie dopo il preventivo, il server deve rifiutare senza consumare nulla.
 7. Dopo un successo singolo con carte scegli **Refine** verso un livello a rischio. Verifica il nuovo
    obiettivo, la percentuale, i costi, l'avviso e il consenso. **Back** ripristina il risultato precedente.
+8. Rilascia una pila sulla finestra del Multi Refiner, chiudi il fabbro prima di confermare la quantita'
+   e verifica che nulla cada a terra. Apri di nuovo l'inventario e controlla che un nuovo trascinamento
+   di un oggetto dall'inventario funzioni normalmente.
 
 ## Menu di ESC (UIEscOptionWnd), ricerca del 13/12/2026 (per il pulsante "Project NT Settings")
 

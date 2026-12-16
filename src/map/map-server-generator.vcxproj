@@ -249,6 +249,7 @@
   <ItemGroup>
     <ClCompile Include="achievement.cpp" />
     <ClCompile Include="atcommand.cpp" />
+    <!-- Project NT: il generatore usa le stesse funzioni del mercato e del fabbro del map-server. -->
     <ClCompile Include="..\custom\projectnt_mercato.cpp" />
     <ClCompile Include="..\custom\projectnt_raffina.cpp" />
     <ClCompile Include="battle.cpp" />
