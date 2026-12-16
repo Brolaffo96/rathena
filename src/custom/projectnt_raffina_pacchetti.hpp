@@ -2,18 +2,21 @@
 // Interi little endian, nessun puntatore. La DLL rimanda solo scelte e il codice del preventivo.
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 
 namespace projectnt::raffina::rete {
 
-constexpr uint16_t VERSIONE = 6;
-constexpr uint16_t VERSIONE_STORICO = 7;
+// La DLL originale usa il protocollo 6 per il ping e ignora i pacchetti del fabbro.
+constexpr uint16_t VERSIONE = 7;
+constexpr uint16_t VERSIONE_STORICO = VERSIONE;
 constexpr uint16_t VERSIONE_RITORNO = 8;
 constexpr uint16_t VERSIONE_SCORTE = 9;
 constexpr uint16_t VERSIONE_COPIE = 10;
 constexpr uint16_t VERSIONE_ZENY = 11;
 constexpr uint16_t VERSIONE_TASSI = 12;
 constexpr uint16_t VERSIONE_CONSENSO = 13;
+constexpr uint16_t VERSIONE_CARTE = 14;
 constexpr uint16_t ZC_COPIE = 54;
 constexpr uint16_t CZ_SCELTA = 50, CZ_CONFERMA = 51, CZ_ANNULLA = 52, CZ_RITORNO = 53;
 constexpr uint16_t ZC_LISTA = 50, ZC_PREVENTIVO = 51, ZC_ESITO = 52, ZC_RITORNO = 53;
@@ -87,8 +90,24 @@ struct Esito {
 	uint32_t usati[LIVELLI]; // stesso ordine di Riepilogo::costo
 	uint32_t ritorno; // dal protocollo 8: nuova sessione per tornare alla lista, zero se non disponibile
 	uint32_t zeny_spesi; // dal protocollo 11: addebito effettivo, inclusi i tentativi falliti
+	uint8_t carte_uniformi; // dal protocollo 14: solo le copie riuscite
+	uint32_t carte[4];
 };
 #pragma pack(pop)
+
+constexpr std::size_t dimensione_esito(uint16_t versione) {
+	if (versione < VERSIONE_STORICO) return offsetof(Esito, riuscite);
+	if (versione < VERSIONE_RITORNO) return offsetof(Esito, ritorno);
+	if (versione < VERSIONE_ZENY) return offsetof(Esito, zeny_spesi);
+	if (versione < VERSIONE_CARTE) return offsetof(Esito, carte_uniformi);
+	return sizeof(Esito);
+}
+
+constexpr bool dimensione_esito_valida(std::size_t n) {
+	return n == dimensione_esito(0) || n == dimensione_esito(VERSIONE_STORICO) ||
+	       n == dimensione_esito(VERSIONE_RITORNO) || n == dimensione_esito(VERSIONE_ZENY) ||
+	       n == dimensione_esito(VERSIONE_CARTE);
+}
 
 static_assert(sizeof(Lista) <= 2000 && sizeof(Riepilogo) <= 2000 && sizeof(Esito) <= 2000);
 } // namespace projectnt::raffina::rete

@@ -1,0 +1,52 @@
+// node --test tools/projectnt/test_raffina.mjs
+// Riproduce il dialogo NPC senza client. Adatta la sintassi dello script a JS
+// e fornisce i comandi dell'interprete per un inventario di due Knife +0.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { runInNewContext } from 'node:vm';
+
+const npc = readFileSync(new URL('../../npc/custom/projectnt/raffina.txt', import.meta.url), 'utf8');
+const dialogo = npc.split(/function\s+script\s+F_PNT_MultiRefiner\s*\{/)[1].split(/^}/m)[0]
+    .replaceAll('.@', 'v.')
+    .replace(/\bmes (.*);/g, 'mes($1);')
+    .replace(/\b(next|close|end);/g, '$1();');
+
+for (const modo of [1, 2, 3]) {
+    test('costi visibili prima di ' + ['Single', 'All', 'Cancel'][modo - 1], () => {
+        let pagina = [], speso = false, scelte = 0;
+        const mes = testo => pagina.push(testo);
+        runInNewContext('(function(){' + dialogo.replaceAll('close();', 'return;') + '})()', {
+            v: { inizio: 0 }, min: Math.min, mes,
+            next() { pagina = []; },
+            pnt_raffina_apri: () => 1,
+            pnt_raffina_voce: () => '+0 Knife [3] x2',
+            pnt_raffina_livelli: () => '+1:+2:+3:+4:+5:+6:+7:+8:+9:+10',
+            pnt_raffina_preventivo(riga, livello, tutte) {
+                assert.equal(riga, 0);
+                assert.equal(livello, 7);
+                mes(tutte ? '14 x Phracon' : '7 x Phracon');
+                mes(tutte ? 'Maximum cost: 700 Zeny' : 'Maximum cost: 350 Zeny');
+                return tutte ? -2 : -1;
+            },
+            select(menu) {
+                scelte++;
+                if (scelte === 1) return 1;
+                if (scelte === 2) return 7;
+                assert.equal(scelte, 3, 'nessuna conferma extra per i livelli sicuri');
+                assert.match(menu, /Single:All/);
+                assert.ok(!speso);
+                for (const costo of ['7 x Phracon', '350 Zeny', '14 x Phracon', '700 Zeny'])
+                    assert.ok(pagina.some(riga => riga.includes(costo)), 'costo non visibile: ' + costo);
+                return modo;
+            },
+            pnt_raffina_conferma(tutte) {
+                assert.equal(Boolean(tutte), modo === 2);
+                speso = true;
+                return 'Upgrade success!';
+            },
+        }, { timeout: 1000 });
+        assert.equal(scelte, 3);
+        assert.equal(speso, modo !== 3);
+    });
+}

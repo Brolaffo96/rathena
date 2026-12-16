@@ -173,7 +173,7 @@ BUILDIN_FUNC(pnt_raffina_conferma)
 	map_session_data* sd;
 	if (!script_rid2sd(sd))
 		return SCRIPT_CMD_FAILURE;
-	auto risultato = projectnt::raffina::conferma(*sd);
+	auto risultato = projectnt::raffina::conferma(*sd, script_getnum(st, 2));
 	script_pushstrcopy(st, risultato.c_str());
 	return SCRIPT_CMD_SUCCESS;
 }

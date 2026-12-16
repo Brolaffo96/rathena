@@ -1,0 +1,186 @@
+// Da un prompt MSVC x86, nella radice del progetto:
+// cl /EHsc /std:c++17 tools/projectnt/test_esito.cpp tools/projectnt/dll/raffina.cpp user32.lib gdi32.lib
+#include "dll/projectnt.hpp"
+#include "../../src/custom/projectnt_raffina_pacchetti.hpp"
+#include "../../src/custom/projectnt_raffina_esito.hpp"
+#include <cassert>
+#include <cstdio>
+#include <map>
+namespace rete = projectnt::raffina::rete;
+static_assert(6 < rete::VERSIONE && 7 >= rete::VERSIONE, "Il client ping v6 usa il dialogo, il v7 la finestra");
+
+// Client senza risorse grafiche. Osserva le scritte e usa le relative aree per i clic.
+static std::map<std::string, RECT> schermo;
+static uint16_t inviato;
+static rete::Richiesta scelta;
+bool pnt_manda(uint16_t tipo, const void* dati, size_t n) {
+	inviato = tipo;
+	if (tipo == rete::CZ_SCELTA)
+		memcpy(&scelta, dati, n);
+	return true;
+}
+const PntOggetto* oggetto(uint32_t id) {
+	static const PntOggetto knife{1201, "Knife", "", 3}, card{4001, "Poring Card"};
+	return id == knife.id ? &knife : &card;
+}
+void pnt_scrivi(HDC, const RECT& r, const char* s, COLORREF, HFONT, UINT) { schermo[s] = r; }
+void tema_testo(HDC, const RECT& r, const char* s, PntColore, int, bool, UINT) { schermo[s] = r; }
+void tema_bottone(HDC, const RECT& r, const char* s, PntStato, bool, bool) { schermo[s] = r; }
+void tema_con_skin(HDC dc, void (*f)(HDC)) { f(dc); }
+void pnt_disegna_in_scala(HDC dc, float, void (*f)(HDC)) { f(dc); }
+int pnt_schermo_larghezza() { return 1024; }
+int pnt_schermo_altezza() { return 768; }
+float pnt_scala() { return 1; }
+int pnt_k() { return 1; }
+int pnt_s(float v) { return int(v); }
+bool pnt_dentro(const RECT& r, int x, int y) { return PtInRect(&r, {x, y}); }
+int pnt_larghezza_testo(HDC, const char* s, HFONT) { return int(strlen(s)) * 6; }
+void pnt_numero(char* s, size_t n, int64_t v) { snprintf(s, n, "%lld", v); }
+bool pnt_leggi_file(const char*, std::vector<uint8_t>&) { return false; }
+const PntIcona* oggetto_icona(uint32_t) { return nullptr; }
+const PntIcona* pnt_pezzo_ui(const char*) { return nullptr; }
+HFONT pnt_font(int, bool) { return nullptr; }
+COLORREF tema_colore(PntColore) { return 0; }
+PntTitolo tema_titolo_classico(HDC, const RECT&, const char*, int, int, bool) { return {}; }
+bool pnt_info_oggetto(uint32_t, uint8_t, uint32_t, uint8_t, const uint32_t*, const RECT&) { return false; }
+void pnt_ridisegna(void (*)(HDC)) {}
+void pnt_libera_bitmap(const PntIcona*) {}
+void pnt_disegna_pezzo(HDC, int, int, int, int, const PntIcona*, int, int, int, int) {}
+void pnt_bordo(HDC, const RECT&, COLORREF) {}
+void pnt_riempi(HDC, const RECT&, COLORREF) {}
+void tema_spunta(HDC, const RECT&, const char*, bool, bool) {}
+void tema_suggerimento_oggetto(HDC, const RECT&, int, int, const std::string&) {}
+void tema_barra_azioni(HDC, const RECT&, bool) {}
+void tema_campo(HDC, const RECT&, bool) {}
+void tema_finestra(HDC, const RECT&) {}
+void tema_freccia_orizzontale(HDC, const RECT&, bool, bool) {}
+void tema_icona(HDC, const RECT&, const PntIcona*) {}
+void tema_intestazione(HDC, const RECT&) {}
+void tema_ombra(HDC, const RECT&) {}
+void tema_riga(HDC, const RECT&, int, bool) {}
+void tema_scheda_equip(HDC, const RECT&, bool, bool, uint32_t, const char*, const char*) {}
+void tema_scorrimento(HDC, const RECT&, const RECT&) {}
+void tema_separatore(HDC, int, int, int) {}
+
+void disegna() {
+	schermo.clear();
+	raffina_disegna(nullptr);
+}
+void clic(const char* testo) {
+	disegna();
+	if (!schermo.count(testo)) {
+		fprintf(stderr, "Controllo assente: %s\n", testo);
+		exit(2);
+	}
+	auto r = schermo.at(testo);
+	int x = r.left + 2, y = (r.top + r.bottom) / 2;
+	assert(raffina_mouse(WM_LBUTTONDOWN, x, y, 0));
+	raffina_mouse(WM_LBUTTONUP, x, y, 0);
+}
+static_assert(rete::dimensione_esito(7) == 294);
+static_assert(rete::dimensione_esito(10) == 298);
+static_assert(rete::dimensione_esito(13) == 302);
+void prova(bool carte_diverse, int versione) {
+	rete::Lista lista{1, 0, 2};
+	lista.voci[0] = {1201, 1, 1, 7, 1, 10, rete::Arma, 0, {4001}};
+	lista.voci[1] = {1201, 2, 1, 7, 0, 10, rete::Arma};
+	if (!carte_diverse) {
+		lista.totale = 1;
+		lista.voci[0].numero = 2;
+	}
+	raffina_pacchetto(rete::ZC_LISTA, (const char*)&lista, offsetof(rete::Lista, voci) + lista.totale * sizeof(rete::Voce));
+	assert(scelta.riga == 0 && scelta.livello == 8);
+	rete::Riepilogo p{1, 1, 2, 1, 1, 50, 1, 1};
+	p.da[0] = {1, 7, "60%"};
+	p.costo[0] = {1010, 1};
+	p.con_carte = 1;
+	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, sizeof(p));
+	clic("All (2)");
+	assert(scelta.tutte);
+	p.totale = p.da[0].numero = p.costo[0].numero = 2;
+	p.zeny = 100;
+	p.speciali = carte_diverse ? 1 : 2;
+	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, sizeof(p));
+	clic("Refine 2 ea.");
+	clic("I accept item and card loss on failure.");
+	clic("Confirm");
+	assert(inviato == rete::CZ_CONFERMA);
+	rete::Esito e{1, "Mixed results", 1};
+	e.rotte[7] = e.raggiunte[7] = 1;
+	e.usati[0] = 2;
+	e.zeny_spesi = 80;
+	e.carte_uniformi = 1;
+	e.carte[0] = 4001;
+	raffina_pacchetto(rete::ZC_ESITO, (const char*)&e, rete::dimensione_esito(versione));
+	Sleep(1500);
+	disegna();
+	for (const auto& voce : schermo)
+		if (voce.first.find("Knife") != std::string::npos)
+			printf("%s\n", voce.first.c_str());
+	// Anche con due copie uguali all'apertura una puo' essere sostituita prima del preventivo.
+	assert(schermo.count("80 spent   20 kept") == (versione >= 11));
+	if (!schermo.count(versione >= 14 ? "+8 Knife (Poring Card)" : "+8 Knife [3]")) {
+		fprintf(stderr, "Carte dedotte dalla lista iniziale\n");
+		exit(1);
+	}
+	raffina_chiudi();
+}
+
+void prova_ritorno(int versione) {
+	rete::Lista lista{1, 0, 1};
+	lista.voci[0] = {1201, 1, 1, 3, 0, 10, rete::Arma};
+	const auto dimensione = offsetof(rete::Lista, voci) + sizeof(rete::Voce);
+	raffina_pacchetto(rete::ZC_LISTA, (const char*)&lista, dimensione);
+	rete::Riepilogo p{1, 1, 1, 1, 0, 50, 1, 1};
+	p.da[0] = {1, 3, "100%"};
+	p.costo[0] = {1010, 1};
+	p.garantito = 1;
+	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, sizeof(p));
+	clic("Refine");
+	rete::Esito e{1, "Success", 1};
+	e.ritorno = 2;
+	raffina_pacchetto(rete::ZC_ESITO, (const char*)&e, rete::dimensione_esito(versione));
+	lista.sessione = p.sessione = 2;
+	lista.voci[0].livello = p.da[0].da = 4;
+	raffina_pacchetto(rete::ZC_RITORNO, (const char*)&lista, dimensione);
+	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, sizeof(p));
+	Sleep(1500);
+	inviato = 0;
+	clic("Back");
+	if (inviato != (versione >= 14 ? rete::CZ_RITORNO : rete::CZ_SCELTA)) {
+		fprintf(stderr, "Back v%d: richiesta %d errata dopo anteprima\n", versione, inviato);
+		exit(1);
+	}
+	raffina_chiudi();
+}
+
+void prova_consumi() {
+	using namespace projectnt::raffina;
+	Passi passi{};
+	passi[3] = {10000, 985, 1000};
+	passi[4] = {6000, 985, 2000};
+	passi[5] = {5000, 985, 3000};
+	Consumo consumo;
+	rete::Esito esito{};
+	// Il primo fallisce a +5, il secondo arriva a +6, il terzo fallisce a +6.
+	assert(!risolvi(passi, 3, 6, 0.60, consumo, esito));
+	assert(consumo.materiali.at(985) == 2 && consumo.zeny == 3000);
+	assert(risolvi(passi, 3, 6, 0.29, consumo, esito));
+	assert(!risolvi(passi, 3, 6, 0.30, consumo, esito));
+	assert(consumo.materiali.at(985) == 8 && consumo.zeny == 15000);
+	assert(esito.riuscite == 1 && esito.raggiunte[3] == 0);
+	assert(esito.raggiunte[4] == 2 && esito.rotte[4] == 1);
+	assert(esito.raggiunte[5] == 1 && esito.rotte[5] == 1);
+}
+
+int main() {
+	prova_consumi();
+	prova_ritorno(13);
+	prova_ritorno(14);
+	using namespace projectnt::raffina;
+	assert(ricevuta_zeny(15000, 10000) == "Zeny: 10,000 spent, 5,000 kept");
+	assert(ricevuta_zeny(350, 350) == "Zeny: 350 spent, 0 kept");
+	prova(true, 10);
+	prova(false, 13);
+	prova(true, 14);
+}

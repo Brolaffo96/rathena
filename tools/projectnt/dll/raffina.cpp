@@ -50,6 +50,7 @@ struct Finestra {
 	int pagina_esito = 0;
 	bool ritorno = false;
 	bool anteprima = false;
+	bool aggiorna_ritorno = false;
 	rete::Richiesta prossima = {};
 	rete::Riepilogo preventivo_prossimo = {};
 	std::vector<rete::Voce> aggiornate;
@@ -198,6 +199,26 @@ string nome_equipaggiamento(const rete::Voce& v, bool fornace)
 	return prima + nome(v.id, dopo);
 }
 
+// Preferisci le parole intere. Se una parola non entra, spezzala sul confine
+// di un carattere del client, senza lasciare il livello da solo sulla prima riga.
+size_t seconda_riga(HDC dc, const string& nome, HFONT font, int spazio)
+{
+	int n = 0;
+	SIZE dim = {};
+	auto prima = SelectObject(dc, font);
+	GetTextExtentExPointA(dc, nome.c_str(), static_cast<int>(nome.size()), spazio, &n, nullptr, &dim);
+	SelectObject(dc, prima);
+	if (n <= 0 || n >= static_cast<int>(nome.size()))
+		return string::npos;
+	auto i = nome.rfind(' ', n);
+	if (i != string::npos && nome[i + 1] == '[')
+		i = i ? nome.rfind(' ', i - 1) : string::npos;
+	if (i != string::npos && i > 0 && pnt_larghezza_testo(dc, nome.c_str() + i + 1, font) <= spazio)
+		return i;
+	const char* inizio = nome.c_str();
+	return CharPrevA(inizio, inizio + n + 1) - inizio;
+}
+
 void nome_riga(HDC dc, RECT r, const string& s, COLORREF fondo)
 {
 	// Nero con opacita' 24/255 sul fondo della riga, anche durante la selezione.
@@ -217,18 +238,17 @@ void nome_riga(HDC dc, RECT r, const string& s, COLORREF fondo)
 			scrivi(r, s, px);
 			return;
 		}
-		// Mantieni il numero di slot insieme all'ultima parola del nome.
-		for (auto i = s.rfind(' '); i != string::npos && i > 0; i = s.rfind(' ', i - 1)) {
-			if (s[i + 1] == '[' || pnt_larghezza_testo(dc, s.substr(0, i).c_str(), font) > spazio)
-				continue;
-			if (px > 11 && pnt_larghezza_testo(dc, s.c_str() + i + 1, font) > spazio)
-				break;
-			RECT alto = r;
-			alto.bottom = r.top = (r.top + r.bottom) / 2;
-			scrivi(alto, s.substr(0, i), px);
-			scrivi(r, s.substr(i + 1), px);
-			return;
-		}
+		const auto i = seconda_riga(dc, s, font, spazio);
+		if (i == string::npos)
+			continue;
+		const string resto = s.substr(i + (s[i] == ' '));
+		if (px > 11 && pnt_larghezza_testo(dc, resto.c_str(), font) > spazio)
+			continue;
+		RECT alto = r;
+		alto.bottom = r.top = (r.top + r.bottom) / 2;
+		scrivi(alto, s.substr(0, i), px);
+		scrivi(r, resto, px);
+		return;
 	}
 	scrivi(r, s, 11);
 }
@@ -626,7 +646,7 @@ void consenso_carte(HDC dc)
 {
 	const RECT r = box(6, Y_PULSANTI, W - 162, 24);
 	tema_spunta(dc, r, "", g.carte_accettate, false);
-	testo(dc, box(25, Y_PULSANTI, W - 181, 24), "I agree to refine carded items.", C::Testo, 12, true);
+	testo(dc, box(25, Y_PULSANTI, W - 181, 24), "I accept item and card loss on failure.", C::Testo, 12, true);
 	g.aree.push_back({ r, AccettaCarte });
 }
 
@@ -851,22 +871,49 @@ void scritta_raffina(HDC dc, bool spento)
 	pnt_scrivi(dc, testo, " ea.", colore, font, stile);
 }
 
+void etichetta_fornace(HDC dc, RECT titolo, const string& nome, C colore, int px, const PntIcona* sfondo)
+{
+	const int spazio = titolo.right - titolo.left;
+	HFONT font = nullptr;
+	int larghezza = 0;
+	// Misura una sola volta per carattere, conservando il grassetto se possibile.
+	for (auto f : { pnt_font(px, true), pnt_font(11, true), pnt_font(11, false), pnt_font(10, false) }) {
+		font = f;
+		larghezza = pnt_larghezza_testo(dc, nome.c_str(), font);
+		if (larghezza <= spazio)
+			break;
+	}
+	const auto taglio = larghezza > spazio ? seconda_riga(dc, nome, font, spazio) : string::npos;
+	if (taglio != string::npos)
+		titolo.top = titolo.bottom - pnt_s(24);
+	if (sfondo) {
+		RECT fascia = pannello(8, 226, 246, 16);
+		if (taglio != string::npos)
+			fascia = titolo;
+		const int ampiezza = std::clamp<int>(larghezza + pnt_s(30), pnt_s(150), fascia.right - fascia.left);
+		pnt_disegna_pezzo(dc, (fascia.left + fascia.right - ampiezza) / 2, fascia.top, ampiezza, fascia.bottom - fascia.top, sfondo);
+	}
+	const auto scrivi = [&](RECT r, const string& testo) {
+		pnt_scrivi(dc, r, testo.c_str(), tema_colore(colore), font, DT_SINGLELINE | DT_VCENTER | DT_CENTER | DT_END_ELLIPSIS);
+	};
+	if (taglio == string::npos)
+		scrivi(titolo, nome);
+	else {
+		RECT sopra = titolo;
+		sopra.bottom = titolo.top = (titolo.top + titolo.bottom) / 2;
+		scrivi(sopra, nome.substr(0, taglio));
+		scrivi(titolo, nome.substr(taglio + (nome[taglio] == ' ')));
+	}
+}
+
 void nome_fornace(HDC dc, const PntIcona* sfondo)
 {
 	if (g.righe.empty())
 		return;
 	const auto& voce = g.righe[g.scelta.riga];
 	const string oggetto = "+" + to_string(voce.livello) + " " + nome_equipaggiamento(voce, true);
-	const auto font = pnt_font(12, true);
 	const RECT titolo = sfondo ? pannello(8, 228, 246, 17) : pannello(24, 0, 214, 25);
-	if (sfondo) {
-		// La fascia copre il bordo inferiore dello slot e sfuma ai lati del nome.
-		const RECT fascia = pannello(8, 226, 246, 16);
-		const int larghezza = pnt_larghezza_testo(dc, oggetto.c_str(), font);
-		const int ampiezza = std::clamp<int>(larghezza + pnt_s(30), pnt_s(150), fascia.right - fascia.left);
-		pnt_disegna_pezzo(dc, (fascia.left + fascia.right - ampiezza) / 2, fascia.top, ampiezza, fascia.bottom - fascia.top, sfondo);
-	}
-	pnt_scrivi(dc, titolo, oggetto.c_str(), tema_colore(C::NomeFornace), font, DT_SINGLELINE | DT_VCENTER | DT_CENTER | DT_END_ELLIPSIS);
+	etichetta_fornace(dc, titolo, oggetto, C::NomeFornace, 12, sfondo);
 }
 
 bool fornace(HDC dc, bool manca_materiale)
@@ -1301,11 +1348,16 @@ void esito_fornace(HDC dc)
 	testo(dc, pannello(62, 9, 138, 21), misto ? "Mixed results" : riuscite ? "Upgrade success!" : "Upgrade failed!",
 	      C::Testo, 13, true, DT_CENTER);
 	string descrizione = g.conto.totale == 1 ? "The item has been destroyed." : "All items have been destroyed.";
-	const auto id = g.righe[g.scelta.riga].id;
-	oggetto_fornace(dc, id, riuscite ? riuscite : g.conto.totale);
-	if (riuscite)
-		descrizione = livello + " " + nome_equipaggiamento(g.righe[g.scelta.riga], true);
-	testo(dc, pannello(6, 229, 250, 18), descrizione, C::Testo, 13, true, DT_CENTER);
+	auto voce = g.righe[g.scelta.riga];
+	oggetto_fornace(dc, voce.id, riuscite ? riuscite : g.conto.totale);
+	if (riuscite) {
+		// Le vecchie risposte aggregate non identificano le copie riuscite.
+		if (g.risultato.carte_uniformi)
+			memcpy(voce.carte, g.risultato.carte, sizeof(voce.carte));
+		const bool uniforme = g.conto.totale == 1 || g.risultato.carte_uniformi;
+		descrizione = livello + " " + (uniforme ? nome_equipaggiamento(voce, true) : nome(voce.id));
+	}
+	etichetta_fornace(dc, pannello(6, 229, 250, 18), descrizione, C::Testo, 13, nullptr);
 	azione_esito(dc, true, riuscite != 0);
 	azione_esito(dc, false, riuscite != 0);
 }
@@ -1478,7 +1530,7 @@ void aggiorna_controlli()
 {
 	// Fino al prossimo disegno le aree visibili servono al cursore, ma non accettano altri clic.
 	g.clic_sospesi = true;
-	pnt_ridisegna();
+	pnt_ridisegna(raffina_disegna);
 }
 
 void clic(Area a, int x, int y)
@@ -1514,10 +1566,12 @@ void clic(Area a, int x, int y)
 		case Ritorno:
 			if (g.ritorno || !g.risultato.ritorno)
 				return;
-			if (g.anteprima) {
+			if (g.anteprima && !g.aggiorna_ritorno) {
 				apri_ritorno(false);
 				break;
 			}
+			g.anteprima = false;
+			g.aggiornate.clear();
 			g.ritorno = pnt_manda(rete::CZ_RITORNO, &g.risultato.ritorno, sizeof(g.risultato.ritorno));
 			if (!g.ritorno) {
 				g.risultato = {};
@@ -1641,7 +1695,7 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 				g.preventivo_prossimo = p;
 				g.scorte = scorte;
 			}
-			pnt_ridisegna();
+			pnt_ridisegna(raffina_disegna);
 			return;
 		}
 		g.attesa = false;
@@ -1651,14 +1705,14 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 				g.scorte_minerali[p.costo[0].id] = p.disponibili[0];
 		}
 		if (!g.aggiorna && !livello_aumentato()) {
-			pnt_ridisegna();
+			pnt_ridisegna(raffina_disegna);
 			return;
 		}
 		// Il preventivo rifiutato non consuma la sessione. Conserva la selezione
 		// e richiedi un nuovo preventivo solo al prossimo aumento del livello.
 		if (!g.aggiorna && p.scaduto) {
 			seleziona(g.scelta.riga, 0);
-			pnt_ridisegna();
+			pnt_ridisegna(raffina_disegna);
 			return;
 		}
 		if (!g.aggiorna && g.scelta.tutte && p.compatibili == 1) {
@@ -1674,8 +1728,7 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 			g.dettaglio = 0;
 		}
 	} else if (tipo == rete::ZC_ESITO && g.inviata && g.esito.empty() &&
-	           (n == sizeof(rete::Esito) || n == offsetof(rete::Esito, zeny_spesi) ||
-	            n == offsetof(rete::Esito, ritorno) || n == offsetof(rete::Esito, riuscite))) {
+	           rete::dimensione_esito_valida(n)) {
 		rete::Esito e = {};
 		memcpy(&e, dati, n);
 		if (e.sessione != g.scelta.sessione)
@@ -1700,15 +1753,16 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 			g.dettaglio = 0;
 			ultimo_oggetto = g.righe[g.scelta.riga].id;
 			g.risultato = e;
+			g.aggiorna_ritorno = n >= rete::dimensione_esito(rete::VERSIONE_CARTE);
 			if (e.ritorno && e.riuscite == 1 && totale == 1 && g.scelta.livello < g.righe[g.scelta.riga].massimo)
 				g.anteprima = g.ritorno = pnt_manda(rete::CZ_RITORNO, &e.ritorno, sizeof(e.ritorno));
-			g.mostra_zeny = n == sizeof(e) && e.zeny_spesi <= g.conto.zeny;
+			g.mostra_zeny = n >= rete::dimensione_esito(rete::VERSIONE_ZENY) && e.zeny_spesi <= g.conto.zeny;
 			for (int k = 0; k < g.scelta.livello; ++k)
 				if (e.rotte[k] || e.raggiunte[k])
 					g.livelli.push_back(k);
 		}
 	}
-	pnt_ridisegna();
+	pnt_ridisegna(raffina_disegna);
 }
 
 void raffina_rilascia(int x, int y, uint16_t indice)
@@ -1880,5 +1934,5 @@ bool raffina_tasto(UINT msg, WPARAM wp, LPARAM)
 void raffina_chiudi()
 {
 	g = {};
-	pnt_ridisegna();
+	pnt_ridisegna(raffina_disegna);
 }

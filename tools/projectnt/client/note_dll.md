@@ -1087,12 +1087,12 @@ tutto quello che il traduttore deve saper fare. Un solo tipo di oggetto per inte
   Da capire chi lo fa (Lock/GetDC sul bersaglio, con chi chiama) e mandare solo i pezzi cambiati, o disegnare quelle
   scritte in un altro modo: potrebbe essere una buona parte della distanza da MyRO (~160 FPS).
 
-## Raffinazione automatica (protocollo 13)
+## Raffinazione automatica (protocollo 14)
 
 Parla con **Auto Refiner** a `izlude,134,92` con l'oggetto in inventario. Anche Hollgrehenn a prt_in,63,60 apre il Multi Refiner dopo il saluto se la funzione e' caricata.
-Con la DLL aggiornata si apre **Refine**. La versione 6 riceve il riepilogo testuale.
+Con la DLL aggiornata si apre **Refine**. La DLL originale (protocollo 6) usa il ping ma non riconosce la finestra del fabbro.
 Con i permessi per `@refineui2` puoi aprire il Multi Refiner senza NPC. `@refineui` apre la finestra classica.
-Senza DLL o con protocollo anteriore alla versione 6 si usano i menu dello stesso NPC.
+Senza DLL o con protocollo anteriore alla versione 7 si usano i menu dello stesso NPC.
 
 Auto Refiner usa soltanto i costi **Normal** di `refine_db` per il server pre-renewal.
 **All copies** seleziona le copie idonee con lo stesso ID e lo stesso livello di partenza dell'oggetto scelto,
@@ -1138,6 +1138,8 @@ col tipo 53. Il server ricontrolla la distanza e risponde col tipo 53 usando i b
 oppure il solo id se la sessione e' scaduta. La conferma precedente non si puo' riutilizzare.
 Ogni nuova scelta invalida il codice precedente. Il server ricalcola il preventivo alla conferma e respinge
 cambi di copie, costi o probabilita'. La sessione richiede la vicinanza al fabbro e non ha un limite di tempo.
+Dal protocollo 14 il risultato riporta le carte delle copie riuscite se sono tutte uguali.
+Con carte diverse o un vecchio server, per i lotti si mostra il nome base.
 Dal protocollo 13 il preventivo specifica garanzia, presenza di carte, materiali insufficienti e sessione scaduta.
 La conferma comprende il consenso per le carte, obbligatorio per le copie con carte a rischio.
 Le DLL precedenti mantengono i formati originali. Il server rifiuta un lotto a rischio con carte

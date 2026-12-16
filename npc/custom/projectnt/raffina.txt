@@ -45,11 +45,21 @@ function	script	F_PNT_MultiRefiner	{
 	if (.@menu$ == "")
 		close;
 	.@liv = select(.@menu$);
-	mes "All copies selects this item at its current refine level, including special copies.";
-	.@tutte = select("Single:All compatible copies") == 2;
 	next;
 	mes "[Auto Refiner]";
-	.@num = pnt_raffina_preventivo(.@r, .@liv, .@tutte);
+	mes "Single";
+	.@singola = pnt_raffina_preventivo(.@r, .@liv, 0);
+	if (!.@singola)
+		close;
+	mes "All copies at the same refine level (including special items)";
+	.@multiple = pnt_raffina_preventivo(.@r, .@liv, 1);
+	.@modo = select("Single:All compatible copies:Cancel");
+	if (.@modo == 3)
+		close;
+	.@tutte = .@modo == 2;
+	.@num = .@singola;
+	if (.@tutte)
+		.@num = .@multiple;
 	if (!.@num)
 		close;
 	// Solo i preventivi a rischio restituiscono un conteggio positivo.
@@ -57,7 +67,7 @@ function	script	F_PNT_MultiRefiner	{
 		if (select("Cancel:Refine " + .@num + " item(s)") != 2)
 			close;
 	}
-	.@risultato$ = pnt_raffina_conferma();
+	.@risultato$ = pnt_raffina_conferma(.@tutte);
 	next;
 	mes "[Auto Refiner]";
 	mes .@risultato$;

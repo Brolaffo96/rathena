@@ -213,7 +213,10 @@ inline void ricevi(int32 fd, map_session_data* sd) {
 			if (n > sizeof(versione_dll) - 1)
 				n = sizeof(versione_dll) - 1;
 			memcpy(versione_dll, RFIFOP(fd, 8), n);
-			sd->pnt_dll = protocollo != 0 ? protocollo : 1;
+			const uint16 versione = protocollo != 0 ? protocollo : 1;
+			if (sd->pnt_dll != versione)
+				sd->pnt_raffina.reset(); // Una conferma deve usare il protocollo del preventivo.
+			sd->pnt_dll = versione;
 			ShowInfo("Project NT: account %d usa la DLL %s (protocollo %d).\n", sd->status.account_id, versione_dll, protocollo);
 			char benvenuto[6];
 			uint16 nostro = PROTOCOLLO;

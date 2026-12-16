@@ -1,6 +1,7 @@
 // Project NT: un solo tiro per copia, dal livello attuale a quello scelto.
 // L'NPC e la finestra usano lo stesso preventivo. Nessun dato economico arriva dal client.
 #include "projectnt_multi_refiner.hpp"
+#include "projectnt_raffina_esito.hpp"
 
 #include <algorithm>
 #include <array>
@@ -54,10 +55,10 @@ struct Scelta {
 struct Preventivo {
 	Scelta scelta = {};
 	std::vector<Copia> copie;
-	std::map<int32, std::pair<int32, double>> probabilita; // livello iniziale -> numero, probabilita' per copia
+	double probabilita = 0; // tutte le copie partono dallo stesso livello
 	std::map<t_itemid, int32> materiali;
 	// Stesso oggetto e tipo di costo per tutte le copie. Conserva anche le soglie dei singoli livelli.
-	std::array<std::tuple<uint16, t_itemid, uint32>, MAX_REFINE> passi = {}; // probabilita' su 10000, materiale, Zeny
+	Passi passi = {};
 	int64 zeny = 0;
 	int32 speciali = 0;
 	bool garantito = true, con_carte = false, manca_materiale = false;
@@ -73,6 +74,7 @@ struct Sessione {
 	bool attende_ritorno = false;
 	std::vector<Riga> righe;
 	Preventivo preventivo;
+	std::unique_ptr<Preventivo> singola; // Solo per la scelta fra i due preventivi dell'NPC.
 };
 
 // Solo @refineui2 apre senza NPC. Le sessioni del fabbro restano legate alla sua posizione.
@@ -217,9 +219,7 @@ static std::string calcola(map_session_data& sd, Scelta scelta, Preventivo& p) {
 		if (!itemdb_isspecial(it.card[0]))
 			for (auto carta : it.card)
 				p.con_carte |= carta != 0;
-		auto& gruppo = p.probabilita[it.refine];
-		++gruppo.first;
-		gruppo.second = probabilita;
+		p.probabilita = probabilita;
 		for (int32 k = it.refine; k < scelta.livello; ++k) {
 			p.passi[k] = { costi[k]->chance, costi[k]->nameid, costi[k]->zeny };
 			p.garantito &= costi[k]->chance >= 10000;
@@ -235,31 +235,6 @@ static std::string percentuale(double probabilita) {
 	char testo[32];
 	safesnprintf(testo, sizeof(testo), "%.8g%%", probabilita * 100);
 	return testo;
-}
-
-struct Consumo {
-	std::map<t_itemid, int32> materiali;
-	int64 zeny = 0;
-};
-
-// Un solo tiro per copia. Il costo comprende il passo fallito e si ferma alla prima rottura.
-static bool risolvi(const Preventivo& p, int32 da, double tiro, Consumo& consumo, rete::Esito& esito) {
-	double soglia = 1;
-	for (int32 k = da; k < p.scelta.livello; ++k) {
-		auto [probabilita, materiale, zeny] = p.passi[k];
-		consumo.zeny += zeny;
-		if (materiale)
-			++consumo.materiali[materiale];
-		soglia *= probabilita / 10000.0;
-		if (tiro >= soglia) {
-			++esito.rotte[k];
-			return false;
-		}
-		if (probabilita < 10000)
-			++esito.raggiunte[k];
-	}
-	++esito.riuscite;
-	return true;
 }
 
 static std::string esegui(map_session_data& sd, rete::Esito& esito) {
@@ -279,8 +254,16 @@ static std::string esegui(map_session_data& sd, rete::Esito& esito) {
 	Consumo consumo;
 	rete::Esito risultato = esito;
 	std::vector<bool> successi;
-	for (const Copia& c : p.copie)
-		successi.push_back(risolvi(p, c.oggetto.refine, tiro(generator), consumo, risultato));
+	for (const Copia& c : p.copie) {
+		successi.push_back(risolvi(p.passi, c.oggetto.refine, p.scelta.livello, tiro(generator), consumo, risultato));
+		if (!successi.back())
+			continue;
+		if (risultato.riuscite == 1) {
+			memcpy(risultato.carte, c.oggetto.card, sizeof(risultato.carte));
+			risultato.carte_uniformi = 1;
+		} else if (memcmp(risultato.carte, c.oggetto.card, sizeof(risultato.carte)) != 0)
+			risultato.carte_uniformi = 0;
+	}
 
 	if (pc_payzeny(&sd, static_cast<int32>(consumo.zeny), LOG_TYPE_CONSUME))
 		return "Not enough zeny.";
@@ -439,14 +422,16 @@ int32 preventivo(map_session_data& sd, int32 indice, int32 livello, bool tutte) 
 	livello += r->prima.oggetto.refine;
 
 	auto& s = *sd.pnt_raffina;
-	auto& p = s.preventivo;
+	if (!tutte)
+		s.singola = std::make_unique<Preventivo>();
+	auto& p = tutte ? s.preventivo : *s.singola;
 	p = {};
 	p.errore = calcola(sd, { indice, livello, tutte }, p);
 	auto mes = [&](const std::string& testo) { clif_scriptmes(sd, s.npc, testo.c_str()); };
 	if (!p.copie.empty()) {
 		mes(std::string(itemdb_ename(r->prima.oggetto.nameid)) + " to +" + to_string(livello));
-		for (auto [da, gruppo] : p.probabilita)
-			mes(to_string(gruppo.first) + " from +" + to_string(da) + " at " + percentuale(gruppo.second) + " each");
+		mes(to_string(p.copie.size()) + " from +" + to_string(p.copie.front().oggetto.refine) +
+		    " at " + percentuale(p.probabilita) + " each");
 		for (auto [id, n] : p.materiali)
 			mes(to_string(n) + " x " + itemdb_ename(id));
 		mes("Maximum cost: " + to_string(p.zeny) + " Zeny");
@@ -466,25 +451,30 @@ int32 preventivo(map_session_data& sd, int32 indice, int32 livello, bool tutte) 
 	return (p.garantito ? -1 : 1) * static_cast<int32>(p.copie.size());
 }
 
-std::string conferma(map_session_data& sd) {
+std::string conferma(map_session_data& sd, bool tutte) {
 	auto s = sd.pnt_raffina;
 	if (!s || s->id)
 		return SCADUTO;
+	if (!tutte) {
+		if (!s->singola)
+			return SCADUTO;
+		s->preventivo = std::move(*s->singola);
+	}
+	s->singola.reset();
 	rete::Esito e = {};
 	std::string testo = esegui(sd, e);
-	bool completato = e.riuscite > 0;
 	for (int32 k = 0; k < rete::LIVELLI; ++k) {
 		if (e.rotte[k] || e.raggiunte[k]) {
-			completato = true;
 			testo += "\nTrying +" + to_string(k + 1) + ": " + to_string(e.raggiunte[k]) + " reached, " + to_string(e.rotte[k]) + " broken";
 		}
 	}
-	if (completato) {
+	if (completato(e)) {
 		size_t m = 0;
 		for (auto [id, n] : s->preventivo.materiali) {
 			auto usati = e.usati[m++];
 			testo += "\n" + std::string(itemdb_ename(id)) + ": " + to_string(usati) + " used, " + to_string(n - usati) + " kept";
 		}
+		testo += "\n" + ricevuta_zeny(s->preventivo.zeny, e.zeny_spesi);
 	}
 	return testo;
 }
@@ -513,11 +503,11 @@ static void invia_preventivo(map_session_data& sd, Sessione& s, const rete::Rich
 	r.totale = static_cast<uint16>(p.copie.size());
 	r.speciali = p.speciali;
 	r.zeny = p.zeny;
-	for (auto [livello, gruppo] : p.probabilita) {
+	if (!p.copie.empty()) {
 		auto& g = r.da[r.gruppi++];
-		g.da = livello;
-		g.numero = gruppo.first;
-		safestrncpy(g.probabilita, percentuale(gruppo.second).c_str(), sizeof(g.probabilita));
+		g.da = p.copie.front().oggetto.refine;
+		g.numero = r.totale;
+		safestrncpy(g.probabilita, percentuale(p.probabilita).c_str(), sizeof(g.probabilita));
 	}
 	const bool scorte = sd.pnt_dll >= rete::VERSIONE_SCORTE;
 	for (auto [id, numero] : p.materiali) {
@@ -563,7 +553,7 @@ void ricevi(map_session_data& sd, uint16 tipo, const void* dati, size_t n) {
 			sd.pnt_raffina.reset();
 		return;
 	}
-	if (s->attende_ritorno) {
+	if (s->attende_ritorno || (tipo == rete::CZ_RITORNO && sd.pnt_dll >= rete::VERSIONE_CARTE)) {
 		if (tipo != rete::CZ_RITORNO || n != sizeof(uint32) || sd.pnt_dll < rete::VERSIONE_RITORNO)
 			return;
 		uint32 id;
@@ -575,6 +565,9 @@ void ricevi(map_session_data& sd, uint16 tipo, const void* dati, size_t n) {
 			dll::manda(sd, rete::ZC_RITORNO, &id, sizeof(id)); // solo id: sessione scaduta
 			return;
 		}
+		// Back puo' seguire l'anteprima del prossimo livello. Invalida il vecchio preventivo.
+		s->codice = 0;
+		s->preventivo = {};
 		s->attende_ritorno = false;
 		s->righe = inventario(sd);
 		if (!invia_lista(sd, *s, rete::ZC_RITORNO))
@@ -602,10 +595,9 @@ void ricevi(map_session_data& sd, uint16 tipo, const void* dati, size_t n) {
 			safestrncpy(e.testo, "Carded items require confirmation.", sizeof(e.testo));
 		} else
 			safestrncpy(e.testo, esegui(sd, e).c_str(), sizeof(e.testo));
-		size_t lunghezza = sd.pnt_dll >= rete::VERSIONE_STORICO ? offsetof(rete::Esito, ritorno) : offsetof(rete::Esito, riuscite);
+		const size_t lunghezza = rete::dimensione_esito(sd.pnt_dll);
 		if (sd.pnt_dll >= rete::VERSIONE_RITORNO) {
-			lunghezza = sd.pnt_dll >= rete::VERSIONE_ZENY ? sizeof(e) : offsetof(rete::Esito, zeny_spesi);
-			if (e.riuscite || std::any_of(std::begin(e.rotte), std::end(e.rotte), [](uint16 n) { return n != 0; })) {
+			if (completato(e)) {
 				// La conferma precedente resta consumata. Conserva solo il legame con l'NPC.
 				auto nuova = std::make_shared<Sessione>();
 				nuova->npc = s->npc;
