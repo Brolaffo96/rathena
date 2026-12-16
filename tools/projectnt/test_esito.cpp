@@ -16,8 +16,10 @@ static uint16_t inviato;
 static rete::Richiesta scelta;
 bool pnt_manda(uint16_t tipo, const void* dati, size_t n) {
 	inviato = tipo;
-	if (tipo == rete::CZ_SCELTA)
+	if (tipo == rete::CZ_SCELTA) {
+		scelta = {};
 		memcpy(&scelta, dati, n);
+	}
 	return true;
 }
 const PntOggetto* oggetto(uint32_t id) {
@@ -65,7 +67,11 @@ void tema_icona(HDC, const RECT&, const PntIcona*) {}
 void tema_intestazione(HDC, const RECT&) {}
 void tema_ombra(HDC, const RECT&) {}
 void tema_riga(HDC, const RECT&, int, bool) {}
-void tema_scheda_equip(HDC, const RECT&, bool, bool, uint32_t, const char*, const char*) {}
+void tema_scheda_equip(HDC, const RECT& r, bool, bool attiva, uint32_t, const char* sigla, const char*) {
+	schermo[sigla] = r;
+	if (attiva)
+		schermo[std::string("active ") + sigla] = r;
+}
 void tema_scorrimento(HDC, const RECT&, const RECT&) {}
 void tema_separatore(HDC, int, int, int) {}
 
@@ -240,6 +246,41 @@ void prova_consumi() {
 	assert(esito.raggiunte[5] == 1 && esito.rotte[5] == 1);
 }
 
+void prova_rilascio_con_filtro() {
+	rete::Lista lista{1, 0, 2};
+	lista.voci[0] = {1201, 1, 2, 7, 0, 10, rete::Arma};
+	lista.voci[1] = {2102, 2, 2, 4, 0, 10, rete::Armatura, rete::Scudo};
+	raffina_pacchetto(rete::ZC_LISTA, (const char*)&lista, offsetof(rete::Lista, voci) + 2 * sizeof(rete::Voce));
+	rete::Posizioni pos{1, {{3, 1}, {4, 0}}};
+	raffina_pacchetto(rete::ZC_COPIE, (const char*)&pos, offsetof(rete::Posizioni, copie) + 2 * sizeof(pos.copie[0]));
+	rete::Riepilogo p{1, 1, 2, 1, 0, 50, 1, 1};
+	p.da[0] = {1, 7, "60%"};
+	p.costo[0] = {1010, 1};
+	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, sizeof(p));
+	clic("W");
+	clic("All (2)");
+	assert(scelta.tutte && scelta.riga == 0);
+	p.totale = p.da[0].numero = p.costo[0].numero = 2;
+	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, sizeof(p));
+
+	RECT finestra{};
+	assert(raffina_rect(finestra));
+	auto rilascia = [&](int x) {
+		inviato = 0;
+		raffina_proteggi_rilascio(x, finestra.top + 100);
+		POINT punto{};
+		assert(pnt_annulla_scarto(punto));
+		raffina_rilascia(punto.x, punto.y, 4); // Secondo scudo, posizione 3.
+		disegna();
+	};
+	rilascia(finestra.left + 20);
+	assert(!inviato && schermo.count("active W"));
+	rilascia(finestra.right - 100);
+	assert(inviato == rete::CZ_SCELTA && schermo.count("active Sh"));
+	assert(!scelta.tutte && scelta.riga == 1 && scelta.posizione == 3 && scelta.livello == 5);
+	raffina_chiudi();
+}
+
 void prova_scarto() {
 	POINT punto{};
 	raffina_proteggi_rilascio(30, 40);
@@ -255,6 +296,7 @@ void prova_scarto() {
 
 int main() {
 	prova_scarto();
+	prova_rilascio_con_filtro();
 	prova_scadenza(true);
 	prova_scadenza(false);
 	prova_preventivo_cambiato();
