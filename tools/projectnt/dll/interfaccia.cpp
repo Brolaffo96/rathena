@@ -1536,7 +1536,7 @@ void interfaccia_disegna(HDC dc, int larghezza, int altezza)
 		int m = pnt_s(320); // margine per suggerimenti e tendine che escono dalla finestra
 		for (Nostra& n : NOSTRE) {
 			const bool aggiorna = completo || n.ridisegna || (mouse && n.mouse_sporco);
-			if (!aggiorna && !(animazione && n.disegna == raffina_disegna))
+			if (!aggiorna && !(animazione && n.aperta == raffina_aperta))
 				continue;
 			n.ridisegna = n.mouse_sporco = false;
 			if (n.aperta() && n.rect(a)) {
@@ -1565,7 +1565,7 @@ void interfaccia_disegna(HDC dc, int larghezza, int altezza)
 		// semitrasparente solo se la finestra si sposta: non mentre si trascina un cursore delle impostazioni
 		aggiorna_alfa(n.strato, n.prima && n.trascinata() &&
 		              !(n.trascinata == impostazioni_trascinata && impostazioni_cursore()) &&
-		              !(n.trascinata == raffina_trascinata && raffina_scorrimento()));
+		              !(n.aperta == raffina_aperta && raffina_scorrimento()));
 	}
 	g_conf_prima = conf;
 	aggiorna_alfa(g_strato_conf, conferma_trascinata());

@@ -499,6 +499,11 @@ void tema_intestazione(HDC dc, const RECT& r)
 	pnt_riempi(dc, r, tema_colore(PntColore::Titolo));
 }
 
+static unsigned luminanza(uint32_t p)
+{
+	return (77 * GetBValue(p) + 150 * GetGValue(p) + 29 * GetRValue(p)) >> 8;
+}
+
 void tema_scheda_equip(HDC dc, const RECT& r, bool arma, bool attiva, uint32_t id, const char* sigla, const char* grafica)
 {
 	if (grafica) {
@@ -547,7 +552,7 @@ void tema_scheda_equip(HDC dc, const RECT& r, bool arma, bool attiva, uint32_t i
 				f.y = std::min(f.y, y);
 				dx = std::max(dx, x + 1);
 				fondo = std::max(fondo, y + 1);
-				const auto grigio = (77 * ((p >> 16) & 255) + 150 * ((p >> 8) & 255) + 29 * (p & 255)) >> 8;
+				const auto grigio = luminanza(p);
 				p = (p & 0xff000000) | grigio * 0x010101;
 			}
 		}
@@ -634,7 +639,7 @@ void tema_freccia_orizzontale(HDC dc, const RECT& r, bool destra, bool attiva)
 			pnt_libera_bitmap(&grigia);
 			originale = grigia = *icona;
 			for (auto& p : grigia.pixel) {
-				const unsigned tono = (77 * GetBValue(p) + 150 * GetGValue(p) + 29 * GetRValue(p)) >> 8;
+				const unsigned tono = luminanza(p);
 				p = (p & 0xff000000u) | (tono * 0x010101u);
 			}
 		}
@@ -653,45 +658,6 @@ void tema_freccia_orizzontale(HDC dc, const RECT& r, bool destra, bool attiva)
 		pnt_riempi(dc, { x + pnt_s(float(colonna)), y + pnt_s(float(5 - i)),
 		                 x + pnt_s(float(colonna + 1)), y + pnt_s(float(6 + i)) }, colore);
 	}
-}
-
-void tema_radio(HDC dc, const RECT& r, const char* testo, bool scelto, bool sopra, bool attivo)
-{
-	const int lato = pnt_s(12);
-	const int y = (r.top + r.bottom - lato) / 2;
-	const auto colore = !attivo ? PntColore::Debole : sopra ? PntColore::Accento : PntColore::Testo;
-	// Nei GRF i radio sono alla radice dell'interfaccia, nelle skin accanto agli altri pulsanti.
-	const char* nome = scelto ? "radiobtn_on" : "radiobtn_off";
-	const auto* icona = g_usa_skin ? pezzo_skin(nome) : nullptr;
-	if (!icona)
-		icona = pnt_pezzo_ui(scelto ? "^radiobtn_on" : "^radiobtn_off");
-	if (icona && !attivo) {
-		// Conserva il disegno della skin e schiarisci il grigio rispettando l'alfa premoltiplicato.
-		static PntIcona originale, grigia;
-		if (originale.w != icona->w || originale.h != icona->h || originale.pixel != icona->pixel) {
-			pnt_libera_bitmap(&grigia);
-			originale = grigia = *icona;
-			for (auto& p : grigia.pixel) {
-				const unsigned alfa = p >> 24;
-				const unsigned luce = (77 * GetBValue(p) + 150 * GetGValue(p) + 29 * GetRValue(p)) >> 8;
-				const unsigned tono = (luce + alfa) / 2;
-				p = (alfa << 24) | (tono * 0x010101u);
-			}
-		}
-		icona = &grigia;
-	}
-	if (icona)
-		pnt_disegna_pezzo(dc, r.left, y, lato, lato, icona);
-	else {
-		RECT cerchio = { r.left, y, r.left + lato, y + lato };
-		pnt_tondo(dc, cerchio, tema_colore(PntColore::Sfondo), tema_colore(colore), lato);
-		if (scelto) {
-			InflateRect(&cerchio, -pnt_s(3), -pnt_s(3));
-			const auto c = tema_colore(PntColore::Accento);
-			pnt_tondo(dc, cerchio, c, c, lato);
-		}
-	}
-	tema_testo(dc, { r.left + lato + 1, r.top, r.right, r.bottom }, testo, colore, 13, false, DT_LEFT);
 }
 
 void tema_spunta(HDC dc, const RECT& r, const char* testo, bool acceso, bool sopra)

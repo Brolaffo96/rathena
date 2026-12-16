@@ -272,6 +272,11 @@ bool conferma_pronta()
 	return g.conferma && !g.inviata && preventivo_pronto();
 }
 
+bool invia_scelta(const rete::Richiesta& q)
+{
+	return pnt_manda(rete::CZ_SCELTA, &q, q.posizione ? sizeof(q) : offsetof(rete::Richiesta, posizione));
+}
+
 // Una sola richiesta in volo. Se il giocatore cambia scelta, scarta la risposta e chiedi l'ultima.
 void chiedi()
 {
@@ -305,8 +310,7 @@ void chiedi()
 	if (!g.aggiorna)
 		g.inizio_attesa = GetTickCount();
 	g.aggiorna = false;
-	const size_t n = g.scelta.posizione ? sizeof(g.scelta) : offsetof(rete::Richiesta, posizione);
-	g.attesa = pnt_manda(rete::CZ_SCELTA, &richiesta, n);
+	g.attesa = invia_scelta(richiesta);
 	if (!g.attesa)
 		g.esito = "Connection lost. Talk to the refiner again.";
 }
@@ -352,7 +356,7 @@ void prepara_prossima()
 		q.riga = static_cast<uint16_t>(i);
 		q.livello = v.livello + 1;
 		q.posizione = copia ? posizione : 0;
-		g.ritorno = pnt_manda(rete::CZ_SCELTA, &q, copia ? sizeof(q) : offsetof(rete::Richiesta, posizione));
+		g.ritorno = invia_scelta(q);
 		return;
 	}
 }
