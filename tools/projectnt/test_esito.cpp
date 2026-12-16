@@ -248,7 +248,7 @@ void prova_preventivo_in_attesa() {
 	raffina_chiudi();
 }
 
-void conferma_singola(int versione) {
+void prepara_singola(int versione) {
 	rete::Lista lista{1, 0, 1};
 	lista.voci[0] = {1201, 1, 1, 3, 0, 10, rete::Arma};
 	raffina_pacchetto(rete::ZC_LISTA, (const char*)&lista, offsetof(rete::Lista, voci) + sizeof(rete::Voce));
@@ -257,11 +257,11 @@ void conferma_singola(int versione) {
 	p.costo[0] = {1010, 1};
 	p.garantito = 1;
 	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, rete::dimensione_riepilogo(versione));
-	clic("Refine");
 }
 
 void prova_scadenza(bool precedente) {
-	conferma_singola(precedente ? 14 : 15);
+	prepara_singola(precedente ? 14 : 15);
+	clic("Refine");
 	unsigned char dati[320] = {1};
 	strcpy_s(reinterpret_cast<char*>(dati + 4), 128, precedente ? rete::SCADUTO : "Session ended");
 	dati[319] = 1;
@@ -270,10 +270,18 @@ void prova_scadenza(bool precedente) {
 		exit(4);
 }
 
-void prova_preventivo_cambiato() {
-	conferma_singola(15);
+void prova_preventivo_cambiato(bool dopo_conferma) {
+	prepara_singola(15);
 	rete::Esito e{1, "Inventory or rates changed. Talk to the refiner again."};
-	raffina_pacchetto(rete::ZC_ESITO, (const char*)&e, sizeof(e));
+	if (dopo_conferma) {
+		clic("Refine");
+		raffina_pacchetto(rete::ZC_ESITO, (const char*)&e, sizeof(e));
+	} else {
+		clic("Increase");
+		rete::Riepilogo p{1};
+		strcpy_s(p.errore, e.testo);
+		raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, sizeof(p));
+	}
 	disegna();
 	RECT finestra{};
 	if (!raffina_rect(finestra) || !schermo.count(e.testo) ||
@@ -389,7 +397,8 @@ int main() {
 	prova_rilascio_con_filtro();
 	prova_scadenza(true);
 	prova_scadenza(false);
-	prova_preventivo_cambiato();
+	prova_preventivo_cambiato(true);
+	prova_preventivo_cambiato(false);
 	prova_consumi();
 	prova_ritorno(13);
 	prova_ritorno(14);

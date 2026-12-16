@@ -1016,7 +1016,7 @@ bool fornace(HDC dc, bool manca_materiale)
 
 	pnt_disegna_pezzo(dc, pulsante.left, pulsante.top, pulsante.right - pulsante.left, pulsante.bottom - pulsante.top, bottone);
 	scritta_raffina(dc, spento);
-	const string costo = !id || (riposo_senza_costi && (*p.errore || g.attesa)) ? "--" : to_string(p.zeny);
+	const string costo = !id || (riposo_senza_costi && (*p.errore || g.attesa || !g.esito.empty())) ? "--" : to_string(p.zeny);
 	const RECT prezzo = pannello(107, 272, 59, 16);
 	const int px = pnt_larghezza_testo(dc, costo.c_str(), pnt_font(13, true)) > prezzo.right - prezzo.left ? 11 : 13;
 	pnt_scrivi(dc, prezzo, costo.c_str(), tema_colore(C::TestoChiaro), pnt_font(px, true), DT_VCENTER | DT_SINGLELINE | DT_RIGHT);
@@ -1717,6 +1717,9 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 		}
 		if (g.aggiorna) {
 			chiedi();
+		} else if (!p.gruppi && !p.codice && *p.errore) {
+			// Nessun oggetto quotabile: il messaggio sostituisce la lista non piu' valida.
+			g.esito = p.errore;
 		} else if ((p.codice || p.gruppi) && !gruppo_valido(p, g.righe[g.scelta.riga].livello, g.scelta.tutte)) {
 			g.conto = {};
 			g.conto.sessione = p.sessione;
