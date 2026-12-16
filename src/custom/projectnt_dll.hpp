@@ -16,6 +16,7 @@
 #pragma once
 
 #include <cstring>
+#include <ctime>
 #include <string>
 
 #include <common/showmsg.hpp>
@@ -24,6 +25,8 @@
 #include <common/timer.hpp>
 
 #include "map/clif.hpp"
+#include "map/homunculus.hpp"
+#include "map/mercenary.hpp"
 #include "map/pc.hpp"
 
 #include "projectnt_beam.hpp"
@@ -35,8 +38,8 @@ namespace projectnt::dll {
 
 inline constexpr uint16 PACCHETTO_ZC = 0x0CFE; // server -> DLL
 inline constexpr uint16 PACCHETTO_CZ = 0x0CFF; // DLL -> server
-inline constexpr uint16 PROTOCOLLO = 5;        // da cambiare quando cambiano i pacchetti (2: catalogo del mercato, 3: costo a distanza,
-                                               // 4: impostazioni, 5: liste e voci del personaggio)
+inline constexpr uint16 PROTOCOLLO = 6;        // da cambiare quando cambiano i pacchetti (2: catalogo del mercato, 3: costo a distanza,
+                                               // 4: impostazioni, 5: liste e voci del personaggio, 6: ping)
 
 // Tipi DLL -> server
 inline constexpr uint16 CZ_CIAO = 1; // <protocollo>.W <versione della DLL>.?B (testo)
@@ -60,6 +63,7 @@ inline constexpr uint16 CZ_IMP_LISTA_CHIEDI = 13; // <n>.B <chiave>.24B * n: lis
 inline constexpr uint16 CZ_LOOT_CERCA = 30;  // <testo>.24B: mostri per la scheda Loot (projectnt_loot_mostri.hpp)
 inline constexpr uint16 CZ_LOOT_MOSTRO = 31; // <mob_id>.L: drop di un mostro
 inline constexpr uint16 CZ_BEAM = 40;        // <azione>.B <nameid>.L <colore>.B: lista dei beam (projectnt_beam.hpp)
+inline constexpr uint16 CZ_LATENZA = 42;     // <tick della DLL>.L: ping e ora sotto la minimappa (tools/projectnt/dll/minimappa.cpp)
 inline constexpr uint16 CZ_IMP_LISTA_CAMBIA = 14; // <azione>.B (1 aggiungi, 2 togli, 3 svuota) <chiave>.24B <valore>.32B
 // Tipi server -> DLL
 inline constexpr uint16 ZC_BENVENUTO = 1; // <protocollo>.W <char_id>.L (per le voci del personaggio della DLL)
@@ -83,6 +87,9 @@ inline constexpr uint16 ZC_IMP_APRI = 17;      // <scheda>.?B: apre la finestra 
 inline constexpr uint16 ZC_LOOT_MOSTRI = 30; // risposta a CZ_LOOT_CERCA (projectnt_loot_mostri.hpp)
 inline constexpr uint16 ZC_LOOT_DROP = 31;   // risposta a CZ_LOOT_MOSTRO
 inline constexpr uint16 ZC_BEAM = 40;        // <n>.B (<nameid>.L <colore>.B) * n: risposta a CZ_BEAM
+inline constexpr uint16 ZC_MIEI = 41;        // <homunculus>.L <mercenario>.L: id dei miei sulla mappa (0 = nessuno), per i
+                                             // numeri di danno "solo i miei" (tools/projectnt/dll/numeri_danno.cpp)
+inline constexpr uint16 ZC_LATENZA = 42;     // <tick della DLL>.L <secondi dalla mezzanotte del server>.L: risposta subito a CZ_LATENZA
 inline constexpr uint16 ZC_IMP_LISTA = 18;     // <chiave>.24B <parte>.B <ultima>.B <n>.B <valore>.32B * n (50 per parte)
 
 // Stati delle celle di ZC_CELLE (mercato: dove si puo' aprire il negozio)
@@ -109,6 +116,23 @@ inline bool manda(map_session_data& sd, uint16 tipo, const void* dati, size_t n)
 		memcpy(WFIFOP(sd.fd, 6), dati, n);
 	WFIFOSET(sd.fd, len);
 	return true;
+}
+
+// Id del mio homunculus e del mio mercenario quando sono sulla mappa (chiamata da clif_pnt_miei quando uno dei due entra
+// o esce da una mappa). Si manda solo se cambiano rispetto all'ultimo invio (sd.pnt_miei).
+inline void manda_miei(map_session_data& sd) {
+	if (sd.pnt_dll == 0)
+		return;
+	uint32 ids[2] = {
+		(sd.hd != nullptr && sd.hd->prev != nullptr) ? static_cast<uint32>(sd.hd->id) : 0,
+		(sd.md != nullptr && sd.md->prev != nullptr) ? static_cast<uint32>(sd.md->id) : 0,
+	};
+	if (ids[0] == sd.pnt_miei[0] && ids[1] == sd.pnt_miei[1])
+		return;
+	if (manda(sd, ZC_MIEI, ids, sizeof(ids))) {
+		sd.pnt_miei[0] = ids[0];
+		sd.pnt_miei[1] = ids[1];
+	}
 }
 
 inline bool manda_ping(map_session_data& sd, const char* testo) {
@@ -190,6 +214,8 @@ inline void ricevi(int32 fd, map_session_data* sd) {
 			memcpy(benvenuto, &nostro, 2);
 			memcpy(benvenuto + 2, &char_id, 4);
 			manda(*sd, ZC_BENVENUTO, benvenuto, sizeof(benvenuto));
+			sd->pnt_miei[0] = sd->pnt_miei[1] = UINT32_MAX; // sessione nuova della DLL: rimanda sempre
+			manda_miei(*sd);
 			break;
 		}
 		case CZ_PONG: {
@@ -282,6 +308,24 @@ inline void ricevi(int32 fd, map_session_data* sd) {
 			std::vector<char> r;
 			if (sd->state.active && loot_mostri::rispondi(*sd, tipo, RFIFOP(fd, 6), len - 6, CZ_LOOT_CERCA, CZ_LOOT_MOSTRO, r))
 				manda(*sd, tipo == CZ_LOOT_CERCA ? ZC_LOOT_MOSTRI : ZC_LOOT_DROP, r.data(), r.size());
+			break;
+		}
+		case CZ_LATENZA: { // Interface > Minimap: si risponde subito (la DLL misura il tempo di andata e ritorno)
+			if (len < 10)
+				return;
+			char r[8];
+			uint32 tick = RFIFOL(fd, 6);
+			time_t adesso = time(nullptr);
+			struct tm ora;
+#ifdef _WIN32
+			localtime_s(&ora, &adesso);
+#else
+			localtime_r(&adesso, &ora);
+#endif
+			uint32 secondi = static_cast<uint32>(ora.tm_hour * 3600 + ora.tm_min * 60 + ora.tm_sec);
+			memcpy(r, &tick, 4);
+			memcpy(r + 4, &secondi, 4);
+			manda(*sd, ZC_LATENZA, r, sizeof(r));
 			break;
 		}
 		case CZ_BEAM: { // scheda Beams: lista personale con il colore di ogni oggetto

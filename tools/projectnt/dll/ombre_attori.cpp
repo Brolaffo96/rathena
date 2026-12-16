@@ -18,7 +18,6 @@
 
 #include <cstdint>
 #include <cstring>
-#include <unordered_map>
 
 namespace {
 
@@ -40,8 +39,16 @@ void* g_attore_ora = nullptr; // l'attore il cui Render e' in corso
 // (Simone, 09/12/2026: la fiamma dei bracieri delle fogne usciva verdastra, arancione per la luce blu della fogna).
 // Il piu' interno vince: un effetto disegnato dentro un attore e' un effetto, e viceversa.
 int g_contesto = 0; // 0 = niente, 1 = attore, 2 = effetto
-std::unordered_map<uint64_t, uintptr_t> g_pezzi; // primo vertice -> attore (svuotata a ogni fotogramma)
-unsigned g_segnati = 0;
+// AddRP puo' arrivare 1.872 volte per campo e per fotogramma. Mantieni lo stesso
+// limite di chiavi distinte e l'ultimo valore per chiave, senza allocare un nodo
+// per ogni pezzo. Con meno di meta' tabella occupata c'e' sempre un posto libero.
+constexpr unsigned PEZZI_MAX = 8000;
+struct Pezzo { uint64_t xy; uintptr_t attore; };
+constexpr unsigned POSTI = 1u << 14;
+static_assert(PEZZI_MAX * 2 < POSTI);
+Pezzo g_pezzi[POSTI]; // attore 0 = posto libero
+uint16_t g_usati[PEZZI_MAX];
+unsigned g_n_pezzi = 0;
 
 uint64_t chiave(float x, float y)
 {
@@ -49,6 +56,15 @@ uint64_t chiave(float x, float y)
 	memcpy(&a, &x, 4);
 	memcpy(&b, &y, 4);
 	return (static_cast<uint64_t>(a) << 32) | b;
+}
+
+Pezzo& pezzo(uint64_t xy)
+{
+	uint32_t h = static_cast<uint32_t>(xy >> 32) * 0x9e3779b1u + static_cast<uint32_t>(xy);
+	unsigned i = (h * 0x85ebca6bu) >> 18;
+	while (g_pezzi[i].attore && g_pezzi[i].xy != xy)
+		i = (i + 1) & (POSTI - 1);
+	return g_pezzi[i];
 }
 
 tRender vera_di(void* self)
@@ -133,9 +149,13 @@ void ombre_attori_add_rp(void* rp)
 	__try {
 		const float* v = *static_cast<const float* const*>(rp);
 		int n = static_cast<const int*>(rp)[1];
-		if (v != nullptr && n >= 3 && g_pezzi.size() < 8000) {
-			g_pezzi[chiave(v[0], v[1])] = g_contesto == 2 ? PNT_PEZZO_EFFETTO : reinterpret_cast<uintptr_t>(g_attore_ora);
-			++g_segnati;
+		if (v != nullptr && n >= 3 && g_n_pezzi < PEZZI_MAX) {
+			auto xy = chiave(v[0], v[1]);
+			auto& p = pezzo(xy);
+			if (!p.attore)
+				g_usati[g_n_pezzi++] = static_cast<uint16_t>(&p - g_pezzi);
+			p.xy = xy;
+			p.attore = g_contesto == 2 ? PNT_PEZZO_EFFETTO : reinterpret_cast<uintptr_t>(g_attore_ora);
 		}
 	} __except (EXCEPTION_EXECUTE_HANDLER) {
 	}
@@ -145,9 +165,8 @@ void ombre_attori_add_rp(void* rp)
 // questo fotogramma ha qualcosa (se e' vuota gli agganci non funzionano e si torna al metodo della posizione)
 uintptr_t ombre_attore_di(float x, float y, bool* noto)
 {
-	*noto = !g_pezzi.empty();
-	auto it = g_pezzi.find(chiave(x, y));
-	return it == g_pezzi.end() ? 0 : it->second;
+	*noto = g_n_pezzi != 0;
+	return pezzo(chiave(x, y)).attore;
 }
 
 // dentro / fuori dal disegno di un effetto (effetti_opacita.cpp); restituisce il contesto di prima
@@ -165,5 +184,6 @@ void ombre_effetto_esce(int prima)
 // fine del fotogramma
 void ombre_attori_svuota()
 {
-	g_pezzi.clear();
+	while (g_n_pezzi)
+		g_pezzi[g_usati[--g_n_pezzi]].attore = 0;
 }

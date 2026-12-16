@@ -4,6 +4,7 @@
 #include "unit.hpp"
 
 #include <custom/projectnt_mostri.hpp> // Project NT: nomi delle skill dei mostri (scheda Monsters)
+#include <custom/projectnt_lanci.hpp> // Project NT: area dei lanci a terra (scheda Casts)
 
 #include <cstdlib>
 #include <cstring>
@@ -2229,6 +2230,10 @@ int32 unit_skilluse_id2(block_list *src, int32 target_id, uint16 skill_id, uint1
 	if(!status_check_skilluse(src, target, skill_id, 0))
 		return 0;
 
+	// Project NT: canzoni classiche, la skill ferma la canzone in corso (o la stessa canzone si ferma e basta)
+	if (sd != nullptr && !projectnt::canzone_prima_della_skill(*sd, skill_id))
+		return 0;
+
 	// Fail if the targetted skill is near NPC [Cydh]
 	if(skill->inf2[INF2_DISABLENEARNPC] && !ignore_range && skill_isNotOk_npcRange(src,skill_id,skill_lv,target->x,target->y)) {
 		if (sd)
@@ -2375,7 +2380,8 @@ int32 unit_skilluse_id2(block_list *src, int32 target_id, uint16 skill_id, uint1
 			return 0; // Arrow-path check failed.
 	}
 
-	if (!combo) // Stop attack on non-combo skills [Skotlex]
+	// Project NT: Steal del giocatore non interrompe gli attacchi (13/12/2026)
+	if (!combo && !(skill_id == TF_STEAL && sd != nullptr)) // Stop attack on non-combo skills [Skotlex]
 		unit_stop_attack(src);
 
 	ud->state.skillcastcancel = castcancel;
@@ -2676,6 +2682,10 @@ int32 unit_skilluse_pos2( block_list *src, int16 skill_x, int16 skill_y, uint16 
 	if (!status_check_skilluse(src, nullptr, skill_id, 0))
 		return 0;
 
+	// Project NT: canzoni classiche, la skill ferma la canzone in corso (o la stessa canzone si ferma e basta)
+	if (sd != nullptr && !projectnt::canzone_prima_della_skill(*sd, skill_id))
+		return 0;
+
 	// Fail if the targetted skill is near NPC [Cydh]
 	if(skill_get_inf2(skill_id, INF2_DISABLENEARNPC) && !ignore_range && skill_isNotOk_npcRange(src,skill_id,skill_lv,skill_x,skill_y)) {
 		if (sd)
@@ -2778,6 +2788,7 @@ int32 unit_skilluse_pos2( block_list *src, int16 skill_x, int16 skill_y, uint16 
 	// In official this is triggered even if no cast time.
 	clif_skillcasting(*src, nullptr, skill_x, skill_y, skill_id, skill_lv, static_cast<e_element>(skill_get_ele(skill_id, skill_lv)), casttime);
 	projectnt::mostri::annuncia(*src, skill_id); // Project NT: nome della skill sopra la testa (scheda Monsters)
+	projectnt::lanci::inizio(*src, skill_id, skill_lv, skill_x, skill_y, casttime); // Project NT: area del lancio (scheda Casts)
 
 	if( casttime > 0 ) {
 		ud->skilltimer = add_timer( tick+casttime, skill_castend_pos, src->id, 0 );
@@ -3486,6 +3497,7 @@ int32 unit_skillcastcancel(block_list *bl, char type)
 	}
 
 	clif_skillcastcancel( *bl );
+	projectnt::lanci::annulla(*bl); // Project NT: toglie l'area del lancio (scheda Casts)
 
 	return 1;
 }
@@ -3852,6 +3864,9 @@ int32 unit_remove_map_(block_list *bl, clr_type clrtype, const char* file, int32
 			map_delblock(bl);
 			break;
 	}
+
+	if (bl->type & (BL_HOM | BL_MER))
+		clif_pnt_miei(bl); // Project NT: id alla DLL del padrone
 
 	return 1;
 }

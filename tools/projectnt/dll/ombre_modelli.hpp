@@ -41,5 +41,8 @@ struct TerrenoAltezze {
 	int w = 0, h = 0;
 	float zoom = 10.0f;
 	std::vector<float> alto;
+	// parte del terreno disegnato in ombra nella lightmap di Gravity (texel della parte "ombra" sotto 200, celle in
+	// alto): le ombre del sole che Gravity ha dipinto (0 = niente, 1 = tutto). Vedi ombre_dipinte in motore_luci.cpp
+	float ombra = 0.0f;
 };
 bool terreno_altezze_da_rsw(const uint8_t* d, size_t n, TerrenoAltezze& t);

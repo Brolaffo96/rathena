@@ -785,6 +785,11 @@ uint32_t __fastcall mio_gestore_9cb(void* modo, void*, uint32_t skid, uint32_t l
 uint32_t __fastcall mio_msg_attore(void* att, void*, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t a4, uint32_t a5,
                                    uint32_t a6, uint32_t a7, uint32_t a8, uint32_t a9, uint32_t a10, uint32_t a11)
 {
+	// numeri di danno (numeri_danno.cpp): a2/a3 = messaggio, a4 = dati del colpo
+	uint32_t numeri_prima = 0;
+	if (numeri_danno_entra(att, a2, a3, a4, &numeri_prima))
+		return 0;
+	struct Numeri { uint32_t prima; ~Numeri() { numeri_danno_esci(prima); } } numeri{ numeri_prima };
 	Contesto c(op_attore(att));
 	uint32_t gid = g_luce_ctx != 0 ? 0 : gid_di(att);
 	uint16_t recente = luce_recente(gid);
@@ -816,10 +821,59 @@ uint8_t op_cskill(void* cs)
 	return op_creatore(creatore);
 }
 
+// --- Aree delle canzoni (13/12/2026) -------------------------------------------------------------------------------
+// CSkill::OnProcess (0x89d980) sceglie l'animazione di ogni cella a terra con un elenco per unita' (0x7e-0x10c,
+// tabella 0x89f39c / 0x89f240). Il client 2022 (Renewal) ha tolto le canzoni classiche: le unita' 0x9e-0xaf vanno
+// al caso vuoto 0x89f230 e le aree non si vedono. Qui si fa quello che il client fa per le altre celle (es. 0xcc con
+// EF_BOTTOM_MANHOLE): LaunchEffect dell'effetto a terra della canzone, salvato in [CSkill + 0x400] e tenuto vivo.
+const uintptr_t CSKILL_UNITA = 0x74aea0;  // thiscall, numero dell'unita' (come all'inizio di OnProcess)
+const uintptr_t CSKILL_PRIMA_1 = 0x74d950; // le due chiamate di OnProcess prima dell'elenco
+const uintptr_t CSKILL_PRIMA_2 = 0x74f1e0;
+
+// Unita' UNT_* della canzone -> EF_BOTTOM_* (src/map/skill.hpp e src/map/script.hpp); 0 = non e' una canzone
+int effetto_canzone(uint32_t unita)
+{
+	if (unita >= 0x9e && unita <= 0xa5) // Lullaby ... Siegfried
+		return static_cast<int>(unita) + 0x78;
+	if (unita == 0xa6) // Dissonance
+		return 0x115;
+	if (unita >= 0xa7 && unita <= 0xaf) // Whistle ... Service for You
+		return static_cast<int>(unita) + 0x77;
+	return 0;
+}
+
+// true = cella di una canzone fatta qui (OnProcess restituisce 1), false = la fa il client
+bool canzone_processa(void* cs)
+{
+	__try {
+		uint8_t* p = static_cast<uint8_t*>(cs);
+		int eff = effetto_canzone(reinterpret_cast<uint32_t(__thiscall*)(void*)>(CSKILL_UNITA)(cs));
+		if (eff == 0)
+			return false;
+		reinterpret_cast<void(__thiscall*)(void*)>(CSKILL_PRIMA_1)(cs);
+		reinterpret_cast<void(__thiscall*)(void*)>(CSKILL_PRIMA_2)(cs);
+		void*& e = *reinterpret_cast<void**>(p + 0x400);
+		if (e == nullptr)
+			e = reinterpret_cast<void*(__thiscall*)(void*, int, uint32_t, uint32_t, uint32_t, uint32_t)>(LAUNCH_EFFECT)(
+				cs, eff, 0, 0, 0, 0);
+		if (e != nullptr) {
+			void** vt = *reinterpret_cast<void***>(e);
+			int f = reinterpret_cast<int(__thiscall*)(void*)>(vt[0x44 / 4])(e);
+			reinterpret_cast<void(__thiscall*)(void*, int)>(vt[0x48 / 4])(e, f + 0x15);
+		}
+		++*reinterpret_cast<int*>(p + 0x3f4);
+		return true;
+	} __except (EXCEPTION_EXECUTE_HANDLER) {
+		return false;
+	}
+}
+
 uint32_t __fastcall cskill_1(void* cs, void*)
 {
 	Contesto c(g_unita.empty() ? 100 : op_cskill(cs));
 	LuceCtx lc(luce_cskill(cs));
+	if (canzone_processa(cs))
+		return 1;
 	return reinterpret_cast<uint32_t(__thiscall*)(void*)>(g_cskill_1)(cs);
 }
 
@@ -936,6 +990,7 @@ uint32_t __fastcall mio_process(void* eff, void*)
 
 void __fastcall mio_render_prim(void* prim, void*, void* arg)
 {
+	motore::segna_campo(static_cast<char*>(prim));
 	void* padre = *reinterpret_cast<void**>(static_cast<char*>(prim) + PRIM_PADRE);
 	Dentro d(eredita(g_effetti.empty() ? 100 : fattore_di(padre)));
 	DisegnoLuce dl(luce_di(padre, g_eff_luce), prim);
@@ -1189,6 +1244,7 @@ bool __fastcall mio_draw_scene(void* renderer, void*)
 {
 	++g_foto;
 	bool r = g_draw(renderer);
+	motore::fine_campo();
 	if (!g_salvati.empty())
 		rimetti_colori();
 	return r;
@@ -1196,13 +1252,53 @@ bool __fastcall mio_draw_scene(void* renderer, void*)
 
 bool g_attivo = false;
 
+// CEffectPrim riserva 512 facce. Solo le particelle 0x75 create dalla griglia di
+// Gravitation usano sempre le prime quattro (0x6ab9dd..0x6abefc). Lascia al client
+// l'allocazione, il ciclo di inizializzazione e i campi dopo l'array.
+__declspec(naked) void facce_gravitation()
+{
+	__asm {
+		mov ecx, 512
+		cmp dword ptr [ebp + 4], 0x6ea8ba  // costruttore chiamato da 0x6ea870
+		jne avanti
+		mov eax, [ebp]
+		cmp dword ptr [eax + 4], 0x71ed1f  // chiamata della griglia
+		jne avanti
+		mov ecx, PNT_FACCE_GRAVITATION
+	avanti:
+		mov eax, 0x68d984  // lea eax, [esi + 0x2210]
+		jmp eax
+	}
+}
+
+void avvio_facce_gravitation()
+{
+	// Controlla i due frame EBP, le chiamate e il ciclo di disegno prima
+	// di cambiare il contatore nel costruttore condiviso con gli altri effetti.
+	const uint8_t prologo[] = { 0x55, 0x8b, 0xec, 0x6a, 0xff };
+	const uint8_t crea[] = { 0x6a, 0x75, 0x66, 0x0f, 0xd6, 0x00, 0x89, 0x48, 0x08, 0x8b, 0xcb, 0xe8, 0x51, 0xbb, 0xfc, 0xff };
+	const uint8_t costruisci[] = { 0xe8, 0x56, 0x2c, 0xfa, 0xff };
+	const uint8_t prima[] = { 0x8d, 0xb0, 0x10, 0x22, 0, 0 };
+	const uint8_t ciclo[] = { 0x83, 0xc7, 0x24, 0x8b, 0x85, 0xd8, 0xfe, 0xff, 0xff, 0x83, 0xc6, 0x6c,
+	                          0x81, 0xff, 0x90, 0, 0, 0, 0x0f, 0x8c, 0xe3, 0xfa, 0xff, 0xff };
+	const uint8_t contatore[] = { 0xb9, 0, 2, 0, 0, 0x8d, 0x86, 0x10, 0x22, 0, 0 };
+	if (!pnt_byte_attesi(0x68d510, prologo) || !pnt_byte_attesi(0x6ea870, prologo) || !pnt_byte_attesi(0x71ed0f, crea) ||
+	    !pnt_byte_attesi(0x6ea8b5, costruisci) || !pnt_byte_attesi(0x6ab9dd, prima) || !pnt_byte_attesi(0x6abeea, ciclo) ||
+	    !pnt_byte_attesi(0x68d97f, contatore)) {
+		pnt_log("Gravitation Field: byte inattesi, resta l'inizializzazione completa delle facce");
+		return;
+	}
+	motore::avvio_campo();
+	pnt_aggancia(0x68d97f, contatore, 5, reinterpret_cast<void*>(&facce_gravitation), "Gravitation Field (facce)");
+}
+
 // EF_GRAVITATION (522): il lancio e ciascuna delle 25 unita' a terra generano
 // una griglia sovrapposta. Mantieni centro ed estremi (-10, 0, 10) e una
 // particella per trama in ogni punto. Nessun controllo nel ciclo di disegno.
 void riduci_particelle_gravitation()
 {
 	const uint8_t chiamata[] = { 0xe8, 0xea, 0xc0, 0x02, 0x00 }; // call 0x71eca0
-	if (memcmp(reinterpret_cast<const void*>(0x6f2bb1), chiamata, sizeof(chiamata)) != 0) {
+	if (!pnt_byte_attesi(0x6f2bb1, chiamata)) {
 		pnt_log("Gravitation Field: chiamata inattesa, resta l'effetto originale");
 		return;
 	}
@@ -1218,7 +1314,7 @@ void riduci_particelle_gravitation()
 		{ 0x71efbc, { 0x83, 0xc1, 5 }, 10 }, // add ecx, 5: passo sull'altro asse
 	};
 	for (const auto& m : modifiche) {
-		if (memcmp(reinterpret_cast<const void*>(m.indirizzo), m.istruzione, sizeof(m.istruzione)) != 0) {
+		if (!pnt_byte_attesi(m.indirizzo, m.istruzione)) {
 			pnt_log("Gravitation Field: byte inattesi a %p, resta l'effetto originale", reinterpret_cast<void*>(m.indirizzo));
 			return;
 		}
@@ -1237,6 +1333,7 @@ void riduci_particelle_gravitation()
 		pnt_log("Gravitation Field: ripristino della protezione non riuscito (errore %lu)", GetLastError());
 	if (!FlushInstructionCache(GetCurrentProcess(), inizio, n))
 		pnt_log("Gravitation Field: FlushInstructionCache non riuscita (errore %lu)", GetLastError());
+	avvio_facce_gravitation();
 }
 
 } // namespace

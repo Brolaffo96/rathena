@@ -330,7 +330,7 @@ void presenta_su(Superficie* src, HWND w)
 		// scheda video persa (driver riavviato, scheda tolta): il gioco non mostrerebbe piu' niente
 		pnt_log("motore: scheda video persa (0x%08lX, motivo 0x%08lX): chiudo il gioco", hr, g.dev->GetDeviceRemovedReason());
 		MessageBoxA(w, "The graphics card stopped responding (driver reset).\nThe game will close: please start it again.\n\n"
-			"If it happens often, choose Settings > Interface > Graphics engine > Classic.", "Project NT", MB_OK | MB_ICONWARNING);
+			"If it happens often, choose Settings > Graphics > Graphics engine > Classic.", "Project NT", MB_OK | MB_ICONWARNING);
 		ExitProcess(0);
 	}
 	if (FAILED(hr))
@@ -399,6 +399,24 @@ HRESULT Clipper::SetHWnd(DWORD, HWND w)
 
 // --- Superficie ----------------------------------------------------------------------------------------------------
 
+// Conti per il log della memoria (14/12/2026: con centinaia di mostri e Meteor Storm il motore New arrivava a 4 GB e il
+// client si chiudeva per memoria finita, il Classic restava sotto 1,6 GB): superfici vive e create, byte in memoria,
+// texture e copie di lettura della GPU.
+namespace {
+volatile LONG g_sup_vive = 0, g_sup_create = 0, g_sup_tex = 0, g_sup_lettura = 0;
+volatile LONG64 g_sup_byte = 0, g_sup_byte_tex = 0, g_sup_byte_lettura = 0;
+}
+
+void motore_memoria_nel_log_dentro()
+{
+	static LONG create_prima = 0;
+	LONG create = g_sup_create;
+	pnt_log("memoria del motore: %ld superfici vive (%ld create dalla riga prima), %lld MB in memoria, %ld texture "
+		"(%lld MB), %ld copie di lettura (%lld MB)", g_sup_vive, create - create_prima,
+		g_sup_byte >> 20, g_sup_tex, g_sup_byte_tex >> 20, g_sup_lettura, g_sup_byte_lettura >> 20);
+	create_prima = create;
+}
+
 Superficie::Superficie(Genere genere_, Formato formato_, DWORD larghezza_, DWORD altezza_, DWORD caps_, DWORD caps2_)
 	: genere(genere_), formato(formato_), larghezza(larghezza_), altezza(altezza_), caps(caps_), caps2(caps2_)
 {
@@ -406,10 +424,22 @@ Superficie::Superficie(Genere genere_, Formato formato_, DWORD larghezza_, DWORD
 	passo = ((static_cast<LONG>(larghezza) * bpp) + 3) & ~3;
 	memoria_vera = genere == G_TEXTURE || genere == G_SISTEMA;
 	InitializeCriticalSection(&cs);
+	InterlockedIncrement(&g_sup_vive);
+	InterlockedIncrement(&g_sup_create);
 }
 
 Superficie::~Superficie()
 {
+	InterlockedDecrement(&g_sup_vive);
+	if (pixel) InterlockedAdd64(&g_sup_byte, -static_cast<LONG64>(passo) * altezza);
+	if (tex) {
+		InterlockedDecrement(&g_sup_tex);
+		InterlockedAdd64(&g_sup_byte_tex, -static_cast<LONG64>(larghezza) * altezza * 4);
+	}
+	if (lettura) {
+		InterlockedDecrement(&g_sup_lettura);
+		InterlockedAdd64(&g_sup_byte_lettura, -static_cast<LONG64>(larghezza) * altezza * 4);
+	}
 	if (srv) srv->Release();
 	if (rtv) rtv->Release();
 	if (dsv) dsv->Release();
@@ -426,31 +456,48 @@ Superficie::~Superficie()
 	DeleteCriticalSection(&cs);
 }
 
+// Memoria delle superfici (14/12/2026): prima ogni superficie a 32 bit aveva una DIB di Windows. Con centinaia di
+// mostri le texture sono migliaia e il processo arrivava al limite di 10.000 oggetti GDI: il gioco si chiudeva e la
+// finestra d'errore di Gravity usciva senza testo. Ora la memoria e' un vettore; la DIB nasce solo con GetDC
+// (assicura_dib), cioe' solo per le superfici su cui il client disegna con GDI.
 bool Superficie::assicura_memoria()
 {
 	if (pixel != nullptr)
 		return true;
 	if (genere == G_PRIMARIA || e_z(formato) || larghezza == 0 || altezza == 0)
 		return false;
-	if (bpp == 4) {
-		BITMAPINFO bi = {};
-		bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
-		bi.bmiHeader.biWidth = static_cast<LONG>(larghezza);
-		bi.bmiHeader.biHeight = -static_cast<LONG>(altezza); // dall'alto in basso, come DirectDraw
-		bi.bmiHeader.biPlanes = 1;
-		bi.bmiHeader.biBitCount = 32;
-		bi.bmiHeader.biCompression = BI_RGB;
-		void* bit = nullptr;
-		dib = CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &bit, nullptr, 0);
-		if (dib != nullptr) {
-			pixel = static_cast<uint8_t*>(bit);
-			passo = static_cast<LONG>(larghezza) * 4;
-			memset(pixel, 0, static_cast<size_t>(passo) * altezza);
-			return true;
-		}
-	}
 	pixel_vettore.assign(static_cast<size_t>(passo) * altezza, 0);
 	pixel = pixel_vettore.data();
+	InterlockedAdd64(&g_sup_byte, static_cast<LONG64>(passo) * altezza);
+	return true;
+}
+
+// DIB per GetDC: i pixel passano dal vettore alla DIB (stesso passo: larghezza * 4)
+bool Superficie::assicura_dib()
+{
+	if (dib != nullptr)
+		return true;
+	if (bpp != 4 || !assicura_memoria())
+		return false;
+	BITMAPINFO bi = {};
+	bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
+	bi.bmiHeader.biWidth = static_cast<LONG>(larghezza);
+	bi.bmiHeader.biHeight = -static_cast<LONG>(altezza); // dall'alto in basso, come DirectDraw
+	bi.bmiHeader.biPlanes = 1;
+	bi.bmiHeader.biBitCount = 32;
+	bi.bmiHeader.biCompression = BI_RGB;
+	void* bit = nullptr;
+	HBITMAP nuova = CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &bit, nullptr, 0);
+	if (nuova == nullptr)
+		return false;
+	const LONG p = static_cast<LONG>(larghezza) * 4;
+	for (DWORD y = 0; y < altezza; ++y)
+		memcpy(static_cast<uint8_t*>(bit) + static_cast<size_t>(y) * p, pixel + static_cast<size_t>(y) * passo,
+			static_cast<size_t>(p));
+	dib = nuova;
+	pixel = static_cast<uint8_t*>(bit);
+	passo = p;
+	std::vector<uint8_t>().swap(pixel_vettore);
 	return true;
 }
 
@@ -494,6 +541,8 @@ bool Superficie::usa_gpu()
 			tex = nullptr;
 			return false;
 		}
+		InterlockedIncrement(&g_sup_tex);
+		InterlockedAdd64(&g_sup_byte_tex, static_cast<LONG64>(larghezza) * altezza * 4);
 		if (e_z(formato)) {
 			g.dev->CreateDepthStencilView(tex, nullptr, &dsv);
 			g.ctx->ClearDepthStencilView(dsv, D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
@@ -565,6 +614,8 @@ void Superficie::leggi_gpu()
 			log_una_volta("staging", "copia per rileggere la GPU non creata");
 			return;
 		}
+		InterlockedIncrement(&g_sup_lettura);
+		InterlockedAdd64(&g_sup_byte_lettura, static_cast<LONG64>(larghezza) * altezza * 4);
 	}
 	g.ctx->CopyResource(lettura, tex);
 	D3D11_MAPPED_SUBRESOURCE m;
@@ -909,11 +960,17 @@ HRESULT Superficie::GetDC(HDC* out)
 		BloccoGpu b;
 		leggi_gpu();
 	}
-	if (!assicura_memoria() || dib == nullptr)
-		return DDERR_OUTOFMEMORY;
 	EnterCriticalSection(&cs); // fino a ReleaseDC, come Lock
+	if (!assicura_dib()) {
+		LeaveCriticalSection(&cs);
+		return DDERR_OUTOFMEMORY;
+	}
 	if (dc == nullptr) {
 		dc = CreateCompatibleDC(nullptr);
+		if (dc == nullptr) {
+			LeaveCriticalSection(&cs);
+			return DDERR_OUTOFMEMORY;
+		}
 		dc_prima = SelectObject(dc, dib);
 	}
 	*out = dc;
@@ -982,6 +1039,12 @@ HRESULT Superficie::Lock(LPRECT r, LPDDSURFACEDESC2 d, DWORD f, HANDLE)
 HRESULT Superficie::ReleaseDC(HDC)
 {
 	GdiFlush();
+	// il DC si libera a ogni ReleaseDC: un oggetto GDI in meno per ogni superficie disegnata con GDI
+	if (dc != nullptr) {
+		SelectObject(dc, dc_prima);
+		DeleteDC(dc);
+		dc = nullptr;
+	}
 	segna_sporco(tutta());
 	++unicita;
 	LeaveCriticalSection(&cs);
@@ -1432,6 +1495,8 @@ HRESULT DirectDraw::EvaluateMode(DWORD, DWORD*) { NON_FATTO("EvaluateMode", DDER
 
 } // namespace motore
 
+void motore_memoria_nel_log() { motore::motore_memoria_nel_log_dentro(); }
+
 // --- Interruttore (dllmain.cpp) ------------------------------------------------------------------------------------------
 
 namespace {
@@ -1513,7 +1578,7 @@ void motore_d3d11_avvio()
 
 	PntVoce v;
 	v.chiave = "motore";
-	v.scheda = "Interface";
+	v.scheda = "Graphics";
 	v.gruppo = "Graphics engine";
 	v.titolo = "Graphics engine";
 	v.aiuto = "New: Direct3D 11, more FPS. Classic: the old one, if the new one gives problems. Restart the game to apply.";
@@ -1542,7 +1607,7 @@ void motore_d3d11_avvio()
 		segna_avvio(false);
 		pnt_imposta("motore", 0);
 		pnt_log("motore: l'ultimo avvio col motore nuovo non e' finito (gioco chiuso o bloccato): torno al classico");
-		pnt_avviso("The new graphics engine had a problem last time: back to Classic (Settings > Interface).", 20000);
+		pnt_avviso("The new graphics engine had a problem last time: back to Classic (Settings > Graphics).", 20000);
 	} else {
 		g_motore_acceso = true;
 		pnt_log("motore: Direct3D 11 (vsync %d)", motore::g.vsync);
@@ -1562,6 +1627,7 @@ void motore_d3d11_in_gioco()
 // presenta_su: il motore nuovo mostra fotogrammi, l'avvio e' riuscito
 void motore_d3d11_fotogramma()
 {
+	caricamenti_fotogramma();
 	if (g_avvio_segnato && g_in_gioco && ++g_fotogrammi >= CONFERMA_FOTOGRAMMI) {
 		segna_avvio(false);
 		pnt_log("motore: avvio confermato (%d fotogrammi)", g_fotogrammi);

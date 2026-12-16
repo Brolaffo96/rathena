@@ -379,3 +379,62 @@ luminanza(Ambient) + luminanza(Diffuse) dell'RSW (`forza_luci_skill` in motore_l
 (`FORZA_GIORNO`); in mezzo una via di mezzo (ra_san di Rachel 1,04 = circa 60%, Odin 1,20 = circa 40%).
 All'aperto la notte del server riporta la forza al 100% con la stessa sfumatura; nelle mappe chiuse la notte
 non cambia nulla. Le luci della mappa (fuochi, torce, lampioni) non cambiano.
+
+### 13/12/2026: drop, ombre dipinte automatiche, lampioni accesi (branch `motore-drop-dipinte-lampioni`, da provare)
+- **Ombre dei drop.** Gli oggetti a terra (CItem, vtable 0xd34fb8, ctor 0x817650) stanno nella lista CWorld + 0x18
+  (riempita in 0x7c0d4c insieme a quella di tutti gli oggetti, + 8), non in quella dei personaggi (+ 0x10). I loro
+  pezzi restavano senza attore e l'ombra era il rettangolo com'e' nel mondo, spostato verso la telecamera: staccata
+  dall'oggetto (screenshot di Simone, jellopy ed Empty Bottle). Ora `leggi_attori_seh` aggiunge anche i CItem: il
+  Render di CItem si aggancia e ogni drop ha la sua ombra ai piedi, come un personaggio. Costo: un rettangolo per drop.
+- **Ombre dipinte automatiche** (Simone: "a tutti i dungeon che le hanno"). Immagini dall'alto della parte "ombra"
+  della lightmap di 190 dungeon: quasi tutti hanno le ombre di un sole con una direzione. `altezze_da_gnd` misura la
+  parte del terreno in ombra (texel < 200 dei 6x6 interni delle celle in alto, `TerrenoAltezze::ombra`);
+  `ombre_dipinte` = al chiuso e almeno `OMBRE_DIPINTE_MIN` (2%). Sotto: mag_dun01 0%, pay_dun01 0,5%, alde_dun01
+  1,1%, pay_dun02 1,3%; gef_dun01 32%, pay_dun00 6,7%, moc_pryd03 100%. Lista `no[]` per togliere a mano una mappa.
+  Il log dice per ogni mappa la percentuale e se il sole torna. Il GND ora si legge per ogni mappa (una volta).
+- **Lampioni accesi di notte.** Nessun cambio di modello: `Mondo::vetri` (max 16, i piu' vicini) = punto e forza delle
+  luci "solo di notte" accese. Nella passata finale `vetro_acceso`: pixel dei modelli a meno di `VETRO_RAGGIO` (9)
+  dalla lampada, chiari e caldi nel colore di Gravity, non scuriti dalla notte e un po' piu' luminosi; `alone_lampade`:
+  bagliore morbido sullo schermo (raggio `ALONE_RAGGIO` 14 nel mondo), nascosto se un pixel sta davanti alla lampada.
+  Voce Display > Map lights > Street lamp glow (0-100%, predefinito 100).
+- Prima prova di Simone (13/12/2026): dungeon con le ombre dipinte "mi piacciono tantissimo"; alone dei lampioni si'.
+  Correzioni: (1) ombra dei drop minuscola: lo sprite di un oggetto ha il centro sulla cella, meta' stava sotto terra;
+  per i drop l'altezza parte dal fondo dello sprite (`g_sp_basso`, `g_attori_drop`). (2) A Prontera un lato della
+  lampada era piu' luminoso, anche di giorno: Gravity ombreggia i modelli col suo sole. Il vetro ora si decide nel
+  disegno del modello (`vetro_acceso` in `ps`) guardando la texel della texture, non il colore ombreggiato; i pixel
+  accesi hanno tipo 4 nella seconda immagine e la passata finale non li tocca.
+- Seconda prova (13/12/2026): ombre dei drop belle, ma appena caduti staccate per qualche secondo; lampione di
+  Prontera ancora con un lato piu' chiaro. **Vetri riconosciuti dalla texture:** il palo e la traversa di Prontera
+  sono chiari quanto il vetro e a pochi passi, la sola distanza non bastava. `luci_mappe.py` scrive righe
+  `V <texture>` (texture con facce luminose tutte entro `VETRO_DISTANZA` dalla lampada: Prontera d-side.bmp, poi
+  st_obga.bmp, whi_garodung copy.bmp, LT_OB01.bmp). La DLL legge il gestore delle texture del client (0xee5d28,
+  std::map nome -> CTexture; CTexture [+0xc] superficie, [+0x20] nome) quando cambia il numero di texture
+  (`aggiorna_vetri`) e segna i disegni con quelle superfici (`varie2[3]`). Il vetro prende il colore della texture
+  portato a luminosita' alta, uguale su tutti i lati. `projectnt_luci.txt` va rigenerato anche nel client stabile e
+  distribuito col patcher insieme alla DLL.
+- Diario dei drop: `[motore] luci_diario = 6` in projectnt_diagnosi.ini, ogni 2 s "ombre drop: ..." nel log
+  (drop, pezzi di drop, pezzi senza gruppo per vtable di chi li ha disegnati).
+- Terza e quarta prova (13/12/2026): il vetro non cambiava mai perche' in `ps` `o.c = c` era scritto prima di
+  `vetro_acceso` (ora si riscrive `o.c.rgb`). Distanza dal punto della lampada solo in orizzontale (l'altezza del punto
+  P puo' essere spostata rispetto al vetro). Soglia del vetro `smoothstep(0.45, 0.65)` sulla luminosita' del texel
+  (cornici fino a ~0,45, vetro 0,7-0,9). Approvato da Simone a Prontera.
+- Lampioni con piu' lanterne ("auto" con l'opzione 2): un punto per lanterna (facce luminose entro
+  `LANTERNA_DISTANZA` = 6), cosi' anche le lanterne laterali hanno luce, alone e vetro (`외부소품\가로등01.rsm` della
+  fontana di Prontera, 3 lanterne, vetro `pron-lamp1.bmp`; `리히타르젠\가로등05.rsm`, 2). Le altre lampade "auto"
+  (lampadari, candele) restano con un punto solo: divise prendevano 10-17 luci.
+- Ombre dei mostri che muoiono: il client li disegna fuori dal loro Render (pezzi con attore 0, 40-50 per qualche
+  secondo dopo ogni uccisione, diario 6). Prima restavano rettangoli staccati; ora i pezzi senza attore vicini
+  (entro 6) diventano un gruppo finto (puntatore < 0x10000) con i piedi al punto piu' basso, come i drop.
+
+### 13/12/2026: movimento interpolato sopra i 60 Hz (studio, niente da cambiare)
+Misurato con un diario a fotogrammi (posizione del proprio personaggio e della vista a ogni fotogramma, 165 FPS):
+- il client conta tick di gioco fissi (0x90d4b0, ~62 al secondo, [0x113bd44]); nel ciclo principale (0x7796e3) per
+  ogni tick chiama 0x980290, il mondo 0x65e060, 0x659130 e la vista; senza tick chiama comunque il mondo e la vista.
+  I tick costano meno di 0,02 ms: non sono loro a pesare;
+- il personaggio si muove a OGNI fotogramma in base al tempo (passi multipli di 1/30 di unita' = timeGetTime a 1 ms),
+  la telecamera la segue a ogni fotogramma: il movimento e' gia' "interpolato", non legato ai tick come in Legends of
+  Old Prontera;
+- i fotogrammi partono a intervalli irregolari (3-9 ms, media 6,06), per l'attesa della presentazione (lavoro del
+  client ~3 ms regolare). L'errore di posizione che ne viene e' ~0,07 unita' (mezzo pixel a 1440p): non si vede.
+  Provato il ritmo con l'oggetto di attesa di DXGI (IDXGISwapChain2, 2 e 1 fotogrammi in coda): stessi intervalli
+  alternati, nessuna differenza per Simone, FPS uguali. Tolto.

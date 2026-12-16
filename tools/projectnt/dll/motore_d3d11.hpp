@@ -157,7 +157,7 @@ public:
 	LONG passo;   // byte per riga della memoria
 	bool memoria_vera; // i pixel veri stanno in memoria (G_TEXTURE, G_SISTEMA); per gli altri la memoria e' una copia
 
-	// memoria: per i formati a 32 bit e' una DIB di Windows (cosi' GetDC non copia niente)
+	// memoria: un vettore; diventa una DIB di Windows solo al primo GetDC (assicura_dib)
 	uint8_t* pixel = nullptr;
 	std::vector<uint8_t> pixel_vettore;
 	HBITMAP dib = nullptr;
@@ -184,6 +184,7 @@ public:
 	bool lock_scrittura = false;
 
 	bool assicura_memoria();
+	bool assicura_dib();
 	bool usa_gpu();     // crea la texture Direct3D 11 e manda le parti sporche (con BloccoGpu)
 	void leggi_gpu();   // GPU -> memoria (con BloccoGpu)
 	void segna_sporco(const RECT& r);
@@ -238,6 +239,7 @@ Direct3D* crea_direct3d(DirectDraw* dd);  // motore_dispositivo.cpp
 // motore_luci.cpp: dati del mondo per lo shader, una volta per fotogramma (cbuffer Mondo, register b1, in
 // motore_shader.hlsl: stesso ordine e stesse misure)
 const int MAX_LUCI = 64;
+const int MAX_VETRI = 16;
 struct Mondo {
 	float inv[3][4];   // inversa della parte 3x3 della vista (righe)
 	float trasl[4];    // traslazione della vista
@@ -253,8 +255,14 @@ struct Mondo {
 	                   // [4] direzione verso il sole
 	float luci_pos[MAX_LUCI][4]; // x, y, z, raggio
 	float luci_col[MAX_LUCI][4]; // r, g, b, fuoco (> 0 = tremola, fase; 0 = fissa; < 0 = di Gravity, non sul terreno)
+	// lampioni accesi di notte (13/12/2026): punto della lampada (x, y, z) e quanto e' accesa (0-1), i piu' vicini;
+	// nella passata finale il vetro chiaro intorno si accende e si disegna l'alone. info2[0] = quanti
+	float vetri[MAX_VETRI][4];
+	float vetri_col[MAX_VETRI][4]; // colore della lampada (rgb), [3] libero
+	int info2[4];
 };
 bool luci_mondo(Mondo& m);
+bool motore_vetro(const void* superficie); // la texture e' il vetro di un lampione (motore_luci.cpp)
 // per ogni luce di Mondo (stesso ordine): true = luce piccola senza ombra (candele, riga P con l'opzione 4), illumina
 // sempre come quelle di Gravity; la scrive luci_mondo, la legge ombre_punti (motore_dispositivo.cpp)
 extern bool g_luci_senza_ombra[MAX_LUCI];

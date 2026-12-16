@@ -40,15 +40,14 @@ struct Scheda {
 	const char* sezione;
 };
 const Scheda SCHEDE[] = {
-	{ "General", "Project NT" }, { "Market", "Project NT" },
-	{ "Display", "Display" },
-	{ "Players", "Display" }, { "Monsters", "Display" }, { "Effects", "Display" },
-	{ "Beams", "Loot" }, { "Loot", "Loot" },
-	{ "Announcements", "Social" }, { "Ignore list", "Social" },
-	{ "Gameplay", "Character" },
-	{ "Overlays", "This PC" }, { "Chat", "This PC" }, { "Interface", "This PC" }, { "Menu buttons", "This PC" },
-	{ "Window style", "This PC" }, { "Buffs", "This PC" }, { "Buff lists", "This PC" }, { "Targeting", "This PC" },
-	{ "Casts", "This PC" }, { "Homunculus", "This PC" }, { "Arena", "This PC" }, { "Graymap", "This PC" },
+	// riordinate il 13/12/2026 (Simone): sezioni per argomento, non per dove si salva (lo dice il titoletto del gruppo)
+	{ "Gameplay", "Game" }, { "Auto Loot", "Game" }, { "Drop Beams", "Game" }, { "Market", "Game" },
+	{ "Graphics", "Graphics" }, { "Skill Effects", "Graphics" }, { "World", "Graphics" }, { "Players", "Graphics" },
+	{ "Monsters & Pets", "Graphics" }, { "Overlays", "Graphics" }, { "Graymap", "Graphics" },
+	{ "Chat", "Social" }, { "Announcements", "Social" }, { "Ignore List", "Social" }, { "Arena", "Social" },
+	{ "Sound", "System" }, { "Interface", "System" }, { "Menu buttons", "System" }, { "Window style", "System" },
+	{ "Buffs", "System" }, { "Buff lists", "System" }, { "Targeting", "System" }, { "Casts", "System" },
+	{ "Homunculus", "System" },
 	{ "Test", "Developer" },
 };
 
@@ -201,9 +200,19 @@ const Voce* genitore(const Voce& v)
 }
 
 // Si puo' cambiare? (caricata, e tutte le voci sopra accese)
+// Vale col motore grafico in uso? (la scelta di Graphics engine vale al riavvio: conta quello acceso ora)
+bool motore_giusto(const Voce& v)
+{
+	if (v.d.motore == PntMotore::Nuovo)
+		return motore_d3d11_acceso();
+	if (v.d.motore == PntMotore::Classico)
+		return !motore_d3d11_acceso();
+	return true;
+}
+
 bool attiva(const Voce& v)
 {
-	if (!caricata(v))
+	if (!caricata(v) || !motore_giusto(v))
 		return false;
 	for (const Voce* g = genitore(v); g != nullptr; g = genitore(*g))
 		if (g->valore == 0 || !caricata(*g))
@@ -558,6 +567,10 @@ std::string testo_valore(const Voce& v)
 {
 	if (v.d.tipo == PntVoceTipo::Scelta)
 		return v.valore >= 0 && v.valore < static_cast<int>(v.d.scelte.size()) ? v.d.scelte[v.valore] : "?";
+	if (v.valore == 0 && v.d.zero != nullptr)
+		return v.d.zero;
+	if (v.d.testo != nullptr)
+		return v.d.testo(v.valore);
 	std::string t = std::to_string(v.valore);
 	if (v.d.decimali > 0) { // es. 1 con 2 decimali = "0.01", 150 = "1.5"
 		int div = 1;
@@ -735,7 +748,8 @@ int disegna_comando(HDC dc, size_t i, const RECT& r)
 			return meno.left;
 		}
 		case PntVoceTipo::Cursore: {
-			int lv = pnt_s(70);
+			// colonna del valore larga almeno quanto il testo (es. "15 (15 x 15 cells)" della scheda Overlays)
+			int lv = std::max<int>(pnt_s(70), pnt_larghezza_testo(dc, testo_valore(v).c_str(), pnt_font(13, false)) + pnt_s(6));
 			int lt = std::min<int>(pnt_s(300), (r.right - r.left) * 45 / 100);
 			RECT val = { r.right - lv, r.top, r.right, r.bottom };
 			RECT bin = { val.left - pnt_s(14) - lt, cy - pnt_s(10), val.left - pnt_s(14), cy + pnt_s(10) };
@@ -1017,8 +1031,11 @@ void disegna(HDC dc)
 				RECT g = { lista.left, y, lista.right, y + pnt_s(20) };
 				tema_etichetta(dc, g, gruppo.c_str());
 				// a destra: dove si salvano le voci di questo gruppo (se non sul PC)
+				// e per quale motore grafico (arancio se ora c'e' l'altro)
 				const char* dove = nullptr;
 				bool dove_ok = true;
+				PntMotore motore = PntMotore::Tutti;
+				bool motore_ok = true;
 				for (size_t j = i; j < g_voci.size(); ++j) {
 					const Voce& w = g_voci[j];
 					if (!mostrata(w) || nel_gruppo(w) != gruppo)
@@ -1027,12 +1044,20 @@ void disegna(HDC dc)
 						dove = t;
 						dove_ok = dove_ok && caricata(w);
 					}
+					if (w.d.motore != PntMotore::Tutti) {
+						motore = w.d.motore;
+						motore_ok = motore_ok && motore_giusto(w);
+					}
 				}
-				if (dove != nullptr) {
-					std::string t = std::string("saved on ") + dove;
-					pnt_scrivi(dc, g, t.c_str(), dove_ok ? tema_colore(PntColore::Debole) : tema_colore(PntColore::Arancio), pnt_font(12, false),
-					           DT_RIGHT | DT_BOTTOM | DT_SINGLELINE | DT_END_ELLIPSIS);
-				}
+				std::string t;
+				if (motore != PntMotore::Tutti)
+					t = motore == PntMotore::Nuovo ? (motore_ok ? "New engine only" : "New engine only (now: Classic)")
+					                              : (motore_ok ? "Classic engine only" : "Classic engine only (now: New)");
+				if (dove != nullptr)
+					t += (t.empty() ? "" : "  \xB7  ") + std::string("saved on ") + dove;
+				if (!t.empty())
+					pnt_scrivi(dc, g, t.c_str(), dove_ok && motore_ok ? tema_colore(PntColore::Debole) : tema_colore(PntColore::Arancio),
+					           pnt_font(12, motore != PntMotore::Tutti), DT_RIGHT | DT_BOTTOM | DT_SINGLELINE | DT_END_ELLIPSIS);
 				y = g.bottom + pnt_s(2);
 				tema_separatore(dc, lista.left, lista.right, y);
 				y += pnt_s(6);
@@ -1166,13 +1191,31 @@ void apri(const char* scheda)
 	g_aperta = true;
 	g_fuoco = true;
 	g_reset_conferma = false;
+	// @settings <scheda>: senza spazi, maiuscole e simboli, anche solo l'inizio ("@settings skill" = Skill Effects)
 	if (scheda != nullptr && scheda[0] != '\0') {
-		for (const std::string& s : schede())
-			if (_stricmp(s.c_str(), scheda) == 0) {
-				g_scheda = s;
-				g_scorri = 0;
-				g_cerca.clear();
+		auto lettere = [](const char* t) {
+			std::string o;
+			for (; *t; ++t)
+				if (isalnum(static_cast<unsigned char>(*t)))
+					o += static_cast<char>(tolower(static_cast<unsigned char>(*t)));
+			return o;
+		};
+		std::string cerca = lettere(scheda);
+		std::string trovata;
+		for (const std::string& s : schede()) {
+			std::string n = lettere(s.c_str());
+			if (n == cerca) {
+				trovata = s;
+				break;
 			}
+			if (trovata.empty() && !cerca.empty() && n.compare(0, cerca.size(), cerca) == 0)
+				trovata = s;
+		}
+		if (!trovata.empty()) {
+			g_scheda = trovata;
+			g_scorri = 0;
+			g_cerca.clear();
+		}
 	}
 	pnt_ridisegna();
 }
@@ -1323,8 +1366,8 @@ void voci_di_base()
 {
 	PntVoce v;
 	v.chiave = "tasto_impostazioni";
-	v.scheda = "General";
-	v.gruppo = "This window";
+	v.scheda = "Interface";
+	v.gruppo = "Settings window";
 	v.titolo = "Open the settings with";
 	v.aiuto = "Keyboard shortcut for this window. @settings always works.";
 	v.tipo = PntVoceTipo::Scelta;
@@ -1484,8 +1527,10 @@ void pnt_voce(const PntVoce& d)
 	if (e_lista(v) && v.d.massimo <= 1)
 		v.d.massimo = 50;
 	v.valore = limita(v, d.predefinito);
+	// rientrata sotto il genitore, se non e' scritto il contrario (Graphics: tutte le voci dipendono da Map lights ma
+	// stanno a sinistra, in grassetto; Simone, 13/12/2026)
 	if (const Voce* g = genitore(v))
-		v.livello = g->livello + 1;
+		v.livello = d.rientrata ? g->livello + 1 : g->livello;
 	bool cambiata = false;
 	if (d.dove == PntSalva::PC || (d.dove == PntSalva::Personaggio && g_char != 0))
 		cambiata = carica_locale(v);
@@ -1703,6 +1748,11 @@ void impostazioni_pacchetto(uint16_t tipo, const char* d, int n)
 }
 
 // --- Finestra (interfaccia.cpp) ------------------------------------------------------------------------------------
+
+void impostazioni_apri(const char* scheda)
+{
+	apri(scheda);
+}
 
 bool impostazioni_tasto_apri(UINT msg, WPARAM wp, LPARAM lp)
 {

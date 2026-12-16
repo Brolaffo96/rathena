@@ -65,6 +65,7 @@
 
 #include <custom/projectnt_annunci.hpp> // Project NT: annunci nascosti dai giocatori
 #include <custom/projectnt_meteo.hpp> // Project NT: musica degli script ignorata (Weather & music)
+#include <custom/projectnt_raffina.hpp> // Project NT: annuncio dei raffinamenti anche dagli NPC
 
 using namespace rathena;
 
@@ -9756,6 +9757,7 @@ BUILDIN_FUNC(successrefitem) {
 			return SCRIPT_CMD_SUCCESS;
 		}
 
+		int32 pnt_prima = sd->inventory.u.items_inventory[i].refine; // Project NT: annuncio dei raffinamenti
 		sd->inventory.u.items_inventory[i].refine += up;
 		sd->inventory.u.items_inventory[i].refine = cap_value( sd->inventory.u.items_inventory[i].refine, 0, MAX_REFINE);
 		pc_unequipitem(sd,i,2); // status calc will happen in pc_equipitem() below
@@ -9769,6 +9771,7 @@ BUILDIN_FUNC(successrefitem) {
 		clif_additem(sd,i,1,0);
 		pc_equipitem(sd,i,ep);
 		clif_misceffect( *sd, NOTIFYEFFECT_REFINE_SUCCESS );
+		projectnt::raffina::annuncia_riuscito( *sd, *sd->inventory_data[i], sd->inventory.u.items_inventory[i], pnt_prima ); // Project NT
 		if( sd->inventory_data[i]->type == IT_WEAPON ){
 			achievement_update_objective(sd, AG_ENCHANT_SUCCESS, 2, sd->inventory_data[i]->weapon_level, sd->inventory.u.items_inventory[i].refine);
 		}

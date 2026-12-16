@@ -14,12 +14,17 @@
 #include <windows.h>
 
 #include <cstddef>
+#include <cstring>
 #include <cstdint>
 #include <string>
 #include <vector>
 
 // Scrive una riga in projectnt_dll.log (accanto all'eseguibile), con l'ora.
 void pnt_log(const char* fmt, ...);
+// crash.cpp: crash scritti nel log (registratore installato al primo fotogramma); dllmain.cpp: memoria nel log
+void crash_avvio();
+void memoria_nel_log();
+void motore_memoria_nel_log(); // motore_superfici.cpp: superfici e texture del motore New
 
 // Aggancia la funzione del client all'indirizzo dato: i primi n byte (almeno 5, istruzioni intere) devono essere
 // uguali ad "attesi". Al loro posto mette un salto a "nuova". Restituisce la funzione originale da chiamare
@@ -73,6 +78,7 @@ void pnt_strato_area(int sinistra, int sopra, int destra, int sotto, unsigned lo
 int pnt_strato_tieni(int sinistra, int sopra, int destra, int sotto, unsigned long long versione, const RECT** sporchi);
 HDC motore_strato_inizio(int larghezza, int altezza);
 void motore_strato_fine();
+void menu_esc_avvio();         // menu_esc.cpp: pulsante "Project NT Settings" nel menu di ESC
 void schede_skill_avvio();     // schede_skill.cpp: schede della finestra delle skill al cambio di classe
 void pacchetti_avvio();        // pacchetti.cpp: pacchetti fra il server e la DLL
 void celle_avvio();            // celle.cpp: celle verdi/rosse del mercato sul terreno
@@ -82,6 +88,16 @@ void impostazioni_avvio();     // impostazioni.cpp: finestra Project NT Settings
 
 // Dal server (pacchetti.cpp -> celle.cpp)
 void celle_ricevute(const char* dati, int n);
+// celle.cpp: piastrella sulla cella (x, y) del terreno, colore ARGB; vale solo dentro sovrapposizioni_disegna
+void celle_disegna_cella(int x, int y, uint32_t colore);
+void celle_mappa_cambiata(); // pacchetti.cpp: cambio di mappa (le texture della mappa vecchia sono liberate)
+// sovrapposizioni.cpp (scheda Overlays): disegno sul terreno (da celle.cpp) e aree a terra dai pacchetti
+void sovrapposizioni_disegna(uintptr_t mondo, uintptr_t terreno);
+void sovrapposizioni_pacchetto(const char* buf, int n);
+// lanci.cpp (scheda Casts): area dei lanci a terra dal server (ZC_LANCIO 43 / ZC_LANCIO_VIA 44), disegnata da celle.cpp
+void lanci_disegna();
+void lanci_pacchetto(uint16_t tipo, const char* dati, int n);
+void lanci_mappa_cambiata();
 void celle_via();
 
 // Chiamate a ogni fotogramma (dal thread del gioco, prima che il fotogramma vada sullo schermo)
@@ -138,6 +154,10 @@ bool tema_riquadro(HDC dc, const RECT& r, const char* base);
 // Slot dell'inventario (ombra azzurrina, itemwin_mid) con l'icona sopra; lato = 32 * pnt_k()
 void tema_slot(HDC dc, int x, int y, const PntIcona* icona);
 void tema_suggerimento(HDC dc, int x, int y, const char* testo); // riquadretto vicino al mouse
+int pnt_mouse_x(); // interfaccia.cpp: mouse nella finestra del gioco
+int pnt_mouse_y();
+int pnt_gravity_escludi(HDC dc, const RECT& area); // ritaglia via le finestre di Gravity sopra l'area; quante sono
+uintptr_t pnt_gravity_sotto(int x, int y); // finestra di Gravity in cima nel punto (0: nessuna o una nostra sopra)
 void tema_tratteggio(HDC dc, int x0, int x1, int y); // linea tratteggiata (come le righe della posta)
 
 // --- Finestre nostre (interfaccia.cpp): disegno GDI scalato, mouse e tastiera dalla finestra del gioco ---
@@ -188,6 +208,19 @@ void catalogo_chiedi_abituali(const std::vector<std::pair<uint32_t, uint8_t>>& o
 // --- Conferma d'acquisto (conferma.cpp) ---
 void conferma_visto(const char* buf, int n);       // ogni pacchetto del server che il gioco riceve
 void opacita_pacchetto(const char* buf, int n);    // effetti_opacita.cpp: pacchetti delle skill (opacita' delle animazioni)
+// CEffectPrim 0x75 della griglia. Il costruttore e il disegno devono concordare.
+enum { PNT_FACCE_GRAVITATION = 4 };
+template<size_t N>
+inline bool pnt_byte_attesi(uintptr_t indirizzo, const uint8_t (&attesi)[N])
+{
+	return memcmp(reinterpret_cast<const void*>(indirizzo), attesi, N) == 0;
+}
+
+namespace motore {
+void avvio_campo(); // motore_dispositivo.cpp: triangoli di Gravitation Field in ordine di profondita'
+void segna_campo(const char* prim);
+void fine_campo();
+}
 void opacita_avvio();                              // effetti_opacita.cpp: ganci del disegno degli effetti
 // effetti_opacita.cpp -> motore: un pezzo dello spirito (Sight 22, Ruwach 33) di quel personaggio disegnato a x, y
 // sullo schermo con quell'rhw; piedi = posizione del personaggio nel mondo (CGameActor + 0x10)
@@ -272,6 +305,8 @@ enum class PntVoceTipo {
 };
 enum class PntSalva { PC, Account, Personaggio };
 enum class PntLista { Testo, Oggetti }; // Oggetti: id degli oggetti (si scrive l'id o il nome), mostrati con icona e nome
+// Motore grafico per cui una voce vale (Graphics > Graphics engine): con l'altro motore la voce e' spenta, in grigio
+enum class PntMotore { Tutti, Nuovo, Classico };
 struct PntVoce {
 	const char* chiave = nullptr;  // [a-z0-9_], al massimo 24 caratteri, unica
 	const char* scheda = nullptr;  // "Interface", "Chat", ... (SCHEDE in impostazioni.cpp: ordine e sezione)
@@ -283,12 +318,16 @@ struct PntVoce {
 	int predefinito = 0;
 	int minimo = 0, massimo = 1, passo = 1; // Numero e Cursore; Lista: massimo = elementi
 	const char* unita = nullptr;            // Numero e Cursore: testo dopo il valore ("px", "%", ...)
+	const char* zero = nullptr;             // Numero e Cursore: testo al posto del valore 0 (es. "Off")
+	std::string (*testo)(int valore) = nullptr; // Numero e Cursore: testo del valore scritto dal modulo (al posto di unita)
 	int decimali = 0;                       // Numero e Cursore: valore mostrato diviso per 10^decimali (zeri finali tolti)
 	std::vector<int> tacche;                // Cursore: si ferma solo su questi valori (crescenti), a distanze uguali
 	std::vector<std::string> scelte;        // Scelta: valore = indice; Pulsante: scelte[0] = testo del pulsante
 	const char* genitore = nullptr;         // chiave della voce sopra: questa e' rientrata e attiva solo se quella e' != 0
+	bool rientrata = true;                  // false: dipende dal genitore ma sta a sinistra, in grassetto (Graphics)
 	bool accanto = false;                   // Spunta senza aiuto: nella seconda colonna della riga della Spunta prima
 	PntLista lista = PntLista::Testo;       // Lista: cosa contiene
+	PntMotore motore = PntMotore::Tutti;    // solo con il motore New o Classic (il titoletto del gruppo lo dice)
 	const char* (*avviso)() = nullptr;      // riga in rosso sotto la voce (nullptr = niente), es. "riavvia il gioco"
 	void (*cambiata)(int valore) = nullptr; // dopo ogni cambio (anche ai valori dal server); Pulsante: clic; Lista: elementi
 	// Pezzo: disegna da y fra x0 e x1 e restituisce il fondo (aree cliccabili con pnt_pezzo_area); clic su un'area
@@ -312,9 +351,16 @@ void pnt_campo_testo(HDC dc, const RECT& r, const std::string& testo, const char
 bool pnt_impostazioni_server();                 // il server conosce le impostazioni (protocollo >= 5)
 float pnt_scala_scelta(); // Interface > Window size: 0 = automatica (interfaccia.cpp usa projectnt.ini o l'altezza dello schermo)
 void impostazioni_benvenuto(uint16_t protocollo, uint32_t char_id); // pacchetti.cpp: il server ha risposto a CIAO
+// numeri_danno.cpp (Skill Effects > Damage numbers): chiamate da CGameActor::SendMsg agganciato in effetti_opacita.cpp
+bool numeri_danno_entra(void* attore, uint32_t msg, uint32_t alto, uint32_t dati, uint32_t* prima);
+void numeri_danno_esci(uint32_t prima);
+void numeri_danno_miei(const char* dati, int n); // pacchetti.cpp: ZC_MIEI
+// cursore.cpp, Interface > Mouse cursor (voci_interfaccia.cpp): scala in %, colore RRGGBB (< 0 = colori del gioco)
+void cursore_imposta(int scala_pct, int colore);
 void impostazioni_pacchetto(uint16_t tipo, const char* dati, int n);
 void loot_mostri_pacchetto(uint16_t tipo, const char* dati, int n); // loot_mostri.cpp: ZC_LOOT_MOSTRI / ZC_LOOT_DROP
 bool impostazioni_tasto_apri(UINT msg, WPARAM wp, LPARAM lp); // tasto per aprire/chiudere la finestra (true = preso)
+void impostazioni_apri(const char* scheda); // apre la finestra (scheda = nullptr: l'ultima vista); menu_esc.cpp
 void impostazioni_ogni_fotogramma();
 bool impostazioni_aperta();
 bool impostazioni_rect(RECT& r);
@@ -326,3 +372,20 @@ bool impostazioni_mouse(UINT msg, int x, int y, WPARAM wp);
 void impostazioni_clic_fuori(UINT msg);
 bool impostazioni_tasto(UINT msg, WPARAM wp, LPARAM lp);
 void impostazioni_chiudi();
+
+// minimappa.cpp (Interface > Minimap): misura, FPS / ping / ora sotto la minimappa
+void minimappa_benvenuto(uint16_t protocollo);          // pacchetti.cpp: ZC_BENVENUTO
+void minimappa_latenza(const char* dati, int n);         // pacchetti.cpp: ZC_LATENZA
+void minimappa_disegna(HDC dc, int larghezza, int fps); // dllmain.cpp: a ogni fotogramma, font gia' scelto
+void icone_buff_disegna(HDC dc, int larghezza, int altezza); // icone_buff.cpp (scheda Buffs): icone degli stati
+bool icone_buff_mouse(UINT msg, int x, int y, WPARAM wp); // interfaccia.cpp: barre dei buff trascinabili (true = preso)
+void schede_inventario_disegna(HDC dc); // dllmain.cpp: suggerimento sulle schede dell'inventario
+void junk_fotogramma(); // dllmain.cpp: a ogni fotogramma (junk.cpp)
+// barre_mvp.cpp (Interface > HP bars): barre HP grandi sotto gli MVP
+void barre_mvp_pacchetto(const char* buf, int n); // pacchetti.cpp: ogni pacchetto del server (guarda 0x09FD-0x09FF)
+void barre_mvp_cambio_mappa();
+
+// caricamenti.cpp (solo diagnosi, [diagnosi] caricamenti = 1): tempi di CFile::Open per fotogramma
+double caricamenti_inizio();
+void caricamenti_fine(double inizio, const char* nome);
+void caricamenti_fotogramma();

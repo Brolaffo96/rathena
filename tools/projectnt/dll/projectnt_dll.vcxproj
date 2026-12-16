@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <!-- Project NT: estensione del client (projectnt.dll). Solo Release/Debug Win32: il client 2022 e' a 32 bit. -->
 <Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
@@ -53,6 +53,20 @@
   <ItemGroup>
     <ClCompile Include="dllmain.cpp" />
     <ClCompile Include="schede_skill.cpp" />
+    <ClCompile Include="crash.cpp" />
+    <ClCompile Include="numeri_danno.cpp" />
+    <ClCompile Include="voci_interfaccia.cpp" />
+    <ClCompile Include="minimappa.cpp" />
+    <ClCompile Include="barre_mvp.cpp" />
+    <ClCompile Include="schede_inventario.cpp" />
+    <ClCompile Include="junk.cpp" />
+    <ClCompile Include="sovrapposizioni.cpp" />
+    <ClCompile Include="quicken.cpp" />
+    <ClCompile Include="lanci.cpp" />
+    <ClCompile Include="icone_buff.cpp" />
+    <ClCompile Include="voci_icone_buff.cpp" />
+    <ClCompile Include="bersaglio.cpp" />
+    <ClCompile Include="menu_esc.cpp" />
     <ClCompile Include="caccia.cpp" />
     <ClCompile Include="pacchetti.cpp" />
     <ClCompile Include="celle.cpp" />
@@ -86,6 +100,7 @@
     <ClCompile Include="loot_mostri.cpp" />
     <ClCompile Include="voci_social.cpp" />
     <ClCompile Include="voci_meteo.cpp" />
+    <ClCompile Include="caricamenti.cpp" />
     <ClCompile Include="voci_mostri.cpp" />
     <ClCompile Include="voci_pet.cpp" />
     <ClCompile Include="voci_beam.cpp" />

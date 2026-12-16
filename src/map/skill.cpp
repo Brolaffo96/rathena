@@ -4,8 +4,10 @@
 #include "skill.hpp"
 
 #include <custom/projectnt_skills.hpp>
+#include <custom/projectnt_sage.hpp> // Project NT: skill del Sage
 #include <custom/projectnt_monk.hpp> // Project NT: Combo Save
 #include <custom/projectnt_mercato.hpp> // Project NT: mercato
+#include <custom/projectnt_raffina.hpp> // Project NT: annuncio dei raffinamenti anche dal Blacksmith
 
 #include <array>
 #include <cmath>
@@ -1444,7 +1446,8 @@ int32 skill_additional_effect( block_list* src, block_list *bl, uint16 skill_id,
 #ifndef RENEWAL
 			if( sc )
 			{
-				if(sc->getSCE(SC_OVERTHRUST))
+				// Project NT: Over Thrust non rompe piu' l'arma (13/12/2026)
+				if(sc->getSCE(SC_OVERTHRUST) && src->type != BL_PC)
 					rate += 10;
 				if(sc->getSCE(SC_MAXOVERTHRUST))
 					rate += 10;
@@ -3042,7 +3045,10 @@ int64 skill_attack (int32 attack_type, block_list* src, block_list *dsrc, block_
 			break;
 
 		case AS_SPLASHER:
-			if( flag&SD_ANIMATION ) // the surrounding targets
+			// Project NT (14/12/2026): piu' esplosioni sullo stesso nemico = combo (il tipo "splash" non la mostra)
+			if (src->type == BL_PC && dmg.div_ > 1)
+				clif_skill_damage( *dsrc, *bl, tick, dmg.amotion, dmg.dmotion, damage, dmg.div_, skill_id, -1, DMG_MULTI_HIT ); // -1: esplosione visibile
+			else if( flag&SD_ANIMATION ) // the surrounding targets
 				clif_skill_damage( *dsrc, *bl, tick, dmg.amotion, dmg.dmotion, damage, dmg.div_, skill_id, -1, DMG_SPLASH ); // needs -1 as skill level
 			else // the central target doesn't display an animation
 				clif_skill_damage( *dsrc, *bl, tick, dmg.amotion, dmg.dmotion, damage, dmg.div_, skill_id, -2, DMG_SPLASH ); // needs -2(!) as skill level
@@ -6243,6 +6249,10 @@ std::shared_ptr<s_skill_unit_group> skill_unitsetting(block_list *src, uint16 sk
 			sd->skill_id_dance = skill_id;
 			sd->skill_lv_dance = skill_lv;
 		}
+		// Project NT (13/12/2026): "skill usata" (animazione e musica nel client 2022) prima di SC_DANCING. Le aree
+		// a terra delle canzoni le disegna la DLL (effetti_opacita.cpp, canzone_processa): il client 2022 non le ha piu'.
+		if (sd != nullptr)
+			clif_skill_nodamage(src, *src, skill_id, skill_lv);
 		if (
 			sc_start4(src, src, SC_DANCING, 100, skill_id, group->group_id, skill_lv, (group->state.song_dance&2?BCT_SELF:0), limit+1000) &&
 			sd && group->state.song_dance&2 && skill_id != CG_HERMODE //Hermod is a encore with a warp!
@@ -6612,25 +6622,29 @@ static int32 skill_unit_onplace(skill_unit *unit, block_list *bl, t_tick tick)
 		case UNT_DONTFORGETME:
 		case UNT_FORTUNEKISS:
 		case UNT_SERVICEFORYOU:
-			if (sg->src_id==bl->id && !(sc && sc->getSCE(SC_SPIRIT) && sc->getSCE(SC_SPIRIT)->val2 == SL_BARDDANCER))
+			if (sg->src_id==bl->id && !(sc && sc->getSCE(SC_SPIRIT) && sc->getSCE(SC_SPIRIT)->val2 == SL_BARDDANCER) && !projectnt::canzone_su_se_stessi(bl, sg->unit_id)) // Project NT
 				return 0;
 
 			if (!sc) return 0;
 
-			// Pseudo-infinite duration
-			// In case it is just started, it needs to last one interval longer than the skill unit lasts
-			// This is to ensure the skill unit is removed before the status change ends
+			{
+			// Project NT (13/12/2026): il buff dura quanto resta alla canzone (prima: tutta la durata della canzone
+			// da quando si entra, con l'icona "infinita"), cosi' l'icona mostra il tempo vero. Uscendo dall'area
+			// restano Duration2 secondi (skill_unit_onleft, refresh_song_icon: yes in conf/import/battle_conf.txt).
+			// Un intervallo in piu': l'area sparisce prima del buff (poi skill_unit_onleft lo porta a Duration2).
+			t_tick resto = std::max<t_tick>(sg->limit - DIFF_TICK(tick, sg->tick), 0) + SKILLUNITTIMER_INTERVAL;
 			if (!sce)
-				sc_start4(ss, bl, type, 100, sg->skill_lv, sg->val1, sg->val2, 0, sg->limit + SKILLUNITTIMER_INTERVAL);
+				sc_start4(ss, bl, type, 100, sg->skill_lv, sg->val1, sg->val2, 0, resto);
 			else if (battle_config.refresh_song == 1 && sce->val4 == 1) { //Readjust timers since the effect will not last long.
 				sce->val4 = 0; //remove the mark that we stepped out
 				delete_timer(sce->timer, status_change_timer);
-				sce->timer = add_timer(tick + sg->limit + SKILLUNITTIMER_INTERVAL, status_change_timer, bl->id, type);
+				sce->timer = add_timer(tick + resto, status_change_timer, bl->id, type);
 				// Update icon duration
 				if (battle_config.refresh_song_icon == 1) {
 					if (auto scdb = status_db.find(type); scdb != nullptr)
-						clif_status_change(bl, static_cast<int32>(scdb->icon), 1, INFINITE_TICK, 1, 0, 0);
+						clif_status_change(bl, static_cast<int32>(scdb->icon), 1, resto, 1, 0, 0);
 				}
+			}
 			}
 			break;
 
@@ -7209,7 +7223,7 @@ int32 skill_unit_onplace_timer(skill_unit *unit, block_list *bl, t_tick tick)
 				if (md && md->mob_id == MOBID_EMPERIUM)
 					break;
 #endif
-				if (sg->src_id == bl->id && !(tsc && tsc->getSCE(SC_SPIRIT) && tsc->getSCE(SC_SPIRIT)->val2 == SL_BARDDANCER))
+				if (sg->src_id == bl->id && !(tsc && tsc->getSCE(SC_SPIRIT) && tsc->getSCE(SC_SPIRIT)->val2 == SL_BARDDANCER) && !projectnt::canzone_su_se_stessi(bl, sg->unit_id)) // Project NT
 					break; // affects self only when soullinked
 				heal = skill_calc_heal(ss,bl,sg->skill_id, sg->skill_lv, true);
 				if (tsc->getSCE(SC_AKAITSUKI) && heal)
@@ -7711,7 +7725,7 @@ int32 skill_unit_onout(skill_unit *src, block_list *bl, t_tick tick)
 		case UNT_DONTFORGETME:
 		case UNT_FORTUNEKISS:
 		case UNT_SERVICEFORYOU:
-			if (sg->src_id==bl->id && !(sc && sc->getSCE(SC_SPIRIT) && sc->getSCE(SC_SPIRIT)->val2 == SL_BARDDANCER))
+			if (sg->src_id==bl->id && !(sc && sc->getSCE(SC_SPIRIT) && sc->getSCE(SC_SPIRIT)->val2 == SL_BARDDANCER) && !projectnt::canzone_su_se_stessi(bl, sg->unit_id)) // Project NT
 				return -1;
 	}
 	return sg->skill_id;
@@ -9912,6 +9926,12 @@ struct s_skill_condition skill_get_requirement(map_session_data* sd, uint16 skil
 	bool level_dependent = skill->require.itemid_level_dependent;
 
 	switch( skill_id ) {
+		// Project NT (13/12/2026): niente Fire Bottle, Acid Bottle e Red Gemstone
+		case AM_DEMONSTRATION:
+		case AM_ACIDTERROR:
+		case AS_VENOMDUST:
+		case AS_SPLASHER:
+			break;
 		/* Skill level-dependent checks */
 		case NC_SHAPESHIFT: // NOTE: Magic_Gear_Fuel must be last in the ItemCost list depending on the skill's max level
 		case NC_REPAIR: // NOTE: Repair_Kit must be last in the ItemCost list depending on the skill's max level
@@ -10734,6 +10754,7 @@ void skill_weaponrefine( map_session_data& sd, int32 idx ){
 				if (ep)
 					pc_equipitem(&sd,idx,ep);
 				clif_misceffect( sd, NOTIFYEFFECT_REFINE_SUCCESS );
+				projectnt::raffina::annuncia_riuscito( sd, *ditem, *item, item->refine - 1 ); // Project NT
 				if(item->refine == 10 &&
 					item->card[0] == CARD0_FORGE &&
 					(int32)MakeDWord(item->card[2],item->card[3]) == sd.status.char_id)
@@ -10787,25 +10808,12 @@ int32 skill_autospell(map_session_data *sd, uint16 skill_id)
 	else
 		maxlv = skill_lv / 2; // Half of Autospell's level unless player learned a lower level (capped below)
 #else
-	if(skill_id==MG_NAPALMBEAT)	maxlv=3;
-	else if(skill_id==MG_COLDBOLT || skill_id==MG_FIREBOLT || skill_id==MG_LIGHTNINGBOLT){
-		if (sd->sc.getSCE(SC_SPIRIT) && sd->sc.getSCE(SC_SPIRIT)->val2 == SL_SAGE)
-			maxlv = 10; //Soul Linker bonus. [Skotlex]
-		else if(skill_lv==2) maxlv=1;
-		else if(skill_lv==3) maxlv=2;
-		else if(skill_lv>=4) maxlv=3;
-	}
-	else if(skill_id==MG_SOULSTRIKE){
-		if(skill_lv==5) maxlv=1;
-		else if(skill_lv==6) maxlv=2;
-		else if(skill_lv>=7) maxlv=3;
-	}
-	else if(skill_id==MG_FIREBALL){
-		if(skill_lv==8) maxlv=1;
-		else if(skill_lv>=9) maxlv=2;
-	}
-	else if(skill_id==MG_FROSTDIVER) maxlv=1;
-	else return 0;
+	// Project NT: tabella nuova di Auto Spell (projectnt_sage.hpp)
+	maxlv = projectnt::sage::autospell_livello(skill_id, skill_lv);
+	if (maxlv == 0)
+		return 0;
+	if ((skill_id == MG_COLDBOLT || skill_id == MG_FIREBOLT || skill_id == MG_LIGHTNINGBOLT) && sd->sc.getSCE(SC_SPIRIT) && sd->sc.getSCE(SC_SPIRIT)->val2 == SL_SAGE)
+		maxlv = 10; //Soul Linker bonus. [Skotlex]
 #endif
 
 	maxlv = min(lv, maxlv);

@@ -4,6 +4,7 @@
 #include "status.hpp"
 
 #include <custom/projectnt_skills.hpp>
+#include <custom/projectnt_sage.hpp> // Project NT: skill del Sage
 #include <custom/projectnt_angry.hpp> // Project NT: mostri Angry
 #include <custom/projectnt_aspetto.hpp> // Project NT: aspetto
 
@@ -2164,6 +2165,10 @@ bool status_check_skilluse(const block_list* src, const block_list* target, uint
 				if (skill_id == BD_ENCORE || skill->inf2[INF2_ISSONG] || skill->inf2[INF2_ISENSEMBLE])
 					return false;
 #endif
+			} else if (src->type == BL_PC) {
+				// Project NT (13/12/2026): il giocatore puo' usare tutte le skill mentre canta; quelle d'attacco
+				// (tranne Musical Strike e Throw Arrow) e le altre canzoni fermano quella in corso
+				// (projectnt::canzone_prima_della_skill)
 			} else if(!skill->inf2[INF2_ALLOWWHENPERFORMING]) // Skills that can be used in dancing state
 				return false;
 #ifndef RENEWAL
@@ -4361,7 +4366,7 @@ int32 status_calc_pc_sub(map_session_data* sd, uint8 opt)
 	// Absolute modifiers from passive skills
 	if((skill=pc_checkskill(sd,BS_HILTBINDING))>0)
 		base_status->batk += 4;
-	// Project NT: Sword, Two-Handed Sword, Spear Mastery e Musical Lesson danno ATK (3 per livello)
+	// Project NT: le mastery delle armi e Weaponry Research danno ATK (projectnt::mastery_arma)
 	base_status->batk += projectnt::mastery_arma(sd);
 #else
 	base_status->watk = status_weapon_atk(base_status->rhw);
@@ -4641,6 +4646,7 @@ int32 status_calc_pc_sub(map_session_data* sd, uint8 opt)
 
 	// Relative modifiers from passive skills
 	// Renewal modifiers are handled in status_base_amotion_pc
+	projectnt::sage::advanced_book_matk(sd); // Project NT: Advanced Book, MATK con i libri
 #ifndef RENEWAL_ASPD
 	if((skill=pc_checkskill(sd,SA_ADVANCEDBOOK))>0 && sd->status.weapon == W_BOOK)
 		base_status->aspd_rate -= 5*skill;
@@ -8078,7 +8084,7 @@ static uint16 status_calc_speed(block_list *bl, status_change *sc, int32 speed)
 		if( sd->ud.skill_id == LG_EXEEDBREAK )
 			speed_rate = 160 - 10 * sd->ud.skill_lv;
 		else
-			speed_rate = 175 - 5 * pc_checkskill(sd,SA_FREECAST);
+			speed_rate = projectnt::sage::free_cast_speed_rate(pc_checkskill(sd,SA_FREECAST)); // Project NT (era 175 - 5 * lv)
 	} else {
 		int32 val = 0;
 
@@ -8110,10 +8116,8 @@ static uint16 status_calc_speed(block_list *bl, status_change *sc, int32 speed)
 			if( sc->getSCE(SC_LONGING) )
 				val = max( val, 50 - 10 * sc->getSCE(SC_LONGING)->val1 );
 #endif
-			else
-			if( sd && sc->getSCE(SC_DANCING) )
-				// Project NT: Musical Lesson non riduce piu' il rallentamento del Bard (Dancing Lesson si')
-				val = max( val, 500 - (40 + 10 * (sc->getSCE(SC_SPIRIT) && sc->getSCE(SC_SPIRIT)->val2 == SL_BARDDANCER)) * (sd->status.sex ? 0 : pc_checkskill(sd,DC_DANCINGLESSON)) );
+			// Project NT (13/12/2026): chi canta o danza non e' piu' rallentato (gli ensemble restano fermi:
+			// SC_DANCING con val4 in status_calc_cant)
 
 			if( sc->getSCE(SC_DECREASEAGI) )
 				val = max( val, 25 );
@@ -10942,7 +10946,7 @@ static bool status_change_start_post_delay(block_list* src, block_list* bl, sc_t
 			}
 			break;
 		case SC_POISONREACT:
-			val2 = val1 / 2; // Number of Envenom autocasts
+			val2 = val1 * projectnt::POISONREACT_CONTATORI_PER_LV; // Number of Envenom autocasts (Project NT: livello, era val1 / 2)
 			val3 = 50; // Chance to autocast Envenom on hit / Poison chance of attack after block
 			val4 = 0; // 0: Poison Block Mode; 1: Damage Boost Mode
 			break;
@@ -11028,7 +11032,7 @@ static bool status_change_start_post_delay(block_list* src, block_list* bl, sc_t
 #ifdef RENEWAL
 			val4 = val1 * 2; // Chance of casting
 #else
-			val4 = 5 + val1*2; // Chance of casting
+			val4 = projectnt::sage::autospell_probabilita(val1); // Project NT: Chance of casting (era 5 + val1*2)
 #endif
 			break;
 		case SC_VOLCANO:
@@ -12545,19 +12549,16 @@ static bool status_change_start_post_delay(block_list* src, block_list* bl, sc_t
 			if (s_sd)
 				val2 += pc_checkskill(s_sd, BA_MUSICALLESSON) / 2;
 		}
-		// Project NT: queste canzoni sono buff di party (projectnt_song.hpp) con una durata vera
-		break;
+		[[fallthrough]];
 		case SC_WHISTLE:
 		case SC_ASSNCROS:
-		case SC_HUMMING:
-		case SC_FORTUNE:
-			break;
 		case SC_POEMBRAGI:
+		case SC_HUMMING:
 		case SC_DONTFORGETME:
+		case SC_FORTUNE:
 		case SC_SERVICE4U:
-			// Display icon as infinite
-			tick_time = tick;
-			tick = INFINITE_TICK;
+			// Project NT (13/12/2026): l'icona mostra la durata vera (quanto resta alla canzone, skill_unit_onplace),
+			// niente piu' icona "infinita"
 			break;
 #endif
 		case SC_EPICLESIS:

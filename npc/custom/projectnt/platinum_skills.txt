@@ -3,6 +3,7 @@
 //= le skill che abbiamo reso "platinum" (foglio "Project NT - Skill"):
 //= - Item Appraisal (MC_IDENTIFY) per tutta la linea del Merchant (30/11/2026).
 //= - Combo Repeat, Combo Save, Relocation Target Attack per Monk e Champion (01/12/2026, projectnt_monk.hpp).
+//= - Tomahawk Throwing per Blacksmith e Whitesmith (15/12/2026, la skill dell'arma Tomahawk).
 //============================================================
 
 prontera,128,200,6	script	Platinum Skill NPC	94,{
@@ -23,6 +24,8 @@ prontera,128,200,6	script	Platinum Skill NPC	94,{
 		skill "MO_COMBOSAVE", 1, SKILL_PERM;
 		skill "MO_RELOCATIONATTACK", 1, SKILL_PERM;
 	}
+	if (BaseJob == Job_Blacksmith)
+		skill "ITM_TOMAHAWK", 1, SKILL_PERM;
 	mes "[Platinum Skill NPC]";
 	mes "There you go!";
 	close;

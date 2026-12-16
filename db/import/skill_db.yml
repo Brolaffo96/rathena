@@ -195,13 +195,6 @@ Body:
   # Throw Spirit Sphere: portata +1
   - Id: 267
     Range: 10
-  # Axe Tornado e Axe Boomerang: SP fissi
-  - Id: 2280
-    Requires:
-      SpCost: 25
-  - Id: 2278
-    Requires:
-      SpCost: 20
   # Sightless Mind (Raid)
   - Id: 214
     Requires:
@@ -211,11 +204,6 @@ Body:
     TargetType: Self
     SplashArea: -1
     Duration1: 120000
-  # Poem of Bragi + Service for You: 30 secondi
-  - Id: 321
-    Duration1: 30000
-  - Id: 330
-    Duration1: 30000
   # Sharp Shooting anche con strumento e frusta
   - Id: 382
     Requires:
@@ -605,3 +593,303 @@ Body:
           Amount: 36
         - Level: 10
           Amount: 38
+  # ----- Proposte accettate il 13/12/2026 -----
+  # Fire Ball: lancio e ritardo 1 s a tutti i livelli (livello massimo 5 in skill_tree.yml)
+  - Id: 17
+    CastTime: 1000
+    AfterCastActDelay: 1000
+  # Thunder Storm: lancio 0,5 s per livello (0,5 ... 5 s)
+  - Id: 21
+    CastTime:
+      - Level: 1
+        Time: 500
+      - Level: 2
+        Time: 1000
+      - Level: 3
+        Time: 1500
+      - Level: 4
+        Time: 2000
+      - Level: 5
+        Time: 2500
+      - Level: 6
+        Time: 3000
+      - Level: 7
+        Time: 3500
+      - Level: 8
+        Time: 4000
+      - Level: 9
+        Time: 4500
+      - Level: 10
+        Time: 5000
+  # Fire Pillar: esplosione 5x5 a tutti i livelli (danno +25% in firepillar.cpp)
+  - Id: 80
+    SplashArea:
+      - Level: 1
+        Area: 2
+      - Level: 2
+        Area: 2
+      - Level: 3
+        Area: 2
+      - Level: 4
+        Area: 2
+      - Level: 5
+        Area: 2
+      - Level: 6
+        Area: 2
+      - Level: 7
+        Area: 2
+      - Level: 8
+        Area: 2
+      - Level: 9
+        Area: 2
+      - Level: 10
+        Area: 2
+  # Grand Cross: 3 ondate (800 ms) che colpiscono tutti i bersagli (gx_allhit: yes in conf/import/battle_conf.txt)
+  - Id: 254
+    Duration1: 800
+  # Weapon Perfection e Over Thrust: SP 10 ... 18, durata 30 ... 150 s
+  - Id: 112
+    Requires:
+      SpCost:
+        - Level: 1
+          Amount: 10
+        - Level: 2
+          Amount: 12
+        - Level: 3
+          Amount: 14
+        - Level: 4
+          Amount: 16
+        - Level: 5
+          Amount: 18
+    Duration1:
+      - Level: 1
+        Time: 30000
+      - Level: 2
+        Time: 60000
+      - Level: 3
+        Time: 90000
+      - Level: 4
+        Time: 120000
+      - Level: 5
+        Time: 150000
+  - Id: 113
+    Requires:
+      SpCost:
+        - Level: 1
+          Amount: 10
+        - Level: 2
+          Amount: 12
+        - Level: 3
+          Amount: 14
+        - Level: 4
+          Amount: 16
+        - Level: 5
+          Amount: 18
+    Duration1:
+      - Level: 1
+        Time: 30000
+      - Level: 2
+        Time: 60000
+      - Level: 3
+        Time: 90000
+      - Level: 4
+        Time: 120000
+      - Level: 5
+        Time: 150000
+  # Maximize Power: 1 SP ogni 2 / 4 / 6 / 8 / 10 secondi
+  - Id: 114
+    Duration1:
+      - Level: 1
+        Time: 2000
+      - Level: 2
+        Time: 4000
+      - Level: 3
+        Time: 6000
+      - Level: 4
+        Time: 8000
+      - Level: 5
+        Time: 10000
+  # Sonic Blow: SP 17 ... 26
+  - Id: 136
+    Requires:
+      SpCost:
+        - Level: 1
+          Amount: 17
+        - Level: 2
+          Amount: 18
+        - Level: 3
+          Amount: 19
+        - Level: 4
+          Amount: 20
+        - Level: 5
+          Amount: 21
+        - Level: 6
+          Amount: 22
+        - Level: 7
+          Amount: 23
+        - Level: 8
+          Amount: 24
+        - Level: 9
+          Amount: 25
+        - Level: 10
+          Amount: 26
+  # Venom Splasher: tutti i nemici avvelenati in 15x15 attorno all'assassino, subito (venomsplasher.cpp);
+  # SP 22 ... 40, ricarica 9,5 ... 5 s. Niente Red Gemstone (skill.cpp), anche per Venom Dust.
+  - Id: 141
+    TargetType: Self
+    Range: 0
+    SplashArea: 7
+    Cooldown:
+      - Level: 1
+        Time: 9500
+      - Level: 2
+        Time: 9000
+      - Level: 3
+        Time: 8500
+      - Level: 4
+        Time: 8000
+      - Level: 5
+        Time: 7500
+      - Level: 6
+        Time: 7000
+      - Level: 7
+        Time: 6500
+      - Level: 8
+        Time: 6000
+      - Level: 9
+        Time: 5500
+      - Level: 10
+        Time: 5000
+    Requires:
+      SpCost:
+        - Level: 1
+          Amount: 22
+        - Level: 2
+          Amount: 24
+        - Level: 3
+          Amount: 26
+        - Level: 4
+          Amount: 28
+        - Level: 5
+          Amount: 30
+        - Level: 6
+          Amount: 32
+        - Level: 7
+          Amount: 34
+        - Level: 8
+          Amount: 36
+        - Level: 9
+          Amount: 38
+        - Level: 10
+          Amount: 40
+  # Back Stab: 2 colpi (backstab.cpp)
+  - Id: 212
+    Hit: Multi_Hit
+    HitCount: 2
+  # Canzoni e danze di nuovo aree che seguono chi canta (sistema classico), un raggio in piu' (7x7 -> 9x9 sul
+  # terreno: Layout 4). La canzone dura 180 s; uscendo dall'area il buff resta 60 s (Duration2).
+  - Id: 317
+    Unit:
+      Id: Dissonance
+      Layout: 4
+  - Id: 319
+    Duration1: 180000
+    Duration2: 60000
+    Unit:
+      Id: Whistle
+      Layout: 4
+  - Id: 320
+    Duration1: 180000
+    Duration2: 60000
+    Unit:
+      Id: Assassincross
+      Layout: 4
+  - Id: 321
+    Duration1: 180000
+    Duration2: 60000
+    Unit:
+      Id: Poembragi
+      Layout: 4
+  - Id: 322
+    Duration1: 180000
+    Duration2: 60000
+    Unit:
+      Id: Appleidun
+      Layout: 4
+  - Id: 325
+    Duration1: 180000
+    Unit:
+      Id: Uglydance
+      Layout: 4
+  - Id: 327
+    Duration1: 180000
+    Duration2: 60000
+    Unit:
+      Id: Humming
+      Layout: 4
+  - Id: 328
+    Duration1: 180000
+    Duration2: 60000
+    Unit:
+      Id: Dontforgetme
+      Layout: 4
+  - Id: 329
+    Duration1: 180000
+    Duration2: 60000
+    Unit:
+      Id: Fortunekiss
+      Layout: 4
+  - Id: 330
+    Duration1: 180000
+    Duration2: 60000
+    Unit:
+      Id: Serviceforyou
+      Layout: 4
+  # Mr. Kim A Rich Man: area 11x11
+  - Id: 307
+    Unit:
+      Id: Richmankim
+      Layout: 5
+  # Musical Strike e Throw Arrow: area 3x3, danno diviso fra i bersagli (melodystrike.cpp, slingingarrow.cpp)
+  - Id: 316
+    DamageFlags:
+      Splash: true
+      SplashSplit: true
+    SplashArea: 1
+  - Id: 324
+    DamageFlags:
+      Splash: true
+      SplashSplit: true
+    SplashArea: 1
+  # Venom Splasher: danno di elemento Poison; (14/12/2026) valgono le carte come per gli altri attacchi fisici
+  # Poison React (14/12/2026): dura 3 minuti a ogni livello (o finche' non finiscono i contrattacchi, livello = numero)
+  - Id: 139
+    Duration1: 180000
+  - Id: 141
+    Element: Poison
+    DamageFlags:
+      IgnoreAtkCard: false
+  # Acid Terror: prende i bonus delle carte come un attacco fisico a distanza (parte magica in battle.cpp)
+  # (14/12/2026) raffinamento, buff e mastery in battle.cpp; l'elemento resta neutro (scelta di Simone)
+  - Id: 230
+    DamageFlags:
+      IgnoreAtkCard: false
+  # Demonstration (14/12/2026): al massimo 4 aree attive insieme per giocatore (la quinta non parte)
+  - Id: 229
+    ActiveInstance: 4
+  # Sage (15/12/2026): le quattro Endow hanno un solo livello, come il vecchio Lv 5 (100%, 30 minuti; projectnt_sage.hpp).
+  # Il livello 1 lo fissa db/import/skill_tree.yml: qui MaxLevel resta 5, altrimenti l'albero pre-re (letto prima
+  # dell'import, con Lv 5 e requisiti a Lv 2) da' errori all'avvio. Resta valido anche per gli oggetti e i mostri.
+  - Id: 280
+    Duration1: 1800000
+  - Id: 281
+    Duration1: 1800000
+  - Id: 282
+    Duration1: 1800000
+  - Id: 283
+    Duration1: 1800000
+  # Tomahawk Throwing (15/12/2026): skill platinum di Blacksmith e Whitesmith (Platinum Skill NPC), non piu' "NPC"
+  - Id: 337
+    Flags:
+      IsNpc: false
+      IsQuest: true

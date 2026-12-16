@@ -22,7 +22,6 @@
 #include <string>
 #include <vector>
 
-#include <custom/projectnt_song.hpp>
 #include <custom/projectnt_mercato.hpp>
 #include <custom/projectnt_dll.hpp>
 
@@ -86,9 +85,10 @@ ACMD_FUNC(buffs)
 		if (skill_lv == 0)
 			skill_lv = 1;
 
-		// Gli ensemble resi buff partono anche senza il compagno (solo con questo comando)
-		if (skill_get_inf2(skill_id, INF2_ISENSEMBLE) && projectnt::is_buff_song(skill_id))
-			projectnt::cast_song(sd, skill_id, skill_lv, true);
+		// Canzoni ed ensemble (aree che seguono chi canta): si da' direttamente il loro status, per tutta
+		// la durata della canzone, senza area e senza compagno (solo con questo comando)
+		if (sc_type sc = skill_get_sc(skill_id); sc != SC_NONE && skill_get_inf2_(skill_id, { INF2_ISSONG, INF2_ISENSEMBLE }))
+			sc_start(sd, sd, sc, 100, skill_lv, skill_get_time(skill_id, skill_lv));
 		else
 			skill_castend_nodamage_id(sd, sd, skill_id, skill_lv, gettick(), 0);
 		safesnprintf(buf, sizeof(buf), "%s livello %d", skill_get_desc(skill_id), skill_lv);

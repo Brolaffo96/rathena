@@ -14,6 +14,8 @@
 #include <custom/projectnt_social.hpp> // Project NT: lista degli ignorati (scheda Ignore list)
 #include <custom/projectnt_meteo.hpp> // Project NT: opzioni Weather & music (meteo scelto dal giocatore)
 #include <custom/projectnt_pet.hpp> // Project NT: opzioni Monsters & pets (pet e dimensioni per chi guarda)
+#include <custom/projectnt_sage.hpp> // Project NT: lista di Auto Spell
+#include <custom/projectnt_insegne.hpp> // Project NT: Hide shop signs (insegne dei negozi per chi guarda)
 #include <custom/projectnt_beam.hpp> // Project NT: scheda Beams (beam dei drop per chi guarda)
 #include <custom/projectnt_buff.hpp> // Project NT: opzioni Effects (animazioni dei buff e notte per chi guarda)
 
@@ -491,6 +493,8 @@ static int32 clif_send_sub(block_list *bl, va_list ap)
 		return 0;
 	if( !projectnt::pet::filtra( *sd, WFIFOP( fd, 0 ), len ) ) // Project NT: Monsters & pets
 		return 0;
+	if( !projectnt::insegne::filtra( *sd, WFIFOP( fd, 0 ), len ) ) // Project NT: Hide shop signs
+		return 0;
 	if( !projectnt::beam::filtra( *sd, WFIFOP( fd, 0 ), len ) ) // Project NT: scheda Beams (beam del drop per chi guarda)
 		return 0;
 	if( !projectnt::buff::filtra( *sd, WFIFOP( fd, 0 ), len ) ) // Project NT: opzioni Effects (animazioni dei buff, notte)
@@ -662,6 +666,8 @@ int32 clif_send(const void* buf, int32 len, const block_list* bl, enum send_targ
 			if( !projectnt::giocatori::filtra( *sd, WFIFOP( fd, 0 ), len ) ) // Project NT: opzioni Players
 				break;
 			if( !projectnt::pet::filtra( *sd, WFIFOP( fd, 0 ), len ) ) // Project NT: Monsters & pets
+				break;
+			if( !projectnt::insegne::filtra( *sd, WFIFOP( fd, 0 ), len ) ) // Project NT: Hide shop signs
 				break;
 			if( !projectnt::buff::filtra( *sd, WFIFOP( fd, 0 ), len ) ) // Project NT: opzioni Effects
 				break;
@@ -1873,6 +1879,17 @@ void clif_homunculus_updatestatus( const map_session_data& sd, _sp type ) {
 /// Sends information about owned homunculus to the client . [orn]
 /// 022e <name>.24B <modified>.B <level>.W <hunger>.W <intimacy>.W <equip id>.W <atk>.W <matk>.W <hit>.W <crit>.W <def>.W <mdef>.W <flee>.W <aspd>.W <hp>.W <max hp>.W <sp>.W <max sp>.W <exp>.L <max exp>.L <skill points>.W <atk range>.W	(ZC_PROPERTY_HOMUN)
 /// 09f7 <name>.24B <modified>.B <level>.W <hunger>.W <intimacy>.W <equip id>.W <atk>.W <matk>.W <hit>.W <crit>.W <def>.W <mdef>.W <flee>.W <aspd>.W <hp>.L <max hp>.L <sp>.W <max sp>.W <exp>.L <max exp>.L <skill points>.W <atk range>.W (ZC_PROPERTY_HOMUN_2)
+// Project NT: id del mio homunculus e del mio mercenario alla DLL del padrone (numeri di danno "solo i miei")
+void clif_pnt_miei( block_list* bl ){
+	map_session_data* sd = nullptr;
+	if( bl->type == BL_HOM )
+		sd = reinterpret_cast<homun_data*>( bl )->master;
+	else if( bl->type == BL_MER )
+		sd = reinterpret_cast<s_mercenary_data*>( bl )->master;
+	if( sd != nullptr )
+		projectnt::dll::manda_miei( *sd );
+}
+
 void clif_hominfo( const map_session_data* sd, const homun_data *hd, int32 flag ){
 #if PACKETVER_MAIN_NUM >= 20101005 || PACKETVER_RE_NUM >= 20080827 || PACKETVER_SAK_NUM >= 20080618 || defined(PACKETVER_ZERO)
 	nullpo_retv( sd );
@@ -8640,15 +8657,10 @@ void clif_autospell( map_session_data& sd, uint16 skill_lv ){
 		{ WZ_HEAVENDRIVE, 9 }
 	};
 #else
-	const std::vector<s_autospell_requirement> autospell_skills = {
-		{ MG_NAPALMBEAT, 0 },
-		{ MG_COLDBOLT, 1 },
-		{ MG_FIREBOLT, 1 },
-		{ MG_LIGHTNINGBOLT, 1 },
-		{ MG_SOULSTRIKE, 4 },
-		{ MG_FIREBALL, 7 },
-		{ MG_FROSTDIVER, 9 },
-	};
+	// Project NT: lista nuova di Auto Spell (projectnt_sage.hpp); compare se skill_lv > valore
+	std::vector<s_autospell_requirement> autospell_skills;
+	for (const auto& a : projectnt::sage::AUTOSPELL)
+		autospell_skills.push_back({ a.skill_id, static_cast<uint16>(a.da_livello - 1) });
 #endif
 
 #if PACKETVER_MAIN_NUM >= 20181128 || PACKETVER_RE_NUM >= 20181031

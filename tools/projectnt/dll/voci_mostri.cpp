@@ -69,7 +69,7 @@ void aggancia_sendmsg()
 void voci_mostri_avvio()
 {
 	PntVoce v;
-	v.scheda = "Monsters";
+	v.scheda = "Monsters & Pets";
 	v.gruppo = "Monster skill names";
 	v.dove = PntSalva::Account;
 	v.chiave = "skill_mostri";
@@ -81,7 +81,7 @@ void voci_mostri_avvio()
 	pnt_voce(v);
 
 	v = PntVoce();
-	v.scheda = "Monsters";
+	v.scheda = "Monsters & Pets";
 	v.gruppo = "Monster skill names";
 	v.dove = PntSalva::Account;
 	v.chiave = "homun_nascondi";

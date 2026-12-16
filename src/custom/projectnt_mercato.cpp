@@ -523,6 +523,28 @@ void mostra_insegna(map_session_data& sd, npc_data& nd) {
 		clif_pnt_insegna(nd, n->titolo.c_str(), SELF, &sd, n->acquisto);
 }
 
+uint32 proprietario(int32 npc_id) {
+	auto n = negozio_da_npc(npc_id);
+	return n != nullptr ? n->account_id : 0;
+}
+
+void insegna_per(map_session_data& sd, npc_data& nd, bool mostra) {
+	auto n = negozio_da_npc(nd.id);
+	if (n == nullptr)
+		return;
+	if (mostra) {
+		clif_pnt_insegna(nd, n->titolo.c_str(), SELF, &sd, n->acquisto);
+		return;
+	}
+	if (n->acquisto) {
+		PACKET_ZC_DISAPPEAR_BUYING_STORE_ENTRY p = {};
+		p.packetType = HEADER_ZC_DISAPPEAR_BUYING_STORE_ENTRY;
+		p.makerAID = nd.id;
+		clif_send(&p, sizeof(p), &sd, SELF);
+	} else
+		clif_closevendingboard(nd, SELF, &sd);
+}
+
 // Ricorda oggetti e prezzi per il pulsante "Import" della finestra del Vending (web-server, projectnt_mercato_web.hpp).
 static void salva_ultimo(const s_negozio& n, const std::vector<item>& oggetti, const std::vector<uint32>& prezzi) {
 	if (Sql_Query(mmysql_handle, "DELETE FROM `pnt_mercato_ultimo` WHERE `char_id` = %u", n.char_id) != SQL_SUCCESS)

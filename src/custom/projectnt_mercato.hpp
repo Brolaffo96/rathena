@@ -53,6 +53,10 @@ namespace projectnt::mercato {
 	bool compra(map_session_data& sd, int32 id, int32 uid, const uint8* data, int32 count);
 	// Un giocatore vede arrivare un NPC: se e' un clone gli manda l'insegna.
 	void mostra_insegna(map_session_data& sd, npc_data& nd);
+	// Interface > Hide shop signs (projectnt_insegne.hpp): account del proprietario del clone (0 = non e' un clone) e
+	// insegna del clone tolta (mostra = false) o rimandata a un solo giocatore.
+	uint32 proprietario(int32 npc_id);
+	void insegna_per(map_session_data& sd, npc_data& nd, bool mostra);
 	// Al login: accrediti arrivati mentre l'account era offline.
 	void accrediti_login(map_session_data& sd);
 	// Mail (RODEX): gli oggetti si ritirano e si allegano solo in citta' (mapflag town), cosi' le mail (e gli acquisti

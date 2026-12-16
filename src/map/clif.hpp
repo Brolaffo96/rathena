@@ -1059,6 +1059,8 @@ void clif_showvendingboard( map_session_data& sd, enum send_target target = AREA
 void clif_closevendingboard( block_list& bl, send_target target, block_list* tbl );
 void clif_vendinglist( map_session_data& sd, map_session_data& vsd );
 void clif_buyvending( map_session_data& sd, uint16 index, uint16 amount, e_pc_purchase_result_frommc result );
+// Project NT: il mio homunculus o mercenario (bl) entra o esce da una mappa: id alla DLL del padrone (numeri di danno)
+void clif_pnt_miei( block_list* bl );
 // Project NT: mercato (custom/projectnt_mercato.cpp)
 void clif_pnt_insegna( block_list& bl, const char* titolo, send_target target, block_list* tbl, bool acquisto = false );
 void clif_pnt_togli_insegna_acquisto( block_list& bl );

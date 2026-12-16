@@ -319,7 +319,29 @@ def luminosa(archivi, faccia):
     return 0.3 * r_ + 0.59 * g_ + 0.11 * b_ > 165 and r_ >= b_ - 10
 
 
-def punti_luce(archivi, nome, punti):
+LANTERNA_DISTANZA = 6.0  # unita' del modello: facce luminose piu' lontane di cosi' sono lanterne diverse
+VETRO_DISTANZA = 9.0  # unita' del modello: tutte le facce luminose di una texture del vetro stanno cosi' vicine alla lampada
+
+
+def vetri_rsm(archivi, nome, pts):
+    """Texture del vetro di un lampione (per accenderlo di notte, motore_shader.hlsl vetro_acceso): quelle con facce
+    luminose tutte vicine a un punto della luce. Il palo e la traversa (luminosi anche loro, chiari) sono piu' lunghi e
+    restano fuori (Prontera: d-side.bmp si', gid..(side).bmp e rponsramp_08.bmp no)."""
+    facce = facce_rsm(cerca(archivi, "data" + SB + "model" + SB + nome))
+    if not facce:
+        return []
+    (cx, by, cz), _ = base_rsm(facce)
+    luci = [(cx + dx, by + dy, cz + dz) for dx, dy, dz in pts]
+    vicine, lontane = set(), set()
+    for f in facce:
+        if not luminosa(archivi, f):
+            continue
+        ok = all(min(math.dist(q, l) for l in luci) <= VETRO_DISTANZA for q in f[0])
+        (vicine if ok else lontane).add(f[2])
+    return sorted(vicine - lontane)
+
+
+def punti_luce(archivi, nome, punti, lanterne=False):
     """Punti della luce di un modello, nelle unita' del modello rispetto al centro della base, y verso il basso (come
     nell'RSW): [(dx, dy, dz)]. None se il modello non c'e' o non si legge."""
     facce = facce_rsm(cerca(archivi, "data" + SB + "model" + SB + nome))
@@ -331,9 +353,24 @@ def punti_luce(archivi, nome, punti):
         if not luce:
             print("  nessuna faccia luminosa: luce a 0,8 dell'altezza", nome)
             return [(0.0, -0.8 * alto, 0.0)]
-        pts = [q for f in luce for q in f[0]]
-        return [(sum(q[0] for q in pts) / len(pts) - cx, sum(q[1] for q in pts) / len(pts) - by,
-                 sum(q[2] for q in pts) / len(pts) - cz)]
+        if not lanterne:  # lampade, lampadari, candele: un punto solo al centro delle facce luminose
+            pts = [q for f in luce for q in f[0]]
+            return [(sum(q[0] for q in pts) / len(pts) - cx, sum(q[1] for q in pts) / len(pts) - by,
+                     sum(q[2] for q in pts) / len(pts) - cz)]
+        # lampioni (solo di notte): una luce per lanterna (13/12/2026, Simone: del lampione a tre lanterne di Prontera si accendeva solo quella
+        # centrale): facce luminose raggruppate se i loro centri stanno entro LANTERNA_DISTANZA, un punto per gruppo
+        centri = [tuple(sum(q[i] for q in f[0]) / len(f[0]) for i in range(3)) for f in luce]
+        gruppi = []  # liste di indici
+        for k, c in enumerate(centri):
+            vicini = [g for g in gruppi if any(math.dist(c, centri[j]) <= LANTERNA_DISTANZA for j in g)]
+            nuovo = [k] + [j for g in vicini for j in g]
+            gruppi = [g for g in gruppi if g not in vicini] + [nuovo]
+        out = []
+        for g in sorted(gruppi, key=lambda g: min(centri[j][0] for j in g)):
+            pts = [q for j in g for q in luce[j][0]]
+            out.append((sum(q[0] for q in pts) / len(pts) - cx, sum(q[1] for q in pts) / len(pts) - by,
+                        sum(q[2] for q in pts) / len(pts) - cz))
+        return out
     out = []
     for q in punti:
         if isinstance(q, (int, float)):
@@ -370,18 +407,29 @@ def main():
     righe = ["# Project NT: luci delle mappe per il motore New. Generato da tools/projectnt/client/luci_mappe.py:",
              "# non modificarlo a mano.",
              "# P opzioni dx dy dz r g b raggio modello (punto nelle unita' del modello dal centro della base, y verso il",
-             "#   basso; opzioni: 1 tremola, 2 solo di notte, 4 senza ombra)  |  E effetto altezza r g b raggio tremola  |",
+             "#   basso; opzioni: 1 tremola, 2 solo di notte, 4 senza ombra, 8 lanterna di un lampione (luce e alone divisi fra le lanterne))  |  E effetto altezza r g b raggio tremola  |",
              "# S effetto altezza modello (luce della fiamma a quell'altezza sopra la base)  |",
+             "# V texture del vetro di un lampione (si accende di notte)  |",
              "# L mappa x y z r g b raggio tremola (coordinate del mondo)"]
+    vetri = set()
     for nome, (tipo, punti) in MODELLI.items():
         c, raggio, opzioni = TIPI[tipo]
-        pts = punti_luce(archivi, nome, punti)
+        pts = punti_luce(archivi, nome, punti, lanterne=bool(opzioni & 2))
         if pts is None:
             print("modello non trovato o non letto:", nome)
             continue
+        op = opzioni
+        if punti == "auto" and (opzioni & 2) and len(pts) > 1:
+            op |= 8  # lanterne di un lampione: la DLL divide luce e alone fra loro (13/12/2026, Simone: troppo luminoso)
         for dx, dy, dz in pts:
             print("%-36s %-11s (%6.1f, %6.1f, %6.1f)" % (nome, tipo, dx, -dy, dz))
-            righe.append("P %d %.2f %.2f %.2f %s %d %s" % (opzioni, dx, dy, dz, colore(c), raggio, nome))
+            righe.append("P %d %.2f %.2f %.2f %s %d %s" % (op, dx, dy, dz, colore(c), raggio, nome))
+        if opzioni & 2:  # lampioni solo di notte: le texture del vetro, da accendere
+            for t in vetri_rsm(archivi, nome, pts):
+                if t.lower() not in vetri:
+                    vetri.add(t.lower())
+                    print("  vetro:", t)
+                    righe.append("V " + t)
     for eid, (altezza, c, raggio, tremola) in EFFETTI.items():
         righe.append("E %d %.1f %s %d %d" % (eid, altezza, colore(c), raggio, 1 if tremola else 0))
     for nome, (eid, altezza) in EFFETTI_SU_MODELLI.items():

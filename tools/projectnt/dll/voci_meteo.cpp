@@ -12,8 +12,8 @@
 void voci_meteo_avvio()
 {
 	PntVoce v;
-	v.scheda = "Display";
-	v.gruppo = "Weather & music";
+	v.scheda = "World";
+	v.gruppo = "Weather";
 	v.dove = PntSalva::Account;
 
 	v.chiave = "meteo";
@@ -24,8 +24,8 @@ void voci_meteo_avvio()
 	pnt_voce(v);
 
 	v = PntVoce();
-	v.scheda = "Display";
-	v.gruppo = "Weather & music";
+	v.scheda = "Sound";
+	v.gruppo = "Music";
 	v.dove = PntSalva::Account;
 	v.chiave = "musica_npc";
 	v.titolo = "Ignore music from NPCs and events";
@@ -141,7 +141,9 @@ void ricorda_sicuro(void* file, const char* nome)
 
 bool __fastcall mio_open(void* file, void* /*edx*/, const char* nome, int a, int b, int c)
 {
+	double t0 = caricamenti_inizio();
 	bool ok = g_open(file, nome, a, b, c);
+	caricamenti_fine(t0, nome);
 	if (ok) {
 		ricorda_sicuro(file, nome);
 		// motore Direct3D 11: luci della mappa dall'RSW (motore_luci.cpp; dati in [+8], lunghezza in [+0x10])

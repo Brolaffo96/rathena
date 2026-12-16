@@ -560,7 +560,7 @@ void loot_mostri_pacchetto(uint16_t tipo, const char* d, int n)
 void voci_loot_mostri_avvio()
 {
 	PntVoce v;
-	v.scheda = "Loot";
+	v.scheda = "Auto Loot";
 	v.gruppo = "Monster drops";
 	v.chiave = "loot_mostri";
 	v.titolo = "Find a monster";

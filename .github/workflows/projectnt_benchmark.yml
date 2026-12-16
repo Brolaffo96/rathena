@@ -1,0 +1,34 @@
+name: Project NT Benchmark Tests
+
+on:
+  push:
+    paths:
+      - 'tools/projectnt/benchmark/**'
+      - 'tools/projectnt/*benchmark*.py'
+      - '.github/workflows/projectnt_benchmark.yml'
+  pull_request:
+    paths:
+      - 'tools/projectnt/benchmark/**'
+      - 'tools/projectnt/*benchmark*.py'
+      - '.github/workflows/projectnt_benchmark.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -B tools/projectnt/test_benchmark.py
+      - name: Run offline benchmark tests
+        run: python -B -m unittest discover -s tools/projectnt/benchmark/tests -v

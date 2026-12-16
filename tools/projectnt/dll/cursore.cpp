@@ -2,6 +2,10 @@
 // Se il cursore nativo non e' disponibile, resta il disegno del gioco. Sopra le finestre della DLL si ridisegna
 // la freccia normale (azione 0), come sopra le finestre di Gravity, anche se sotto c'e' un mostro o un NPC.
 // In cursors.act l'offset di ogni strato e' il centro dell'immagine rispetto alla punta del mouse.
+// Interface > Mouse cursor (voci_interfaccia.cpp, 14/12/2026): dimensione (scala degli strati e delle loro distanze dalla
+// punta) e colore (ogni pixel diventa il colore scelto con la sua luminosita': il bordo scuro resta scuro). Valgono per
+// il cursore nativo e per quello disegnato sopra le finestre della DLL; se il cursore nativo non e' disponibile il gioco
+// disegna il suo, normale. L'oggetto trascinato sotto la freccia non cambia.
 #include "projectnt.hpp"
 
 #include <algorithm>
@@ -13,7 +17,7 @@
 
 namespace {
 
-constexpr int lato_massimo = 128;
+constexpr int lato_massimo = 256;
 
 struct Strato {
 	int x, y, spr, tipo; // tipo 0 = immagine a palette, 1 = RGBA
@@ -34,17 +38,20 @@ using Azione = std::vector<Fotogramma>;
 bool g_provato = false, g_pronto = false;
 std::vector<Azione> g_azioni;
 std::vector<PntIcona> g_pal, g_rgba;      // immagini dello SPR (premoltiplicate)
+float g_scala = 1.0f;                      // Interface > Cursor size
+uint32_t g_tinta = 0;                      // Interface > Cursor color: 0 = colori del gioco, altrimenti 0x01RRGGBB
 // Una stessa immagine puo' cambiare dimensione durante l'animazione.
 struct Variante {
 	int tipo, spr;
 	uint8_t alfa;
 	bool specchio;
 	int larghezza, altezza;
+	uint32_t tinta;
 
 	bool operator<(const Variante& altra) const
 	{
-		return std::tie(tipo, spr, alfa, specchio, larghezza, altezza) <
-		       std::tie(altra.tipo, altra.spr, altra.alfa, altra.specchio, altra.larghezza, altra.altezza);
+		return std::tie(tipo, spr, alfa, specchio, larghezza, altezza, tinta) <
+		       std::tie(altra.tipo, altra.spr, altra.alfa, altra.specchio, altra.larghezza, altra.altezza, altra.tinta);
 	}
 };
 std::map<Variante, PntIcona> g_varianti;
@@ -232,6 +239,13 @@ PntIcona trasforma_strato(const PntIcona& o, const Strato& s, int w, int h)
 				         g = ((p >> 8) & 0xff) * s.alfa / 255, b = (p & 0xff) * s.alfa / 255;
 				p = (a << 24) | (r << 16) | (g << 8) | b;
 			}
+			if (g_tinta != 0 && (p >> 24) != 0) {
+				// colore scelto x luminosita' del pixel (premoltiplicato: ogni canale resta <= alfa)
+				uint32_t lum = (((p >> 16) & 0xff) * 77 + ((p >> 8) & 0xff) * 150 + (p & 0xff) * 29) >> 8;
+				uint32_t r = ((g_tinta >> 16) & 0xff) * lum / 255, g = ((g_tinta >> 8) & 0xff) * lum / 255,
+				         b = (g_tinta & 0xff) * lum / 255;
+				p = (p & 0xff000000u) | (r << 16) | (g << 8) | b;
+			}
 			n.pixel[static_cast<size_t>(y) * w + x] = p;
 		}
 	}
@@ -245,12 +259,12 @@ const PntIcona* immagine(const Strato& s)
 	if (s.spr < 0 || s.spr >= static_cast<int>(v.size()))
 		return nullptr;
 	const PntIcona& o = v[s.spr];
-	float larghezza = o.w * s.scala_x, altezza = o.h * s.scala_y;
+	float larghezza = o.w * s.scala_x * g_scala, altezza = o.h * s.scala_y * g_scala;
 	if (!(larghezza > 0 && larghezza <= lato_massimo && altezza > 0 && altezza <= lato_massimo))
 		return nullptr;
 	int w = std::max(1, static_cast<int>(larghezza + 0.5f));
 	int h = std::max(1, static_cast<int>(altezza + 0.5f));
-	Variante chiave{ s.tipo, s.spr, s.alfa, s.specchio, w, h };
+	Variante chiave{ s.tipo, s.spr, s.alfa, s.specchio, w, h, g_tinta };
 	auto it = g_varianti.find(chiave);
 	if (it != g_varianti.end())
 		return &it->second;
@@ -266,9 +280,10 @@ struct Pezzo {
 bool prepara_pezzo(const Strato& s, Pezzo& pezzo)
 {
 	const PntIcona* ic = immagine(s);
-	if (!ic || s.x < -lato_massimo || s.x > lato_massimo || s.y < -lato_massimo || s.y > lato_massimo)
+	int x = static_cast<int>(s.x * g_scala), y = static_cast<int>(s.y * g_scala); // distanza dalla punta, scalata
+	if (!ic || x < -lato_massimo || x > lato_massimo || y < -lato_massimo || y > lato_massimo)
 		return false;
-	pezzo = { ic, s.x - ic->w / 2, s.y - ic->h / 2 };
+	pezzo = { ic, x - ic->w / 2, y - ic->h / 2 };
 	return true;
 }
 
@@ -312,7 +327,7 @@ bool disegna_sprite(HDC dc, int x, int y)
 
 void cursore_disegna(HDC dc, int x, int y)
 {
-	int m = pnt_s(96.0f); // lo sprite del cursore (anche animato) sta qui dentro
+	int m = pnt_s(96.0f * g_scala); // lo sprite del cursore (anche animato) sta qui dentro
 	pnt_strato_area(x - m, y - m, x + 2 * m, y + 2 * m); // motore Direct3D 11 (motore_strato.cpp)
 	bool ok = false;
 	__try {
@@ -333,6 +348,8 @@ HCURSOR g_cursore = nullptr, g_precedente = nullptr;
 int g_richieste_visibilita = 0;
 bool g_nativo_usato = false;
 size_t g_nativi = 0;
+int g_dpi = USER_DEFAULT_SCREEN_DPI;
+ULONGLONG g_prossima_misura = 0;
 
 // Colori premoltiplicati, compreso il canale alfa.
 uint32_t sovrapponi(uint32_t sopra, uint32_t sotto)
@@ -370,12 +387,28 @@ HCURSOR crea_cursore(const Fotogramma& fot, const Pezzo* oggetto)
 		destra = std::max(destra, pezzo.x + pezzo.immagine->w);
 		basso = std::max(basso, pezzo.y + pezzo.immagine->h);
 	}
-	int ingombro = std::max(destra - sinistra, basso - alto);
+	const int ingombro = std::max(destra - sinistra, basso - alto);
 	if (ingombro > lato_massimo)
 		return nullptr;
-	int lato = 32;
-	while (lato < ingombro)
-		lato *= 2;
+	// Componi in pixel del gioco. Un lato multiplo di 32 mantiene esatte anche le scale 125% e 150%.
+	int base = 32;
+	while (base < ingombro)
+		base *= 2;
+	std::vector<uint32_t> immagine(base * base);
+	for (const Pezzo& pezzo : pezzi) {
+		const PntIcona* ic = pezzo.immagine;
+		int x = pezzo.x - sinistra, y = pezzo.y - alto;
+		for (int j = 0; j < ic->h; ++j)
+			for (int i = 0; i < ic->w; ++i) {
+				uint32_t& destinazione = immagine[(y + j) * base + x + i];
+				destinazione = sovrapponi(ic->pixel[j * ic->w + i], destinazione);
+			}
+	}
+	auto fisico = [](int pixel) { return MulDiv(pixel, g_dpi, USER_DEFAULT_SCREEN_DPI); };
+	const int dimensione = fisico(base);
+	// CreateBitmap richiede righe della maschera allineate a 16 bit.
+	const int lato = std::max(32, (dimensione + 15) & ~15);
+	std::vector<uint8_t> maschera(lato * lato / 8, 0xff);
 
 	BITMAPINFO info = {};
 	auto& intestazione = info.bmiHeader;
@@ -391,29 +424,23 @@ HCURSOR crea_cursore(const Fotogramma& fot, const Pezzo* oggetto)
 		return nullptr;
 	auto pixel = static_cast<uint32_t*>(dati);
 	std::fill_n(pixel, lato * lato, 0);
-	for (const Pezzo& pezzo : pezzi) {
-		const PntIcona* ic = pezzo.immagine;
-		int x = pezzo.x - sinistra, y = pezzo.y - alto;
-		for (int j = 0; j < ic->h; ++j)
-			for (int i = 0; i < ic->w; ++i) {
-				uint32_t& destinazione = pixel[(y + j) * lato + x + i];
-				destinazione = sovrapponi(ic->pixel[j * ic->w + i], destinazione);
-			}
-	}
-
 	bool visibile = false;
-	uint8_t maschera[lato_massimo * lato_massimo / 8] = {};
-	for (int i = 0; i < lato * lato; ++i) {
-		if (pixel[i] >> 24)
-			visibile = true;
-		else
-			maschera[i / 8] |= 128 >> (i % 8);
+	for (int y = 0; y < dimensione; ++y) {
+		int sy = pixel_sorgente(y, base, dimensione);
+		for (int x = 0; x < dimensione; ++x) {
+			int i = y * lato + x;
+			pixel[i] = immagine[sy * base + pixel_sorgente(x, base, dimensione)];
+			if (pixel[i] >> 24) {
+				visibile = true;
+				maschera[i / 8] &= static_cast<uint8_t>(~(128 >> (i % 8)));
+			}
+		}
 	}
 	HCURSOR cursore = nullptr;
 	if (visibile) {
-		HBITMAP mono = CreateBitmap(lato, lato, 1, 1, maschera);
+		HBITMAP mono = CreateBitmap(lato, lato, 1, 1, maschera.data());
 		if (mono) {
-			ICONINFO icona = { FALSE, static_cast<DWORD>(-sinistra), static_cast<DWORD>(-alto), mono, colore };
+			ICONINFO icona = { FALSE, static_cast<DWORD>(fisico(-sinistra)), static_cast<DWORD>(fisico(-alto)), mono, colore };
 			cursore = CreateIconIndirect(&icona);
 			DeleteObject(mono);
 		}
@@ -465,7 +492,7 @@ void rilascia_cursore()
 	}
 }
 
-void libera_oggetto()
+void libera_combinati()
 {
 	for (const auto& voce : g_combinati) {
 		HCURSOR h = voce.second.nativo;
@@ -477,9 +504,52 @@ void libera_oggetto()
 		--g_nativi;
 	}
 	g_combinati.clear();
+}
+
+void libera_oggetto()
+{
+	libera_combinati();
 	g_nome.clear();
 	g_icona = {};
 	g_pezzo = {};
+}
+
+void libera_fotogrammi()
+{
+	for (Azione& azione : g_azioni)
+		for (Fotogramma& fot : azione) {
+			if (fot.cursore.nativo) {
+				DestroyCursor(fot.cursore.nativo);
+				--g_nativi;
+			}
+			fot.cursore = {};
+		}
+}
+
+// Con compatibilita' "Sistema" il gioco vede 96 DPI anche quando Windows ingrandisce la finestra.
+// Misura quanto occupano sullo schermo 96 pixel del client, senza cambiare la modalita' DPI del gioco.
+void aggiorna_scala()
+{
+	ULONGLONG ora = GetTickCount64();
+	if (ora < g_prossima_misura)
+		return;
+	g_prossima_misura = ora + 250;
+	static auto converti = reinterpret_cast<decltype(&LogicalToPhysicalPointForPerMonitorDPI)>(
+	    GetProcAddress(GetModuleHandleA("user32.dll"), "LogicalToPhysicalPointForPerMonitorDPI"));
+	POINT inizio = {};
+	if (!converti || !ClientToScreen(g_finestra, &inizio))
+		return;
+	POINT fine = { inizio.x + USER_DEFAULT_SCREEN_DPI, inizio.y };
+	if (!converti(g_finestra, &inizio) || !converti(g_finestra, &fine))
+		return;
+	int dpi = fine.x - inizio.x;
+	if (dpi == g_dpi || dpi <= 0 || dpi > 5 * USER_DEFAULT_SCREEN_DPI)
+		return;
+	rilascia_cursore();
+	libera_combinati(); // conserva lo sprite dell'eventuale oggetto in mano
+	libera_fotogrammi();
+	g_dpi = dpi;
+	pnt_log("cursore: scala di Windows %d DPI", dpi);
 }
 
 // Il client (0x660f60) scala la distanza tra primo e ultimo pixel anche a scala unitaria.
@@ -581,6 +651,7 @@ bool mostra_cursore(int azione, int indice, bool trascina)
 	if (!GetCursorPos(&punto) || WindowFromPoint(punto) != g_finestra ||
 	    !ScreenToClient(g_finestra, &punto) || !GetClientRect(g_finestra, &area) || !PtInRect(&area, punto))
 		return false;
+	aggiorna_scala();
 	Fotogramma* fot = scegli_fotogramma(azione, indice, cursore_sopra_finestre());
 	HCURSOR cursore = fot ? cursore_nativo(*fot, trascina) : nullptr;
 	if (!cursore)
@@ -714,15 +785,10 @@ bool cursore_messaggio(HWND finestra, UINT msg, WPARAM wp, LPARAM lp)
 		rilascia_cursore();
 	if (msg == WM_DESTROY) {
 		g_in_attesa = {};
+		libera_fotogrammi();
 		libera_oggetto();
-		for (Azione& azione : g_azioni)
-			for (Fotogramma& fot : azione) {
-				if (fot.cursore.nativo)
-					DestroyCursor(fot.cursore.nativo);
-				fot.cursore.nativo = nullptr;
-				fot.cursore.riprova_dopo = 0;
-			}
-		g_nativi = 0;
+		g_prossima_misura = 0;
+		g_dpi = USER_DEFAULT_SCREEN_DPI;
 		g_finestra = nullptr;
 	}
 	return false;
@@ -738,4 +804,32 @@ bool cursore_fine_fotogramma()
 	g_in_attesa = {};
 	g_nativo_usato = false;
 	return g_cursore != nullptr;
+}
+
+// voci_interfaccia.cpp: Interface > Mouse cursor. scala_pct 100 = come il gioco; colore < 0 = colori del gioco.
+// I cursori di Windows e le immagini gia' pronte si rifanno con i valori nuovi.
+void cursore_imposta(int scala_pct, int colore)
+{
+	float scala = std::min(std::max(scala_pct, 50), 300) / 100.0f;
+	uint32_t tinta = colore < 0 ? 0 : (0x01000000u | (static_cast<uint32_t>(colore) & 0xFFFFFF));
+	if (scala == g_scala && tinta == g_tinta)
+		return;
+	g_scala = scala;
+	g_tinta = tinta;
+	g_varianti.clear();
+	HCURSOR in_uso = g_cursore;
+	rilascia_cursore();
+	for (Azione& azione : g_azioni)
+		for (Fotogramma& fot : azione) {
+			if (fot.cursore.nativo && fot.cursore.nativo != in_uso)
+				DestroyCursor(fot.cursore.nativo);
+			fot.cursore = Nativo();
+		}
+	for (auto& c : g_combinati)
+		if (c.second.nativo && c.second.nativo != in_uso)
+			DestroyCursor(c.second.nativo);
+	g_combinati.clear();
+	if (in_uso)
+		DestroyCursor(in_uso);
+	g_nativi = 0;
 }

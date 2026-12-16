@@ -60,6 +60,9 @@ di questo repository**: prima di scrivere, cerca come è fatta oggi la cosa simi
 5. **Tieniti aggiornato**: se `master` è andato avanti, **Branch > Update from master**.
 6. **Pull request**: quando hai finito, **Branch > Create Pull Request** verso `master`.
 
+Per gli assistenti, ogni operazione di scrittura (inclusi stage, commit, integrazioni, push e pull request)
+richiede l'autorizzazione per il lavoro in corso. Rispetta i limiti indicati anche durante la revisione.
+
 ### Cosa scrivere nella pull request
 
 - **Cosa fa** la modifica, in parole semplici.
