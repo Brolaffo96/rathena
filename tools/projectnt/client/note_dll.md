@@ -1128,8 +1128,10 @@ finestre usa `NONANTIALIASED_QUALITY` anche con ClearType attivo. La scala di Pr
 il contenuto sotto la barra.
 Sui pulsanti attivi compare la mano, ferma fino al clic. Sulle righe, sul punto interrogativo
 e sui controlli disattivati resta la freccia.
-Il tema cerca in `skin/<nome>/basic_interface/` i BMP titlebar, sys_base, sys_close, sys_mini, txtbox, btn, btnbar (prima la variante 2, poi la 3)
-e itemwin_mid. Ogni pezzo mancante o illeggibile usa la risorsa dei GRF e poi il disegno di riserva.
+Il tema cerca in `skin/<nome>/basic_interface/` i BMP titlebar, sys_base, sys_close, sys_mini, txtbox, btn
+e btnbar (prima la variante 2, poi la 3). Per ogni pezzo mancante o illeggibile prova i GRF e poi il disegno di riserva.
+Per la lista del fabbro `tema_ombra_oggetto` genera un'ombra trasparente. Gli slot che usano `itemwin_mid`
+leggono invece il BMP direttamente dai GRF.
 I colori espliciti in `[tema]` di `projectnt.ini` hanno precedenza sulle tinte ricavate dalla barra del titolo.
 Per provare il cambio passa da default a scribbling kid nel gioco e verifica anche la riduzione e il ripristino.
 Per ricaricare BMP modificati nella stessa cartella, passa a un'altra skin e torna alla prima con Refine aperta.

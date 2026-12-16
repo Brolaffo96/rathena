@@ -55,7 +55,7 @@ void aggancia_sendmsg()
 {
 	void** vt = reinterpret_cast<void**>(GIOCO_VTABLE);
 	if (reinterpret_cast<uintptr_t>(vt[SENDMSG_IDX]) != SENDMSG) {
-		pnt_log("voci_mostri: CGameMode::SendMsg inatteso (0x%08X), nomi degli homunculus non nascosti",
+		pnt_log("voci_mostri: CGameMode::SendMsg inatteso (0x%08X), filtro skill homunculus e rilascio sulla fornace inattivi",
 		        static_cast<unsigned>(reinterpret_cast<uintptr_t>(vt[SENDMSG_IDX])));
 		return;
 	}
@@ -65,7 +65,7 @@ void aggancia_sendmsg()
 	g_sendmsg = reinterpret_cast<tSendMsg>(vt[SENDMSG_IDX]);
 	vt[SENDMSG_IDX] = reinterpret_cast<void*>(&mio_sendmsg);
 	VirtualProtect(&vt[SENDMSG_IDX], sizeof(void*), vecchia, &vecchia);
-	pnt_log("voci_mostri: CGameMode::SendMsg agganciata (nomi delle skill degli homunculus)");
+	pnt_log("voci_mostri: CGameMode::SendMsg agganciata (filtro skill homunculus e rilascio sulla fornace)");
 }
 
 } // namespace
