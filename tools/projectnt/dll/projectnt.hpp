@@ -403,6 +403,7 @@ void raffina_proteggi_rilascio(int x, int y);
 bool raffina_rilascio_pendente();
 void raffina_azzera_rilascio();
 bool pnt_annulla_scarto(POINT& rilascio);
+bool raffina_rilascio_nativo(void* gioco);
 void raffina_rilascia(int x, int y, uint16_t indice);
 bool raffina_animazione(DWORD ora);
 bool raffina_rect(RECT& r);

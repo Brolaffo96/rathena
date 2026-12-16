@@ -1787,6 +1787,25 @@ bool pnt_annulla_scarto(POINT& rilascio)
 	return annulla;
 }
 
+bool raffina_rilascio_nativo(void* gioco)
+{
+	if (!raffina_aperta() || !gioco)
+		return false;
+	// Leggi entrambi i campi in una volta. Se non sono accessibili resta
+	// attivo il controllo sull'invio di CZ_ITEM_THROW2 in pacchetti.cpp.
+	struct { int tipo, indice; } dati;
+	if (!ReadProcessMemory(GetCurrentProcess(), static_cast<const uint8_t*>(gioco) + 0x300,
+	                       &dati, sizeof(dati), nullptr))
+		return false;
+	const int indice = dati.indice;
+	POINT punto;
+	if (dati.tipo == 1 && indice >= 2 && indice <= UINT16_MAX && pnt_annulla_scarto(punto)) {
+		raffina_rilascia(punto.x, punto.y, static_cast<uint16_t>(indice));
+		return true;
+	}
+	return false;
+}
+
 void raffina_rilascia(int x, int y, uint16_t indice)
 {
 	// Fuori dal disegno la scala globale puo' essere diversa da quella della fornace.

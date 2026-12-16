@@ -364,12 +364,22 @@ void prova_rilascio_con_filtro() {
 
 	RECT finestra{};
 	assert(raffina_rect(finestra));
+	// CGameMode 2022. Solo un rilascio di inventario valido consuma la
+	// protezione. Negli altri casi resta disponibile per CZ_ITEM_THROW2.
+	struct { char dati[0x300]; int tipo, indice; } gioco{};
 	auto rilascia = [&](int x) {
 		inviato = 0;
 		raffina_proteggi_rilascio(x, finestra.top + 100);
-		POINT punto{};
-		assert(pnt_annulla_scarto(punto));
-		raffina_rilascia(punto.x, punto.y, 4); // Secondo scudo, posizione 3.
+		gioco.tipo = 0;
+		gioco.indice = 4;
+		assert(!raffina_rilascio_nativo(nullptr));
+		assert(!raffina_rilascio_nativo(&gioco));
+		gioco.tipo = 1;
+		gioco.indice = 1;
+		assert(!raffina_rilascio_nativo(&gioco));
+		gioco.indice = 4; // Secondo scudo, posizione 3.
+		assert(raffina_rilascio_nativo(&gioco));
+		assert(!raffina_rilascio_nativo(&gioco));
 		disegna();
 	};
 	rilascia(finestra.left + 20);
@@ -378,6 +388,12 @@ void prova_rilascio_con_filtro() {
 	assert(inviato == rete::CZ_SCELTA && schermo.count("active Sh"));
 	assert(!scelta.tutte && scelta.riga == 1 && scelta.posizione == 3 && scelta.livello == 5);
 	raffina_chiudi();
+	raffina_proteggi_rilascio(-1, -1);
+	if (raffina_rilascio_nativo(&gioco) || !raffina_rilascio_pendente()) {
+		fprintf(stderr, "Finestra chiusa, rilascio consumato prima del pacchetto\n");
+		exit(1);
+	}
+	raffina_azzera_rilascio();
 }
 
 void prova_scarto() {
