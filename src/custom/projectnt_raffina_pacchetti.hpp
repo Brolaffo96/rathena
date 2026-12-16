@@ -124,6 +124,11 @@ struct Esito {
 // Il ritorno dopo un esito esiste dalla v8. Il rinnovo di una lista aperta dalla v14.
 constexpr bool supporta_aggiornamento_lista(uint16_t versione) { return versione >= 14; }
 
+// Una sola copia riuscita puo' essere raffinata ancora se non ha raggiunto il massimo.
+constexpr bool puo_ripetere(const Esito& esito, std::size_t totale, int livello, int massimo) {
+	return esito.riuscite == 1 && totale == 1 && livello < massimo;
+}
+
 // Anche le DLL recenti omettono la posizione per la prima copia di una riga.
 constexpr std::size_t SCELTA_BASE = offsetof(Richiesta, posizione);
 constexpr std::size_t dimensione_conferma(bool supporta_consenso) {
@@ -135,14 +140,14 @@ struct Formato {
 	uint16_t versione;
 	std::size_t byte;
 };
-constexpr Formato riepiloghi[] = {
+constexpr Formato RIEPILOGHI[] = {
 	{VERSIONE_STATO, sizeof(Riepilogo)},
 	{VERSIONE_CONSENSO, offsetof(Riepilogo, carte_diverse)},
 	{VERSIONE_TASSI, offsetof(Riepilogo, garantito)},
 	{VERSIONE_SCORTE, offsetof(Riepilogo, livello_equip)},
 	{0, offsetof(Riepilogo, disponibili)},
 };
-constexpr Formato esiti[] = {
+constexpr Formato ESITI[] = {
 	{VERSIONE_STATO, sizeof(Esito)},
 	{VERSIONE_CARTE, offsetof(Esito, scaduto)},
 	{VERSIONE_ZENY, offsetof(Esito, carte_uniformi)},
@@ -167,8 +172,8 @@ constexpr bool dimensione_valida(const Formato (&formati)[N], std::size_t n) {
 	return false;
 }
 
-constexpr std::size_t dimensione_riepilogo(uint16_t versione) { return dimensione(riepiloghi, versione); }
-constexpr std::size_t dimensione_esito(uint16_t versione) { return dimensione(esiti, versione); }
+constexpr std::size_t dimensione_riepilogo(uint16_t versione) { return dimensione(RIEPILOGHI, versione); }
+constexpr std::size_t dimensione_esito(uint16_t versione) { return dimensione(ESITI, versione); }
 
 static_assert(sizeof(Lista) <= 2000 && sizeof(Riepilogo) <= 2000 && sizeof(Esito) <= 2000);
 } // namespace projectnt::raffina::rete

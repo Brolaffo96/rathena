@@ -40,7 +40,7 @@ struct PreventivoLetto {
 };
 
 inline bool leggi_preventivo(const char* dati, std::size_t n, const Richiesta& richiesta, PreventivoLetto& letto) {
-	if (!dimensione_valida(riepiloghi, n))
+	if (!dimensione_valida(RIEPILOGHI, n))
 		return false;
 	letto = {};
 	auto& p = letto.conto;
@@ -77,7 +77,7 @@ struct EsitoLetto {
 };
 
 inline bool leggi_esito(const char* dati, std::size_t n, uint32_t sessione, EsitoLetto& letto) {
-	if (!dimensione_valida(esiti, n))
+	if (!dimensione_valida(ESITI, n))
 		return false;
 	letto = {};
 	letto.mostra_zeny = n >= dimensione_esito(VERSIONE_ZENY);

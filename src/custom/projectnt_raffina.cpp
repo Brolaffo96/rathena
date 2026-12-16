@@ -651,7 +651,7 @@ void ricevi(map_session_data& sd, uint16 tipo, const void* dati, size_t n) {
 			nuova->npc = s->npc;
 			nuova->attende_ritorno = true;
 			const auto& p = s->preventivo;
-			if (e.riuscite == 1 && p.copie.size() == 1 && p.scelta.livello < s->righe[p.scelta.riga].massimo) {
+			if (rete::puo_ripetere(e, p.copie.size(), p.scelta.livello, s->righe[p.scelta.riga].massimo)) {
 				nuova->riuscita = p.copie.front();
 				nuova->riuscita->oggetto.refine = static_cast<char>(p.scelta.livello);
 			}

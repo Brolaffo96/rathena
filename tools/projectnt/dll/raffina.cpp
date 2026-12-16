@@ -1534,7 +1534,7 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 			g.dettaglio = 0;
 			ultimo_oggetto = g.righe[g.scelta.riga].id;
 			g.risultato = e;
-			if (e.ritorno && e.riuscite == 1 && totale == 1 && g.scelta.livello < g.righe[g.scelta.riga].massimo)
+			if (e.ritorno && rete::puo_ripetere(e, static_cast<std::size_t>(totale), g.scelta.livello, g.righe[g.scelta.riga].massimo))
 				g.anteprima = richiedi_lista(e.ritorno);
 			g.mostra_zeny = letto.mostra_zeny && e.zeny_spesi <= g.preventivo.conto.zeny;
 			for (int k = 0; k < g.scelta.livello; ++k)
