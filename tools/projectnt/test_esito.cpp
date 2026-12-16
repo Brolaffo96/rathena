@@ -312,6 +312,28 @@ void prepara_singola(int versione, bool anteprima = false) {
 	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, rete::dimensione_riepilogo(versione));
 }
 
+void prova_fuoco_conferma() {
+	prepara_singola(15);
+	clic("Increase");
+	rete::Riepilogo p{1, 22, 1, 1, 0, 100, 1, 1};
+	p.da[0] = {1, 3, "60%"};
+	p.costo[0] = {1010, 2};
+	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, sizeof(p));
+	clic("Refine");
+	inviato = 0;
+	for (UINT msg : {WM_MOUSEWHEEL, WM_LBUTTONUP, WM_RBUTTONUP})
+		raffina_clic_fuori(msg);
+	assert(raffina_tasto(WM_KEYDOWN, VK_ESCAPE, 0));
+	disegna();
+	assert(raffina_aperta() && !schermo.count("Confirm") && !inviato);
+	clic("Refine");
+	raffina_clic_fuori(WM_LBUTTONDOWN);
+	assert(!raffina_tasto(WM_KEYDOWN, VK_ESCAPE, 0));
+	disegna();
+	assert(schermo.count("Confirm") && !inviato);
+	raffina_chiudi();
+}
+
 void prova_riga_stabile() {
 	prepara_singola(15);
 	disegna();
@@ -611,6 +633,7 @@ int main() {
 				prova_rilascio_dopo_apertura(versione, prima, true);
 		}
 	prova_preventivo_in_attesa();
+	prova_fuoco_conferma();
 	prova_riga_stabile();
 	prova_lotto_precedente(true);
 	prova_lotto_precedente(false);
