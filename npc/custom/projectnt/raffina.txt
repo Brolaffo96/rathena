@@ -72,7 +72,7 @@ function	script	F_PNT_MultiRefiner	{
 			close;
 	}
 	.@risultato$ = pnt_raffina_conferma(.@tutte, .@carte);
-	next;
+	clear;
 	mes "[Auto Refiner]";
 	mes .@risultato$;
 	close;
