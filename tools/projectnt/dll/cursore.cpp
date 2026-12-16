@@ -333,6 +333,8 @@ HCURSOR g_cursore = nullptr, g_precedente = nullptr;
 int g_richieste_visibilita = 0;
 bool g_nativo_usato = false;
 size_t g_nativi = 0;
+int g_dpi = USER_DEFAULT_SCREEN_DPI;
+ULONGLONG g_prossima_misura = 0;
 
 // Colori premoltiplicati, compreso il canale alfa.
 uint32_t sovrapponi(uint32_t sopra, uint32_t sotto)
@@ -370,12 +372,28 @@ HCURSOR crea_cursore(const Fotogramma& fot, const Pezzo* oggetto)
 		destra = std::max(destra, pezzo.x + pezzo.immagine->w);
 		basso = std::max(basso, pezzo.y + pezzo.immagine->h);
 	}
-	int ingombro = std::max(destra - sinistra, basso - alto);
+	const int ingombro = std::max(destra - sinistra, basso - alto);
 	if (ingombro > lato_massimo)
 		return nullptr;
-	int lato = 32;
-	while (lato < ingombro)
-		lato *= 2;
+	// Componi in pixel del gioco. Un lato multiplo di 32 mantiene esatte anche le scale 125% e 150%.
+	int base = 32;
+	while (base < ingombro)
+		base *= 2;
+	std::vector<uint32_t> immagine(base * base);
+	for (const Pezzo& pezzo : pezzi) {
+		const PntIcona* ic = pezzo.immagine;
+		int x = pezzo.x - sinistra, y = pezzo.y - alto;
+		for (int j = 0; j < ic->h; ++j)
+			for (int i = 0; i < ic->w; ++i) {
+				uint32_t& destinazione = immagine[(y + j) * base + x + i];
+				destinazione = sovrapponi(ic->pixel[j * ic->w + i], destinazione);
+			}
+	}
+	auto fisico = [](int pixel) { return MulDiv(pixel, g_dpi, USER_DEFAULT_SCREEN_DPI); };
+	const int dimensione = fisico(base);
+	// CreateBitmap richiede righe della maschera allineate a 16 bit.
+	const int lato = std::max(32, (dimensione + 15) & ~15);
+	std::vector<uint8_t> maschera(lato * lato / 8, 0xff);
 
 	BITMAPINFO info = {};
 	auto& intestazione = info.bmiHeader;
@@ -391,29 +409,23 @@ HCURSOR crea_cursore(const Fotogramma& fot, const Pezzo* oggetto)
 		return nullptr;
 	auto pixel = static_cast<uint32_t*>(dati);
 	std::fill_n(pixel, lato * lato, 0);
-	for (const Pezzo& pezzo : pezzi) {
-		const PntIcona* ic = pezzo.immagine;
-		int x = pezzo.x - sinistra, y = pezzo.y - alto;
-		for (int j = 0; j < ic->h; ++j)
-			for (int i = 0; i < ic->w; ++i) {
-				uint32_t& destinazione = pixel[(y + j) * lato + x + i];
-				destinazione = sovrapponi(ic->pixel[j * ic->w + i], destinazione);
-			}
-	}
-
 	bool visibile = false;
-	uint8_t maschera[lato_massimo * lato_massimo / 8] = {};
-	for (int i = 0; i < lato * lato; ++i) {
-		if (pixel[i] >> 24)
-			visibile = true;
-		else
-			maschera[i / 8] |= 128 >> (i % 8);
+	for (int y = 0; y < dimensione; ++y) {
+		int sy = pixel_sorgente(y, base, dimensione);
+		for (int x = 0; x < dimensione; ++x) {
+			int i = y * lato + x;
+			pixel[i] = immagine[sy * base + pixel_sorgente(x, base, dimensione)];
+			if (pixel[i] >> 24) {
+				visibile = true;
+				maschera[i / 8] &= static_cast<uint8_t>(~(128 >> (i % 8)));
+			}
+		}
 	}
 	HCURSOR cursore = nullptr;
 	if (visibile) {
-		HBITMAP mono = CreateBitmap(lato, lato, 1, 1, maschera);
+		HBITMAP mono = CreateBitmap(lato, lato, 1, 1, maschera.data());
 		if (mono) {
-			ICONINFO icona = { FALSE, static_cast<DWORD>(-sinistra), static_cast<DWORD>(-alto), mono, colore };
+			ICONINFO icona = { FALSE, static_cast<DWORD>(fisico(-sinistra)), static_cast<DWORD>(fisico(-alto)), mono, colore };
 			cursore = CreateIconIndirect(&icona);
 			DeleteObject(mono);
 		}
@@ -465,7 +477,7 @@ void rilascia_cursore()
 	}
 }
 
-void libera_oggetto()
+void libera_combinati()
 {
 	for (const auto& voce : g_combinati) {
 		HCURSOR h = voce.second.nativo;
@@ -477,9 +489,52 @@ void libera_oggetto()
 		--g_nativi;
 	}
 	g_combinati.clear();
+}
+
+void libera_oggetto()
+{
+	libera_combinati();
 	g_nome.clear();
 	g_icona = {};
 	g_pezzo = {};
+}
+
+void libera_fotogrammi()
+{
+	for (Azione& azione : g_azioni)
+		for (Fotogramma& fot : azione) {
+			if (fot.cursore.nativo) {
+				DestroyCursor(fot.cursore.nativo);
+				--g_nativi;
+			}
+			fot.cursore = {};
+		}
+}
+
+// Con compatibilita' "Sistema" il gioco vede 96 DPI anche quando Windows ingrandisce la finestra.
+// Misura quanto occupano sullo schermo 96 pixel del client, senza cambiare la modalita' DPI del gioco.
+void aggiorna_scala()
+{
+	ULONGLONG ora = GetTickCount64();
+	if (ora < g_prossima_misura)
+		return;
+	g_prossima_misura = ora + 250;
+	static auto converti = reinterpret_cast<decltype(&LogicalToPhysicalPointForPerMonitorDPI)>(
+	    GetProcAddress(GetModuleHandleA("user32.dll"), "LogicalToPhysicalPointForPerMonitorDPI"));
+	POINT inizio = {};
+	if (!converti || !ClientToScreen(g_finestra, &inizio))
+		return;
+	POINT fine = { inizio.x + USER_DEFAULT_SCREEN_DPI, inizio.y };
+	if (!converti(g_finestra, &inizio) || !converti(g_finestra, &fine))
+		return;
+	int dpi = fine.x - inizio.x;
+	if (dpi == g_dpi || dpi <= 0 || dpi > 5 * USER_DEFAULT_SCREEN_DPI)
+		return;
+	rilascia_cursore();
+	libera_combinati(); // conserva lo sprite dell'eventuale oggetto in mano
+	libera_fotogrammi();
+	g_dpi = dpi;
+	pnt_log("cursore: scala di Windows %d DPI", dpi);
 }
 
 // Il client (0x660f60) scala la distanza tra primo e ultimo pixel anche a scala unitaria.
@@ -581,6 +636,7 @@ bool mostra_cursore(int azione, int indice, bool trascina)
 	if (!GetCursorPos(&punto) || WindowFromPoint(punto) != g_finestra ||
 	    !ScreenToClient(g_finestra, &punto) || !GetClientRect(g_finestra, &area) || !PtInRect(&area, punto))
 		return false;
+	aggiorna_scala();
 	Fotogramma* fot = scegli_fotogramma(azione, indice, cursore_sopra_finestre());
 	HCURSOR cursore = fot ? cursore_nativo(*fot, trascina) : nullptr;
 	if (!cursore)
@@ -714,15 +770,10 @@ bool cursore_messaggio(HWND finestra, UINT msg, WPARAM wp, LPARAM lp)
 		rilascia_cursore();
 	if (msg == WM_DESTROY) {
 		g_in_attesa = {};
+		libera_fotogrammi();
 		libera_oggetto();
-		for (Azione& azione : g_azioni)
-			for (Fotogramma& fot : azione) {
-				if (fot.cursore.nativo)
-					DestroyCursor(fot.cursore.nativo);
-				fot.cursore.nativo = nullptr;
-				fot.cursore.riprova_dopo = 0;
-			}
-		g_nativi = 0;
+		g_prossima_misura = 0;
+		g_dpi = USER_DEFAULT_SCREEN_DPI;
 		g_finestra = nullptr;
 	}
 	return false;
