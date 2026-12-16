@@ -533,18 +533,8 @@ static void invia_preventivo(map_session_data& sd, Sessione& s, const rete::Rich
 	p.errore = q.tipo == REFINE_COST_NORMAL ? calcola(sd, { q.riga, q.livello, q.tutte != 0, q.posizione }, p) : CAMBIATO;
 
 	rete::Riepilogo r = {};
-	// Le DLL precedenti decidono il consenso dalla lista iniziale. Non aggiungere
-	// copie con carte che non figuravano in quella lista.
-	if (sd.pnt_dll < rete::VERSIONE_CONSENSO && p.richiede_consenso() && q.tutte && p.errore.empty()) {
-		for (const auto& copia : p.copie) {
-			if (std::none_of(s.righe.begin(), s.righe.end(), [&](const Riga& riga) {
-				return riga.prima == copia || std::find(riga.altre.begin(), riga.altre.end(), copia) != riga.altre.end();
-			})) {
-				p.errore = CAMBIATO;
-				break;
-			}
-		}
-	}
+	if (sd.pnt_dll < rete::VERSIONE_CONSENSO && p.richiede_consenso() && p.errore.empty())
+		p.errore = "Update Project NT to refine carded items at risk.";
 	r.sessione = s.id;
 	r.compatibili = p.compatibili;
 	r.totale = static_cast<uint16>(p.copie.size());
@@ -635,8 +625,7 @@ void ricevi(map_session_data& sd, uint16 tipo, const void* dati, size_t n) {
 			return;
 		rete::Esito e = {};
 		e.sessione = c.sessione;
-		// Le DLL precedenti al protocollo 13 gestiscono il consenso in locale.
-		safestrncpy(e.testo, esegui(sd, e, !supporta_consenso || c.consenso_carte == 1).c_str(), sizeof(e.testo));
+		safestrncpy(e.testo, esegui(sd, e, supporta_consenso && c.consenso_carte == 1).c_str(), sizeof(e.testo));
 		const size_t lunghezza = rete::dimensione_esito(sd.pnt_dll);
 		if (sd.pnt_dll >= rete::VERSIONE_RITORNO) {
 			if (completato(e)) {

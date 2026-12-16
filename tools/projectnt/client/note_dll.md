@@ -1169,8 +1169,9 @@ Dal protocollo 13 il preventivo specifica garanzia, presenza di carte, materiali
 La conferma comprende il consenso per le carte, obbligatorio per le copie con carte a rischio.
 Con la v12 la DLL verifica i tassi dei singoli passaggi. Con le v7-11 considera garantita
 solo la percentuale esatta `100%` in un unico gruppo con livello iniziale coerente.
-Le DLL precedenti mantengono i formati originali. Il server rifiuta un lotto a rischio con carte
-se include copie assenti dalla lista iniziale e la DLL non supporta il nuovo consenso.
+Le DLL v7-12 non trasmettono il consenso per le carte. Il server chiede di aggiornare la DLL
+prima di rischiare un oggetto con carte, anche se fa parte di un lotto. Restano disponibili
+i tentativi garantiti e quelli su oggetti senza carte.
 
 ### Prova in locale
 
@@ -1259,7 +1260,7 @@ Larger / Largest = misura minima del riquadro x 1, 1,5, 2, 3), Items before mons
   (`mercato::insegna_per` per i cloni).
 
 **Annuncio dei +10 (15/12/2026):** rAthena annuncia solo dalla Refine UI. `src/custom/projectnt_raffina.hpp`
-(`annuncia_riuscito`) lo fa anche da `successrefitem` (NPC) e da Weapon Refine; i livelli annunciati sono quelli con
+(`annuncia_riuscito`) lo fa anche da `successrefitem` (NPC), da Weapon Refine e da Multi Refiner; i livelli annunciati sono quelli con
 `BroadcastSuccess` in `db/import/refine.yml` (ora +10 per armature e armi 1-4; il refine.yml pre-re non ne ha).
 
 ## Project NT Settings, scheda Interface: secondo giro del gruppo N (15/12/2026, provato da Simone)
