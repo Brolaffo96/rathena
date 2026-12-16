@@ -74,7 +74,7 @@ struct Finestra {
 	bool aperta = false, trascina = false, fuoco = true;
 	Fase fase = Fase::Scelta;
 	bool carte_accettate = false;
-	bool attesa = false, aggiorna = false;
+	bool attesa = false, preventivo_in_coda = false;
 	bool ridotta = false;
 	string esito;
 
@@ -88,7 +88,7 @@ struct Finestra {
 } g;
 
 uint32_t ultimo_oggetto = 0;
-bool aggiorna_lista = false;
+bool supporta_aggiornamento_lista = false;
 
 rete::Categoria categoria_filtro(const rete::Voce& v)
 {
@@ -360,7 +360,7 @@ void chiedi()
 	g.corrente.preventivo.conto = senza_preventivo();
 	auto richiesta = g.corrente.scelta;
 	if (!livello_aumentato()) {
-		g.aggiorna = g.attesa;
+		g.preventivo_in_coda = g.attesa;
 		// Tornando al livello attuale, recupera il minerale se ancora ignoto.
 		// Non conservare il codice di conferma o i costi di questa anteprima.
 		if (g.minerali.count(g.righe[g.corrente.scelta.riga].id))
@@ -369,12 +369,12 @@ void chiedi()
 		richiesta.tutte = 0;
 	}
 	if (g.attesa) {
-		g.aggiorna = true;
+		g.preventivo_in_coda = true;
 		return;
 	}
-	if (!g.aggiorna)
+	if (!g.preventivo_in_coda)
 		g.inizio_attesa = GetTickCount();
-	g.aggiorna = false;
+	g.preventivo_in_coda = false;
 	g.attesa = invia_scelta(richiesta);
 	if (!g.attesa)
 		g.esito = "Connection lost. Talk to the refiner again.";
@@ -507,7 +507,6 @@ void completa_rilascio()
 	// Le aree disegnate appartengono ancora alla lista precedente.
 	g.clic_sospesi = true;
 	g.posizione_attesa = 0;
-	g.risultato.ritorno = 0;
 	g.righe = std::move(g.aggiornate);
 	ordina_inventario(g.categoria);
 	if (seleziona_posizione(posizione))
@@ -530,15 +529,16 @@ void lista(const char* dati, int n, bool ritorno)
 {
 	if (ritorno && g.attesa_ritorno != AttesaRitorno::Lista)
 		return;
+	const auto sessione_attesa = g.posizione_attesa ? g.corrente.scelta.sessione : g.risultato.ritorno;
 	if (ritorno && n == sizeof(uint32_t)) {
 		uint32_t id;
 		memcpy(&id, dati, n);
-		if (id == g.risultato.ritorno && g.anteprima) {
+		if (id == sessione_attesa && g.anteprima) {
 			// La richiesta automatica non deve far scomparire l'esito.
 			g.anteprima = false;
 			g.attesa_ritorno = AttesaRitorno::Nessuna;
 			g.risultato.ritorno = 0;
-		} else if (id == g.risultato.ritorno)
+		} else if (id == sessione_attesa)
 			raffina_chiudi();
 		return;
 	}
@@ -547,7 +547,7 @@ void lista(const char* dati, int n, bool ritorno)
 	if (!rete::leggi_lista(dati, n, l, quanti))
 		return;
 	if (ritorno) {
-		if (l.sessione != g.risultato.ritorno || l.inizio != g.aggiornate.size())
+		if (l.sessione != sessione_attesa || l.inizio != g.aggiornate.size())
 			return;
 		// Conserva l'esito a schermo fino all'ultimo blocco della nuova lista.
 		g.aggiornate.insert(g.aggiornate.end(), l.voci, l.voci + quanti);
@@ -1373,7 +1373,7 @@ void clic(Area a, int x, int y)
 		case Ritorno:
 			if (g.attesa_ritorno != AttesaRitorno::Nessuna || !g.risultato.ritorno)
 				return;
-			if (g.anteprima && !aggiorna_lista) {
+			if (g.anteprima && !supporta_aggiornamento_lista) {
 				apri_ritorno(false);
 				break;
 			}
@@ -1433,7 +1433,7 @@ void clic(Area a, int x, int y)
 void raffina_benvenuto(uint16_t protocollo, uint32_t char_id)
 {
 	// Dalla v14 RITORNO aggiorna anche una lista aperta, prima del primo preventivo.
-	aggiorna_lista = rete::supporta_aggiornamento_lista(protocollo);
+	supporta_aggiornamento_lista = rete::supporta_aggiornamento_lista(protocollo);
 	static uint32_t personaggio = 0;
 	if (!char_id || personaggio != char_id)
 		ultimo_oggetto = 0;
@@ -1474,27 +1474,27 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 			return;
 		}
 		g.attesa = false;
-		if (!g.aggiorna && g.corrente.scelta.riga < g.righe.size() && p.materiali == 1) {
+		if (!g.preventivo_in_coda && g.corrente.scelta.riga < g.righe.size() && p.materiali == 1) {
 			g.minerali[g.righe[g.corrente.scelta.riga].id] = p.costo[0].id;
 			if (letto.scorte)
 				g.scorte_minerali[p.costo[0].id] = p.disponibili[0];
 		}
-		if (!g.aggiorna && !livello_aumentato()) {
+		if (!g.preventivo_in_coda && !livello_aumentato()) {
 			pnt_ridisegna(raffina_disegna);
 			return;
 		}
 		// Il preventivo rifiutato non consuma la sessione. Conserva la selezione
 		// e richiedi un nuovo preventivo solo al prossimo aumento del livello.
-		if (!g.aggiorna && p.scaduto) {
+		if (!g.preventivo_in_coda && p.scaduto) {
 			seleziona(g.corrente.scelta.riga, 0);
 			pnt_ridisegna(raffina_disegna);
 			return;
 		}
-		if (!g.aggiorna && g.corrente.scelta.tutte && p.compatibili == 1) {
+		if (!g.preventivo_in_coda && g.corrente.scelta.tutte && p.compatibili == 1) {
 			g.corrente.scelta.tutte = 0;
-			g.aggiorna = true;
+			g.preventivo_in_coda = true;
 		}
-		if (g.aggiorna) {
+		if (g.preventivo_in_coda) {
 			chiedi();
 		} else if (!p.gruppi && !p.codice && *p.errore) {
 			// Nessun oggetto quotabile: il messaggio sostituisce la lista non piu' valida.
@@ -1602,13 +1602,12 @@ void raffina_rilascia(int x, int y, uint16_t indice)
 	const uint16_t posizione = indice - 1;
 	// La stessa posizione puo' ora contenere un altro oggetto. Dal 14
 	// risolvi ogni rilascio sulla nuova lista, incluse le copie raggruppate.
-	if (aggiorna_lista) {
+	if (supporta_aggiornamento_lista) {
 		if (!richiedi_lista(g.corrente.scelta.sessione))
 			return;
 		g.posizione_attesa = posizione;
 		g.aggiornate.clear();
-		g.risultato.ritorno = g.corrente.scelta.sessione;
-		g.attesa = g.aggiorna = false;
+		g.attesa = g.preventivo_in_coda = false;
 		g.corrente.preventivo.conto = {};
 	} else if (!seleziona_posizione(posizione)) {
 		pnt_avviso("Reopen the refiner to update the item list.", 4000);
