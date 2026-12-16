@@ -43,7 +43,6 @@ struct Finestra {
 	std::unordered_map<uint32_t, uint32_t> minerali; // per oggetto, solo per la finestra corrente
 	std::unordered_map<uint32_t, uint32_t> scorte_minerali; // ultima quantita' per materiale
 	bool scorte = false, carte_note = true;
-	rete::Richiesta scelta_conto = {};
 	DWORD inizio_attesa = 0;
 	rete::Esito risultato = {};
 	bool mostra_zeny = false;
@@ -285,33 +284,40 @@ bool invia_scelta(const rete::Richiesta& q)
 	return pnt_manda(rete::CZ_SCELTA, &q, q.posizione ? sizeof(q) : offsetof(rete::Richiesta, posizione));
 }
 
+// Il livello, il costo e la probabilita' formano un unico preventivo. Durante
+// l'attesa conserva solo i dati dell'oggetto e il numero di copie.
+rete::Riepilogo senza_preventivo()
+{
+	rete::Riepilogo p{};
+	p.sessione = g.scelta.sessione;
+	p.livello_equip = g.conto.livello_equip;
+	std::copy_n(g.conto.tassi, rete::LIVELLI, p.tassi);
+	const auto& voce = g.righe[g.scelta.riga];
+	for (const auto& v : g.righe) {
+		if (v.id != voce.id || v.livello != voce.livello)
+			continue;
+		p.compatibili += v.numero;
+		if (g.scelta.tutte && (carte_inserite(voce) || carte_inserite(v)) &&
+		    memcmp(voce.carte, v.carte, sizeof(v.carte)))
+			p.carte_diverse = 1;
+	}
+	if (g.conto.compatibili)
+		p.compatibili = g.conto.compatibili;
+	p.totale = g.scelta.tutte ? p.compatibili : 1;
+	return p;
+}
+
 // Una sola richiesta in volo. Se il giocatore cambia scelta, scarta la risposta e chiedi l'ultima.
 void chiedi()
 {
 	g.conferma = false;
+	g.conto = senza_preventivo();
 	auto richiesta = g.scelta;
 	if (!livello_aumentato()) {
-		// Nessun tentativo: azzera il preventivo e scarta eventuali risposte in volo.
 		g.aggiorna = g.attesa;
-		const auto precedente = g.conto;
-		g.scelta_conto = g.scelta;
-		g.conto = {};
-		g.conto.livello_equip = precedente.livello_equip;
-		std::copy_n(precedente.tassi, rete::LIVELLI, g.conto.tassi);
-		g.conto.sessione = g.scelta.sessione;
-		const auto& voce = g.righe[g.scelta.riga];
-		for (const auto& v : g.righe) {
-			if (v.id != voce.id || v.livello != voce.livello)
-				continue;
-			g.conto.compatibili += v.numero;
-			if (g.scelta.tutte && (carte_inserite(voce) || carte_inserite(v)) &&
-			    memcmp(voce.carte, v.carte, sizeof(v.carte)))
-				g.conto.carte_diverse = 1;
-		}
-		g.conto.totale = g.scelta.tutte ? g.conto.compatibili : 1;
 		// Tornando al livello attuale, recupera il minerale se ancora ignoto.
 		// Non conservare il codice di conferma o i costi di questa anteprima.
-		if (g.minerali.count(voce.id))
+		if (g.minerali.count(g.righe[g.scelta.riga].id))
 			return;
 		++richiesta.livello;
 		richiesta.tutte = 0;
@@ -328,17 +334,18 @@ void chiedi()
 		g.esito = "Connection lost. Talk to the refiner again.";
 }
 
-void seleziona(int indice, int livello = -1)
+void seleziona(int indice, int livello = -1, uint16_t posizione = 0)
 {
 	const auto& v = g.righe[indice];
 	auto& q = g.scelta;
-	if (q.riga != indice) {
+	if (q.riga != indice)
+		g.conto = {};
+	// Un trascinamento sceglie una copia precisa anche sulla riga gia' attiva.
+	if (q.riga != indice || posizione) {
 		q.tutte = 0;
-		q.posizione = 0;
+		q.posizione = posizione == v.posizione ? 0 : posizione;
 	}
 	q.riga = static_cast<uint16_t>(indice);
-	if (g.scelta_conto.riga != q.riga)
-		g.conto = {};
 	if (livello < 0)
 		livello = v.livello + 1;
 	q.livello = static_cast<uint8_t>(std::clamp(livello, int(v.livello), int(v.massimo)));
@@ -385,7 +392,7 @@ void apri_ritorno(bool continua)
 	nuova.righe = std::move(g.aggiornate);
 	nuova.copie = std::move(g.copie);
 	if (continua) {
-		nuova.scelta = nuova.scelta_conto = g.prossima;
+		nuova.scelta = g.prossima;
 		nuova.conto = g.preventivo_prossimo;
 		nuova.scorte = g.scorte;
 		nuova.protocollo_consenso = g.protocollo_consenso;
@@ -636,7 +643,7 @@ void inventario(HDC dc, int fondo)
 
 string percorso_livelli(const rete::Gruppo& a)
 {
-	return to_string(a.numero) + (a.numero == 1 ? " item   +" : " items   +") + to_string(a.da) + "  to +" + to_string(g.scelta_conto.livello);
+	return to_string(a.numero) + (a.numero == 1 ? " item   +" : " items   +") + to_string(a.da) + "  to +" + to_string(g.scelta.livello);
 }
 
 bool tutti_garantiti(const rete::Riepilogo& p)
@@ -762,10 +769,8 @@ RECT controlli_livello(HDC dc, bool grafica)
 	const RECT livello = cornice_controllo(dc, x, y, larghezza, altezza, grafica);
 	if (grafica)
 		titolo_controllo(dc, livello, "Target level", "Set the target refine level.");
-	const bool rischio = g.scelta_conto.riga == q.riga && g.scelta_conto.livello == q.livello &&
-	                     g.conto.gruppi && !tutti_garantiti(g.conto);
-	const COLORREF colore = !livello_aumentato() ? tema_colore(C::NomeFornace) :
-	                        rischio ? tema_colore(C::Rosso) : tema_colore(C::Garantito);
+	const COLORREF colore = !g.conto.gruppi ? tema_colore(C::NomeFornace) :
+	                        tutti_garantiti(g.conto) ? tema_colore(C::Garantito) : tema_colore(C::Rosso);
 	const string numero = g.righe.empty() ? "--" : "+" + to_string(q.livello);
 	pnt_scrivi(dc, livello, numero.c_str(), colore, pnt_font(12, true), DT_SINGLELINE | DT_CENTER | DT_VCENTER);
 	for (int verso : { -1, 1 }) {
@@ -934,7 +939,7 @@ bool fornace(HDC dc, bool manca_materiale)
 	const auto& p = g.conto;
 	const bool riposo_senza_costi = !p.gruppi && !p.materiali;
 	if ((!riposo_senza_costi && (p.gruppi != 1 || p.materiali != 1)) ||
-	    (!g.righe.empty() && g.scelta_conto.riga >= g.righe.size()))
+	    (!g.righe.empty() && g.scelta.riga >= g.righe.size()))
 		return false;
 
 	static const char* const fotogrammi[] = {
@@ -945,7 +950,7 @@ bool fornace(HDC dc, bool manca_materiale)
 	const auto* selezione = esagono_materiale();
 	const RECT pulsante = pannello(83, 245, 96, 48);
 	const bool attivo = !g.conferma && !g.inviata && preventivo_pronto();
-	const bool spento = g.inviata || (!g.conferma && !attivo && !(g.attesa && p.codice));
+	const bool spento = g.inviata || (!g.conferma && !attivo && !(g.attesa && livello_aumentato()));
 	const auto* bottone = pnt_pezzo_ui(spento ? "^refining_renewal\\bt_refining_disable" :
 	                                  g.conferma ? "^refining_renewal\\bt_refining_press" :
 	                                  "^refining_renewal\\bt_refining_normal");
@@ -1050,7 +1055,8 @@ void tabella_costi(HDC dc, bool manca_materiale)
 		}
 	}
 	pagine(dc, X_FORNACE + 65, Y_CORPO + 215, g.dettaglio, (n + DETTAGLI - 1) / DETTAGLI, Dettaglio);
-	testo(dc, pannello(6, 242, 176, 22), "Cost: " + to_string(p.zeny) + " Zeny", C::Testo, 13, true, DT_CENTER);
+	const string costo = !p.gruppi && livello_aumentato() ? "--" : to_string(p.zeny);
+	testo(dc, pannello(6, 242, 176, 22), "Cost: " + costo + " Zeny", C::Testo, 13, true, DT_CENTER);
 	if (!g.conferma) {
 		const RECT pulsante = pannello(78, 268, 104, 24);
 		tasto(dc, pulsante, etichetta_raffina(), Raffina, 0, preventivo_pronto());
@@ -1066,7 +1072,7 @@ bool grafica_fornace(HDC dc, const char* nome, RECT r)
 	return true;
 }
 
-void aiuto_tassi(HDC dc, bool aggiorna)
+void aiuto_tassi(HDC dc)
 {
 	const auto& p = g.conto;
 	if (!p.livello_equip || g.scelta.riga >= g.righe.size())
@@ -1079,7 +1085,7 @@ void aiuto_tassi(HDC dc, bool aggiorna)
 		return;
 
 	const auto& v = g.righe[g.scelta.riga];
-	const bool totale = !aggiorna && p.gruppi == 1 && g.scelta_conto.livello == g.scelta.livello;
+	const bool totale = p.gruppi == 1;
 	const int righe = v.massimo > 10 ? (v.massimo + 1) / 2 : v.massimo;
 	const int w = v.massimo > 10 ? 246 : 188;
 	const int x = 250 - w, y = 34, passo = 14, fondo = y + 23 + righe * passo;
@@ -1122,11 +1128,10 @@ void dettagli(HDC dc, bool aggiorna, bool manca_materiale)
 	const RECT tutte = controlli_livello(dc, grafica);
 
 	// Il server conta le copie compatibili anche nel preventivo singolo.
-	const bool stessa_riga = p.sessione && g.scelta_conto.riga == g.scelta.riga;
-	const bool attiva = stessa_riga && p.compatibili > 1 && !g.conferma && !g.inviata;
-	const string quantita = stessa_riga && p.compatibili ? "All (" + to_string(p.compatibili) + ")" : "All";
+	const bool attiva = p.compatibili > 1 && !g.conferma && !g.inviata;
+	const string quantita = p.compatibili ? "All (" + to_string(p.compatibili) + ")" : "All";
 	if (grafica)
-		titolo_controllo(dc, tutte, "Quantity", !stessa_riga || !p.compatibili || g.righe.empty() ? "Refine all matching items." :
+		titolo_controllo(dc, tutte, "Quantity", !p.compatibili ? "Refine all matching items." :
 			p.compatibili == 1 ? "Only one matching item." :
 			"Refine all " + to_string(p.compatibili) + " matching items.");
 	RECT label = tutte;
@@ -1169,8 +1174,8 @@ void dettagli(HDC dc, bool aggiorna, bool manca_materiale)
 	} else if (!*p.errore || manca_materiale) {
 		testo(dc, box(10, Y_PULSANTI, W - 168, 24), "You keep unused ore and Zeny.", C::Testo, 13);
 	}
-	if (grafica && stessa_riga)
-		aiuto_tassi(dc, aggiorna);
+	if (grafica)
+		aiuto_tassi(dc);
 }
 
 // Un colpo per l'intero lotto. Se il server tarda, resta sull'ultimo fotogramma
@@ -1724,7 +1729,6 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 			g.conto = p;
 			g.carte_note = letto.carte_note;
 			g.scorte = scorte;
-			g.scelta_conto = g.scelta;
 			g.dettaglio = 0;
 		}
 	} else if (tipo == rete::ZC_ESITO && g.inviata && g.esito.empty()) {
@@ -1817,12 +1821,7 @@ void raffina_rilascia(int x, int y, uint16_t indice)
 	const auto pos = std::find(g.ordine.begin(), g.ordine.end(), riga);
 	g.prima = std::clamp(g.prima, std::max(0, int(pos - g.ordine.begin()) - RIGHE + 1),
 	                     int(pos - g.ordine.begin()));
-	g.scelta.tutte = 0;
-	g.scelta.posizione = 0;
-	g.scelta.riga = static_cast<uint16_t>(riga);
-	if (voce == g.righe.end())
-		g.scelta.posizione = posizione;
-	seleziona(riga);
+	seleziona(riga, -1, posizione);
 	aggiorna_controlli();
 }
 

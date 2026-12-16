@@ -12,6 +12,7 @@ static_assert(6 < rete::VERSIONE && 7 >= rete::VERSIONE, "Il client ping v6 usa 
 // Client senza risorse grafiche. Osserva le scritte e usa le relative aree per i clic.
 static std::map<std::string, RECT> schermo;
 static std::map<std::string, UINT> formato;
+static std::map<std::string, COLORREF> colore;
 static uint16_t inviato;
 static rete::Richiesta scelta;
 bool pnt_manda(uint16_t tipo, const void* dati, size_t n) {
@@ -26,9 +27,10 @@ const PntOggetto* oggetto(uint32_t id) {
 	static const PntOggetto knife{1201, "Knife", "", 3}, card{4001, "Poring Card"};
 	return id == knife.id ? &knife : &card;
 }
-void pnt_scrivi(HDC, const RECT& r, const char* s, COLORREF, HFONT, UINT stile) {
+void pnt_scrivi(HDC, const RECT& r, const char* s, COLORREF tinta, HFONT, UINT stile) {
 	schermo[s] = r;
 	formato[s] = stile;
+	colore[s] = tinta;
 }
 void tema_testo(HDC, const RECT& r, const char* s, PntColore, int, bool, UINT) { schermo[s] = r; }
 void tema_bottone(HDC, const RECT& r, const char* s, PntStato, bool, bool) { schermo[s] = r; }
@@ -46,7 +48,7 @@ bool pnt_leggi_file(const char*, std::vector<uint8_t>&) { return false; }
 const PntIcona* oggetto_icona(uint32_t) { return nullptr; }
 const PntIcona* pnt_pezzo_ui(const char*) { return nullptr; }
 HFONT pnt_font(int, bool) { return nullptr; }
-COLORREF tema_colore(PntColore) { return 0; }
+COLORREF tema_colore(PntColore c) { return static_cast<COLORREF>(c); }
 PntTitolo tema_titolo_classico(HDC, const RECT&, const char*, int, int, bool) { return {}; }
 bool pnt_info_oggetto(uint32_t, uint8_t, uint32_t, uint8_t, const uint32_t*, const RECT&) { return false; }
 void pnt_ridisegna(void (*)(HDC)) {}
@@ -78,6 +80,7 @@ void tema_separatore(HDC, int, int, int) {}
 void disegna() {
 	schermo.clear();
 	formato.clear();
+	colore.clear();
 	raffina_disegna(nullptr);
 }
 void clic(const char* testo) {
@@ -197,6 +200,51 @@ void prova_lotto_precedente(bool misto) {
 	clic("Refine");
 	clic("Confirm");
 	assert(inviato == rete::CZ_CONFERMA);
+	raffina_chiudi();
+}
+
+void prova_preventivo_in_attesa() {
+	rete::Lista lista{1, 0, 1};
+	lista.voci[0] = {1201, 1, 2, 6, 0, 10, rete::Arma};
+	raffina_pacchetto(rete::ZC_LISTA, (const char*)&lista, offsetof(rete::Lista, voci) + sizeof(rete::Voce));
+	rete::Riepilogo p{1, 1, 2, 1, 0, 50, 1, 1};
+	p.da[0] = {1, 6, "100%"};
+	p.costo[0] = {1010, 1};
+	p.garantito = 1;
+	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, sizeof(p));
+	disegna();
+	assert(schermo.count("100%") && schermo.count("Cost: 50 Zeny") && colore.at("+7") == tema_colore(PntColore::Garantito));
+	clic("Increase");
+	disegna();
+	if (schermo.count("100%") || schermo.count("Cost: 50 Zeny") || colore.at("+8") != tema_colore(PntColore::NomeFornace)) {
+		fprintf(stderr, "Preventivo precedente visibile: tasso=%u costo=%u garantito=%d\n",
+		        unsigned(schermo.count("100%")), unsigned(schermo.count("Cost: 50 Zeny")),
+		        colore.at("+8") == tema_colore(PntColore::Garantito));
+		exit(7);
+	}
+	p.da[0] = {1, 6, "60%"};
+	p.costo[0].numero = 2;
+	p.zeny = 100;
+	p.garantito = 0;
+	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, sizeof(p));
+	disegna();
+	assert(schermo.count("60%") && schermo.count("Cost: 100 Zeny") && colore.at("+8") == tema_colore(PntColore::Rosso));
+	clic("All (2)");
+	disegna();
+	assert(!schermo.count("60%") && !schermo.count("Cost: 100 Zeny") && schermo.count("Cost: -- Zeny"));
+	// Il giocatore e' gia' tornato a +7 quando arriva il costo delle due copie a +8.
+	clic("Decrease");
+	p.totale = p.da[0].numero = 2;
+	p.zeny = 200;
+	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, sizeof(p));
+	disegna();
+	assert(scelta.tutte && scelta.livello == 7 && !schermo.count("60%") && schermo.count("Cost: -- Zeny"));
+	p.da[0] = {2, 6, "100%"};
+	p.zeny = 100;
+	p.garantito = 1;
+	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, sizeof(p));
+	disegna();
+	assert(schermo.count("100%") && schermo.count("Cost: 100 Zeny") && schermo.count("Refine 2 ea."));
 	raffina_chiudi();
 }
 
@@ -334,6 +382,7 @@ void prova_scarto() {
 }
 
 int main() {
+	prova_preventivo_in_attesa();
 	prova_lotto_precedente(true);
 	prova_lotto_precedente(false);
 	prova_scarto();
