@@ -36,7 +36,7 @@ inline bool leggi_copie(const char* dati, int n, Posizioni& p, int& numero) {
 
 struct PreventivoLetto {
 	Riepilogo conto{};
-	bool scorte, consenso, carte_note;
+	bool scorte, consenso, stato_esteso;
 };
 
 inline bool leggi_preventivo(const char* dati, std::size_t n, const Richiesta& richiesta, PreventivoLetto& letto) {
@@ -63,7 +63,9 @@ inline bool leggi_preventivo(const char* dati, std::size_t n, const Richiesta& r
 			p.manca_materiale |= p.disponibili[i] < p.costo[i].numero;
 		p.scaduto = !std::strcmp(p.errore, SCADUTO);
 	}
-	letto.carte_note = n >= dimensione_riepilogo(VERSIONE_STATO);
+	// Solo la v15 distingue le carte miste e permette di riconoscere
+	// il supporto di RITORNO dal preventivo. Le v13 e v14 hanno la stessa taglia.
+	letto.stato_esteso = n >= dimensione_riepilogo(VERSIONE_STATO);
 	return true;
 }
 

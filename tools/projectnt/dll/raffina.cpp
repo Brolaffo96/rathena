@@ -1469,8 +1469,7 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 			pnt_ridisegna(raffina_disegna);
 			return;
 		}
-		// Il formato v15 conferma il supporto di RITORNO anche prima di un esito.
-		g.aggiorna_ritorno = n >= rete::dimensione_riepilogo(rete::VERSIONE_STATO);
+		g.aggiorna_ritorno = letto.stato_esteso;
 		g.attesa = false;
 		if (!g.aggiorna && g.scelta.riga < g.righe.size() && p.materiali == 1) {
 			g.minerali[g.righe[g.scelta.riga].id] = p.costo[0].id;
@@ -1507,7 +1506,7 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 				g.esito = "Item changed. Talk to the refiner again.";
 		} else {
 			g.conto = p;
-			g.carte_note = letto.carte_note;
+			g.carte_note = letto.stato_esteso;
 			g.scorte = scorte;
 			g.dettaglio = 0;
 		}
