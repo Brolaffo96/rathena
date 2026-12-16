@@ -359,6 +359,19 @@ bool richiedi_lista(uint32_t sessione)
 	return true;
 }
 
+int riga_posizione(const std::vector<rete::Voce>& righe, uint16_t posizione)
+{
+	auto voce = std::find_if(righe.begin(), righe.end(), [&](const rete::Voce& v) {
+		return v.posizione == posizione;
+	});
+	if (voce != righe.end())
+		return static_cast<int>(voce - righe.begin());
+	auto copia = std::find_if(g.copie.begin(), g.copie.end(), [&](const auto& c) { return c.posizione == posizione; });
+	if (copia == g.copie.end() || copia->riga >= righe.size())
+		return -1;
+	return static_cast<int>(copia->riga);
+}
+
 // Il server conserva la posizione dell'oggetto riuscito, anche quando viene
 // raggruppato con altre copie. Non scegliere mai un'altra copia per nome.
 void prepara_prossima()
@@ -369,24 +382,20 @@ void prepara_prossima()
 	const auto posizione = g.scelta.posizione ? g.scelta.posizione : prima.posizione;
 	if (!posizione)
 		return;
-	for (size_t i = 0; i < g.aggiornate.size(); ++i) {
-		const auto& v = g.aggiornate[i];
-		if (v.id != prima.id || v.livello != g.scelta.livello || memcmp(v.carte, prima.carte, sizeof(v.carte)))
-			continue;
-		const bool copia = v.posizione != posizione;
-		if (copia && std::none_of(g.copie.begin(), g.copie.end(), [&](const auto& c) {
-			return c.posizione == posizione && c.riga == i;
-		}))
-			continue;
-		auto& q = g.prossima;
-		q.sessione = g.risultato.ritorno;
-		q.riga = static_cast<uint16_t>(i);
-		q.livello = v.livello + 1;
-		q.posizione = copia ? posizione : 0;
-		if (invia_scelta(q))
-			g.attesa_ritorno = AttesaRitorno::Preventivo;
+	const int i = riga_posizione(g.aggiornate, posizione);
+	if (i < 0)
 		return;
-	}
+	const auto& v = g.aggiornate[i];
+	if (v.id != prima.id || v.livello != g.scelta.livello || memcmp(v.carte, prima.carte, sizeof(v.carte)))
+		return;
+	const bool copia = v.posizione != posizione;
+	auto& q = g.prossima;
+	q.sessione = g.risultato.ritorno;
+	q.riga = static_cast<uint16_t>(i);
+	q.livello = v.livello + 1;
+	q.posizione = copia ? posizione : 0;
+	if (invia_scelta(q))
+		g.attesa_ritorno = AttesaRitorno::Preventivo;
 }
 
 int limite_inventario()
@@ -403,20 +412,9 @@ bool mostra_selezione()
 	return true;
 }
 
-int riga_posizione(uint16_t posizione)
-{
-	auto voce = std::find_if(g.righe.begin(), g.righe.end(), [&](const rete::Voce& v) {
-		return v.posizione == posizione;
-	});
-	if (voce != g.righe.end())
-		return static_cast<int>(voce - g.righe.begin());
-	auto copia = std::find_if(g.copie.begin(), g.copie.end(), [&](const auto& c) { return c.posizione == posizione; });
-	return copia == g.copie.end() ? -1 : copia->riga;
-}
-
 bool seleziona_posizione(uint16_t posizione)
 {
-	const int riga = riga_posizione(posizione);
+	const int riga = riga_posizione(g.righe, posizione);
 	if (riga < 0)
 		return false;
 	const auto categoria = categoria_filtro(g.righe[riga]);
@@ -468,7 +466,7 @@ void completa_rilascio()
 	if (seleziona_posizione(posizione))
 		return;
 	// Rilascio non valido: conserva la scelta soltanto se la stessa copia è ancora disponibile.
-	const int precedente = riga_posizione(g.scelta.posizione ? g.scelta.posizione : prima.posizione);
+	const int precedente = riga_posizione(g.righe, g.scelta.posizione ? g.scelta.posizione : prima.posizione);
 	if (precedente >= 0 && !memcmp(&prima, &g.righe[precedente], sizeof(prima))) {
 		g.scelta.riga = static_cast<uint16_t>(precedente);
 		mostra_selezione();
