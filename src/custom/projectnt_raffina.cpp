@@ -67,6 +67,19 @@ struct Preventivo {
 	// I prelievi si ricalcolano alla conferma, anche se il materiale ha cambiato posto.
 	std::vector<std::pair<int32, int32>> prelievi;
 	std::string errore;
+
+	bool richiede_consenso() const {
+		return con_carte && !garantito;
+	}
+
+	bool carte_diverse() const {
+		if (!con_carte || copie.size() <= 1)
+			return false;
+		const auto& carte = copie.front().oggetto.card;
+		return std::any_of(copie.begin() + 1, copie.end(), [&](const Copia& c) {
+			return memcmp(carte, c.oggetto.card, sizeof(carte)) != 0;
+		});
+	}
 };
 
 struct Sessione {
@@ -435,7 +448,7 @@ int32 preventivo(map_session_data& sd, int32 indice, int32 livello, bool tutte) 
 	p.errore = calcola(sd, { indice, livello, tutte }, p);
 	auto mes = [&](const std::string& testo) { clif_scriptmes(sd, s.npc, testo.c_str()); };
 	if (!p.copie.empty()) {
-		mes(std::string(itemdb_ename(r->prima.oggetto.nameid)) + " to +" + to_string(livello));
+		mes(std::string(itemdb_ename(r->prima.oggetto.nameid)) + (p.carte_diverse() ? " (mixed cards)" : "") + " to +" + to_string(livello));
 		mes(to_string(p.copie.size()) + " from +" + to_string(p.copie.front().oggetto.refine) +
 		    " at " + percentuale(p.probabilita) + " each");
 		for (auto [id, n] : p.materiali)
@@ -444,7 +457,7 @@ int32 preventivo(map_session_data& sd, int32 indice, int32 livello, bool tutte) 
 		mes("Bring the full amount. You keep unused ore and Zeny.");
 		if (p.speciali)
 			mes("^CC0000Special items included (cards, options, grade, bound or favorite) x" + to_string(p.speciali) + "^000000");
-		if (p.con_carte && !p.garantito)
+		if (p.richiede_consenso())
 			mes("^CC0000This selection includes slotted cards.^000000");
 		if (!p.garantito)
 			mes("^CC0000Items at risk: " + to_string(p.copie.size()) + ". Failure destroys the item and its cards!^000000");
@@ -501,7 +514,7 @@ static void invia_preventivo(map_session_data& sd, Sessione& s, const rete::Rich
 	rete::Riepilogo r = {};
 	// Le DLL precedenti decidono il consenso dalla lista iniziale. Non aggiungere
 	// copie con carte che non figuravano in quella lista.
-	if (sd.pnt_dll < rete::VERSIONE_CONSENSO && p.con_carte && !p.garantito && q.tutte && p.errore.empty()) {
+	if (sd.pnt_dll < rete::VERSIONE_CONSENSO && p.richiede_consenso() && q.tutte && p.errore.empty()) {
 		for (const auto& copia : p.copie) {
 			if (std::none_of(s.righe.begin(), s.righe.end(), [&](const Riga& riga) {
 				return riga.prima == copia || std::find(riga.altre.begin(), riga.altre.end(), copia) != riga.altre.end();
@@ -549,12 +562,7 @@ static void invia_preventivo(map_session_data& sd, Sessione& s, const rete::Rich
 		r.manca_materiale = p.manca_materiale;
 		r.scaduto = p.scaduto;
 	}
-	if (p.con_carte && p.copie.size() > 1) {
-		const auto& carte = p.copie.front().oggetto.card;
-		r.carte_diverse = std::any_of(p.copie.begin() + 1, p.copie.end(), [&](const Copia& c) {
-			return memcmp(carte, c.oggetto.card, sizeof(carte)) != 0;
-		});
-	}
+	r.carte_diverse = p.carte_diverse();
 	dll::manda(sd, rete::ZC_PREVENTIVO, &r, rete::dimensione_riepilogo(sd.pnt_dll));
 }
 
@@ -606,7 +614,7 @@ void ricevi(map_session_data& sd, uint16 tipo, const void* dati, size_t n) {
 			return;
 		rete::Esito e = {};
 		e.sessione = c.sessione;
-		if (consenso && s->preventivo.con_carte && !s->preventivo.garantito && c.consenso_carte != 1) {
+		if (consenso && s->preventivo.richiede_consenso() && c.consenso_carte != 1) {
 			s->codice = 0;
 			safestrncpy(e.testo, "Carded items require confirmation.", sizeof(e.testo));
 		} else

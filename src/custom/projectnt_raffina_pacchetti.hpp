@@ -98,34 +98,45 @@ struct Esito {
 };
 #pragma pack(pop)
 
-constexpr std::size_t dimensione_riepilogo(uint16_t versione) {
-	if (versione < VERSIONE_SCORTE) return offsetof(Riepilogo, disponibili);
-	if (versione < VERSIONE_TASSI) return offsetof(Riepilogo, livello_equip);
-	if (versione < VERSIONE_CONSENSO) return offsetof(Riepilogo, garantito);
-	if (versione < VERSIONE_STATO) return offsetof(Riepilogo, carte_diverse);
-	return sizeof(Riepilogo);
+// Dal formato piu' recente al piu' vecchio. La stessa tabella serve in invio e ricezione.
+struct Formato {
+	uint16_t versione;
+	std::size_t byte;
+};
+constexpr Formato riepiloghi[] = {
+	{VERSIONE_STATO, sizeof(Riepilogo)},
+	{VERSIONE_CONSENSO, offsetof(Riepilogo, carte_diverse)},
+	{VERSIONE_TASSI, offsetof(Riepilogo, garantito)},
+	{VERSIONE_SCORTE, offsetof(Riepilogo, livello_equip)},
+	{0, offsetof(Riepilogo, disponibili)},
+};
+constexpr Formato esiti[] = {
+	{VERSIONE_STATO, sizeof(Esito)},
+	{VERSIONE_CARTE, offsetof(Esito, scaduto)},
+	{VERSIONE_ZENY, offsetof(Esito, carte_uniformi)},
+	{VERSIONE_RITORNO, offsetof(Esito, zeny_spesi)},
+	{VERSIONE_STORICO, offsetof(Esito, ritorno)},
+	{0, offsetof(Esito, riuscite)},
+};
+
+template<std::size_t N>
+constexpr std::size_t dimensione(const Formato (&formati)[N], uint16_t versione) {
+	for (auto f : formati)
+		if (versione >= f.versione)
+			return f.byte;
+	return 0;
 }
 
-constexpr bool dimensione_riepilogo_valida(std::size_t n) {
-	return n == dimensione_riepilogo(VERSIONE) || n == dimensione_riepilogo(VERSIONE_SCORTE) ||
-	       n == dimensione_riepilogo(VERSIONE_TASSI) || n == dimensione_riepilogo(VERSIONE_CONSENSO) ||
-	       n == dimensione_riepilogo(VERSIONE_STATO);
+template<std::size_t N>
+constexpr bool dimensione_valida(const Formato (&formati)[N], std::size_t n) {
+	for (auto f : formati)
+		if (n == f.byte)
+			return true;
+	return false;
 }
 
-constexpr std::size_t dimensione_esito(uint16_t versione) {
-	if (versione < VERSIONE_STORICO) return offsetof(Esito, riuscite);
-	if (versione < VERSIONE_RITORNO) return offsetof(Esito, ritorno);
-	if (versione < VERSIONE_ZENY) return offsetof(Esito, zeny_spesi);
-	if (versione < VERSIONE_CARTE) return offsetof(Esito, carte_uniformi);
-	if (versione < VERSIONE_STATO) return offsetof(Esito, scaduto);
-	return sizeof(Esito);
-}
-
-constexpr bool dimensione_esito_valida(std::size_t n) {
-	return n == dimensione_esito(0) || n == dimensione_esito(VERSIONE_STORICO) ||
-	       n == dimensione_esito(VERSIONE_RITORNO) || n == dimensione_esito(VERSIONE_ZENY) ||
-	       n == dimensione_esito(VERSIONE_CARTE) || n == dimensione_esito(VERSIONE_STATO);
-}
+constexpr std::size_t dimensione_riepilogo(uint16_t versione) { return dimensione(riepiloghi, versione); }
+constexpr std::size_t dimensione_esito(uint16_t versione) { return dimensione(esiti, versione); }
 
 static_assert(sizeof(Lista) <= 2000 && sizeof(Riepilogo) <= 2000 && sizeof(Esito) <= 2000);
 } // namespace projectnt::raffina::rete

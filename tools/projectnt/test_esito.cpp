@@ -53,7 +53,10 @@ void tema_suggerimento_oggetto(HDC, const RECT&, int, int, const std::string&) {
 void tema_barra_azioni(HDC, const RECT&, bool) {}
 void tema_campo(HDC, const RECT&, bool) {}
 void tema_finestra(HDC, const RECT&) {}
-void tema_freccia_orizzontale(HDC, const RECT&, bool, bool) {}
+void tema_freccia_orizzontale(HDC, const RECT& r, bool destra, bool attiva) {
+	if (attiva)
+		schermo[destra ? "Increase" : "Decrease"] = r;
+}
 void tema_icona(HDC, const RECT&, const PntIcona*) {}
 void tema_intestazione(HDC, const RECT&) {}
 void tema_ombra(HDC, const RECT&) {}
@@ -114,6 +117,14 @@ void prova(bool carte_diverse, int versione) {
 	disegna();
 	if (!schermo.count(carte_diverse ? "+7 Knife [3] (mixed cards)" : "+7 Knife (Poring Card)"))
 		exit(3);
+	if (carte_diverse) {
+		clic("Decrease");
+		disegna();
+		if (!schermo.count("+7 Knife [3] (mixed cards)"))
+			exit(5);
+		clic("Increase");
+		raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, sizeof(p));
+	}
 	clic("Refine 2 ea.");
 	clic("I accept item and card loss on failure.");
 	clic("Confirm");

@@ -293,9 +293,14 @@ void chiedi()
 		std::copy_n(precedente.tassi, rete::LIVELLI, g.conto.tassi);
 		g.conto.sessione = g.scelta.sessione;
 		const auto& voce = g.righe[g.scelta.riga];
-		for (const auto& v : g.righe)
-			if (v.id == voce.id && v.livello == voce.livello)
-				g.conto.compatibili += v.numero;
+		for (const auto& v : g.righe) {
+			if (v.id != voce.id || v.livello != voce.livello)
+				continue;
+			g.conto.compatibili += v.numero;
+			if (g.scelta.tutte && (carte_inserite(voce) || carte_inserite(v)) &&
+			    memcmp(voce.carte, v.carte, sizeof(v.carte)))
+				g.conto.carte_diverse = 1;
+		}
 		g.conto.totale = g.scelta.tutte ? g.conto.compatibili : 1;
 		// Tornando al livello attuale, recupera il minerale se ancora ignoto.
 		// Non conservare il codice di conferma o i costi di questa anteprima.
@@ -1710,9 +1715,10 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 			g.dettaglio = 0;
 		}
 	} else if (tipo == rete::ZC_ESITO && g.inviata && g.esito.empty()) {
-		rete::Esito e;
-		if (!rete::leggi_esito(dati, n, g.scelta.sessione, e))
+		rete::EsitoLetto letto;
+		if (!rete::leggi_esito(dati, n, g.scelta.sessione, letto))
 			return;
+		const auto& e = letto.risultato;
 		if (e.scaduto) {
 			raffina_chiudi();
 			return;
@@ -1731,10 +1737,10 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 			g.dettaglio = 0;
 			ultimo_oggetto = g.righe[g.scelta.riga].id;
 			g.risultato = e;
-			g.aggiorna_ritorno = n >= rete::dimensione_esito(rete::VERSIONE_CARTE);
+			g.aggiorna_ritorno = letto.aggiorna_ritorno;
 			if (e.ritorno && e.riuscite == 1 && totale == 1 && g.scelta.livello < g.righe[g.scelta.riga].massimo)
 				g.anteprima = g.ritorno = pnt_manda(rete::CZ_RITORNO, &e.ritorno, sizeof(e.ritorno));
-			g.mostra_zeny = n >= rete::dimensione_esito(rete::VERSIONE_ZENY) && e.zeny_spesi <= g.conto.zeny;
+			g.mostra_zeny = letto.mostra_zeny && e.zeny_spesi <= g.conto.zeny;
 			for (int k = 0; k < g.scelta.livello; ++k)
 				if (e.rotte[k] || e.raggiunte[k])
 					g.livelli.push_back(k);
