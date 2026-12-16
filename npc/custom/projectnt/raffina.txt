@@ -1,0 +1,81 @@
+// Project NT: raffinazione automatica a Izlude, con dialogo per i client senza DLL.
+izlude,134,92,3	script	Auto Refiner	4_F_JOB_BLACKSMITH,{
+	callfunc "F_PNT_MultiRefiner";
+}
+
+function	script	F_PNT_MultiRefiner	{
+	.@n = pnt_raffina_apri();
+	if (.@n < 0)
+		end; // finestra della DLL
+	mes "[Auto Refiner]";
+	if (!.@n) {
+		mes "No eligible equipment.";
+		mes "Unequip the item and remove it from Equipment Switch.";
+		mes "Rentals cannot be refined.";
+		close;
+	}
+	mes "Choose an inventory item. * marks special items such as carded or favorite gear.";
+	while (1) {
+		.@menu$ = "";
+		.@fine = min(.@inizio + 6, .@n);
+		for (.@i = .@inizio; .@i < .@fine; ++.@i) {
+			.@voce$ = pnt_raffina_voce(.@i);
+			if (.@voce$ == "")
+				close;
+			.@menu$ += .@voce$ + ":";
+		}
+		if (.@fine < .@n)
+			.@menu$ += "Next page:";
+		if (.@inizio)
+			.@menu$ += "Previous page:";
+		.@scelta = select(.@menu$ + "Cancel") - 1;
+		.@r = .@inizio + .@scelta;
+		if (.@r < .@fine)
+			break;
+		if (.@r == .@fine && .@fine < .@n)
+			.@inizio += 6;
+		else if (.@inizio && .@r == .@fine + (.@fine < .@n))
+			.@inizio -= 6;
+		else
+			close;
+	}
+	next;
+	mes "[Auto Refiner]";
+	mes pnt_raffina_voce(.@r);
+	mes "Choose the target level.";
+	.@menu$ = pnt_raffina_livelli(.@r);
+	if (.@menu$ == "")
+		close;
+	.@liv = select(.@menu$);
+	next;
+	mes "[Auto Refiner]";
+	mes "Single";
+	.@singola = pnt_raffina_preventivo(.@r, .@liv, 0);
+	if (!.@singola)
+		close;
+	mes "All copies with the same refine level and slotted cards (including special items)";
+	.@multiple = pnt_raffina_preventivo(.@r, .@liv, 1);
+	.@modo = select("Single:All compatible copies:Cancel");
+	if (.@modo == 3)
+		close;
+	.@tutte = .@modo == 2;
+	.@num = .@singola;
+	if (.@tutte)
+		.@num = .@multiple;
+	if (!.@num)
+		close;
+	.@rischio = pnt_raffina_rischio(.@tutte);
+	.@carte = .@rischio == 2;
+	if (.@rischio) {
+		.@azione$ = "Refine " + .@num + " item(s)";
+		if (.@carte)
+			.@azione$ += " - I accept card loss on failure";
+		if (select("Cancel:" + .@azione$) != 2)
+			close;
+	}
+	.@risultato$ = pnt_raffina_conferma(.@tutte, .@carte);
+	clear;
+	mes "[Auto Refiner]";
+	mes .@risultato$;
+	close;
+}

@@ -90,6 +90,7 @@
     <ClCompile Include="ombre_modelli.cpp" />
     <ClCompile Include="ridisegno.cpp" />
     <ClCompile Include="impostazioni.cpp" />
+    <ClCompile Include="raffina.cpp" />
     <ClCompile Include="voci_buff.cpp" />
     <ClCompile Include="effetti_opacita.cpp" />
     <ClCompile Include="ombre_attori.cpp" />
@@ -117,6 +118,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="projectnt.hpp" />
+    <ClInclude Include="raffina_lettura.hpp" />
     <ClInclude Include="motore_d3d11.hpp" />
   </ItemGroup>
   <ItemGroup>

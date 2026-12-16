@@ -674,7 +674,7 @@ int icona_sotto(int x, int y, RECT* r, const Barra** barra)
 			if (!pnt_dentro(*r, x, y))
 				continue;
 			*barra = &b;
-			return pnt_gravity_sotto(x, y) == 0 && !cursore_sopra_finestre() ? b.icone[k] : -1;
+			return pnt_gravity_sotto(x, y) == 0 && cursore_finestre() == PntCursore::Gioco ? b.icone[k] : -1;
 		}
 	return -1;
 }

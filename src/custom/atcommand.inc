@@ -25,6 +25,24 @@
 #include <custom/projectnt_mercato.hpp>
 #include <custom/projectnt_dll.hpp>
 
+ACMD_FUNC(refineui2)
+{
+	nullpo_retr(-1, sd);
+	if (!battle_config.feature_refineui || sd->state.refineui_open) {
+		clif_displaymessage(fd, msg_txt(sd, sd->state.refineui_open ? 775 : 774));
+		return -1;
+	}
+	if (sd->pnt_dll < projectnt::raffina::rete::VERSIONE) {
+		clif_displaymessage(fd, "Multi Refiner requires the Project NT client.");
+		return -1;
+	}
+	if (projectnt::raffina::apri(*sd, 0) >= 0) {
+		clif_displaymessage(fd, "Cannot open Multi Refiner right now.");
+		return -1;
+	}
+	return 0;
+}
+
 // Project NT: @buffs <skill> [<skill> ...]
 // Lancia su di te (o, con #buffs <nome>, su un altro giocatore) le skill indicate, al livello massimo,
 // senza costo in SP, tempo di lancio, ritardo o requisiti (arma, oggetti).

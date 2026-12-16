@@ -24,6 +24,7 @@
 
 #include <cstdio>
 #include <algorithm>
+#include <array>
 #include <cstring>
 #include <emmintrin.h>
 #include <intrin.h>
@@ -33,6 +34,20 @@
 #include <vector>
 
 #pragma comment(lib, "msimg32.lib")
+
+// Controlla tutto l'intervallo senza toccare pagine di guardia. Resta il __try
+// del chiamante se il client rilascia l'oggetto subito dopo il controllo.
+bool pnt_leggibile(const void* p, size_t n)
+{
+	MEMORY_BASIC_INFORMATION m;
+	if (!p || VirtualQuery(p, &m, sizeof(m)) != sizeof(m) || m.State != MEM_COMMIT ||
+	    (m.Protect & (PAGE_GUARD | PAGE_NOACCESS)))
+		return false;
+	constexpr DWORD lettura = PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY |
+	                          PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY;
+	const size_t offset = reinterpret_cast<uintptr_t>(p) - reinterpret_cast<uintptr_t>(m.BaseAddress);
+	return (m.Protect & lettura) && offset < m.RegionSize && n <= m.RegionSize - offset;
+}
 
 namespace {
 
@@ -66,6 +81,7 @@ unsigned long long g_versioni = 0;
 bool g_ritaglio_on = false; // pnt_ritaglio
 RECT g_ritaglio = {};
 Strato* g_strato_in_disegno = nullptr; // strato che rendi() sta disegnando (pnt_disegna_pezzo ci scrive direttamente)
+bool g_font_netto = false;
 bool g_sporco = true;
 DWORD g_ultimo_disegno = 0;
 bool g_conf_prima = false;
@@ -187,14 +203,19 @@ struct Nostra {
 	void (*clic_fuori)(UINT);
 	bool (*tasto)(UINT, WPARAM, LPARAM);
 	void (*chiudi)();
+	bool (*mano)(int, int) = nullptr;
 	Strato strato;
 	bool prima = false; // aperta al fotogramma prima
+	bool mouse_sporco = false;
+	bool ridisegna = false;
 };
 Nostra NOSTRE[] = {
 	{ "catalogo", catalogo_aperto, catalogo_rect, catalogo_trascinato, catalogo_disegna, catalogo_sopra, catalogo_mouse,
 	  catalogo_clic_fuori, catalogo_tasto, catalogo_chiudi },
 	{ "impostazioni", impostazioni_aperta, impostazioni_rect, impostazioni_trascinata, impostazioni_disegna, impostazioni_sopra,
 	  impostazioni_mouse, impostazioni_clic_fuori, impostazioni_tasto, impostazioni_chiudi },
+	{ "raffina", raffina_aperta, raffina_rect, raffina_trascinata, raffina_disegna, raffina_sopra,
+	  raffina_mouse, raffina_clic_fuori, raffina_tasto, raffina_chiudi, raffina_mano },
 };
 const int N_NOSTRE = static_cast<int>(sizeof(NOSTRE) / sizeof(NOSTRE[0]));
 int g_ordine[N_NOSTRE]; // indici in NOSTRE dal basso verso l'alto (l'ultima e' sopra)
@@ -325,7 +346,9 @@ void rendi(Strato& s, RECT a, tDisegno f)
 	HRGN clip = CreateRectRgn(a.left, a.top, a.right, a.bottom);
 	SelectClipRgn(s.dc, clip);
 	DeleteObject(clip);
+	g_font_netto = f == raffina_disegna;
 	bool ok = disegna_protetto(f, s.dc);
+	g_font_netto = false;
 	g_strato_in_disegno = nullptr;
 	g_ritaglio_on = false;
 	SelectClipRgn(s.dc, nullptr);
@@ -447,12 +470,14 @@ bool prepara_tmp(int w, int h)
 	return true;
 }
 
-// Opacita' di una finestra di Gravity (1-254) se va rimescolata sopra il catalogo, altrimenti -1
+// Opacita' della superficie di Gravity, oppure -1 se non la possiamo leggere.
 int alfa_finestra(uintptr_t f)
 {
+	if (!pnt_leggibile(reinterpret_cast<const void*>(f), 0x79))
+		return -1;
 	__try {
 		int a = *reinterpret_cast<int*>(f + 0x40);
-		if (a <= 0 || a >= 255 || *reinterpret_cast<uint8_t*>(f + 0x78) == 1 || *reinterpret_cast<uintptr_t*>(f + 0x24) < 0x10000)
+		if (a <= 0 || a > 255 || *reinterpret_cast<uint8_t*>(f + 0x78) == 1 || *reinterpret_cast<uintptr_t*>(f + 0x24) < 0x10000)
 			return -1;
 		return a;
 	} __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -464,8 +489,14 @@ int alfa_finestra(uintptr_t f)
 bool leggi_superficie(uintptr_t f, int ox, int oy, int w, int h)
 {
 	__try {
+		if (!pnt_leggibile(reinterpret_cast<const void*>(f), 0x28))
+			return false;
 		void* sup = *reinterpret_cast<void**>(f + 0x24);
+		if (!pnt_leggibile(sup, sizeof(void*)))
+			return false;
 		void** vt = *reinterpret_cast<void***>(sup);
+		if (!pnt_leggibile(vt, 4 * sizeof(void*)))
+			return false;
 		HDC dc = nullptr;
 		if (!reinterpret_cast<tSupGetDC>(vt[2])(sup, &dc) || dc == nullptr)
 			return false;
@@ -481,14 +512,81 @@ bool leggi_superficie(uintptr_t f, int ox, int oy, int w, int h)
 	}
 }
 
+template<size_t N>
+bool firma_balloon(uintptr_t indirizzo, const char (&firma)[N])
+{
+	const void* p = reinterpret_cast<const void*>(indirizzo);
+	return pnt_leggibile(p, N - 1) && !memcmp(p, firma, N - 1);
+}
+
+// UITransBalloonText del client 2022-04-06. Usiamo il layout e il disegno
+// dell'inventario su una superficie privata, senza occupare il tooltip globale.
+bool disegna_balloon(const char* testo, int& w, int& h)
+{
+	using Metodo = void(__thiscall*)(void*);
+	using Inizializza = void(__thiscall*)(void*, int, int);
+	using Testo = void(__thiscall*)(void*, const char*, int);
+	using Distruggi = void*(__thiscall*)(void*, unsigned);
+	alignas(16) uint8_t finestra[0xcc] = {};
+	__try {
+		const auto vt = reinterpret_cast<const uintptr_t*>(0xd16f6c);
+		const auto* gestore = reinterpret_cast<const uintptr_t*>(GESTORE_FINESTRE);
+		if (!pnt_leggibile(gestore, sizeof(*gestore)) || *gestore != 0xd27a48 || !pnt_leggibile(vt, 0x48) ||
+		    vt[0] != 0x5255c0 || vt[1] != 0x5333a0 || vt[0x44 / 4] != 0x52e9f0 ||
+		    !firma_balloon(vt[0], "\x55\x8b\xec\x6a\xff\x68\x6c\x95\xbb\x00") ||
+		    !firma_balloon(vt[1], "\x55\x8b\xec\x56\xff\x75\x0c\x8b\xf1\xff\x75\x08") ||
+		    !firma_balloon(vt[0x44 / 4], "\x55\x8b\xec\x83\xec\x10\x56\x8b\xf1\x8b\x86\x84\x00\x00\x00") ||
+		    !firma_balloon(0xa8d8c0, "\x55\x8b\xec\x53\x8b\xd9\x56\x57\x8b\x4b\x24") ||
+		    !firma_balloon(0x522b40, "\x55\x8b\xec\x6a\xff\x68\x66\x7f\xbb\x00") ||
+		    !firma_balloon(0x5376d0, "\x55\x8b\xec\x83\xec\x08\x53\x8b\xd9"))
+			return false;
+		reinterpret_cast<Metodo>(0x522b40)(finestra);
+		__try {
+			// Come nell'inventario, serve gia' una superficie per misurare il testo.
+			reinterpret_cast<Inizializza>(0xa8d8c0)(finestra, 8, 8);
+			if (!*reinterpret_cast<uintptr_t*>(finestra + 0x24))
+				return false;
+			// Il layout ridimensiona la superficie e spezza il testo a 35 caratteri.
+			reinterpret_cast<Testo>(0x5376d0)(finestra, testo, 35);
+			w = *reinterpret_cast<int*>(finestra + 0x14);
+			h = *reinterpret_cast<int*>(finestra + 0x18);
+			if (w <= 0 || w > 1024 || h <= 0 || h > 512 ||
+			    !*reinterpret_cast<uintptr_t*>(finestra + 0x24) || !prepara_tmp(w, h))
+				return false;
+			reinterpret_cast<Metodo>(vt[0x44 / 4])(finestra);
+			return leggi_superficie(reinterpret_cast<uintptr_t>(finestra), 0, 0, w, h);
+		} __finally {
+			reinterpret_cast<Distruggi>(vt[0])(finestra, 0);
+		}
+	} __except (EXCEPTION_EXECUTE_HANDLER) {
+		pnt_log("raffina: tooltip nativo non disponibile (0x%08lX)", GetExceptionCode());
+		return false;
+	}
+}
+
 struct Salvato {
 	RECT r;
 	std::vector<uint32_t> pixel;
 };
 
+uint32_t mescola_pixel(uint32_t d, uint32_t g, uint32_t a)
+{
+	uint32_t inv = 255 - a;
+	uint32_t rb = ((g & 0x00ff00ff) * a + (d & 0x00ff00ff) * inv + 0x00800080);
+	uint32_t v = ((g >> 8) & 0xff) * a + ((d >> 8) & 0xff) * inv + 0x80;
+	// Divisione per 255 con arrotondamento, senza scurire il bianco.
+	rb = ((rb + ((rb >> 8) & 0x00ff00ff)) >> 8) & 0x00ff00ff;
+	return 0xff000000u | rb | ((v + (v >> 8)) & 0xff00);
+}
+
 // Rimescola la finestra di Gravity sopra i pixel opachi dello strato (salva quelli originali in `salvati`)
 bool mescola_finestra(Strato& s, const FinG& fin, int a, std::vector<Salvato>& salvati)
 {
+	// Anche a opacita' 255 la chat ha lo sfondo traslucido. Per le altre finestre
+	// opache basta lasciare visibile il rettangolo gia' disegnato da Gravity.
+	std::vector<PntSfondoChat> sfondi;
+	if (!chat_sfondi(fin.p, sfondi) && a == 255)
+		return false;
 	RECT i;
 	if (!IntersectRect(&i, &fin.r, &s.area))
 		return true;
@@ -498,11 +596,24 @@ bool mescola_finestra(Strato& s, const FinG& fin, int a, std::vector<Salvato>& s
 	Salvato sv;
 	sv.r = i;
 	sv.pixel.resize(static_cast<size_t>(w) * h);
-	const uint32_t ua = static_cast<uint32_t>(a), inv = 255 - ua;
+	for (int y = 0; y < h; ++y) {
+		uint32_t* dst = s.bit + static_cast<size_t>(i.top + y) * s.w + i.left;
+		memcpy(&sv.pixel[static_cast<size_t>(y) * w], dst, static_cast<size_t>(w) * 4);
+	}
+	for (const auto& sf : sfondi) {
+		RECT r;
+		if (!IntersectRect(&r, &sf.area, &i))
+			continue;
+		for (int y = r.top; y < r.bottom; ++y) {
+			uint32_t* dst = s.bit + static_cast<size_t>(y) * s.w;
+			for (int x = r.left; x < r.right; ++x)
+				if (dst[x])
+					dst[x] = mescola_pixel(dst[x], sf.argb, sf.argb >> 24);
+		}
+	}
 	for (int y = 0; y < h; ++y) {
 		uint32_t* dst = s.bit + static_cast<size_t>(i.top + y) * s.w + i.left;
 		const uint32_t* src = g_tmp_fin.bit + static_cast<size_t>(y) * g_tmp_fin.w;
-		memcpy(&sv.pixel[static_cast<size_t>(y) * w], dst, static_cast<size_t>(w) * 4);
 		for (int x = 0; x < w; ++x) {
 			uint32_t d = dst[x];
 			if (d == 0)
@@ -511,9 +622,7 @@ bool mescola_finestra(Strato& s, const FinG& fin, int a, std::vector<Salvato>& s
 			uint32_t r = (g >> 16) & 0xff, gg = (g >> 8) & 0xff, b = g & 0xff;
 			if (r >= 0xf0 && gg <= 0x10 && b >= 0xf0)
 				continue; // magenta: trasparente
-			uint32_t rb = (((g & 0x00ff00ff) * ua + (d & 0x00ff00ff) * inv + 0x00800080) >> 8) & 0x00ff00ff;
-			uint32_t gv = ((((g >> 8) & 0xff) * ua + ((d >> 8) & 0xff) * inv + 0x80) >> 8) & 0xff;
-			dst[x] = 0xff000000u | rb | (gv << 8);
+			dst[x] = a == 255 ? (0xff000000u | g) : mescola_pixel(d, g, a);
 		}
 	}
 	salvati.push_back(std::move(sv));
@@ -522,36 +631,8 @@ bool mescola_finestra(Strato& s, const FinG& fin, int a, std::vector<Salvato>& s
 
 void copia(HDC dc, Strato& s, bool con_coperture)
 {
-	if (!s.pieno)
-		return;
 	const RECT& a = s.area;
-	// Motore Direct3D 11 (motore_strato.cpp): se la finestra non e' cambiata (stesso disegno, posto e opacita') lo
-	// strato la tiene e si ridisegnano solo i pezzi coperti il fotogramma prima (il cursore). Con una finestra di
-	// Gravity sopra si ridisegna sempre (la sua immagine puo' cambiare senza che lo sappiamo).
-	unsigned long long versione = (s.versione << 8) | static_cast<unsigned>(s.alfa & 0xff);
-	if (con_coperture)
-		for (int i = 0; i < g_nfin; ++i) {
-			RECT x;
-			if (g_sopra.count(g_fin[i].p) && IntersectRect(&x, &g_fin[i].r, &a))
-				versione = 0;
-		}
-	const RECT* sporchi = nullptr;
-	int n_sporchi = versione != 0 ? pnt_strato_tieni(a.left, a.top, a.right, a.bottom, versione, &sporchi) : -1;
-	if (n_sporchi == 0)
-		return;
-	if (n_sporchi < 0)
-		pnt_strato_area(a.left, a.top, a.right, a.bottom, versione);
 	int salvato = SaveDC(dc);
-	if (n_sporchi > 0) {
-		HRGN rgn = CreateRectRgnIndirect(&sporchi[0]);
-		for (int i = 1; i < n_sporchi; ++i) {
-			HRGN altro = CreateRectRgnIndirect(&sporchi[i]);
-			CombineRgn(rgn, rgn, altro, RGN_OR);
-			DeleteObject(altro);
-		}
-		SelectClipRgn(dc, rgn);
-		DeleteObject(rgn);
-	}
 	std::vector<Salvato> salvati;
 	if (con_coperture)
 		for (int i = 0; i < g_nfin; ++i) {
@@ -574,10 +655,107 @@ void copia(HDC dc, Strato& s, bool con_coperture)
 	}
 	RestoreDC(dc, salvato);
 	// pixel originali dello strato (al prossimo fotogramma la finestra di Gravity puo' essere altrove)
+	if (!salvati.empty())
+		GdiFlush();
 	for (auto it = salvati.rbegin(); it != salvati.rend(); ++it) {
 		int w = it->r.right - it->r.left;
 		for (LONG y = it->r.top; y < it->r.bottom; ++y)
 			memcpy(s.bit + static_cast<size_t>(y) * s.w + it->r.left, &it->pixel[static_cast<size_t>(y - it->r.top) * w], static_cast<size_t>(w) * 4);
+	}
+}
+
+// Con una finestra di Gravity sopra si ridisegna sempre: la sua immagine puo' cambiare senza che lo sappiamo.
+unsigned long long versione_strato(const Strato& s)
+{
+	if (&s != &g_strato_conf)
+		for (int i = 0; i < g_nfin; ++i) {
+			RECT x;
+			if (g_sopra.count(g_fin[i].p) && IntersectRect(&x, &g_fin[i].r, &s.area))
+				return 0;
+		}
+	return (s.versione << 8) | static_cast<unsigned>(s.alfa & 0xff);
+}
+
+void copia_gruppo(HDC dc, Strato* const* strati, int n, const RECT& a, unsigned long long versione,
+                  const PntModificaStrato* modifica = nullptr)
+{
+	const RECT* sporchi = nullptr;
+	int n_sporchi = pnt_strato_tieni(a.left, a.top, a.right, a.bottom, versione, &sporchi, modifica);
+	if (n_sporchi == 0)
+		return;
+	int salvato = 0;
+	if (n_sporchi < 0)
+		pnt_strato_area(a.left, a.top, a.right, a.bottom, versione);
+	else {
+		// Ripristina sotto il vecchio cursore tutti gli strati, nello stesso ordine del disegno completo.
+		salvato = SaveDC(dc);
+		HRGN rgn = CreateRectRgnIndirect(&sporchi[0]);
+		for (int i = 1; i < n_sporchi; ++i) {
+			HRGN altro = CreateRectRgnIndirect(&sporchi[i]);
+			CombineRgn(rgn, rgn, altro, RGN_OR);
+			DeleteObject(altro);
+		}
+		SelectClipRgn(dc, rgn);
+		DeleteObject(rgn);
+	}
+	for (int i = 0; i < n; ++i)
+		copia(dc, *strati[i], strati[i] != &g_strato_conf);
+	if (salvato)
+		RestoreDC(dc, salvato);
+}
+
+void copia_finestre(HDC dc)
+{
+	Strato* strati[N_NOSTRE + 1];
+	int n = 0;
+	for (int k = 0; k < N_NOSTRE; ++k) {
+		Strato& s = NOSTRE[g_ordine[k]].strato;
+		if (s.pieno)
+			strati[n++] = &s;
+	}
+	if (g_strato_conf.pieno)
+		strati[n++] = &g_strato_conf;
+
+	// motore_strato.cpp puo' conservare solo rettangoli disgiunti. Quando le finestre si sovrappongono
+	// conserva l'immagine composta: contano anche l'ordine dal basso verso l'alto e l'opacita' di ciascuna.
+	std::array<unsigned long long, N_NOSTRE + 1> versioni = {};
+	RECT unione = {};
+	bool sovrapposte = false, riusabili = true;
+	for (int i = 0; i < n; ++i) {
+		versioni[i] = versione_strato(*strati[i]);
+		if (!versioni[i])
+			riusabili = false;
+		UnionRect(&unione, &unione, &strati[i]->area);
+		for (int j = 0; j < i; ++j) {
+			RECT x;
+			if (IntersectRect(&x, &strati[i]->area, &strati[j]->area))
+				sovrapposte = true;
+		}
+	}
+	if (sovrapposte && riusabili) {
+		static decltype(versioni) precedenti = {};
+		static RECT aree[N_NOSTRE + 1] = {};
+		static unsigned long long gruppo = 0;
+		PntModificaStrato modifica = { gruppo, {} };
+		int cambiati = 0;
+		if (versioni != precedenti) {
+			// L'animazione della fornace non deve rimandare alla GPU tutto il catalogo.
+			// Includi anche la vecchia area (movimento o scomparsa di un suggerimento).
+			for (int i = 0; i <= N_NOSTRE; ++i) {
+				if (versioni[i] == precedenti[i])
+					continue;
+				++cambiati;
+				const RECT nuova = i < n ? strati[i]->area : RECT{};
+				UnionRect(&modifica.area, &aree[i], &nuova);
+				aree[i] = nuova;
+			}
+			precedenti = versioni;
+			gruppo = ++g_versioni << 8;
+		}
+		copia_gruppo(dc, strati, n, unione, gruppo, cambiati == 1 ? &modifica : nullptr);
+	} else {
+		for (int i = 0; i < n; ++i)
+			copia_gruppo(dc, &strati[i], 1, strati[i]->area, versioni[i]);
 	}
 }
 
@@ -646,12 +824,22 @@ void aggiorna_ordine()
 		vis.insert(g_fin[i].p);
 	if (nostre && !g_nostre_prima)
 		g_sopra.clear(); // il catalogo si apre sopra a tutte
-	else if (nostre)
-		for (uintptr_t p : vis)
-			// una finestra di Gravity aperta dal giocatore (subito dopo un clic o un tasto dato al gioco) va sopra;
-			// quelle che compaiono da sole (nomi sotto il mouse, fumetti) no
-			if (!g_visibili_prima.count(p) && GetTickCount() - g_input_gioco < 1000 && g_sopra.insert(p).second)
+	else if (nostre) {
+		bool input_recente = GetTickCount() - g_input_gioco < 1000;
+		for (int i = 0; i < g_nfin; ++i) {
+			const auto& f = g_fin[i];
+			if (g_visibili_prima.count(f.p))
+				continue;
+			// Anche senza un clic recente (Alt o apertura dal server), una nuova finestra
+			// sovrapposta a Raffina deve ricevere il mouse ed Esc. leggi_finestre esclude nomi e barre.
+			RECT r, intersezione;
+			bool copre_raffina = raffina_rect(r) && IntersectRect(&intersezione, &r, &f.r);
+			if (copre_raffina)
+				raffina_clic_fuori(WM_KILLFOCUS);
+			if ((input_recente || copre_raffina) && g_sopra.insert(f.p).second)
 				g_sporco = true;
+		}
+	}
 	for (auto it = g_sopra.begin(); it != g_sopra.end();)
 		it = vis.count(*it) ? std::next(it) : g_sopra.erase(it);
 	g_visibili_prima = std::move(vis);
@@ -726,6 +914,25 @@ bool e_tasto(UINT msg)
 	return false;
 }
 
+// Conserva il destinatario effettivo: l'ordine puo' cambiare a mouse fermo.
+int g_destinatario = -1;
+
+void aggiorna_hover(int b, WPARAM wp)
+{
+	for (int i = 0; i < N_NOSTRE; ++i) {
+		Nostra& n = NOSTRE[i];
+		if (i != b && i != g_destinatario)
+			continue;
+		if (n.aperta()) {
+			n.mouse_sporco = true;
+			if (b != g_destinatario)
+				n.ridisegna = true;
+			n.mouse(WM_MOUSEMOVE, i == b ? g_mx : -10000, i == b ? g_my : -10000, wp);
+		}
+	}
+	g_destinatario = b;
+}
+
 bool gestisci_dentro(UINT msg, WPARAM wp, LPARAM lp)
 {
 	bool aperte = qualcuna_aperta() || conferma_aperta();
@@ -740,18 +947,14 @@ bool gestisci_dentro(UINT msg, WPARAM wp, LPARAM lp)
 		icone_buff_mouse(msg, g_mx, g_my, wp); // barre dei buff (icone_buff.cpp)
 		chat_mouse(msg, g_mx, g_my); // si trascina il bordo destro della chat (chat.cpp); il movimento passa sempre
 		// il mouse c'e' solo per la finestra che lo riceve: sotto un'altra finestra (nostra o di Gravity) niente evidenziati
-		int b = bersaglio(g_mx, g_my);
-		for (int i = 0; i < N_NOSTRE; ++i)
-			if (NOSTRE[i].aperta())
-				NOSTRE[i].mouse(msg, i == b ? g_mx : -10000, i == b ? g_my : -10000, wp);
+		aggiorna_hover(conferma_aperta() ? -1 : bersaglio(g_mx, g_my), wp);
 		return false; // passa sempre
 	}
 	if (e_mouse(msg)) {
 		if (msg != WM_MOUSEWHEEL)
 			mouse_da_lparam(lp);
-		if (aperte)
-			g_sporco = true;
 		if (conferma_aperta()) {
+			g_sporco = true;
 			conferma_mouse(msg, g_mx, g_my, wp);
 			return true; // finestra modale: niente al gioco
 		}
@@ -762,6 +965,9 @@ bool gestisci_dentro(UINT msg, WPARAM wp, LPARAM lp)
 		bool giu = msg == WM_LBUTTONDOWN || msg == WM_RBUTTONDOWN || msg == WM_LBUTTONDBLCLK || msg == WM_RBUTTONDBLCLK;
 		int b = bersaglio(g_mx, g_my);
 		if (b >= 0) {
+			NOSTRE[b].ridisegna = true;
+			if ((msg == WM_LBUTTONDOWN || msg == WM_LBUTTONDBLCLK) && NOSTRE[b].mano && NOSTRE[b].mano(g_mx, g_my))
+				cursore_clic();
 			if (giu) {
 				g_sopra.clear(); // clic su una finestra nostra: torna sopra a tutte, e sopra alle altre nostre
 				porta_su(b);
@@ -810,19 +1016,44 @@ bool gestisci_dentro(UINT msg, WPARAM wp, LPARAM lp)
 bool g_sinistro_al_gioco = false;
 bool g_destro_al_gioco = false;
 
+// La quantita' puo' essere confermata dopo il rilascio, anche con il mouse altrove.
+// Un nuovo clic nell'inventario invece inizia un'operazione distinta.
+bool clic_inventario(int x, int y)
+{
+	// Dopo la chiusura dell'ultima finestra nostra g_fin non si aggiorna piu'.
+	const auto* slot = reinterpret_cast<const uintptr_t*>(GESTORE_FINESTRE + 0x1bc);
+	if (!pnt_leggibile(slot, sizeof(*slot)))
+		return false;
+	__try {
+		const uintptr_t inventario = *slot;
+		return inventario && pnt_gravity_sotto(x, y) == inventario;
+	} __except (EXCEPTION_EXECUTE_HANDLER) {
+		return false;
+	}
+}
+
 bool gestisci(UINT msg, WPARAM wp, LPARAM lp)
 {
 	bool preso = gestisci_dentro(msg, wp, lp);
 	switch (msg) {
 		case WM_LBUTTONDOWN: case WM_LBUTTONDBLCLK:
 			g_sinistro_al_gioco = !preso;
+			if (raffina_rilascio_pendente() && !preso && clic_inventario(g_mx, g_my))
+				raffina_azzera_rilascio();
 			break;
 		case WM_RBUTTONDOWN: case WM_RBUTTONDBLCLK:
 			g_destro_al_gioco = !preso;
 			break;
 		case WM_LBUTTONUP:
-			if (g_sinistro_al_gioco)
+			if (g_sinistro_al_gioco) {
+				if (preso && raffina_aperta() && !conferma_aperta()) {
+					const int i = bersaglio(g_mx, g_my);
+					if (i >= 0 && NOSTRE[i].aperta == raffina_aperta) {
+						raffina_proteggi_rilascio(g_mx, g_my);
+					}
+				}
 				preso = false;
+			}
 			g_sinistro_al_gioco = false;
 			break;
 		case WM_RBUTTONUP:
@@ -877,6 +1108,46 @@ void aggancia_finestra()
 
 // --- Strumenti di disegno ------------------------------------------------------------------------------------------
 
+// Limita la scala di una finestra fissa allo spazio sullo schermo, anche con scala manuale.
+void pnt_disegna_in_scala(HDC dc, float scala, void (*disegna)(HDC))
+{
+	float prima = g_scala;
+	__try {
+		g_scala = scala;
+		disegna(dc);
+	} __finally {
+		g_scala = prima;
+	}
+}
+
+const PntIcona* pnt_suggerimento_nativo(const std::string& testo)
+{
+	static std::string precedente;
+	static PntIcona immagine;
+	if (testo == precedente)
+		return immagine.w ? &immagine : nullptr;
+	precedente = testo;
+	int w, h;
+	if (!disegna_balloon(testo.c_str(), w, h)) {
+		immagine.w = 0;
+		return nullptr;
+	}
+	immagine.w = w;
+	immagine.h = h;
+	if (immagine.pixel.empty())
+		pnt_log("raffina: tooltip nativo attivo (%d x %d)", w, h);
+	immagine.pixel.resize(size_t(w) * h);
+	// Il gioco applica lo sfondo solo durante la composizione.
+	const uint32_t fondo = g_tmp_fin.bit[0] & 0xffffff;
+	for (int y = 0; y < h; ++y) {
+		for (int x = 0; x < w; ++x) {
+			const auto rgb = g_tmp_fin.bit[y * g_tmp_fin.w + x] & 0xffffff;
+			immagine.pixel[y * w + x] = rgb == fondo ? PNT_SFONDO_SUGGERIMENTO_OGGETTO : 0xff000000u | rgb;
+		}
+	}
+	return &immagine;
+}
+
 float pnt_scala()
 {
 	return g_scala;
@@ -884,18 +1155,23 @@ float pnt_scala()
 
 int pnt_s(float v)
 {
-	return static_cast<int>(v * g_scala + (v >= 0 ? 0.5f : -0.5f));
+	return pnt_s(v, g_scala);
 }
 
 HFONT pnt_font(int px, bool grassetto)
 {
-	int h = pnt_s(static_cast<float>(px));
-	int chiave = h * 2 + (grassetto ? 1 : 0);
+	return pnt_font_pixel(pnt_s(static_cast<float>(px)), grassetto);
+}
+
+HFONT pnt_font_pixel(int h, bool grassetto)
+{
+	// A parità di altezza e peso, solo il fabbro usa i caratteri a bordi netti.
+	const int chiave = 4 * h + 2 * grassetto + g_font_netto;
 	auto f = g_font.find(chiave);
 	if (f != g_font.end())
 		return f->second;
 	HFONT nuovo = CreateFontA(-h, 0, 0, 0, grassetto ? FW_BOLD : FW_NORMAL, FALSE, FALSE, FALSE, ANSI_CHARSET, OUT_DEFAULT_PRECIS,
-	                          CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, "Tahoma");
+	                          CLIP_DEFAULT_PRECIS, g_font_netto ? NONANTIALIASED_QUALITY : CLEARTYPE_QUALITY, DEFAULT_PITCH, "Tahoma");
 	g_font[chiave] = nuovo;
 	return nuovo;
 }
@@ -966,6 +1242,20 @@ void pnt_scrivi(HDC dc, const RECT& r, const char* testo, COLORREF c, HFONT f, U
 	HGDIOBJ prima = SelectObject(dc, f);
 	SetBkMode(dc, TRANSPARENT);
 	SetTextColor(dc, c);
+	// Solo i messaggi su piu' righe richiedono DrawText. DT_VCENTER da solo
+	// funziona su una riga, quindi centriamo il blocco dopo averlo misurato.
+	if (formato & DT_WORDBREAK) {
+		RECT area = r;
+		const UINT stile = (formato & ~DT_VCENTER) | DT_NOPREFIX;
+		if (formato & DT_VCENTER) {
+			RECT misura_testo = r;
+			const int altezza = DrawTextA(dc, testo, n, &misura_testo, stile | DT_CALCRECT);
+			area.top += std::max(0L, (r.bottom - r.top - altezza) / 2);
+		}
+		DrawTextA(dc, testo, n, &area, stile);
+		SelectObject(dc, prima);
+		return;
+	}
 	SIZE dim = misura(dc, f, testo, n);
 	int w = r.right - r.left;
 	std::string corto;
@@ -1027,6 +1317,15 @@ void pnt_ritaglio(const RECT* r)
 	g_ritaglio_on = r != nullptr;
 	if (r != nullptr)
 		g_ritaglio = *r;
+}
+
+void pnt_libera_bitmap(const PntIcona* icona)
+{
+	auto i = g_bitmap_icone.find(icona);
+	if (i != g_bitmap_icone.end()) {
+		DeleteObject(i->second);
+		g_bitmap_icone.erase(i);
+	}
 }
 
 void pnt_disegna_pezzo(HDC dc, int x, int y, int w, int h, const PntIcona* icona, int sx, int sy, int sw, int sh)
@@ -1186,9 +1485,20 @@ LONGLONG orologio()
 	return t.QuadPart;
 }
 
-bool cursore_sopra_finestre()
+PntCursore cursore_finestre()
 {
-	return conferma_aperta() || (qualcuna_aperta() && bersaglio(g_mx, g_my) >= 0);
+	if (conferma_aperta())
+		return PntCursore::Freccia;
+	int i = qualcuna_aperta() ? bersaglio(g_mx, g_my) : -1;
+	if (i < 0)
+		return PntCursore::Gioco;
+	auto mano = NOSTRE[i].mano;
+	return mano && mano(g_mx, g_my) ? PntCursore::Mano : PntCursore::Freccia;
+}
+
+bool interfaccia_input_attivo()
+{
+	return g_proc_gioco && IsWindow(g_hwnd);
 }
 
 void interfaccia_disegna(HDC dc, int larghezza, int altezza)
@@ -1211,12 +1521,15 @@ void interfaccia_disegna(HDC dc, int larghezza, int altezza)
 		conferma_chiudi();
 	}
 	in_gioco_prima = in_gioco;
+	if (!in_gioco || persa)
+		raffina_azzera_rilascio();
 	impostazioni_ogni_fotogramma();
 
 	bool cat = qualcuna_aperta(), conf = conferma_aperta();
 	if (cat || conf || g_nostre_prima)
 		aggiorna_ordine();
 	if (!cat && !conf) {
+		g_destinatario = -1;
 		for (Nostra& n : NOSTRE) {
 			n.strato.pieno = false;
 			n.prima = false;
@@ -1226,8 +1539,8 @@ void interfaccia_disegna(HDC dc, int larghezza, int altezza)
 		return;
 	}
 	DWORD ora = GetTickCount();
-	if (g_mouse_sporco && (ora - g_ultimo_disegno >= MOUSE_MS || qualcuna_trascinata() || conferma_trascinata()))
-		g_sporco = true;
+	static DWORD ultimo_mouse = 0;
+	const bool muove = g_mouse_sporco && (ora - ultimo_mouse >= MOUSE_MS || qualcuna_trascinata() || conferma_trascinata());
 	if (conf != g_conf_prima || ora - g_ultimo_disegno >= RIDISEGNO_MS)
 		g_sporco = true;
 	for (int i = 0; i < N_NOSTRE; ++i) {
@@ -1240,7 +1553,17 @@ void interfaccia_disegna(HDC dc, int larghezza, int altezza)
 			g_sopra.clear();
 		}
 	}
-	if (g_sporco) {
+	const int destinatario = conf ? -1 : bersaglio(g_mx, g_my);
+	const bool cambio = destinatario != g_destinatario;
+	if (cambio)
+		aggiorna_hover(destinatario, 0);
+	const bool mouse = muove || cambio;
+	const bool animazione = raffina_animazione(ora);
+	bool richiesto = false;
+	for (const Nostra& n : NOSTRE)
+		richiesto |= n.ridisegna;
+	if (g_sporco || mouse || richiesto || animazione) {
+		const bool completo = g_sporco || (conf && (mouse || richiesto));
 		LONGLONG t0 = orologio();
 		++g_n_rendi;
 		pnt_profilo_nostre(true);
@@ -1253,18 +1576,30 @@ void interfaccia_disegna(HDC dc, int larghezza, int altezza)
 			}
 		} fine{ t0 };
 		g_sporco = false;
-		g_mouse_sporco = false;
-		g_ultimo_disegno = ora;
+		if (mouse || completo) {
+			ultimo_mouse = ora;
+			g_mouse_sporco = false;
+		}
+		if (completo)
+			g_ultimo_disegno = ora;
 		RECT a;
 		int m = pnt_s(320); // margine per suggerimenti e tendine che escono dalla finestra
 		for (Nostra& n : NOSTRE) {
+			const bool aggiorna = completo || n.ridisegna || (mouse && n.mouse_sporco);
+			if (!aggiorna && !(animazione && n.aperta == raffina_aperta))
+				continue;
+			n.ridisegna = n.mouse_sporco = false;
 			if (n.aperta() && n.rect(a)) {
-				RECT e = { a.left - m, a.top - m, a.right + m, a.bottom + m };
+				const int margine = aggiorna ? m : 0;
+				RECT e = { a.left - margine, a.top - margine, a.right + margine, a.bottom + margine };
+				// Durante l'animazione conserva anche i suggerimenti fuori dalla finestra.
+				if (!aggiorna && n.strato.pieno)
+					UnionRect(&e, &e, &n.strato.area);
 				rendi(n.strato, e, n.disegna);
 			} else
 				n.strato.pieno = false;
 		}
-		if (conf) {
+		if (conf && completo) {
 			// la prima volta il riquadro non si conosce ancora: tutto lo schermo
 			RECT e = { 0, 0, g_larghezza, g_altezza };
 			if (g_conf_prima && conferma_rect(a))
@@ -1272,21 +1607,21 @@ void interfaccia_disegna(HDC dc, int larghezza, int altezza)
 			rendi(g_strato_conf, e, [](HDC d) { conferma_disegna(d); });
 			if (!g_conf_prima)
 				g_sporco = true; // si rifa' subito con il riquadro giusto
-		} else
+		} else if (!conf)
 			g_strato_conf.pieno = false;
 	}
 	for (Nostra& n : NOSTRE) {
 		n.prima = n.aperta();
 		// semitrasparente solo se la finestra si sposta: non mentre si trascina un cursore delle impostazioni
-		aggiorna_alfa(n.strato, n.prima && n.trascinata() && !(n.trascinata == impostazioni_trascinata && impostazioni_cursore()));
+		aggiorna_alfa(n.strato, n.prima && n.trascinata() &&
+		              !(n.trascinata == impostazioni_trascinata && impostazioni_cursore()) &&
+		              !(n.aperta == raffina_aperta && raffina_scorrimento()));
 	}
 	g_conf_prima = conf;
 	aggiorna_alfa(g_strato_conf, conferma_trascinata());
 	LONGLONG t1 = orologio();
 	prepara_ordine();
-	for (int k = 0; k < N_NOSTRE; ++k) // dal basso verso l'alto
-		copia(dc, NOSTRE[g_ordine[k]].strato, true);
-	copia(dc, g_strato_conf, false);
+	copia_finestre(dc);
 	g_t_copia += orologio() - t1;
 	++g_n_copia;
 	for (const Nostra& n : NOSTRE)
@@ -1295,13 +1630,21 @@ void interfaccia_disegna(HDC dc, int larghezza, int altezza)
 	if (g_strato_conf.pieno)
 		g_pixel_copia += static_cast<LONGLONG>(g_strato_conf.area.right - g_strato_conf.area.left) * (g_strato_conf.area.bottom - g_strato_conf.area.top);
 	// Solo il cursore disegnato dal gioco resta sotto le nostre finestre.
-	if (!cursore_nativo && g_mx >= 0 && g_my >= 0 && cursore_sopra_finestre())
-		cursore_disegna(dc, g_mx, g_my);
+	if (!cursore_nativo && g_mx >= 0 && g_my >= 0) {
+		auto forma = cursore_finestre();
+		if (forma != PntCursore::Gioco)
+			cursore_disegna(dc, g_mx, g_my, forma);
+	}
 }
 
-void pnt_ridisegna()
+void pnt_ridisegna(tDisegno disegna)
 {
-	g_sporco = true;
+	if (!disegna)
+		g_sporco = true;
+	else
+		for (Nostra& n : NOSTRE)
+			if (n.disegna == disegna)
+				n.ridisegna = true;
 }
 
 void pnt_tempi_interfaccia(double freq, double secondi)

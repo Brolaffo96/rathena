@@ -9,6 +9,7 @@
  **/
 
 //ACMD_DEF(newcommand),
+ACMD_DEF(refineui2), // Project NT: Multi Refiner
 ACMD_DEF(buffs), // Project NT: buff al livello massimo su di te
 ACMD_DEF(achieve), // Project NT: completa un achievement (prove dei titoli)
 ACMD_DEF(provacelle), // Project NT: effetti a terra per le celle del mercato

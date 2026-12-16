@@ -12,6 +12,7 @@
 //    client fa tutto il resto del messaggio ma non scrive il nome. Classe dell'attore: 0x74aea0 (thiscall; provato da
 //    Simone: Filir = 6003). Il campo [attore + 0x2c4] (vtable + 0x34) vale 0 nel gioco: non usarlo.
 #include "projectnt.hpp"
+#include <cstring>
 
 namespace {
 
@@ -25,6 +26,26 @@ const int SKILL_SENZA_NOME = 0x28;         // una skill che il client gia' non a
 using tSendMsg = int(__thiscall*)(void* gioco, int msg, int val1, int val2, int val3, int val4);
 using tClasse = int(__thiscall*)(void* attore);
 tSendMsg g_sendmsg = nullptr;
+bool g_rilascio_nativo = false;
+
+// Verifica una sola volta lo smistamento di SendMsg e i due messaggi del client 2022.
+// Il filtro homunculus non dipende dai campi del trascinamento.
+bool rilascio_compatibile()
+{
+	const auto corrisponde = [](uintptr_t indirizzo, const auto& attesi) {
+		const auto* p = reinterpret_cast<const void*>(indirizzo);
+		return pnt_leggibile(p, sizeof(attesi)) && std::memcmp(p, attesi, sizeof(attesi)) == 0;
+	};
+	const uint8_t salto[] = { 0x8d, 0x56, 0xff, 0xff, 0x24, 0x95, 0x2c, 0x4b, 0x79, 0x00 };
+	const uint32_t casi[] = { 0x78c9c4, 0x78cf3a }; // voci 0x11 e 0x12 della tabella
+	const uint8_t tipo[] = { 0x8b, 0x87, 0x00, 0x03, 0x00, 0x00 }; // [gioco + 0x300]
+	const uint8_t oggetto[] = { 0x83, 0xf8, 0x01, 0x75, 0x37, 0xff, 0xb7, 0x04, 0x03, 0x00, 0x00 };
+	const uint8_t azzera[] = { 0xc7, 0x87, 0x00, 0x03, 0x00, 0x00, 0, 0, 0, 0 };
+	const uint8_t indice[] = { 0xc7, 0x87, 0x04, 0x03, 0x00, 0x00, 0, 0, 0, 0 };
+	return corrisponde(0x789f98, salto) && corrisponde(0x794b6c, casi) &&
+	       corrisponde(casi[0], tipo) && corrisponde(0x78c9de, oggetto) &&
+	       corrisponde(0x78cf50, azzera) && corrisponde(0x78cf61, indice);
+}
 
 bool e_homunculus(int classe)
 {
@@ -42,6 +63,10 @@ int classe_attore(int attore)
 
 int __fastcall mio_sendmsg(void* gioco, void*, int msg, int val1, int val2, int val3, int val4)
 {
+	// CGameMode 2022: 0x11 rilascia l'oggetto, 0x12 termina il trascinamento
+	// senza avviare uno scarto a terra (che attenderebbe la risposta del server).
+	if (msg == 0x11 && g_rilascio_nativo && raffina_rilascio_nativo(gioco))
+		return g_sendmsg(gioco, 0x12, 0, 0, 0, 0);
 	if (msg == MSG_NOME_SKILL && val2 != 0 && pnt_impostazione("homun_nascondi") != 0 && e_homunculus(classe_attore(val2)))
 		val1 = SKILL_SENZA_NOME;
 	return g_sendmsg(gioco, msg, val1, val2, val3, val4);
@@ -50,18 +75,24 @@ int __fastcall mio_sendmsg(void* gioco, void*, int msg, int val1, int val2, int 
 void aggancia_sendmsg()
 {
 	void** vt = reinterpret_cast<void**>(GIOCO_VTABLE);
+	if (!pnt_leggibile(&vt[SENDMSG_IDX], sizeof(void*))) {
+		pnt_log("voci_mostri: tabella di CGameMode::SendMsg non leggibile");
+		return;
+	}
 	if (reinterpret_cast<uintptr_t>(vt[SENDMSG_IDX]) != SENDMSG) {
-		pnt_log("voci_mostri: CGameMode::SendMsg inatteso (0x%08X), nomi degli homunculus non nascosti",
+		pnt_log("voci_mostri: CGameMode::SendMsg inatteso (0x%08X), filtro skill homunculus e rilascio sulla fornace inattivi",
 		        static_cast<unsigned>(reinterpret_cast<uintptr_t>(vt[SENDMSG_IDX])));
 		return;
 	}
+	g_rilascio_nativo = rilascio_compatibile();
 	DWORD vecchia;
 	if (!VirtualProtect(&vt[SENDMSG_IDX], sizeof(void*), PAGE_READWRITE, &vecchia))
 		return;
 	g_sendmsg = reinterpret_cast<tSendMsg>(vt[SENDMSG_IDX]);
 	vt[SENDMSG_IDX] = reinterpret_cast<void*>(&mio_sendmsg);
 	VirtualProtect(&vt[SENDMSG_IDX], sizeof(void*), vecchia, &vecchia);
-	pnt_log("voci_mostri: CGameMode::SendMsg agganciata (nomi delle skill degli homunculus)");
+	pnt_log("voci_mostri: CGameMode::SendMsg agganciata (filtro skill homunculus, rilascio sulla fornace %s)",
+	        g_rilascio_nativo ? "nativo" : "solo tramite pacchetto, byte inattesi");
 }
 
 } // namespace

@@ -18,6 +18,9 @@
 #include <string>
 #include <vector>
 
+// Un solo intervallo di memoria leggibile del client, senza accedere alle pagine di guardia.
+bool pnt_leggibile(const void* p, size_t n);
+
 // Scrive una riga in projectnt_dll.log (accanto all'eseguibile), con l'ora.
 void pnt_log(const char* fmt, ...);
 // crash.cpp: crash scritti nel log (registratore installato al primo fotogramma); dllmain.cpp: memoria nel log
@@ -72,9 +75,15 @@ void motore_luci_file(const char* nome, const void* dati, size_t n); // voci_met
 // versione: != 0 se chi disegna sa quando il contenuto cambia (finestre nostre): il fotogramma dopo puo' chiedere
 // pnt_strato_tieni con lo stesso rettangolo e versione invece di ridisegnare. Va chiamata PRIMA di disegnare.
 void pnt_strato_area(int sinistra, int sopra, int destra, int sotto, unsigned long long versione = 0);
+struct PntModificaStrato {
+	unsigned long long precedente;
+	RECT area;
+};
 // -1 = da ridisegnare tutta (poi pnt_strato_area); altrimenti lo strato ha gia' quel disegno e restituisce quanti
 // pezzi (in *sporchi) vanno ridisegnati perche' coperti da altro il fotogramma prima (es. il cursore)
-int pnt_strato_tieni(int sinistra, int sopra, int destra, int sotto, unsigned long long versione, const RECT** sporchi);
+// Se cambia una sola finestra del gruppo, conserva la versione precedente fuori da 'modifica'.
+int pnt_strato_tieni(int sinistra, int sopra, int destra, int sotto, unsigned long long versione, const RECT** sporchi,
+                     const PntModificaStrato* modifica = nullptr);
 HDC motore_strato_inizio(int larghezza, int altezza);
 void motore_strato_fine();
 void menu_esc_avvio();         // menu_esc.cpp: pulsante "Project NT Settings" nel menu di ESC
@@ -83,6 +92,7 @@ void pacchetti_avvio();        // pacchetti.cpp: pacchetti fra il server e la DL
 void celle_avvio();            // celle.cpp: celle verdi/rosse del mercato sul terreno
 void conferma_avvio();         // conferma.cpp: conferma d'acquisto nei negozi (al posto di quella di Gravity)
 void oggetti_avvio();          // oggetti.cpp: nomi e icone degli oggetti dal client
+bool pnt_skin_client(std::string& nome); // nome vuoto per la skin di base, false se non disponibile
 void impostazioni_avvio();     // impostazioni.cpp: finestra Project NT Settings e voci di base
 
 // Dal server (pacchetti.cpp -> celle.cpp)
@@ -132,14 +142,24 @@ std::vector<const PntOggetto*> oggetti_cerca(const char* testo, size_t massimo);
 const PntIcona* oggetto_icona(uint32_t id);  // nullptr se non c'e'
 // Pezzo dell'interfaccia di Gravity: data/texture/(interfaccia utente)/basic_interface/<nome>.bmp (nullptr se non c'e')
 const PntIcona* pnt_pezzo_ui(const char* nome); // "^nome": nella cartella dell'interfaccia, non in basic_interface
+bool pnt_bmp_locale(const std::string& percorso, PntIcona& icona);
+void pnt_libera_bitmap(const PntIcona* icona);
 bool pnt_leggi_file(const char* nome, std::vector<uint8_t>& dati); // file dei GRF o di data (come il gioco)
+
+// Primo slot speciale come in itemdb_isspecial: 254 creato, 255 forgiato, 256 uovo di pet.
+inline constexpr bool pnt_dati_creazione(uint32_t prima_carta)
+{
+	return prima_carta == 254 || prima_carta == 255 || prima_carta == 256;
+}
 
 // cursore.cpp: puntatore nativo e disegno di riserva sulle finestre della DLL
 void cursore_avvio(HWND finestra);
 bool cursore_messaggio(HWND finestra, UINT msg, WPARAM wp, LPARAM lp);
 bool cursore_fine_fotogramma(); // true se Windows sta gia' mostrando il cursore
-void cursore_disegna(HDC dc, int x, int y);
-bool cursore_sopra_finestre(); // interfaccia.cpp: usa la freccia normale
+enum class PntCursore { Gioco, Freccia, Mano };
+PntCursore cursore_finestre();
+void cursore_clic();
+void cursore_disegna(HDC dc, int x, int y, PntCursore forma);
 
 void profilo_avvio(); // profilo.cpp: misura delle finestre di Gravity (projectnt_diagnosi.ini [diagnosi] profilo = 1)
 using pnt_conta_invalidate_t = void (*)(void* finestra, uintptr_t chi);
@@ -152,7 +172,12 @@ int pnt_k(); // scala intera dei pezzi di Gravity (1 fino a ~1,5, poi 2, ...): p
 bool tema_riquadro(HDC dc, const RECT& r, const char* base);
 // Slot dell'inventario (ombra azzurrina, itemwin_mid) con l'icona sopra; lato = 32 * pnt_k()
 void tema_slot(HDC dc, int x, int y, const PntIcona* icona);
+void tema_con_skin(HDC dc, void (*disegna)(HDC));
+void tema_barra_azioni(HDC dc, const RECT& r);
 void tema_suggerimento(HDC dc, int x, int y, const char* testo); // riquadretto vicino al mouse
+void tema_suggerimento_oggetto(HDC dc, const RECT& finestra, int x, int y, const std::string& testo);
+constexpr uint32_t PNT_SFONDO_SUGGERIMENTO_OGGETTO = 0x80000000u; // nero al 50%
+const PntIcona* pnt_suggerimento_nativo(const std::string& testo);
 int pnt_mouse_x(); // interfaccia.cpp: mouse nella finestra del gioco
 int pnt_mouse_y();
 int pnt_gravity_escludi(HDC dc, const RECT& area); // ritaglia via le finestre di Gravity sopra l'area; quante sono
@@ -160,10 +185,16 @@ uintptr_t pnt_gravity_sotto(int x, int y); // finestra di Gravity in cima nel pu
 void tema_tratteggio(HDC dc, int x0, int x1, int y); // linea tratteggiata (come le righe della posta)
 
 // --- Finestre nostre (interfaccia.cpp): disegno GDI scalato, mouse e tastiera dalla finestra del gioco ---
+bool interfaccia_input_attivo();
 void interfaccia_disegna(HDC dc, int larghezza, int altezza); // a ogni fotogramma (dllmain.cpp)
 float pnt_scala();
+void pnt_disegna_in_scala(HDC dc, float scala, void (*disegna)(HDC));
+inline int pnt_s(float v, float scala) {
+	return static_cast<int>(v * scala + (v >= 0 ? 0.5f : -0.5f));
+}
 int pnt_s(float v);                       // misura scalata
 HFONT pnt_font(int px, bool grassetto);   // Tahoma, px a scala 1
+HFONT pnt_font_pixel(int px, bool grassetto); // dimensioni fisse del client
 void pnt_riempi(HDC dc, const RECT& r, COLORREF c);
 void pnt_bordo(HDC dc, const RECT& r, COLORREF c);
 void pnt_tondo(HDC dc, const RECT& r, COLORREF pieno, COLORREF bordo, int raggio);
@@ -200,6 +231,11 @@ void chi_vende_avvio();
 // --- Finestra della chat: impostazioni gruppo K (chat.cpp) ---
 void chat_avvio();
 bool chat_mouse(UINT msg, int x, int y); // bordo destro della chat trascinabile (interfaccia.cpp; true = preso)
+struct PntSfondoChat {
+	RECT area; // coordinate dello schermo
+	uint32_t argb;
+};
+bool chat_sfondi(uintptr_t finestra, std::vector<PntSfondoChat>& sfondi);
 uint32_t catalogo_prezzo_abituale(uint32_t nameid, int refine); // mediana delle vendite (senza carte), 0 se non la conosce
 // chiede al server la mediana delle vendite di questi oggetti (id, raffinamento): per l'avviso della conferma d'acquisto
 void catalogo_chiedi_abituali(const std::vector<std::pair<uint32_t, uint8_t>>& oggetti);
@@ -224,7 +260,7 @@ bool catalogo_rect(RECT& r);   // finestra del catalogo (false se chiuso)
 bool catalogo_trascinato();    // si sta trascinando (semitrasparente come le finestre di Gravity)
 bool conferma_rect(RECT& r);   // riquadro della conferma (dall'ultimo disegno)
 bool conferma_trascinata();
-void pnt_ridisegna();          // qualcosa e' cambiato: le nostre finestre si ridisegnano (interfaccia.cpp)
+void pnt_ridisegna(void (*disegna)(HDC) = nullptr);          // qualcosa e' cambiato: le nostre finestre si ridisegnano (interfaccia.cpp)
 void catalogo_chiudi();  // chiude il catalogo (connessione persa, ritorno al login)
 void conferma_disegna(HDC dc);
 void conferma_mouse(UINT msg, int x, int y, WPARAM wp);
@@ -232,23 +268,54 @@ bool conferma_tasto(UINT msg, WPARAM wp, LPARAM lp);
 
 // --- Tema delle finestre nostre (tema.cpp): colori per ruolo da projectnt.ini [tema], pezzi delle finestre ---
 enum class PntColore { Sfondo, Pannello, Titolo, RigaAlt, Sopra, Bordo, Testo, Debole, Accento, Verde, Arancio, Rosso, Campo,
-                       TestoAcceso, Ombra, Quanti };
+                       TestoAcceso, Ombra, FiltroBordo, FiltroFondo, Garantito, TitoloFornace, OmbraEtichetta,
+                       TestoChiaro, NomeFornace, RefineSpento, Refine, Aiuto, AiutoRiga, Avviso, EsitoSpento, Quanti };
 enum class PntStato { Normale, Sopra, Acceso, AccesoSopra, Spento };
 COLORREF tema_colore(PntColore c);
 void tema_finestra(HDC dc, const RECT& f);
+void tema_testo_formattato(HDC dc, const RECT& r, const char* testo, PntColore colore, HFONT font, UINT formato);
+void tema_testo(HDC dc, const RECT& r, const char* testo, PntColore colore, int px, bool grassetto, UINT allinea);
+void tema_icona(HDC dc, const RECT& r, const PntIcona* icona);
+void tema_ombra_oggetto(HDC dc, const RECT& r);
+void tema_moneta(HDC dc, const RECT& r);
+// Coordinate logiche della finestra o del pannello, scalate come le aree cliccabili.
+using PntRiquadro = RECT (*)(int x, int y, int w, int h);
+void tema_nome_inventario(HDC dc, const RECT& area, const std::string& nome, COLORREF fondo, int px);
+void tema_quantita_icona(HDC dc, const RECT& icona, const std::string& quantita);
+void tema_imbuto(HDC dc, PntRiquadro box, int y);
+RECT tema_controllo_fornace(HDC dc, PntRiquadro pannello, int x, int centro_y, int larghezza, int altezza, int frame);
+void tema_titolo_controllo_fornace(HDC dc, RECT r, const char* titolo);
+void tema_riga_aiuto_fornace(HDC dc, const RECT& linea, const RECT& sfondo, const char* livelli, const char* tasso, bool incluso);
+void tema_aiuto_fornace(HDC dc, const RECT& r);
+RECT tema_spunta_fornace(HDC dc, RECT label, bool selezionata);
+bool tema_riposo_fornace(HDC dc, PntRiquadro pannello, int frame, PntStato stato);
+void tema_targhetta_fornace(HDC dc, const RECT& r, bool nome);
+void tema_pulsante_fornace(HDC dc, const RECT& r, PntStato stato);
+void tema_avviso_fornace(HDC dc, const RECT& r);
+void tema_ripeti_fornace(HDC dc, const RECT& r, bool attivo);
+void tema_ritorno_fornace(HDC dc, const RECT& r, const char* etichetta, bool successo, PntStato stato);
+void tema_colpo_fornace(HDC dc, PntRiquadro pannello, int frame);
+void tema_esito_fornace(HDC dc, PntRiquadro pannello, int indice, bool successo, bool mostra_costo);
 void tema_ombra(HDC dc, const RECT& f);
 void tema_barra_titolo(HDC dc, const RECT& r, const char* titolo, const PntIcona* icona = nullptr); // icona a sinistra
 void tema_pulsante_titolo(HDC dc, const RECT& r, const char* simbolo, bool sopra, bool chiudi);
-void tema_bottone(HDC dc, const RECT& r, const char* testo, PntStato stato, bool grassetto);
+constexpr int PNT_ALTEZZA_TITOLO = 17;
+struct PntTitolo { RECT barra, riduci, chiudi; };
+PntTitolo tema_titolo_classico(HDC dc, const RECT& finestra, const char* titolo, int mx, int my, bool ridotta);
+void tema_bottone(HDC dc, const RECT& r, const char* testo, PntStato stato, bool grassetto, bool ombra = false);
 void tema_campo(HDC dc, const RECT& r, bool fuoco);
 void tema_cursore_testo(HDC dc, int x, const RECT& campo);
 void tema_tendina(HDC dc, const RECT& r);
 void tema_intestazione(HDC dc, const RECT& r);
 void tema_riga(HDC dc, const RECT& r, int indice, bool sopra);
+void tema_scorrimento(HDC dc, const RECT& barra, const RECT& cursore);
+enum class PntSchedaEquip { Arma, Armatura, Scudo };
+void tema_scheda_equip(HDC dc, const RECT& r, PntSchedaEquip tipo, bool attiva, uint32_t id, const char* sigla, bool disponibile);
 void tema_bollino(HDC dc, const RECT& r, const char* testo, PntColore colore);
 int tema_larghezza_bollino(HDC dc, const char* testo);
 void tema_separatore(HDC dc, int x0, int x1, int y);
 void tema_angolo(HDC dc, const RECT& f);
+void tema_freccia_orizzontale(HDC dc, const RECT& r, bool destra, bool attiva);
 void tema_spunta(HDC dc, const RECT& r, const char* testo, bool acceso, bool sopra); // casella da spuntare
 void tema_chip(HDC dc, const RECT& r, const char* testo, bool acceso, bool sopra, bool attivo = true); // filtro a pillola
 int tema_larghezza_chip(HDC dc, const char* testo);
@@ -359,6 +426,27 @@ void impostazioni_clic_fuori(UINT msg);
 bool impostazioni_tasto(UINT msg, WPARAM wp, LPARAM lp);
 void impostazioni_chiudi();
 
+// raffina.cpp: finestra aperta dall'NPC Auto Refiner
+void raffina_benvenuto(uint16_t protocollo, uint32_t char_id);
+void raffina_pacchetto(uint16_t tipo, const char* dati, int n);
+bool raffina_aperta();
+void raffina_proteggi_rilascio(int x, int y);
+bool raffina_rilascio_pendente();
+void raffina_azzera_rilascio();
+bool pnt_annulla_scarto(POINT& rilascio);
+bool raffina_rilascio_nativo(void* gioco);
+void raffina_rilascia(int x, int y, uint16_t indice);
+bool raffina_animazione(DWORD ora);
+bool raffina_rect(RECT& r);
+bool raffina_trascinata();
+bool raffina_scorrimento();
+void raffina_disegna(HDC dc);
+bool raffina_sopra(int x, int y);
+bool raffina_mano(int x, int y);
+bool raffina_mouse(UINT msg, int x, int y, WPARAM wp);
+void raffina_clic_fuori(UINT msg);
+bool raffina_tasto(UINT msg, WPARAM wp, LPARAM lp);
+void raffina_chiudi();
 // minimappa.cpp (Interface > Minimap): misura, FPS / ping / ora sotto la minimappa
 void minimappa_benvenuto(uint16_t protocollo);          // pacchetti.cpp: ZC_BENVENUTO
 void minimappa_latenza(const char* dati, int n);         // pacchetti.cpp: ZC_LATENZA

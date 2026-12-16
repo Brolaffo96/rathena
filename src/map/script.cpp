@@ -66,6 +66,7 @@
 #include <custom/projectnt_annunci.hpp> // Project NT: annunci nascosti dai giocatori
 #include <custom/projectnt_meteo.hpp> // Project NT: musica degli script ignorata (Weather & music)
 #include <custom/projectnt_raffina.hpp> // Project NT: annuncio dei raffinamenti anche dagli NPC
+#include <custom/projectnt_multi_refiner.hpp> // Project NT: scelta della finestra del fabbro
 
 using namespace rathena;
 
@@ -26789,7 +26790,8 @@ BUILDIN_FUNC(refineui){
 		return SCRIPT_CMD_FAILURE;
 	}
 
-	if( !sd->state.refineui_open ){
+	// Project NT: con una DLL compatibile apri il Multi Refiner presso questo fabbro.
+	if( !sd->state.refineui_open && !projectnt::raffina::apri_dal_fabbro(*sd, st->oid) ){
 		clif_refineui_open(sd);
 	}
 

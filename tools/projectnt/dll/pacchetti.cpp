@@ -16,6 +16,8 @@
 // - 0x7a0570  CGameMode::PollNetworkStatus: RecvPacket in un ciclo, buffer globale 0x1121a10, poi switch sull'id;
 //             un id fuori dallo switch va a 0x7aab1f -> 0x90b650 (svuota la coda)
 #include "projectnt.hpp"
+#include "../../../src/custom/projectnt_protocollo.hpp"
+#include "../../../src/custom/projectnt_raffina_pacchetti.hpp"
 
 #include <cstring>
 
@@ -26,8 +28,7 @@ namespace {
 
 const uint16_t PACCHETTO_ZC = 0x0CFE;
 const uint16_t PACCHETTO_CZ = 0x0CFF;
-const uint16_t PROTOCOLLO = 6; // 2: catalogo del mercato, 3: costo a distanza (righe da 136 byte, ZC_CAT_FEE), 4: impostazioni,
-                               // 5: liste e voci del personaggio (BENVENUTO con il char_id), 6: ping (CZ/ZC_LATENZA)
+using projectnt::dll::PROTOCOLLO;
 // ZC_ACCEPT_ENTER: con PACKETVER 20220406 rAthena manda 0x02EB (0x0A18 solo per i client 2014-2016, 0x0073 i vecchi)
 const uint16_t ZC_ACCEPT_ENTER[] = { 0x02EB, 0x0A18, 0x0073 };
 const uint16_t EFST_SKE = 160; // notte (src/map/status.hpp, enum efst_type)
@@ -92,13 +93,17 @@ void ricevuto(const char* buf, int len)
 		return;
 	uint16_t tipo = leggi<uint16_t>(buf, 4);
 	switch (tipo) {
-		case ZC_BENVENUTO:
-			pnt_log("pacchetti: il server ha risposto (protocollo %u)", len >= 8 ? leggi<uint16_t>(buf, 6) : 0);
+		case ZC_BENVENUTO: {
+			const uint16_t protocollo = len >= 8 ? leggi<uint16_t>(buf, 6) : 0;
+			pnt_log("pacchetti: il server ha risposto (protocollo %u)", protocollo);
 			// si chiedono le voci dell'account; il char_id (dal protocollo 5) per le voci del personaggio
-			impostazioni_benvenuto(len >= 8 ? leggi<uint16_t>(buf, 6) : 0, len >= 12 ? leggi<uint32_t>(buf, 8) : 0);
+			uint32_t char_id = len >= 12 ? leggi<uint32_t>(buf, 8) : 0;
+			impostazioni_benvenuto(protocollo, char_id);
+			raffina_benvenuto(protocollo, char_id);
 			beam_benvenuto(); // voci_beam.cpp: la lista dei beam si richiede (magari e' un altro account)
-			minimappa_benvenuto(len >= 8 ? leggi<uint16_t>(buf, 6) : 0); // il ping serve il protocollo 6
+			minimappa_benvenuto(protocollo); // il ping serve il protocollo 6
 			break;
+		}
 		case ZC_PING: {
 			if (len < 10)
 				return;
@@ -154,6 +159,14 @@ void ricevuto(const char* buf, int len)
 		case ZC_BEAM:
 			beam_pacchetto(tipo, buf + 6, len - 6);
 			break;
+		case projectnt::raffina::rete::ZC_LISTA:
+		case projectnt::raffina::rete::ZC_LISTA_CLASSICO:
+		case projectnt::raffina::rete::ZC_PREVENTIVO:
+		case projectnt::raffina::rete::ZC_ESITO:
+		case projectnt::raffina::rete::ZC_RITORNO:
+		case projectnt::raffina::rete::ZC_COPIE:
+			raffina_pacchetto(tipo, buf + 6, len - 6);
+			break;
 		case ZC_CAT_FEE:
 			conferma_fee(buf + 6, len - 6);
 			pnt_ridisegna();
@@ -167,7 +180,10 @@ void ricevuto(const char* buf, int len)
 void manda_ciao()
 {
 	char dati[2 + 16] = {};
-	memcpy(dati, &PROTOCOLLO, 2);
+	// Il rilascio del mouse e il controllo dell'invio servono entrambi per
+	// evitare lo scarto a terra. Se ne manca uno resta il dialogo NPC (v6).
+	const uint16_t protocollo = g_send && interfaccia_input_attivo() ? PROTOCOLLO : 6;
+	memcpy(dati, &protocollo, sizeof(protocollo));
 	const char* v = pnt_versione();
 	size_t n = strlen(v);
 	if (n > 15)
@@ -222,6 +238,7 @@ bool __fastcall mio_recv(void* conn, void* /*edx*/, char* buf, int* len)
 				catalogo_chiudi();
 				conferma_chiudi();
 				impostazioni_chiudi(); // anche Project NT Settings (Simone, 06/12/2026)
+				raffina_chiudi();
 				barre_mvp_cambio_mappa();
 			}
 		} __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -234,9 +251,18 @@ bool __fastcall mio_send(void* conn, void* /*edx*/, int len, char* buf)
 {
 	bool fermato = false;
 	__try {
+		// CZ_ITEM_THROW2 (client 2022): termina il trascinamento senza gettare l'oggetto a terra.
+		POINT rilascio;
+		if (buf && len == 6 && leggi<uint16_t>(buf, 0) == 0x0363 && pnt_annulla_scarto(rilascio)) {
+			fermato = true;
+			raffina_rilascia(rilascio.x, rilascio.y, leggi<uint16_t>(buf, 2));
+			return true;
+		}
 		fermato = buf != nullptr && conferma_intercetta(buf, len);
 	} __except (EXCEPTION_EXECUTE_HANDLER) {
-		fermato = false;
+		// Anche se la selezione fallisce, non inoltrare lo scarto al server.
+		if (fermato)
+			return true;
 	}
 	if (fermato)
 		return true; // lo mandera' la conferma (pnt_manda_grezzo)

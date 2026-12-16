@@ -20,6 +20,7 @@ file(GLOB SKILL_JOB_FACTORY_SOURCES ${MAP_SOURCE_DIR}/skills/*/skill_factory_*.c
 list(APPEND MAP_SOURCES ${SKILL_FACTORY_SOURCES} ${SKILL_JOB_FACTORY_SOURCES})
 # Project NT: mercato
 list(APPEND MAP_SOURCES ${MAP_SOURCE_DIR}/../custom/projectnt_mercato.cpp)
+list(APPEND MAP_SOURCES ${MAP_SOURCE_DIR}/../custom/projectnt_raffina.cpp) # Project NT: raffinazione automatica
 file(GLOB_RECURSE SKILL_HEADERS ${MAP_SOURCE_DIR}/skills/*.hpp)
 list(APPEND MAP_HEADERS ${SKILL_HEADERS})
 set( DEPENDENCIES common ryml)

@@ -33,14 +33,14 @@
 #include "projectnt_impostazioni.hpp"
 #include "projectnt_loot_mostri.hpp"
 #include "projectnt_mercato.hpp"
+#include "projectnt_protocollo.hpp"
+#include "projectnt_multi_refiner.hpp"
+#include "projectnt_raffina_pacchetti.hpp"
 
 namespace projectnt::dll {
 
 inline constexpr uint16 PACCHETTO_ZC = 0x0CFE; // server -> DLL
 inline constexpr uint16 PACCHETTO_CZ = 0x0CFF; // DLL -> server
-inline constexpr uint16 PROTOCOLLO = 6;        // da cambiare quando cambiano i pacchetti (2: catalogo del mercato, 3: costo a distanza,
-                                               // 4: impostazioni, 5: liste e voci del personaggio, 6: ping)
-
 // Tipi DLL -> server
 inline constexpr uint16 CZ_CIAO = 1; // <protocollo>.W <versione della DLL>.?B (testo)
 inline constexpr uint16 CZ_PONG = 2; // <numero>.L (quello del PING)
@@ -197,6 +197,14 @@ inline void ricevi(int32 fd, map_session_data* sd) {
 		return;
 	const uint16 tipo = RFIFOW(fd, 4);
 	switch (tipo) {
+		case raffina::rete::CZ_SCELTA:
+		case raffina::rete::CZ_CONFERMA:
+		case raffina::rete::CZ_ANNULLA:
+		case raffina::rete::CZ_RITORNO:
+		case raffina::rete::CZ_CLASSICO:
+			if (sd->state.active && sd->pnt_dll >= raffina::rete::VERSIONE)
+				raffina::ricevi(*sd, tipo, RFIFOP(fd, 6), len - 6);
+			break;
 		case CZ_CIAO: {
 			if (len < 8)
 				return;
@@ -206,7 +214,10 @@ inline void ricevi(int32 fd, map_session_data* sd) {
 			if (n > sizeof(versione_dll) - 1)
 				n = sizeof(versione_dll) - 1;
 			memcpy(versione_dll, RFIFOP(fd, 8), n);
-			sd->pnt_dll = protocollo != 0 ? protocollo : 1;
+			const uint16 versione = protocollo != 0 ? protocollo : 1;
+			if (sd->pnt_dll != versione)
+				sd->pnt_raffina.reset(); // Una conferma deve usare il protocollo del preventivo.
+			sd->pnt_dll = versione;
 			ShowInfo("Project NT: account %d usa la DLL %s (protocollo %d).\n", sd->status.account_id, versione_dll, protocollo);
 			char benvenuto[6];
 			uint16 nostro = PROTOCOLLO;

@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstring>
+#include <fstream>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -41,6 +42,7 @@ const char CARTELLA_ICONE[] = "data\\texture\\\xc0\xaf\xc0\xfa\xc0\xce\xc5\xcd\x
 
 bool g_ok = false;          // indirizzi controllati
 bool g_file_ok = false;
+bool g_skin_ok = false;
 std::vector<PntOggetto> g_oggetti;
 std::unordered_map<uint32_t, size_t> g_indice;
 std::vector<std::string> g_normalizzati; // stesso ordine di g_oggetti
@@ -48,28 +50,55 @@ DWORD g_ultimo_tentativo = 0;
 
 std::unordered_map<std::string, PntIcona> g_icone; // per risorsa
 
-bool leggibile(const void* p, size_t n)
-{
-	MEMORY_BASIC_INFORMATION mbi;
-	if (p == nullptr || VirtualQuery(p, &mbi, sizeof(mbi)) == 0 || mbi.State != MEM_COMMIT)
-		return false;
-	if (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD))
-		return false;
-	auto fine = reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
-	return reinterpret_cast<uintptr_t>(p) + n <= fine;
-}
-
 // std::string di MSVC (32 bit)
 std::string stringa(const uint8_t* s)
 {
 	uint32_t lun = *reinterpret_cast<const uint32_t*>(s + 0x10);
 	uint32_t cap = *reinterpret_cast<const uint32_t*>(s + 0x14);
-	if (lun > 200 || cap < lun)
+	if (!lun || lun > 200 || cap < lun)
 		return {};
 	const char* testo = cap >= 16 ? *reinterpret_cast<const char* const*>(s) : reinterpret_cast<const char*>(s);
-	if (cap >= 16 && !leggibile(testo, lun))
+	if (cap >= 16 && !pnt_leggibile(testo, lun))
 		return {};
 	return std::string(testo, lun);
+}
+
+// SkinName: verifica sia il gestore passato dal client sia la funzione che sceglie il nome.
+// Non richiamiamo codice del gioco. L'indice attivo cambia prima del salvataggio delle opzioni.
+bool riconosci_skin()
+{
+	const auto* chiamata = reinterpret_cast<const uint8_t*>(0x86df56);
+	const auto* lettura = reinterpret_cast<const uint8_t*>(0x51d830);
+	const uint8_t salva[] = { 0xb9, 0xd0, 0xc1, 0xe8, 0x00, 0xe8, 0xd0, 0xf8, 0xca, 0xff, 0x50, 0x68, 0xa8, 0x7b, 0xd3, 0x00 };
+	const uint8_t nome[] = {
+		0x8b, 0xd1, 0x8b, 0x42, 0x1c, 0x83, 0xf8, 0xff, 0x75, 0x14, 0x83, 0x3d, 0x34, 0xc2, 0xe8, 0x00,
+		0x10, 0xb8, 0x20, 0xc2, 0xe8, 0x00, 0x0f, 0x43, 0x05, 0x20, 0xc2, 0xe8, 0x00, 0xc3, 0x8d, 0x0c,
+		0x40, 0x8b, 0x42, 0x20, 0x83, 0x7c, 0xc8, 0x14, 0x10, 0x8d, 0x04, 0xc8, 0x72, 0x02, 0x8b, 0x00, 0xc3
+	};
+	return pnt_leggibile(chiamata, sizeof(salva)) && !memcmp(chiamata, salva, sizeof(salva)) &&
+	       pnt_leggibile(lettura, sizeof(nome)) && !memcmp(lettura, nome, sizeof(nome));
+}
+
+bool leggi_skin(const uint8_t* gestore, std::string& nome)
+{
+	if (!pnt_leggibile(gestore, 0x2c))
+		return false;
+	const int indice = *reinterpret_cast<const int*>(gestore + 0x1c);
+	if (indice == -1) {
+		nome.clear(); // <Basic Skin> usa i GRF, anche se su disco c'e' ancora un'altra scelta.
+		return true;
+	}
+	const auto* elenco = reinterpret_cast<const uintptr_t*>(gestore + 0x20);
+	const uintptr_t inizio = elenco[0], fine = elenco[1], limite = elenco[2];
+	constexpr size_t passo = 24; // std::string MSVC a 32 bit
+	if (indice < 0 || !inizio || fine < inizio || fine > limite || (fine - inizio) % passo ||
+	    static_cast<size_t>(indice) >= (fine - inizio) / passo)
+		return false;
+	const auto* voce = reinterpret_cast<const uint8_t*>(inizio + indice * passo);
+	if (!pnt_leggibile(voce, passo))
+		return false;
+	nome = stringa(voce);
+	return !nome.empty() && nome.find('\0') == std::string::npos;
 }
 
 std::string normalizza(const char* s)
@@ -120,12 +149,12 @@ const Nodo* successivo(const Nodo* n)
 bool costruisci()
 {
 	auto gestore = *reinterpret_cast<uint8_t**>(GESTORE);
-	if (!leggibile(gestore, 16))
+	if (!pnt_leggibile(gestore, 16))
 		return false;
 	const uint8_t* mappa = gestore + 8;
 	const Nodo* testa = *reinterpret_cast<Nodo* const*>(mappa);
 	uint32_t quanti = *reinterpret_cast<const uint32_t*>(mappa + 4);
-	if (!leggibile(testa, 0x20) || quanti < 100 || quanti > 200000)
+	if (!pnt_leggibile(testa, 0x20) || quanti < 100 || quanti > 200000)
 		return false;
 	std::vector<PntOggetto> v;
 	v.reserve(quanti);
@@ -159,25 +188,29 @@ bool costruisci()
 }
 
 // Icona da un BMP in memoria: pixel BGRA premoltiplicati (per AlphaBlend), magenta trasparente.
-bool decodifica_bmp(const uint8_t* d, size_t n, PntIcona& out)
+bool decodifica_bmp(const uint8_t* d, size_t n, PntIcona& out, int limite = 256)
 {
 	if (n < 54 || d[0] != 'B' || d[1] != 'M')
 		return false;
 	uint32_t inizio = *reinterpret_cast<const uint32_t*>(d + 10);
 	auto bi = reinterpret_cast<const BITMAPINFOHEADER*>(d + 14);
+	if (bi->biSize < sizeof(*bi) || bi->biSize > n - 14 || inizio < 14 + bi->biSize || inizio > n || bi->biPlanes != 1)
+		return false;
 	int w = bi->biWidth, h = bi->biHeight;
+	if (h < -limite)
+		return false;
 	bool dal_basso = h > 0;
 	if (h < 0)
 		h = -h;
 	int bit = bi->biBitCount;
-	if (w <= 0 || h <= 0 || w > 256 || h > 256 || bi->biCompression != BI_RGB || (bit != 8 && bit != 24 && bit != 32))
+	if (w <= 0 || h <= 0 || w > limite || h > limite || bi->biCompression != BI_RGB || (bit != 8 && bit != 24 && bit != 32))
 		return false;
 	size_t riga = ((static_cast<size_t>(w) * bit + 31) / 32) * 4;
-	if (inizio + riga * h > n)
+	if (riga * h > n - inizio)
 		return false;
 	const uint8_t* tavolozza = d + 14 + bi->biSize;
 	uint32_t colori = bi->biClrUsed ? bi->biClrUsed : 256;
-	if (bit == 8 && tavolozza + colori * 4 > d + n)
+	if (bit == 8 && (colori > 256 || colori * 4 > inizio - 14 - bi->biSize))
 		return false;
 	out.w = w;
 	out.h = h;
@@ -240,6 +273,19 @@ bool costruisci_protetto()
 
 } // namespace
 
+bool pnt_bmp_locale(const std::string& percorso, PntIcona& icona)
+{
+	std::ifstream file(percorso, std::ios::binary | std::ios::ate);
+	if (!file)
+		return false;
+	std::streamoff n = file.tellg();
+	if (n < 54 || n > 512 * 1024)
+		return false;
+	std::vector<uint8_t> dati(static_cast<size_t>(n));
+	return file.seekg(0).read(reinterpret_cast<char*>(dati.data()), dati.size()) &&
+	       decodifica_bmp(dati.data(), dati.size(), icona);
+}
+
 bool pnt_leggi_file(const char* nome, std::vector<uint8_t>& dati)
 {
 	return leggi_file(nome, dati);
@@ -247,11 +293,22 @@ bool pnt_leggi_file(const char* nome, std::vector<uint8_t>& dati)
 
 void oggetti_avvio()
 {
+	g_skin_ok = riconosci_skin();
+	pnt_log("skin: %s", g_skin_ok ? "selezione del client" : "client non riconosciuto, uso OptionInfo.lua");
 	g_ok = memcmp(reinterpret_cast<void*>(ADD_ITEM), ADD_ITEM_BYTE, sizeof(ADD_ITEM_BYTE)) == 0;
 	g_file_ok = memcmp(reinterpret_cast<void*>(FILE_COSTRUTTORE), FILE_COSTRUTTORE_BYTE, sizeof(FILE_COSTRUTTORE_BYTE)) == 0 &&
 	            memcmp(reinterpret_cast<void*>(FILE_OPEN), FILE_OPEN_BYTE, sizeof(FILE_OPEN_BYTE)) == 0 &&
 	            memcmp(reinterpret_cast<void*>(FILE_DISTRUTTORE), FILE_DISTRUTTORE_BYTE, sizeof(FILE_DISTRUTTORE_BYTE)) == 0;
 	pnt_log("oggetti: tabella %s, file del client %s", g_ok ? "ok" : "NON riconosciuta", g_file_ok ? "ok" : "NON riconosciuti");
+}
+
+bool pnt_skin_client(std::string& nome)
+{
+	__try {
+		return g_skin_ok && leggi_skin(reinterpret_cast<const uint8_t*>(0xe8c1d0), nome);
+	} __except (EXCEPTION_EXECUTE_HANDLER) {
+		return false;
+	}
 }
 
 bool oggetti_pronti()
@@ -339,7 +396,8 @@ const PntIcona* pnt_pezzo_ui(const char* nome)
 	std::string percorso = nome[0] == '^' ? cartella + (nome + 1) : cartella + "basic_interface\\" + nome;
 	PntIcona t;
 	std::vector<uint8_t> dati;
-	if (!leggi_file(percorso + ".bmp", dati) || !decodifica_bmp(dati.data(), dati.size(), t)) {
+	// Gli sfondi della fornace sono 262 x 301. Il limite per le icone resta 256.
+	if (!leggi_file(percorso + ".bmp", dati) || !decodifica_bmp(dati.data(), dati.size(), t, 320)) {
 		pnt_log("interfaccia: pezzo %s non trovato nei GRF", nome);
 		t = PntIcona();
 	}

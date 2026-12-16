@@ -7076,6 +7076,7 @@ enum e_setpos pc_setpos(map_session_data* sd, uint16 mapindex, int32 x, int32 y,
 
 		npc_script_event( *sd, NPCE_LOGOUT );
 
+		sd->pnt_raffina.reset(); // Project NT: cambio server confermato
 		//remove from map, THEN change x/y coordinates
 		unit_remove_map_pc(sd,clrtype);
 		sd->mapindex = mapindex;
@@ -7126,6 +7127,7 @@ enum e_setpos pc_setpos(map_session_data* sd, uint16 mapindex, int32 x, int32 y,
 		buyingstore_close(sd);
 	}
 
+	sd->pnt_raffina.reset(); // Project NT: invalida il preventivo solo dopo i controlli sul teletrasporto
 	if(sd->prev != nullptr){
 		unit_remove_map_pc(sd,clrtype);
 		clif_changemap( *sd, m, x, y );

@@ -1892,6 +1892,8 @@ bool impostazioni_mouse(UINT msg, int x, int y, WPARAM wp)
 void impostazioni_clic_fuori(UINT msg)
 {
 	if (msg == WM_LBUTTONDOWN || msg == WM_RBUTTONDOWN) {
+		if (g_campo != CAMPO_NESSUNO || g_reset_conferma)
+			pnt_ridisegna(impostazioni_disegna);
 		g_fuoco = false;
 		g_reset_conferma = false;
 		g_campo = CAMPO_NESSUNO;

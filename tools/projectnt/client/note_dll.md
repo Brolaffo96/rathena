@@ -1096,6 +1096,152 @@ tutto quello che il traduttore deve saper fare. Un solo tipo di oggetto per inte
   Da capire chi lo fa (Lock/GetDC sul bersaglio, con chi chiama) e mandare solo i pezzi cambiati, o disegnare quelle
   scritte in un altro modo: potrebbe essere una buona parte della distanza da MyRO (~160 FPS).
 
+## Raffinazione automatica (protocollo 16)
+
+Con `feature.refineui` attivo i sette fabbri di `npc/merchants/refine.txt` usano lo stesso comando `refineui()`.
+Con server e DLL dal protocollo 16 si apre il Multi Refiner, legato al fabbro con cui hai parlato.
+Se la DLL manca, e' precedente alla v16 o non si riesce a inviare la lista, si apre la finestra classica.
+Solo dalla v16 in poi il server invia `ZC_LISTA_CLASSICO` (55) quando `feature.refineui` e'
+attivo: il corpo e' identico a `ZC_LISTA` e la lista viene rinnovata a ogni apertura della finestra.
+Con la funzione disattivata il server invia la normale `ZC_LISTA`. `ZC_BENVENUTO` resta invariato.
+Il pulsante **Classic** nella schermata di scelta chiude la sessione Multi senza spese e apre la finestra
+originale. Questa applica le regole di `refine.yml` per i minerali speciali (Enriched in pre-renewal,
+HD dove abilitati), compresi i costi, le probabilita' e gli effetti di un fallimento.
+
+L'unico **Auto Refiner** dedicato si trova a `izlude,134,92`. Apre il Multi Refiner con una DLL dal
+protocollo 7 e usa i menu del dialogo senza DLL o con la DLL originale (protocollo 6).
+Con i relativi permessi, `@refineui2` apre il Multi Refiner senza NPC dalla v7 e `@refineui` apre la finestra classica.
+Per aggiornare l'aiuto su un server esistente, copia solo la voce `refineui2` da `conf/import-tmpl/atcommands.yml`
+nel `Body` di `conf/import/atcommands.yml`, conservando le personalizzazioni locali.
+
+Per comparire nella lista, l'oggetto deve essere identificato, integro e ancora raffinabile.
+Toglilo sia dall'equipaggiamento sia da Equipment Switch. Gli oggetti a noleggio sono esclusi.
+Auto Refiner usa soltanto i costi **Normal** di `refine_db` per il server pre-renewal.
+**All copies** seleziona le copie idonee con lo stesso ID, lo stesso livello di partenza e le stesse
+carte negli stessi slot. Le altre caratteristiche speciali non escludono una copia.
+La lista distingue preferiti, oggetti vincolati, opzioni e grado con i bit di Voce::speciale.
+Le DLL precedenti leggono ancora zero o un valore diverso da zero. Se il nome completo e le
+etichette coincidono, la riga e il suggerimento indicano anche la posizione della prima copia
+nel gruppo. Questo vale anche con i server precedenti che indicano solo gli oggetti speciali.
+Il preventivo richiede il materiale per tutto il percorso e la tariffa completa in Zeny.
+Alla conferma il server estrae un solo numero per copia e lo confronta con le probabilita' cumulative.
+La prima soglia non superata determina il tentativo fallito. Si consumano materiali e Zeny
+solo fino a quel tentativo incluso. Il resto rimane in inventario.
+Non vengono mai assegnati livelli intermedi.
+
+Il risultato mostra i totali dell'ultima operazione. **Refinement history** indica, per ciascun livello
+tentato a rischio, quante copie lo hanno raggiunto e quante si sono rotte nel tentativo. Una copia
+puo' riuscire a un livello e rompersi al successivo. I passaggi al 100% non compaiono nello storico,
+ma restano selezionabili come obiettivi e richiedono materiali e Zeny. Con le tabelle pre-renewal
+lo storico parte da +5 per le armature e da +8, +7, +6 e +5 per le armi di livello 1, 2, 3 e 4.
+Il riepilogo sopra lo storico indica materiali e Zeny usati e conservati.
+**Back** ricarica l'inventario dal fabbro. Dopo un successo singolo, se la copia e' ancora idonea,
+**Refine** permette di proseguire di un livello. Il costo del tentativo successivo e' distinto da quello precedente.
+La finestra e il dialogo NPC chiedono conferma solo per i tentativi a rischio.
+Nel dialogo senza DLL, **Single** e **All** elencano le carte in ordine di slot, comprese le ripetizioni.
+
+**Aspetto della finestra**. Refine usa lo stesso sistema di finestre di Project NT Settings e del catalogo.
+Si trascina dalla barra del titolo. Il pulsante di riduzione conserva la scelta.
+Al ridisegno `tema_con_skin` legge la selezione attiva del client. Solo se il codice del client non
+viene riconosciuto o la lettura fallisce usa `SkinName` in `savedata/OptionInfo.lua`.
+Il cambio di skin libera i pezzi della precedente. Con Basic Skin si usano direttamente i GRF.
+`tema_titolo_classico` usa la barra da 17 px e pulsanti da 11 px. Solo per Refine il titolo e'
+Tahoma normale da 12 px con ombra a un pixel (come Inventory), con `NONANTIALIASED_QUALITY`
+anche con ClearType attivo. Le altre finestre usano ClearType di default anche nel titolo.
+La scala di Project NT regola il contenuto sotto la barra.
+I bordi divisi in tre parti usano la scala intera. Le icone dei filtri e le frecce seguono
+invece le dimensioni del controllo anche a scala frazionaria, per restare dentro l'area cliccabile.
+Se manca la grafica della moneta o dell'avviso, la finestra mostra una Z o un punto esclamativo.
+Sui pulsanti attivi compare la mano, ferma fino al clic. Sulle righe, sul punto interrogativo
+e sui controlli disattivati resta la freccia.
+Il tema cerca in `skin/<nome>/basic_interface/` i BMP titlebar, sys_base, sys_close, sys_mini, txtbox, btn
+e btnbar (prima la variante 2, poi la 3). Per ogni pezzo mancante o illeggibile prova i GRF e poi il disegno di riserva.
+Per la lista del fabbro `tema_ombra_oggetto` genera un'ombra trasparente. Gli slot che usano `itemwin_mid`
+leggono invece il BMP direttamente dai GRF.
+I colori espliciti in `[tema]` di `projectnt.ini` hanno precedenza sulle tinte ricavate dalla barra del titolo.
+Per provare il cambio passa da default a scribbling kid nel gioco e verifica anche la riduzione e il ripristino.
+Per ricaricare BMP modificati nella stessa cartella, passa a un'altra skin e torna alla prima con Refine aperta.
+
+I formati sono in `src/custom/projectnt_raffina_pacchetti.hpp`. Sul canale 0x0CFE i tipi 50, 51 e 52 portano
+rispettivamente la lista (blocchi da 32 righe), il preventivo e il risultato. Su 0x0CFF gli stessi numeri inviano
+la scelta, la conferma e l'annullamento. Il client mostra i dati del server e prende nomi e icone da `oggetti.cpp`.
+Dal protocollo 8 un risultato completato include l'id della nuova sessione. **Back** invia questo id
+col tipo 53. Il server ricontrolla la distanza e risponde col tipo 53 usando i blocchi della lista
+oppure il solo id se la sessione e' scaduta. La conferma precedente non si puo' riutilizzare.
+Dal protocollo 10 il server invia dopo la lista il tipo 54 (`ZC_COPIE`) se ci sono copie raggruppate.
+Abbina la posizione in inventario di ogni copia aggiuntiva alla riga della prima.
+Dopo un successo singolo la finestra richiede subito la lista per il prossimo tentativo.
+Se in quello slot c'e' un'altra copia, il server la esclude da questa prima anteprima automatica
+anche se nome, carte e livello coincidono. La copia torna visibile al successivo aggiornamento.
+Con un server precedente al protocollo 14, **Back** riusa questa anteprima. Dal 14 richiede
+una lista aggiornata e annulla il preventivo dell'anteprima.
+All'avvio `voci_mostri.cpp` verifica i byte dei casi 0x11 e 0x12 di `CGameMode::SendMsg`
+e le istruzioni che accedono a +0x300 (tipo) e +0x304 (indice di inventario).
+Se i byte non corrispondono, si disattiva solo il rilascio nativo sulla fornace.
+Il controllo di `CZ_ITEM_THROW2` in `pacchetti.cpp` continua a impedire lo scarto a terra.
+Se manca anche solo la protezione sullo scarto, la DLL annuncia il protocollo 6 al map-server.
+Auto Refiner allora usa il dialogo NPC e `@refineui2` resta disattivato. Le altre finestre restano disponibili.
+Dal protocollo 14 ogni rilascio sulla fornace aggiorna la lista prima di cercare la posizione trascinata.
+La posizione puo' contenere un altro oggetto, anche con filtri attivi o in attesa del primo preventivo.
+Se BENVENUTO indica una versione precedente, la DLL usa la lista corrente e invita a riaprire la finestra
+se la posizione manca. La scelta precedente resta valida solo se il server la riconosce ancora.
+Ogni nuova scelta invalida il codice precedente. Il server ricalcola il preventivo alla conferma e respinge
+cambi di copie, costi o probabilita'. La sessione richiede la vicinanza al fabbro e non ha un limite di tempo.
+Il teletrasporto invalida il preventivo solo quando il personaggio si sposta.
+La DLL rifiuta i preventivi che segnalano carte diverse nello stesso lotto (campo disponibile
+dal protocollo 15). Con un server precedente alla v15 la DLL rifiuta i preventivi di gruppo con
+carte perche' non puo' verificarne l'uniformita'. Aggiornare il map-server per garantire la selezione
+corretta con ogni versione della DLL.
+Dal protocollo 16 il pulsante **Classic** invia `CZ_CLASSICO = 54` con l'id della sessione corrente (`<sessione>.L`).
+L'esito indica la scadenza con un campo dedicato. Solo per i server precedenti si legge il testo.
+Aggiornare anche lo script NPC insieme al map-server: il numero di copie e' positivo
+e pnt_raffina_rischio controlla separatamente la necessita' di conferma.
+Dal protocollo 14 il risultato riporta le carte delle copie riuscite se sono tutte uguali.
+Con carte diverse o un vecchio server, per i lotti si mostra il nome base.
+Dal protocollo 13 il preventivo specifica garanzia, presenza di carte, materiali insufficienti e sessione scaduta.
+La conferma comprende il consenso per le carte, obbligatorio per le copie con carte a rischio.
+Con la v12 la DLL verifica i tassi dei singoli passaggi. Con le v7-11 considera garantita
+solo la percentuale esatta `100%` in un unico gruppo con livello iniziale coerente.
+Le DLL v7-12 non trasmettono il consenso per le carte. Il server chiede di aggiornare la DLL
+prima di rischiare un oggetto con carte, anche se fa parte di un lotto. Restano disponibili
+i tentativi garantiti e quelli su oggetti senza carte.
+
+### Prova in locale
+
+Dalla radice, esegui `node --test tools/projectnt/test_raffina.mjs` per il dialogo NPC.
+Per verificare consumi, carte e compatibilita' dei risultati senza avviare il gioco,
+usa un prompt MSVC x86 con le asserzioni attive e avvia il test dopo la compilazione.
+
+```bat
+cl /EHsc /std:c++17 tools/projectnt/test_esito.cpp tools/projectnt/dll/raffina.cpp user32.lib gdi32.lib
+test_esito.exe
+```
+
+1. Con un personaggio di prova usa `@warp prt_in 61 56`. Prepara dieci Knife [3] (1201) a +0, tre a +4,
+   una a +10 e una indossata. Porta Phracon (1010) e Zeny. Verifica che ci siano solo due righe, x10 e x3.
+2. Scegli +7 su una copia +0. Con la tabella pre-renewal attuale servono 7 Phracon e 350 Zeny.
+   Premi **Refine**. Il +7 garantito parte senza conferma, anche nel dialogo NPC.
+3. Premi **Back** nei risultati. Scegli il Knife +7 e porta l'obiettivo a +9: **All** deve risultare
+   disabilitato. Verifica che compaia una sola copia, con 2 Phracon e 100 Zeny. Seleziona poi la riga +4,
+   porta di nuovo l'obiettivo a +9 e attiva **All**: compaiono solo le tre copie +4,
+   con 15 Phracon e 750 Zeny.
+   Senza materiali o Zeny sufficienti non deve partire alcun tiro.
+4. Conferma con materiali sufficienti. La somma di successi e distruzioni deve essere 3. I successi sono a +9.
+   Le nove copie +0, quella +7, quella +10 e quella indossata restano intatte.
+   Ripeti la prova con il dialogo NPC e verifica anche il fabbro classico.
+5. Prova un'armatura da +0 a +7 con 7 Elunium e 14.000 Zeny. La probabilita' cumulativa e' del 9,6%.
+   Se si rompe tentando +5, verifica insieme la distruzione a +5 e i 2 Elunium conservati.
+   Verifica 10.000 Zeny spesi e 4.000 conservati. Premi **Back** e verifica che l'armatura non compaia piu'.
+6. Apri la finestra con due copie identiche senza carte. Disequipaggia una terza copia con carte ma con lo stesso
+   ID e livello di raffinazione: **All** non deve includerla. Apri poi **All** su due copie identiche con carte
+   e un obiettivo a rischio: la conferma richiede comunque il consenso per il rischio.
+   Se cambi le copie dopo il preventivo, il server deve rifiutare senza consumare nulla.
+7. Dopo un successo singolo con carte scegli **Refine** verso un livello a rischio. Verifica il nuovo
+   obiettivo, la percentuale, i costi, l'avviso e il consenso. **Back** ripristina il risultato precedente.
+8. Rilascia una pila sulla finestra del Multi Refiner, chiudi il fabbro prima di confermare la quantita'
+   e verifica che nulla cada a terra. Apri di nuovo l'inventario e controlla che un nuovo trascinamento
+   di un oggetto dall'inventario funzioni normalmente.
+
 ## Menu di ESC (UIEscOptionWnd), ricerca del 13/12/2026 (per il pulsante "Project NT Settings")
 
 - vtable 0xd230b4. Metodo vtable + 0x38 = 0x5c3060 (thiscall, ret 8): crea e dispone i pulsanti. 7 pulsanti
@@ -1149,7 +1295,7 @@ Larger / Largest = misura minima del riquadro x 1, 1,5, 2, 3), Items before mons
   (`mercato::insegna_per` per i cloni).
 
 **Annuncio dei +10 (15/12/2026):** rAthena annuncia solo dalla Refine UI. `src/custom/projectnt_raffina.hpp`
-(`annuncia_riuscito`) lo fa anche da `successrefitem` (NPC) e da Weapon Refine; i livelli annunciati sono quelli con
+(`annuncia_riuscito`) lo fa anche da `successrefitem` (NPC), da Weapon Refine e da Multi Refiner; i livelli annunciati sono quelli con
 `BroadcastSuccess` in `db/import/refine.yml` (ora +10 per armature e armi 1-4; il refine.yml pre-re non ne ha).
 
 ## Project NT Settings, scheda Interface: secondo giro del gruppo N (15/12/2026, provato da Simone)
