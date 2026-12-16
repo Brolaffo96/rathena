@@ -182,7 +182,8 @@ BUILDIN_FUNC(pnt_raffina_conferma)
 	map_session_data* sd;
 	if (!script_rid2sd(sd))
 		return SCRIPT_CMD_FAILURE;
-	auto risultato = projectnt::raffina::conferma(*sd, script_getnum(st, 2));
+	const bool consenso_carte = script_hasdata(st, 3) && script_getnum(st, 3) == 1;
+	auto risultato = projectnt::raffina::conferma(*sd, script_getnum(st, 2), consenso_carte);
 	script_pushstrcopy(st, risultato.c_str());
 	return SCRIPT_CMD_SUCCESS;
 }

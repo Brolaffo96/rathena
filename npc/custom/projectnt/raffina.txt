@@ -62,11 +62,16 @@ function	script	F_PNT_MultiRefiner	{
 		.@num = .@multiple;
 	if (!.@num)
 		close;
-	if (pnt_raffina_rischio(.@tutte)) {
-		if (select("Cancel:Refine " + .@num + " item(s)") != 2)
+	.@rischio = pnt_raffina_rischio(.@tutte);
+	.@carte = .@rischio == 2;
+	if (.@rischio) {
+		.@azione$ = "Refine " + .@num + " item(s)";
+		if (.@carte)
+			.@azione$ += " - I accept card loss on failure";
+		if (select("Cancel:" + .@azione$) != 2)
 			close;
 	}
-	.@risultato$ = pnt_raffina_conferma(.@tutte);
+	.@risultato$ = pnt_raffina_conferma(.@tutte, .@carte);
 	next;
 	mes "[Auto Refiner]";
 	mes .@risultato$;

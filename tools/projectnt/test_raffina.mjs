@@ -12,8 +12,10 @@ const dialogo = npc.split(/function\s+script\s+F_PNT_MultiRefiner\s*\{/)[1].spli
     .replace(/\bmes (.*);/g, 'mes($1);')
     .replace(/\b(next|close|end);/g, '$1();');
 
-for (const [modo, rischio] of [[1, false], [2, false], [3, false], [1, true], [2, true]]) {
-    test('costi visibili prima di ' + ['Single', 'All', 'Cancel'][modo - 1] + (rischio ? ' con rischio' : ''), () => {
+// 0 = garantito, 1 = rischio ordinario, 2 = anche carte a rischio.
+for (const [modo, rischio, accetta = true] of [[1, 0], [2, 0], [3, 0], [1, 1], [2, 1], [1, 2], [2, 2], [2, 2, false]]) {
+    const caso = ['Single', 'All', 'Cancel'][modo - 1] + [' garantito', ' con rischio', ' con carte'][rischio];
+    test('costi visibili prima di ' + caso + (accetta ? '' : ' e rifiuto'), () => {
         let pagina = [], speso = false, scelte = 0;
         const mes = testo => pagina.push(testo);
         runInNewContext('(function(){' + dialogo.replaceAll('close();', 'return;') + '})()', {
@@ -38,9 +40,10 @@ for (const [modo, rischio] of [[1, false], [2, false], [3, false], [1, true], [2
                 if (scelte === 1) return 1;
                 if (scelte === 2) return rischio ? 8 : 7;
                 if (rischio && scelte === 4) {
-                    assert.equal(menu, 'Cancel:Refine ' + modo + ' item(s)');
+                    assert.equal(menu, 'Cancel:Refine ' + modo + ' item(s)' +
+                        (rischio === 2 ? ' - I accept card loss on failure' : ''));
                     assert.ok(!speso);
-                    return 2;
+                    return accetta ? 2 : 1;
                 }
                 assert.equal(scelte, 3, 'nessuna conferma extra per i livelli sicuri');
                 assert.match(menu, /Single:All/);
@@ -49,13 +52,14 @@ for (const [modo, rischio] of [[1, false], [2, false], [3, false], [1, true], [2
                     assert.ok(pagina.some(riga => riga.includes(costo)), 'costo non visibile: ' + costo);
                 return modo;
             },
-            pnt_raffina_conferma(tutte) {
+            pnt_raffina_conferma(tutte, consenso) {
                 assert.equal(Boolean(tutte), modo === 2);
+                assert.equal(Boolean(consenso), rischio === 2);
                 speso = true;
                 return 'Upgrade success!';
             },
         }, { timeout: 1000 });
         assert.equal(scelte, rischio ? 4 : 3);
-        assert.equal(speso, modo !== 3);
+        assert.equal(speso, modo !== 3 && accetta);
     });
 }

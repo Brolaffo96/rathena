@@ -253,13 +253,17 @@ static std::string percentuale(double probabilita) {
 	return testo;
 }
 
-static std::string esegui(map_session_data& sd, rete::Esito& esito) {
+static std::string esegui(map_session_data& sd, rete::Esito& esito, bool consenso_carte) {
 	auto s = sd.pnt_raffina;
 	if (!s || s->preventivo.copie.empty() || !s->preventivo.errore.empty()) {
 		esito.scaduto = 1;
 		return SCADUTO;
 	}
 	const Preventivo& prima = s->preventivo;
+	if (prima.richiede_consenso() && !consenso_carte) {
+		s->codice = 0;
+		return "Carded items require confirmation.";
+	}
 	Preventivo p;
 	std::string errore = calcola(sd, prima.scelta, p);
 	esito.scaduto = p.scaduto;
@@ -469,15 +473,15 @@ int32 preventivo(map_session_data& sd, int32 indice, int32 livello, bool tutte) 
 	return static_cast<int32>(p.copie.size());
 }
 
-bool rischio(map_session_data& sd, bool tutte) {
+int32 rischio(map_session_data& sd, bool tutte) {
 	const auto& s = sd.pnt_raffina;
-	if (!s)
-		return true;
-	const auto* p = tutte ? &s->preventivo : s->singola.get();
-	return !p || p->copie.empty() || !p->garantito;
+	const auto* p = !s ? nullptr : tutte ? &s->preventivo : s->singola.get();
+	if (!p || p->copie.empty())
+		return 1;
+	return p->richiede_consenso() ? 2 : !p->garantito;
 }
 
-std::string conferma(map_session_data& sd, bool tutte) {
+std::string conferma(map_session_data& sd, bool tutte, bool consenso_carte) {
 	auto s = sd.pnt_raffina;
 	if (!s || s->id)
 		return SCADUTO;
@@ -488,7 +492,7 @@ std::string conferma(map_session_data& sd, bool tutte) {
 	}
 	s->singola.reset();
 	rete::Esito e = {};
-	std::string testo = esegui(sd, e);
+	std::string testo = esegui(sd, e, consenso_carte);
 	for (int32 k = 0; k < rete::LIVELLI; ++k) {
 		if (e.rotte[k] || e.raggiunte[k]) {
 			testo += "\nTrying +" + to_string(k + 1) + ": " + to_string(e.raggiunte[k]) + " reached, " + to_string(e.rotte[k]) + " broken";
@@ -614,11 +618,8 @@ void ricevi(map_session_data& sd, uint16 tipo, const void* dati, size_t n) {
 			return;
 		rete::Esito e = {};
 		e.sessione = c.sessione;
-		if (consenso && s->preventivo.richiede_consenso() && c.consenso_carte != 1) {
-			s->codice = 0;
-			safestrncpy(e.testo, "Carded items require confirmation.", sizeof(e.testo));
-		} else
-			safestrncpy(e.testo, esegui(sd, e).c_str(), sizeof(e.testo));
+		// Le DLL precedenti al protocollo 13 gestiscono il consenso in locale.
+		safestrncpy(e.testo, esegui(sd, e, !consenso || c.consenso_carte == 1).c_str(), sizeof(e.testo));
 		const size_t lunghezza = rete::dimensione_esito(sd.pnt_dll);
 		if (sd.pnt_dll >= rete::VERSIONE_RITORNO) {
 			if (completato(e)) {
