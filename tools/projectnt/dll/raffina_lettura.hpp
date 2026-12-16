@@ -63,22 +63,20 @@ inline bool leggi_preventivo(const char* dati, std::size_t n, const Richiesta& r
 			p.manca_materiale |= p.disponibili[i] < p.costo[i].numero;
 		p.scaduto = !std::strcmp(p.errore, SCADUTO);
 	}
-	// Solo la v15 distingue le carte miste e permette di riconoscere
-	// il supporto di RITORNO dal preventivo. Le v13 e v14 hanno la stessa taglia.
+	// Solo la v15 distingue le carte miste.
 	letto.stato_esteso = n >= dimensione_riepilogo(VERSIONE_STATO);
 	return true;
 }
 
 struct EsitoLetto {
 	Esito risultato{};
-	bool aggiorna_ritorno, mostra_zeny;
+	bool mostra_zeny;
 };
 
 inline bool leggi_esito(const char* dati, std::size_t n, uint32_t sessione, EsitoLetto& letto) {
 	if (!dimensione_valida(esiti, n))
 		return false;
 	letto = {};
-	letto.aggiorna_ritorno = n >= dimensione_esito(VERSIONE_CARTE);
 	letto.mostra_zeny = n >= dimensione_esito(VERSIONE_ZENY);
 	auto& e = letto.risultato;
 	memcpy(&e, dati, n);

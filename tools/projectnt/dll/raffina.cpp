@@ -51,7 +51,6 @@ struct Finestra {
 	bool ritorno = false;
 	uint16_t posizione_attesa = 0; // rilascio di un oggetto non ancora in lista
 	bool anteprima = false;
-	bool aggiorna_ritorno = false;
 	rete::Richiesta prossima = {};
 	rete::Riepilogo preventivo_prossimo = {};
 	std::vector<rete::Voce> aggiornate;
@@ -75,6 +74,7 @@ struct Finestra {
 } g;
 
 uint32_t ultimo_oggetto = 0;
+bool aggiorna_lista = false;
 
 rete::Categoria categoria_filtro(const rete::Voce& v)
 {
@@ -430,7 +430,6 @@ void apri_ritorno(bool continua)
 		nuova.conto = g.preventivo_prossimo;
 		nuova.scorte = g.scorte;
 		nuova.protocollo_consenso = g.protocollo_consenso;
-		nuova.aggiorna_ritorno = g.aggiorna_ritorno;
 	}
 	g = std::move(nuova);
 	ordina_inventario();
@@ -1354,7 +1353,7 @@ void clic(Area a, int x, int y)
 		case Ritorno:
 			if (g.ritorno || !g.risultato.ritorno)
 				return;
-			if (g.anteprima && !g.aggiorna_ritorno) {
+			if (g.anteprima && !aggiorna_lista) {
 				apri_ritorno(false);
 				break;
 			}
@@ -1424,8 +1423,10 @@ void clic(Area a, int x, int y)
 }
 } // namespace
 
-void raffina_benvenuto(uint32_t char_id)
+void raffina_benvenuto(uint16_t protocollo, uint32_t char_id)
 {
+	// Dalla v14 RITORNO aggiorna anche una lista aperta, prima del primo preventivo.
+	aggiorna_lista = protocollo >= rete::VERSIONE_CARTE;
 	static uint32_t personaggio = 0;
 	if (!char_id || personaggio != char_id)
 		ultimo_oggetto = 0;
@@ -1469,7 +1470,6 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 			pnt_ridisegna(raffina_disegna);
 			return;
 		}
-		g.aggiorna_ritorno = letto.stato_esteso;
 		g.attesa = false;
 		if (!g.aggiorna && g.scelta.riga < g.righe.size() && p.materiali == 1) {
 			g.minerali[g.righe[g.scelta.riga].id] = p.costo[0].id;
@@ -1533,7 +1533,6 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 			g.dettaglio = 0;
 			ultimo_oggetto = g.righe[g.scelta.riga].id;
 			g.risultato = e;
-			g.aggiorna_ritorno = letto.aggiorna_ritorno;
 			if (e.ritorno && e.riuscite == 1 && totale == 1 && g.scelta.livello < g.righe[g.scelta.riga].massimo)
 				g.anteprima = g.ritorno = pnt_manda(rete::CZ_RITORNO, &e.ritorno, sizeof(e.ritorno));
 			g.mostra_zeny = letto.mostra_zeny && e.zeny_spesi <= g.conto.zeny;
@@ -1603,9 +1602,11 @@ void raffina_rilascia(int x, int y, uint16_t indice)
 	// CZ_ITEM_THROW2 parte da 2, mentre la lista del raffinatore parte da 1.
 	const uint16_t posizione = indice - 1;
 	if (!seleziona_posizione(posizione)) {
-		// Solo i server recenti gestiscono RITORNO anche senza una raffinazione precedente.
-		if ((!g.aggiorna_ritorno && !g.righe.empty()) ||
-		    !pnt_manda(rete::CZ_RITORNO, &g.scelta.sessione, sizeof(g.scelta.sessione)))
+		if (!aggiorna_lista) {
+			pnt_avviso("Reopen the refiner to update the item list.", 4000);
+			return;
+		}
+		if (!pnt_manda(rete::CZ_RITORNO, &g.scelta.sessione, sizeof(g.scelta.sessione)))
 			return;
 		g.posizione_attesa = posizione;
 		g.aggiornate.clear();

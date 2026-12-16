@@ -407,7 +407,7 @@ bool impostazioni_tasto(UINT msg, WPARAM wp, LPARAM lp);
 void impostazioni_chiudi();
 
 // raffina.cpp: finestra aperta dall'NPC Auto Refiner
-void raffina_benvenuto(uint32_t char_id);
+void raffina_benvenuto(uint16_t protocollo, uint32_t char_id);
 void raffina_pacchetto(uint16_t tipo, const char* dati, int n);
 bool raffina_aperta();
 void raffina_proteggi_rilascio(int x, int y);

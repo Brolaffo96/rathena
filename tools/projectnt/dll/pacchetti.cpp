@@ -94,13 +94,14 @@ void ricevuto(const char* buf, int len)
 	uint16_t tipo = leggi<uint16_t>(buf, 4);
 	switch (tipo) {
 		case ZC_BENVENUTO: {
-			pnt_log("pacchetti: il server ha risposto (protocollo %u)", len >= 8 ? leggi<uint16_t>(buf, 6) : 0);
+			const uint16_t protocollo = len >= 8 ? leggi<uint16_t>(buf, 6) : 0;
+			pnt_log("pacchetti: il server ha risposto (protocollo %u)", protocollo);
 			// si chiedono le voci dell'account; il char_id (dal protocollo 5) per le voci del personaggio
 			uint32_t char_id = len >= 12 ? leggi<uint32_t>(buf, 8) : 0;
-			impostazioni_benvenuto(len >= 8 ? leggi<uint16_t>(buf, 6) : 0, char_id);
-			raffina_benvenuto(char_id);
+			impostazioni_benvenuto(protocollo, char_id);
+			raffina_benvenuto(protocollo, char_id);
 			beam_benvenuto(); // voci_beam.cpp: la lista dei beam si richiede (magari e' un altro account)
-			minimappa_benvenuto(len >= 8 ? leggi<uint16_t>(buf, 6) : 0); // il ping serve il protocollo 6
+			minimappa_benvenuto(protocollo); // il ping serve il protocollo 6
 			break;
 		}
 		case ZC_PING: {

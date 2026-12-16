@@ -14,6 +14,8 @@ static std::map<std::string, RECT> schermo;
 static std::map<std::string, UINT> formato;
 static std::map<std::string, COLORREF> colore;
 static uint16_t inviato;
+static std::string avviso;
+void pnt_avviso(const char* testo, int) { avviso = testo; }
 static rete::Richiesta scelta;
 bool pnt_manda(uint16_t tipo, const void* dati, size_t n) {
 	inviato = tipo;
@@ -314,6 +316,7 @@ void prova_preventivo_cambiato(bool dopo_conferma) {
 }
 
 void prova_ritorno(int versione) {
+	raffina_benvenuto(versione, 1);
 	prepara_singola(versione);
 	clic("Refine");
 	rete::Esito e{1, "Success", 1};
@@ -413,13 +416,24 @@ void prova_scarto() {
 	assert(!pnt_annulla_scarto(punto));
 }
 
-void prova_rilascio_lista_vuota() {
+void prova_rilascio_lista_vuota(int versione) {
+	raffina_benvenuto(versione, 1);
+	avviso.clear();
 	rete::Lista lista{19, 0, 0};
 	const int base = offsetof(rete::Lista, voci);
 	raffina_pacchetto(rete::ZC_LISTA, (const char*)&lista, base);
 	RECT r{};
 	assert(raffina_rect(r));
+	inviato = 0;
 	raffina_rilascia(r.right - 100, r.top + 100, 7);
+	if (versione < 14) {
+		if (inviato || avviso.empty()) {
+			fprintf(stderr, "v%d: RITORNO non supportato su lista vuota.\n", versione);
+			exit(6);
+		}
+		raffina_chiudi();
+		return;
+	}
 	assert(inviato == rete::CZ_RITORNO);
 	lista.totale = 1;
 	lista.voci[0] = {2102, 6, 1, 4, 0, 10, rete::Armatura, rete::Scudo};
@@ -428,14 +442,12 @@ void prova_rilascio_lista_vuota() {
 	rete::Riepilogo p{19, 1, 1, 1, 0, 2000, 1, 1};
 	p.da[0] = {1, 4, "60%"};
 	p.costo[0] = {985, 1};
-	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, rete::dimensione_riepilogo(13));
-	inviato = 0;
-	raffina_rilascia(r.right - 100, r.top + 100, 8);
-	assert(!inviato); // Le versioni precedenti accettano RITORNO solo dopo un esito.
+	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, rete::dimensione_riepilogo(versione));
 	raffina_chiudi();
 }
 
-void prova_rilascio_dopo_apertura() {
+void prova_rilascio_dopo_apertura(int versione, bool prima_del_preventivo) {
+	raffina_benvenuto(versione, 1);
 	rete::Lista lista{17, 0, 1};
 	lista.voci[0] = {1201, 1, 1, 7, 0, 10, rete::Arma};
 	const int base = offsetof(rete::Lista, voci);
@@ -443,11 +455,23 @@ void prova_rilascio_dopo_apertura() {
 	rete::Riepilogo p{17, 1, 1, 1, 0, 50, 1, 1};
 	p.da[0] = {1, 7, "60%"};
 	p.costo[0] = {1010, 1};
-	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, sizeof(p));
+	if (!prima_del_preventivo)
+		raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, rete::dimensione_riepilogo(versione));
 	clic("W");
 	RECT r{};
 	assert(raffina_rect(r));
+	inviato = 0;
+	avviso.clear();
 	raffina_rilascia(r.right - 100, r.top + 100, 4); // Scudo appena tolto, posizione 3.
+	if (prima_del_preventivo)
+		raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, rete::dimensione_riepilogo(versione));
+	if (versione < 14) {
+		assert(!inviato && !avviso.empty());
+		clic("Increase");
+		assert(inviato == rete::CZ_SCELTA && scelta.riga == 0 && scelta.livello == 9);
+		raffina_chiudi();
+		return;
+	}
 	if (inviato != rete::CZ_RITORNO) {
 		fprintf(stderr, "Inventario non aggiornato al rilascio di una nuova copia\n");
 		exit(1);
@@ -463,9 +487,9 @@ void prova_rilascio_dopo_apertura() {
 	assert(!scelta.tutte && scelta.livello == 5 && schermo.count("active Sh"));
 	p.da[0].da = 4;
 	p.compatibili = 2;
-	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, sizeof(p));
+	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, rete::dimensione_riepilogo(versione));
 	clic("Increase");
-	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, sizeof(p));
+	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, rete::dimensione_riepilogo(versione));
 	assert(scelta.livello == 6);
 	raffina_rilascia(r.right - 100, r.top + 100, 8); // Oggetto non raffinabile.
 	assert(inviato == rete::CZ_RITORNO);
@@ -479,8 +503,11 @@ void prova_rilascio_dopo_apertura() {
 }
 
 int main() {
-	prova_rilascio_lista_vuota();
-	prova_rilascio_dopo_apertura();
+	for (int versione : {7, 13, 14, 15})
+		prova_rilascio_lista_vuota(versione);
+	for (int versione : {13, 14, 15})
+		for (bool prima : {false, true})
+			prova_rilascio_dopo_apertura(versione, prima);
 	prova_preventivo_in_attesa();
 	prova_lotto_precedente(true);
 	prova_lotto_precedente(false);
