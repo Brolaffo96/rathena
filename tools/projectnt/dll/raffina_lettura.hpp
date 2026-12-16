@@ -39,7 +39,7 @@ struct PreventivoLetto {
 	bool scorte, consenso, carte_note;
 };
 
-inline bool leggi_preventivo(const char* dati, int n, const Richiesta& richiesta, PreventivoLetto& letto) {
+inline bool leggi_preventivo(const char* dati, std::size_t n, const Richiesta& richiesta, PreventivoLetto& letto) {
 	if (!dimensione_valida(riepiloghi, n))
 		return false;
 	letto = {};
@@ -72,7 +72,7 @@ struct EsitoLetto {
 	bool aggiorna_ritorno, mostra_zeny;
 };
 
-inline bool leggi_esito(const char* dati, int n, uint32_t sessione, EsitoLetto& letto) {
+inline bool leggi_esito(const char* dati, std::size_t n, uint32_t sessione, EsitoLetto& letto) {
 	if (!dimensione_valida(esiti, n))
 		return false;
 	letto = {};
