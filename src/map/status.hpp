@@ -3187,6 +3187,7 @@ enum e_status_change_clear_buffs_flags : int64 {
 	SCCB_CHEM_PROTECT = 0x08,
 	SCCB_LUXANIMA     = 0x10,
 	SCCB_HERMODE      = 0x20,
+	SCCB_PNT_GOSPEL   = 0x40, // Project NT: salta i buff di projectnt::gospel_tiene
 };
 
 ///Enum for bonus_script's flag [Cydh]

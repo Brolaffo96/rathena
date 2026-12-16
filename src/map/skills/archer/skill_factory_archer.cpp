@@ -5,6 +5,8 @@
 
 #include "../skill_impl.hpp"
 
+#include <custom/projectnt_armonia.hpp> // Project NT: Fluid Harmony
+
 // Include .cpp files into the TU to optimize compile time
 // For reference see unity builds or amalgamated builds
 #include "acousticrhythm.cpp"
@@ -160,6 +162,9 @@ std::unique_ptr<const SkillImpl> SkillFactoryArcher::create(const e_skill skill_
 			return std::make_unique<SkillPangVoice>();
 		case BA_POEMBRAGI:
 			return std::make_unique<SkillMagicStrings>();
+		case projectnt::BA_FLUIDHARMONY: // Project NT
+		case projectnt::DC_FLUIDHARMONY:
+			return std::make_unique<projectnt::SkillFluidHarmony>(skill_id);
 		case BA_WHISTLE:
 			return std::make_unique<SkillPerfectTablature>();
 		case BD_ADAPTATION:

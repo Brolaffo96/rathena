@@ -47,7 +47,7 @@ INFO = {
     "GS_ADJUSTMENT": {"_NeedSkillList": "{\n\t\t\t{ SKID.GS_GLITTERING,1 },\n\t\t\t{ SKID.GS_DISARM,5 }\n\t\t}"},
     "GS_INCREASING": {"_NeedSkillList": "{\n\t\t\t{ SKID.GS_GLITTERING,1 },\n\t\t\t{ SKID.GS_SNAKEEYE,10 }\n\t\t}"},
     "GS_DESPERADO": {"SpAmount": "{ 20, 22, 24, 26, 28, 30, 32, 34, 36, 38 }"},
-    "PA_GOSPEL": {"MaxLv": "1", "SpAmount": "{ 100, 100, 100, 100, 100, 100, 100, 100, 100, 100 }",
+    "PA_GOSPEL": {"MaxLv": "1", "SpAmount": "{ 180, 180, 180, 180, 180, 180, 180, 180, 180, 180 }",
                   "AttackRange": "{ 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 }"},
     # Proposte accettate il 13/12/2026. Fire Ball a 5 livelli: SP e portata restano per 10 (come Providence)
     "MG_FIREBALL": {"MaxLv": "5"},
@@ -69,6 +69,12 @@ INFO = {
     "SA_VOLCANO": {"_NeedSkillList": "{\n\t\t\t{ SKID.SA_FLAMELAUNCHER,1 }\n\t\t}"},
     "SA_DELUGE": {"_NeedSkillList": "{\n\t\t\t{ SKID.SA_FROSTWEAPON,1 }\n\t\t}"},
     "SA_VIOLENTGALE": {"_NeedSkillList": "{\n\t\t\t{ SKID.SA_LIGHTNINGLOADER,1 }\n\t\t}"},
+    # Proposte accettate il 16/12/2026. Weapon Refine a 5 livelli: SP e portata restano per 10 (come Providence)
+    "PF_MINDBREAKER": {"SpAmount": "{ 30, 40, 50, 60, 70 }"},
+    "PF_MEMORIZE": {"_NeedSkillList": "{\n\t\t\t{ SKID.SA_ADVANCEDBOOK,5 },\n\t\t\t{ SKID.SA_FREECAST,5 }\n\t\t}"},
+    "WS_CARTBOOST": {"SpAmount": "{ 30 }"},
+    "WS_WEAPONREFINE": {"MaxLv": "5"},
+    "BS_ADRENALINE2": {"Type": "\"Quest\"", "_NeedSkillList": "{}"},
 }
 
 # skilltreeview.lub: skill tolte o spostate fra le schede (oltre alle NUOVE). "togli": nomi; "metti": posizione -> nome
@@ -359,14 +365,14 @@ DESCRIZIONI = {
     },
     "MO_INVESTIGATE": {
         "desc": "Attacks an enemy with a massive psychic impact that inflicts more damage when the enemy has "
-                "high Defense. Right after a Combo Finish it works as a combo: instant cast on the current "
-                "target. Consumes 1 Spirit Sphere.",
+                "high Defense. Right after a Combo Finish or a Chain Crush Combo it works as a "
+                "combo: instant cast on the current target. Consumes 1 Spirit Sphere.",
         "tieni_livelli": True,
     },
     "MO_FINGEROFFENSIVE": {
         "desc": "Fires Spirit Spheres at an enemy up to 10 cells away: one hit per skill level, but it "
-                "consumes only 1 Spirit Sphere. 2 sec cast. Right after a Combo Finish it works as a combo: "
-                "instant cast on the current target.",
+                "consumes only 1 Spirit Sphere. 2 sec cast. Right after a Combo Finish or a Chain Crush "
+                "Combo it works as a combo: instant cast on the current target.",
         "lv": _lv([(d, i) for i, d in enumerate([158, 210, 263, 315, 368], 1)], "{}% ATK per hit, {} hits"),
     },
     "MO_TRIPLEATTACK": {
@@ -423,7 +429,9 @@ DESCRIZIONI = {
     "PA_GOSPEL": {
         "max": 1,
         "desc": "Sings a hymn that every 10 seconds gives one of 10 positive effects to party members and one "
-                "of 10 negative effects to enemies around you. Silence cancels it.",
+                "of 10 negative effects to enemies around you. Silence cancels it. Costs 180 SP. Casting it "
+                "removes your buffs and debuffs (Full Divest too), but you keep Magnificat, Assumptio, Kyrie "
+                "Eleison, Aspersio, Suffragium, Impositio Manus, Blessing and Increase AGI.",
         "lv": ["100% activation chance, drains 45 HP / 35 SP every 10 seconds"],
         "note": "Positive: Heal 1000~9999 HP, removes negative effects, Lv 10 Increase AGI and Blessing, "
                 "Holy armor, Holy weapon, +20 all stats, double HP, double SP, DEF +25% (10 sec), double ATK, "
@@ -433,20 +441,19 @@ DESCRIZIONI = {
     # ----- Sniper -----
     "SN_SHARPSHOOTING": {
         "desc": "Shoots an arrow that hits all enemies on its path to the target, with +20 CRIT and possible "
-                "critical damage. Clowns (Instrument) and Gypsies (Whip) can use it too. Needs 1 Arrow, which "
-                "gives the element.",
+                "critical damage. Needs a Bow and 1 Arrow, which gives the element.",
         "lv": _lv([250, 300, 350, 400, 450], "{}% ATK"),
     },
     # ----- Assassin Cross -----
     "ASC_BREAKER": {
-        "desc": "A ranged attack made of two parts: physical damage from ATK and misc damage from INT. It also "
-                "hits the enemies in a 3x3 area around the target with full damage.",
+        "desc": "A ranged attack made of two parts: physical damage from ATK and misc damage from INT. It "
+                "hits a single target.",
         "tieni_livelli": True,
     },
     # ----- Clown / Gypsy -----
     "CG_ARROWVULCAN": {
         "desc": "Fires a flurry of arrows at an enemy. You can move again as soon as the first hit animation "
-                "ends, and Poem of Bragi reduces its After Cast Delay. Requires a Musical Instrument (Clown) "
+                "ends. Poem of Bragi reduces its After Cast Delay by 50% at most. Requires a Musical Instrument (Clown) "
                 "or a Whip (Gypsy).",
         "tieni_livelli": True,
     },
@@ -715,12 +722,18 @@ DESCRIZIONI.setdefault("BD_RICHMANKIM", {
 # ---------------------------------------------------------------------------------------------------------
 # Skill NUOVE, che il client non ha (01/12/2026: skill platinum del Monk, src/custom/projectnt_monk.hpp).
 # id e nome come in db/import/skill_db.yml (id sotto 5500: il client scarta gli altri al login); "albero" = (scheda, posizione nella griglia di 7 colonne);
+# facoltativi "sp", "requisiti" e "tipo" (None = skill normale; se manca, skill da quest);
 # "icona" = skill esistente da cui si copiano l'icona (texture) e lo sprite per la barra (crea_patch_client.py).
 NUOVE = {
-    "MO_COMBOREPEAT": {"id": 4901, "nome": "Combo Repeat", "albero": ("JT_MONK", 11), "icona": "mo_chaincombo"},
+    "MO_COMBOREPEAT": {"id": 4901, "nome": "Combo Repeat", "albero": ("JT_MONK", 4), "icona": "mo_chaincombo"},
     "MO_COMBOSAVE": {"id": 4902, "nome": "Combo Save", "albero": ("JT_MONK", 18), "icona": "mo_combofinish"},
     "MO_RELOCATIONATTACK": {"id": 4903, "nome": "Relocation Target Attack", "albero": ("JT_MONK", 31),
                             "icona": "mo_bodyrelocation"},
+    # Fluid Harmony (16/12/2026, src/custom/projectnt_armonia.hpp): una per il Bard e una per la Dancer
+    "BA_FLUIDHARMONY": {"id": 4904, "nome": "Fluid Harmony", "albero": ("JT_BARD", 13), "icona": "ba_poembragi",
+                        "tipo": None, "sp": 170, "requisiti": [("BA_POEMBRAGI", 10)]},
+    "DC_FLUIDHARMONY": {"id": 4905, "nome": "Fluid Harmony", "albero": ("JT_DANCER", 13),
+                        "icona": "dc_serviceforyou", "tipo": None, "sp": 170, "requisiti": [("DC_SERVICEFORYOU", 10)]},
 }
 _TESTA_PLATINUM = ["^CC3399Requirement: Platinum Skill NPC^000000", "Skill Form: ^3F0099Active^000000",
                    "Type: ^339900Supportive^000000", "Target: ^6666CCCaster^000000"]
@@ -742,6 +755,90 @@ DESCRIZIONI.update({
         "desc": "Toggle. While it is on, Body Relocation is used on a monster instead of the ground: you move "
                 "next to it (the free cell closest to you) and start attacking it at once. Use it again to "
                 "turn it off.",
+    },
+})
+# ----- Proposte accettate il 16/12/2026 -----
+def _fluid(canzone, classe, arma):
+    return {
+        "testa": ["Max Level: 1", f"^CC3399Requirement: {canzone} 10^000000", "Skill Form: ^3F0099Active^000000",
+                  "Type: ^0000FFSong Skill^000000", "Target: ^6666CCCaster and Party Members^000000",
+                  "Range: ^7777779x9 AoE^000000"],
+        "desc": f"{classe} skill that gives the effects of both Poem of Bragi and Service for You, as if they were "
+                f"performed at Lv 10. Requires {arma}. Costs 170 SP.",
+        "lv": ["Cast Time -(30 + DEX/10)%, After Cast Delay -(50 + INT/5)%, Max SP +(25 + INT/10)%, "
+               "SP cost -(50 + INT/10)%"],
+        "note": "Your Musical Lesson or Dancing Lesson improves all the effects. " + SONG_AIUTO,
+    }
+
+
+DESCRIZIONI.update({
+    "BA_FLUIDHARMONY": _fluid("Poem of Bragi", "Bard", "a Musical Instrument"),
+    "DC_FLUIDHARMONY": _fluid("Service for You", "Dancer", "a Whip"),
+    "CR_ACIDDEMONSTRATION": {
+        "desc": "Throws a Bottle Grenade and an Acid Bottle at an enemy. The damage grows with your INT and with the "
+                "VIT of the target, is halved against players and never misses. Each level adds one hit and 1% chance "
+                "to break the weapon and the armor of a player. Poem of Bragi reduces its After Cast Delay by 50% at "
+                "most. Consumes 1 Bottle Grenade and 1 Acid Bottle.",
+        "lv": _lv([(i, i) for i in range(1, 11)], "{} hits, {}% chance to break"),
+    },
+    "HW_NAPALMVULCAN": {
+        "desc": "Delivers multiple psychokinetic blows at an enemy and the enemies in a 3x3 area around it, with a "
+                "chance of causing Curse. The skill level sets the number of hits.",
+        "lv": _lv([(i, 5 * i) for i in range(1, 6)], "200% x {} MATK, {}% chance to Curse"),
+    },
+    "HW_GRAVITATION": {
+        "desc": "Increases the gravity in a 5x5 area: it lowers the Attack Speed of enemies and deals continuous "
+                "damage that ignores Defense. You are free to move, attack and cast as soon as the skill is cast, "
+                "but only one field per caster can be active. The slowing effect does not work on Bosses. "
+                "Consumes 1 Blue Gemstone.",
+        "tieni_livelli": True,
+    },
+    "PF_MINDBREAKER": {
+        "target": "1 Enemy or Party Member",
+        "tipo": "^339900Supportive^000000 / ^FF0000Debuff^000000",
+        "desc": "Increases the MATK of the target and lowers its Soft MDEF for 30 seconds. It can be used on party "
+                "members (not on yourself) and on monsters, and always succeeds. Boss and Undead monsters are "
+                "immune. Cannot be used in PvP, War of Emperium and Battleground.",
+        "lv": _lv([(5 + 5 * i, 12 * i, 20 + 10 * i) for i in range(1, 6)], "MATK +{}%, Soft MDEF -{}%, {} SP"),
+    },
+    "PF_MEMORIZE": {"req": "Advanced Book 5, Free Cast 5", "tieni_testo": True},
+    "BD_ENCORE": {
+        "req": None,
+        "desc": "Performs the last song or dance again at half SP cost. Used while you are performing, it only "
+                "stops the song or dance.",
+    },
+    "HP_MEDITATIO": {
+        "desc": "Increases your Max SP, your natural SP Recovery (always: standing, walking or sitting) and the "
+                "power of your Heal.",
+        "lv": _lv([(i, 3 * i, 2 * i) for i in range(1, 11)], "MaxSP +{}%, SP regen +{}%, Heal +{}%"),
+    },
+    "CH_CHAINCRUSH": {
+        "desc": "Combination skill that can only be used after Combo Finish or Tiger Fist. Asura Strike, "
+                "Investigate and Finger Offensive can follow it.",
+        "tieni_livelli": True,
+    },
+    "WS_CARTBOOST": {
+        "desc": "Increases Movement Speed for 150 seconds when a Pushcart is equipped. Debuffs that reduce "
+                "Movement Speed cancel this effect. Costs 30 SP.",
+    },
+    "WS_WEAPONREFINE": {
+        "max": 5,
+        "desc": "Refines weapons (not armors). The success rate depends only on your Job Level: the same as the "
+                "refining NPCs at Job Level 50, +0.5% for each Job Level above it. If the attempt fails, the weapon "
+                "is destroyed. Needs 1 Phracon (Lv 1 weapons), 1 Emveretarcon (Lv 2) or 1 Oridecon (Lv 3-4).",
+        "lv": _lv(range(2, 11, 2), "Up to +{}"),
+    },
+    "BS_ADRENALINE2": {
+        "testa": ["^CC3399Requirement: Platinum Skill NPC^000000", "Skill Form: ^3F0099Active^000000",
+                  "Type: ^339900Supportive^000000", "Target: ^6666CCCaster^000000"],
+        "desc": "Increases your Attack Speed with every Weapon by 30%, and by 20% the one of nearby party members "
+                "with every Weapon except ranged ones. Does not stack with other skills that directly increase "
+                "Attack Speed. Blacksmith and Whitesmith only.",
+    },
+    "ST_REJECTSWORD": {
+        "desc": "When an enemy uses a Sword or a Dagger, you can halve the damage received and send the other half "
+                "back. A total of 3 attacks can be deflected. It does not work against MVP and Mini Boss monsters.",
+        "lv": _lv(range(15, 76, 15), "{}% chance"),
     },
 })
 
@@ -857,13 +954,17 @@ def descrizione(originale, spec):
 
 def correggi_skillinfo(testo):
     """skillinfolist.lub con i valori di INFO."""
+    import re
     crlf = "\r\n" in testo
     testo = testo.replace("\r\n", "\n")
     for n, s in NUOVE.items():  # skill nuove: voce intera, da quest (come Ki Translation)
         if f"[SKID.{n}] = {{" not in testo:
+            tipo = "" if s.get("tipo", "Quest") is None else "\t\tType = \"Quest\",\n"
+            req = ",\n".join(f"\t\t\t{{ SKID.{r},{lv} }}" for r, lv in s.get("requisiti", []))
+            req = f",\n\t\t_NeedSkillList = {{\n{req}\n\t\t}}" if req else ""
             voce = (f"\t[SKID.{n}] = {{\n\t\t\"{n}\",\n\t\tSkillName = \"{s['nome']}\",\n\t\tMaxLv = 1,\n"
-                    f"\t\tType = \"Quest\",\n\t\tSpAmount = {{ 0 }},\n\t\tbSeperateLv = false,\n"
-                    f"\t\tAttackRange = {{ 1 }}\n\t}},\n")
+                    f"{tipo}\t\tSpAmount = {{ {s.get('sp', 0)} }},\n\t\tbSeperateLv = false,\n"
+                    f"\t\tAttackRange = {{ 1 }}{req}\n\t}},\n")
             assert testo.count("SKILL_INFO_LIST = {\n") == 1
             testo = testo.replace("SKILL_INFO_LIST = {\n", "SKILL_INFO_LIST = {\n" + voce, 1)
     for skill, campi in INFO.items():
@@ -874,9 +975,9 @@ def correggi_skillinfo(testo):
         righe = testo[a:b].split("\n")
         for campo, valore in campi.items():
             nuova = f"\t\t{campo} = {valore},"
-            k = next((k for k, r in enumerate(righe) if r.startswith(f"\t\t{campo} =")), None)
+            k = next((k for k, r in enumerate(righe) if re.match(rf"\t\t{campo} *=", r)), None)
             if k is None:  # campo assente: va dopo MaxLv
-                k = next(k for k, r in enumerate(righe) if r.startswith("\t\tMaxLv =")) + 1
+                k = next(k for k, r in enumerate(righe) if re.match(r"\t\tMaxLv *=", r)) + 1
                 assert righe[k - 1].endswith(","), skill
                 righe.insert(k, nuova)
                 continue
