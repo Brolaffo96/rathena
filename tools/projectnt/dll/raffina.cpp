@@ -970,9 +970,10 @@ void tabella_costi(HDC dc, bool manca_materiale)
 			testo(dc, pannello(7, y, 160, 37), percorso_livelli(a), C::Testo, 13);
 			probabilita(dc, pannello(167, y, 88, 37), a, DT_RIGHT);
 		} else {
-			const auto& m = p.costo[i - p.gruppi];
+			const int indice = i - p.gruppi;
+			const auto& m = p.costo[indice];
 			tema_icona(dc, pannello(6, y + 6, 24, 24), oggetto_icona(m.id));
-			const C c = manca_materiale && p.materiali == 1 ? C::Rosso : C::Testo;
+			const C c = manca_materiale && (p.materiali == 1 || p.disponibili[indice] < m.numero) ? C::Rosso : C::Testo;
 			testo(dc, pannello(36, y, 151, 37), nome(m.id), c, 13);
 			testo(dc, pannello(188, y, 67, 37), "x" + to_string(m.numero), c, 13, true, DT_RIGHT);
 		}

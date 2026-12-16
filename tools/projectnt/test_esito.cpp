@@ -47,7 +47,7 @@ void tema_testo_formattato(HDC, const RECT& r, const char* s, PntColore tinta, H
 	formato[s] = stile;
 	colore[s] = tema_colore(tinta);
 }
-void tema_testo(HDC, const RECT& r, const char* s, PntColore, int, bool, UINT) { schermo[s] = r; }
+void tema_testo(HDC, const RECT& r, const char* s, PntColore tinta, int, bool, UINT) { schermo[s] = r; colore[s] = tema_colore(tinta); }
 void tema_bottone(HDC, const RECT& r, const char* s, PntStato, bool, bool) { schermo[s] = r; }
 void tema_con_skin(HDC dc, void (*f)(HDC)) { f(dc); }
 void pnt_disegna_in_scala(HDC dc, float, void (*f)(HDC)) { f(dc); }
@@ -366,6 +366,26 @@ void prova_riga_stabile() {
 	if (!EqualRect(&prima, &attesa) || !EqualRect(&prima, &errore)) {
 		fprintf(stderr, "La riga si sposta: fondo %ld, in attesa %ld, con errore %ld\n", prima.bottom, attesa.bottom, errore.bottom);
 		exit(7);
+	}
+	raffina_chiudi();
+}
+
+void prova_materiali_distinti() {
+	prepara_singola(15);
+	clic("Increase");
+	rete::Riepilogo p{1, 0, 1, 1, 0, 100, 1, 2};
+	p.da[0] = {1, 3, "60%"};
+	p.costo[0] = {1010, 1};
+	p.costo[1] = {1011, 2};
+	p.disponibili[0] = p.disponibili[1] = 1;
+	p.manca_materiale = 1;
+	strcpy_s(p.errore, "Not enough materials");
+	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, rete::dimensione_riepilogo(15));
+	disegna();
+	if (!schermo.count("x1") || colore.at("x1") != tema_colore(PntColore::Testo) ||
+	    !schermo.count("x2") || colore.at("x2") != tema_colore(PntColore::Rosso)) {
+		fprintf(stderr, "Materiali distinti: la carenza non e' evidenziata.\n");
+		exit(8);
 	}
 	raffina_chiudi();
 }
@@ -695,6 +715,7 @@ int main() {
 	prova_preventivo_in_attesa();
 	prova_fuoco_conferma();
 	prova_riga_stabile();
+	prova_materiali_distinti();
 	prova_lotto_precedente(true);
 	prova_lotto_precedente(false);
 	prova_scarto();
