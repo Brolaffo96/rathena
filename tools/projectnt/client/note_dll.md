@@ -1130,6 +1130,9 @@ Il cambio di skin libera i pezzi della precedente. Con Basic Skin si usano diret
 di Project NT usano Tahoma normale da 12 px con ombra a un pixel, come Inventory. Il testo delle
 finestre usa `NONANTIALIASED_QUALITY` anche con ClearType attivo. La scala di Project NT regola
 il contenuto sotto la barra.
+I bordi divisi in tre parti usano la scala intera. Le icone dei filtri e le frecce seguono
+invece le dimensioni del controllo anche a scala frazionaria, per restare dentro l'area cliccabile.
+Se manca la grafica della moneta o dell'avviso, la finestra mostra una Z o un punto esclamativo.
 Sui pulsanti attivi compare la mano, ferma fino al clic. Sulle righe, sul punto interrogativo
 e sui controlli disattivati resta la freccia.
 Il tema cerca in `skin/<nome>/basic_interface/` i BMP titlebar, sys_base, sys_close, sys_mini, txtbox, btn

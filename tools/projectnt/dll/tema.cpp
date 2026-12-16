@@ -606,8 +606,10 @@ void tema_ombra_oggetto(HDC dc, const RECT& r)
 void tema_moneta(HDC dc, const RECT& r)
 {
 	const auto* base = pnt_pezzo_ui("^refining_renewal\\bt_refining_normal");
-	if (!base || base->w != 96 || base->h != 48)
+	if (!base || base->w != 96 || base->h != 48) {
+		tema_testo(dc, r, "Z", PntColore::Arancio, 12, true, DT_CENTER);
 		return;
+	}
 	static PntIcona originale, moneta;
 	if (originale.pixel != base->pixel) {
 		pnt_libera_bitmap(&moneta);
@@ -839,7 +841,8 @@ void tema_pulsante_fornace(HDC dc, const RECT& r, PntStato stato)
 
 void tema_avviso_fornace(HDC dc, const RECT& r)
 {
-	pezzo_fornace(dc, "^refining_renewal\\ico_notice", r);
+	if (!pezzo_fornace(dc, "^refining_renewal\\ico_notice", r))
+		tema_testo(dc, r, "!", PntColore::Accento, 12, true, DT_CENTER);
 }
 
 void tema_ripeti_fornace(HDC dc, const RECT& r, bool attivo)
