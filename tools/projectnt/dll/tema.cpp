@@ -568,6 +568,93 @@ void tema_scheda_equip(HDC dc, const RECT& r, bool arma, bool attiva, uint32_t i
 	                  attiva ? icona : &f.grigia, f.x, f.y, f.w, f.h);
 }
 
+void tema_ombra_oggetto(HDC dc, const RECT& r)
+{
+	// itemwin_mid ha il fondo bianco. Qui l'ombra deve lasciare visibile il colore della riga.
+	static const PntIcona ombra = [] {
+		PntIcona t{ 28, 14, {} };
+		for (int y = -13; y <= 13; y += 2) {
+			for (int x = -27; x <= 27; x += 2) {
+				const int a = std::clamp((784 - x * x - 4 * y * y) / 9, 0, 72);
+				t.pixel.push_back((uint32_t(a) << 24) | ((a / 3) << 16) | ((a / 2) << 8) | (a * 3 / 4));
+			}
+		}
+		return t;
+	}();
+	pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, &ombra);
+}
+
+void tema_moneta(HDC dc, const RECT& r)
+{
+	const auto* base = pnt_pezzo_ui("^refining_renewal\\bt_refining_normal");
+	if (!base || base->w != 96 || base->h != 48)
+		return;
+	static PntIcona originale, moneta;
+	if (originale.pixel != base->pixel) {
+		pnt_libera_bitmap(&moneta);
+		originale = *base;
+		moneta = {16, 14, {}};
+		// Isola la moneta dorata dallo sfondo blu del pulsante.
+		for (int y = 26; y < 26 + moneta.h; ++y) {
+			for (int x = 7; x < 7 + moneta.w; ++x) {
+				const auto pixel = base->pixel[y * base->w + x];
+				moneta.pixel.push_back(((pixel >> 16) & 255) > (pixel & 255) ? pixel : 0);
+			}
+		}
+	}
+	pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, &moneta);
+}
+
+const PntIcona* tema_esagono_materiale()
+{
+	static PntIcona slot;
+	if (!slot.pixel.empty())
+		return &slot;
+	const auto* base = pnt_pezzo_ui("^refining_renewal\\bg_refiningA_ready_02");
+	if (!base || base->w != 262 || base->h != 301)
+		return nullptr;
+
+	// Ritaglia la cornice vuota (40 x 46) senza lo sfondo del fotogramma.
+	// L'ombra nera sfuma negli 8 pixel esterni, sopra la fiamma animata.
+	slot.w = 56;
+	slot.h = 62;
+	slot.pixel.reserve(slot.w * slot.h);
+	for (int y = -8; y < 54; ++y) {
+		for (int x = -8; x < 48; ++x) {
+			// Distanza firmata dal lato piu' vicino (diagonali a 30 gradi).
+			const float dx = std::abs(x - 19.5f);
+			const float dy = std::abs(y - 22.5f);
+			const float distanza = std::max(dx - 20.f, (dx + 1.73205f * dy - 40.f) * .5f);
+			if (distanza <= -1.f) {
+				slot.pixel.push_back(base->pixel[(122 + y) * base->w + 72 + x]);
+			} else {
+				// Il contorno del fotogramma incorpora lo sfondo. Ricostruisci
+				// la copertura del tratto blu scuro sopra l'ombra, in BGRA premoltiplicato.
+				const float bordo = std::clamp(.5f - distanza, 0.f, 1.f);
+				const float ombra = std::clamp(8.f - distanza, 0.f, 8.f);
+				const auto alfa = uint32_t(255 * bordo + ombra * ombra * (1 - bordo) + .5f);
+				slot.pixel.push_back((alfa << 24) | (uint32_t(52 * bordo) << 16) |
+				                     (uint32_t(56 * bordo) << 8) | uint32_t(81 * bordo));
+			}
+		}
+	}
+	return &slot;
+}
+
+const PntIcona* tema_targhetta_fornace(bool nome)
+{
+	// Targhette sfumate per la quantita' e il nome sui bordi scuri della fornace.
+	auto crea_targhetta = [](int opacita) {
+		PntIcona t{ 246, 1, {} };
+		for (int i = 0; i < t.w; ++i)
+			t.pixel.push_back(0x01010101u * std::min({ opacita, i * 4, (t.w - 1 - i) * 4 }));
+		return t;
+	};
+	static const PntIcona targhetta = crea_targhetta(200);
+	static const PntIcona targhetta_nome = crea_targhetta(235);
+	return nome ? &targhetta_nome : &targhetta;
+}
+
 void tema_scorrimento(HDC dc, const RECT& barra, const RECT& cursore)
 {
 	const int w = barra.right - barra.left;

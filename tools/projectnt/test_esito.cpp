@@ -66,6 +66,10 @@ void tema_freccia_orizzontale(HDC, const RECT& r, bool destra, bool attiva) {
 		schermo[destra ? "Increase" : "Decrease"] = r;
 }
 void tema_icona(HDC, const RECT&, const PntIcona*) {}
+void tema_ombra_oggetto(HDC, const RECT&) {}
+void tema_moneta(HDC, const RECT&) {}
+const PntIcona* tema_esagono_materiale() { return nullptr; }
+const PntIcona* tema_targhetta_fornace(bool) { return nullptr; }
 void tema_intestazione(HDC, const RECT&) {}
 void tema_ombra(HDC, const RECT&) {}
 void tema_riga(HDC, const RECT&, int, bool) {}

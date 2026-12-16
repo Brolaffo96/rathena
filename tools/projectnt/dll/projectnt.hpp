@@ -263,6 +263,10 @@ COLORREF tema_colore(PntColore c);
 void tema_finestra(HDC dc, const RECT& f);
 void tema_testo(HDC dc, const RECT& r, const char* testo, PntColore colore, int px, bool grassetto, UINT allinea);
 void tema_icona(HDC dc, const RECT& r, const PntIcona* icona);
+void tema_ombra_oggetto(HDC dc, const RECT& r);
+void tema_moneta(HDC dc, const RECT& r);
+const PntIcona* tema_esagono_materiale();
+const PntIcona* tema_targhetta_fornace(bool nome);
 void tema_ombra(HDC dc, const RECT& f);
 void tema_barra_titolo(HDC dc, const RECT& r, const char* titolo, const PntIcona* icona = nullptr); // icona a sinistra
 void tema_pulsante_titolo(HDC dc, const RECT& r, const char* simbolo, bool sopra, bool chiudi);
