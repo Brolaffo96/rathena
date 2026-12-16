@@ -239,6 +239,12 @@ usa il disegno originale e riprova quel fotogramma dopo un secondo. Sopra le fin
 usano la stessa freccia animata della patch 0056. Alla perdita del fuoco ripristina il cursore precedente e annulla
 le proprie chiamate a `ShowCursor`. Alla chiusura della finestra libera i cursori creati.
 
+Con il ridimensionamento gestito da **Sistema** nelle proprieta' di compatibilita' di Windows, la DLL
+misura quanti pixel fisici occupano 96 pixel della finestra con `LogicalToPhysicalPointForPerMonitorDPI`.
+Applica il rapporto al cursore gia' composto, compresi il punto di clic e l'eventuale oggetto trascinato.
+Se la scala cambia, ricrea i cursori di Windows al primo uso di ogni fotogramma. Il controllo avviene
+ogni 250 ms mentre il puntatore e' sul gioco.
+
 ### Trascinamento degli oggetti
 
 Prima la freccia si muoveva con Windows e l'icona dell'oggetto aspettava il fotogramma del gioco.
@@ -269,6 +275,9 @@ torna alla risoluzione di Windows.
 
 ### Prova locale con `projectnt.dll` (Release / Win32)
 
+- In finestra, con il ridimensionamento DPI gestito da Sistema, confronta il 100% e il 200% di Windows.
+  Al 200% la freccia e l'oggetto trascinato devono raddoppiare insieme all'interfaccia e la punta deve
+  restare sul punto di clic. Verifica anche il passaggio fra due monitor con scale diverse, se disponibili.
 - Con Classic, desktop a 1920x1080 e gioco a 1760x990 a schermo intero, avvia il client da zero. Controlla
   che si veda una sola freccia, che OK si illumini sotto la punta e che si raggiunga l'angolo in basso a destra.
   Ripeti dopo due passaggi ad altre applicazioni con Alt+Tab. Verifica che il desktop torni a 1920x1080
