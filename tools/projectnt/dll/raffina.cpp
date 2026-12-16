@@ -32,6 +32,8 @@ struct Area {
 	int valore;
 };
 
+enum class AttesaRitorno { Nessuna, Lista, Preventivo };
+
 struct Finestra {
 	POINT rilascio = {-1, -1};
 	std::vector<rete::Voce> righe;
@@ -46,7 +48,7 @@ struct Finestra {
 	bool mostra_zeny = false;
 	std::vector<int> livelli; // indici dei soli tentativi a rischio
 	int pagina_esito = 0;
-	bool ritorno = false;
+	AttesaRitorno attesa_ritorno = AttesaRitorno::Nessuna;
 	uint16_t posizione_attesa = 0; // rilascio in attesa della lista aggiornata
 	bool anteprima = false;
 	rete::Richiesta prossima = {};
@@ -349,6 +351,14 @@ void seleziona(int indice, int livello = -1, uint16_t posizione = 0)
 	chiedi();
 }
 
+bool richiedi_lista(uint32_t sessione)
+{
+	if (!pnt_manda(rete::CZ_RITORNO, &sessione, sizeof(sessione)))
+		return false;
+	g.attesa_ritorno = AttesaRitorno::Lista;
+	return true;
+}
+
 // Il server conserva la posizione dell'oggetto riuscito, anche quando viene
 // raggruppato con altre copie. Non scegliere mai un'altra copia per nome.
 void prepara_prossima()
@@ -373,7 +383,8 @@ void prepara_prossima()
 		q.riga = static_cast<uint16_t>(i);
 		q.livello = v.livello + 1;
 		q.posizione = copia ? posizione : 0;
-		g.ritorno = invia_scelta(q);
+		if (invia_scelta(q))
+			g.attesa_ritorno = AttesaRitorno::Preventivo;
 		return;
 	}
 }
@@ -472,14 +483,15 @@ void completa_rilascio()
 
 void lista(const char* dati, int n, bool ritorno)
 {
-	if (ritorno && !g.ritorno)
+	if (ritorno && g.attesa_ritorno != AttesaRitorno::Lista)
 		return;
 	if (ritorno && n == sizeof(uint32_t)) {
 		uint32_t id;
 		memcpy(&id, dati, n);
 		if (id == g.risultato.ritorno && g.anteprima) {
 			// La richiesta automatica non deve far scomparire l'esito.
-			g.anteprima = g.ritorno = false;
+			g.anteprima = false;
+			g.attesa_ritorno = AttesaRitorno::Nessuna;
 			g.risultato.ritorno = 0;
 		} else if (id == g.risultato.ritorno)
 			raffina_chiudi();
@@ -497,7 +509,7 @@ void lista(const char* dati, int n, bool ritorno)
 		if (g.aggiornate.size() != l.totale)
 			return;
 		g.copie.clear();
-		g.ritorno = false;
+		g.attesa_ritorno = AttesaRitorno::Nessuna;
 		if (g.posizione_attesa)
 			completa_rilascio();
 		else if (g.anteprima)
@@ -1080,10 +1092,11 @@ void azione_esito(HDC dc, bool indietro, bool successo)
 		return;
 	}
 	const RECT r = pannello(indietro ? 18 : 140, 250, 101, 38);
-	const bool attivo = indietro ? (g.risultato.ritorno && !g.ritorno) : successo;
-	const char* etichetta = indietro ? (g.ritorno ? "Loading..." : "Back") : (successo ? "Close" : "Refine");
+	const bool caricamento = g.attesa_ritorno != AttesaRitorno::Nessuna;
+	const bool attivo = indietro ? (g.risultato.ritorno && !caricamento) : successo;
+	const char* etichetta = indietro ? (caricamento ? "Loading..." : "Back") : (successo ? "Close" : "Refine");
 	const Azione azione = indietro ? (g.conferma_prossima ? Indietro : Ritorno) : Chiudi;
-	const auto stato = indietro && g.ritorno ? PntStato::Acceso : attivo ? PntStato::Normale : PntStato::Spento;
+	const auto stato = indietro && caricamento ? PntStato::Acceso : attivo ? PntStato::Normale : PntStato::Spento;
 	tema_ritorno_fornace(dc, r, etichetta, successo, stato);
 	if (attivo)
 		g.aree.push_back({ r, azione });
@@ -1311,7 +1324,7 @@ void clic(Area a, int x, int y)
 			return;
 		case Dettaglio: g.dettaglio = a.valore; break;
 		case Ritorno:
-			if (g.ritorno || !g.risultato.ritorno)
+			if (g.attesa_ritorno != AttesaRitorno::Nessuna || !g.risultato.ritorno)
 				return;
 			if (g.anteprima && !aggiorna_lista) {
 				apri_ritorno(false);
@@ -1319,8 +1332,7 @@ void clic(Area a, int x, int y)
 			}
 			g.anteprima = false;
 			g.aggiornate.clear();
-			g.ritorno = pnt_manda(rete::CZ_RITORNO, &g.risultato.ritorno, sizeof(g.risultato.ritorno));
-			if (!g.ritorno) {
+			if (!richiedi_lista(g.risultato.ritorno)) {
 				g.risultato = {};
 				g.esito = "Connection lost. Talk to the refiner again.";
 			}
@@ -1405,7 +1417,7 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 		const bool prossima = g.anteprima && p.sessione == g.risultato.ritorno;
 		if (!prossima && p.sessione != g.scelta.sessione)
 			return;
-		const bool rilascio = g.posizione_attesa && !g.ritorno;
+		const bool rilascio = g.posizione_attesa && g.attesa_ritorno == AttesaRitorno::Nessuna;
 		const auto& righe = prossima || rilascio ? g.aggiornate : g.righe;
 		for (int i = 0; i < numero; ++i)
 			if (p.copie[i].riga < righe.size() && p.copie[i].posizione)
@@ -1414,13 +1426,13 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 			completa_rilascio();
 		else if (prossima)
 			prepara_prossima();
-	} else if (tipo == rete::ZC_PREVENTIVO && (g.attesa || (g.anteprima && g.ritorno))) {
+	} else if (tipo == rete::ZC_PREVENTIVO && (g.attesa || g.attesa_ritorno == AttesaRitorno::Preventivo)) {
 		rete::PreventivoLetto letto;
 		if (!rete::leggi_preventivo(dati, n, g.anteprima ? g.prossima : g.scelta, letto))
 			return;
 		const auto& p = letto.conto;
 		if (g.anteprima) {
-			g.ritorno = false;
+			g.attesa_ritorno = AttesaRitorno::Nessuna;
 			if (gruppo_valido(p, g.scelta.livello, false) && p.materiali == 1)
 				g.preventivo_prossimo = letto;
 			pnt_ridisegna(raffina_disegna);
@@ -1488,7 +1500,7 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 			ultimo_oggetto = g.righe[g.scelta.riga].id;
 			g.risultato = e;
 			if (e.ritorno && e.riuscite == 1 && totale == 1 && g.scelta.livello < g.righe[g.scelta.riga].massimo)
-				g.anteprima = g.ritorno = pnt_manda(rete::CZ_RITORNO, &e.ritorno, sizeof(e.ritorno));
+				g.anteprima = richiedi_lista(e.ritorno);
 			g.mostra_zeny = letto.mostra_zeny && e.zeny_spesi <= g.preventivo.conto.zeny;
 			for (int k = 0; k < g.scelta.livello; ++k)
 				if (e.rotte[k] || e.raggiunte[k])
@@ -1556,12 +1568,11 @@ void raffina_rilascia(int x, int y, uint16_t indice)
 	// La stessa posizione puo' ora contenere un altro oggetto. Dal 14
 	// risolvi ogni rilascio sulla nuova lista, incluse le copie raggruppate.
 	if (aggiorna_lista) {
-		if (!pnt_manda(rete::CZ_RITORNO, &g.scelta.sessione, sizeof(g.scelta.sessione)))
+		if (!richiedi_lista(g.scelta.sessione))
 			return;
 		g.posizione_attesa = posizione;
 		g.aggiornate.clear();
 		g.risultato.ritorno = g.scelta.sessione;
-		g.ritorno = true;
 		g.attesa = g.aggiorna = false;
 		g.preventivo.conto = {};
 	} else if (!seleziona_posizione(posizione)) {

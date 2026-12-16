@@ -302,6 +302,9 @@ void prepara_singola(int versione, bool anteprima = false) {
 	rete::Lista lista{sessione, 0, 1};
 	lista.voci[0] = {1201, 1, 1, livello, 0, 10, rete::Arma};
 	raffina_pacchetto(anteprima ? rete::ZC_RITORNO : rete::ZC_LISTA, (const char*)&lista, offsetof(rete::Lista, voci) + sizeof(rete::Voce));
+	// Una risposta tardiva alla lista non deve annullare il preventivo successivo.
+	if (anteprima && versione == 15)
+		raffina_pacchetto(rete::ZC_RITORNO, (const char*)&sessione, sizeof(sessione));
 	rete::Riepilogo p{sessione, 1, 1, 1, 0, 50, 1, 1};
 	p.codice = anteprima ? 42 : 21;
 	p.da[0] = {1, livello, "100%"};
