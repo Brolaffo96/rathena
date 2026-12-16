@@ -161,6 +161,45 @@ void prova(bool carte_diverse, int versione) {
 	raffina_chiudi();
 }
 
+void prova_lotto_precedente(bool misto) {
+	// I vecchi server offrivano anche il +4 quando si chiedeva di portare il +7 a +8.
+	rete::Lista lista{1, 0, 2};
+	lista.voci[0] = {1201, 1, 1, 7, 0, 10, rete::Arma};
+	lista.voci[1] = {1201, 2, 1, 4, 0, 10, rete::Arma};
+	raffina_pacchetto(rete::ZC_LISTA, (const char*)&lista, offsetof(rete::Lista, voci) + 2 * sizeof(rete::Voce));
+	rete::Riepilogo p{1, 1, 2, 1, 0, 50, 1, 1};
+	p.da[0] = {1, 7, "60%"};
+	p.costo[0] = {1010, 1};
+	auto preventivo = [](const rete::Riepilogo& r) {
+		raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&r, rete::dimensione_riepilogo(7));
+	};
+	preventivo(p);
+	clic("All (2)");
+	auto lotto = p;
+	lotto.codice = lotto.totale = 2;
+	lotto.gruppi = misto ? 2 : 1;
+	lotto.da[0] = {static_cast<uint16_t>(misto ? 1 : 2), 4, "60%"};
+	lotto.da[1] = p.da[0];
+	lotto.costo[0].numero = 5;
+	lotto.zeny = 250;
+	preventivo(lotto);
+	inviato = 0;
+	disegna();
+	clic(schermo.count("Refine 2 ea.") ? "Refine 2 ea." : "Refine");
+	disegna();
+	if (inviato || schermo.count("Confirm")) {
+		fprintf(stderr, "Il lotto con livelli di partenza diversi si puo' confermare.\n");
+		exit(6);
+	}
+	clic("All (2)");
+	assert(inviato == rete::CZ_SCELTA && !scelta.tutte && scelta.livello == 8);
+	preventivo(p);
+	clic("Refine");
+	clic("Confirm");
+	assert(inviato == rete::CZ_CONFERMA);
+	raffina_chiudi();
+}
+
 void conferma_singola(int versione) {
 	rete::Lista lista{1, 0, 1};
 	lista.voci[0] = {1201, 1, 1, 3, 0, 10, rete::Arma};
@@ -295,6 +334,8 @@ void prova_scarto() {
 }
 
 int main() {
+	prova_lotto_precedente(true);
+	prova_lotto_precedente(false);
 	prova_scarto();
 	prova_rilascio_con_filtro();
 	prova_scadenza(true);

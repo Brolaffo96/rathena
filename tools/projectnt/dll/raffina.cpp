@@ -259,6 +259,13 @@ bool livello_aumentato()
 	return g.scelta.riga < g.righe.size() && g.scelta.livello > g.righe[g.scelta.riga].livello;
 }
 
+// I server precedenti potevano includere in All copie con un livello iniziale diverso.
+bool gruppo_valido(const rete::Riepilogo& p, uint8_t livello, bool tutte)
+{
+	return p.gruppi == 1 && p.da[0].da == livello && p.totale && p.da[0].numero == p.totale &&
+	       p.totale == (tutte ? p.compatibili : 1);
+}
+
 bool preventivo_pronto()
 {
 	return livello_aumentato() && !g.attesa && g.esito.empty() && g.conto.codice != 0;
@@ -1675,7 +1682,7 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 		g.protocollo_consenso = letto.consenso;
 		if (g.anteprima) {
 			g.ritorno = false;
-			if (p.gruppi == 1 && p.totale == 1 && p.da[0].da == g.scelta.livello && p.materiali == 1) {
+			if (gruppo_valido(p, g.scelta.livello, false) && p.materiali == 1) {
 				g.preventivo_prossimo = p;
 				g.scorte = scorte;
 			}
@@ -1703,9 +1710,17 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 			g.scelta.tutte = 0;
 			g.aggiorna = true;
 		}
-		if (g.aggiorna)
+		if (g.aggiorna) {
 			chiedi();
-		else {
+		} else if ((p.codice || p.gruppi) && !gruppo_valido(p, g.righe[g.scelta.riga].livello, g.scelta.tutte)) {
+			g.conto = {};
+			g.conto.sessione = p.sessione;
+			g.conto.compatibili = p.compatibili;
+			if (g.scelta.tutte && p.compatibili > 1)
+				strcpy_s(g.conto.errore, "Incompatible copies. Uncheck All.");
+			else
+				g.esito = "Item changed. Talk to the refiner again.";
+		} else {
 			g.conto = p;
 			g.carte_note = letto.carte_note;
 			g.scorte = scorte;
