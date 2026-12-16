@@ -266,6 +266,17 @@ void tema_ombra_oggetto(HDC dc, const RECT& r);
 void tema_moneta(HDC dc, const RECT& r);
 const PntIcona* tema_esagono_materiale();
 const PntIcona* tema_targhetta_fornace(bool nome);
+// Coordinate logiche della finestra o del pannello, scalate come le aree cliccabili.
+using PntRiquadro = RECT (*)(int x, int y, int w, int h);
+void tema_nome_inventario(HDC dc, const RECT& area, const std::string& nome, COLORREF fondo, int px);
+void tema_quantita_icona(HDC dc, const RECT& icona, const std::string& quantita);
+void tema_imbuto(HDC dc, PntRiquadro box, int y);
+RECT tema_controllo_fornace(HDC dc, PntRiquadro pannello, int x, int centro_y, int larghezza, int altezza, int frame);
+void tema_aiuto_fornace(HDC dc, const RECT& r);
+RECT tema_spunta_fornace(HDC dc, RECT label, bool selezionata);
+bool tema_pezzo_fornace(HDC dc, const char* nome, RECT r);
+void tema_colpo_fornace(HDC dc, PntRiquadro pannello, int frame);
+void tema_esito_fornace(HDC dc, PntRiquadro pannello, int indice, bool successo, bool mostra_costo);
 void tema_ombra(HDC dc, const RECT& f);
 void tema_barra_titolo(HDC dc, const RECT& r, const char* titolo, const PntIcona* icona = nullptr); // icona a sinistra
 void tema_pulsante_titolo(HDC dc, const RECT& r, const char* simbolo, bool sopra, bool chiudi);
@@ -279,7 +290,7 @@ void tema_tendina(HDC dc, const RECT& r);
 void tema_intestazione(HDC dc, const RECT& r);
 void tema_riga(HDC dc, const RECT& r, int indice, bool sopra);
 void tema_scorrimento(HDC dc, const RECT& barra, const RECT& cursore);
-void tema_scheda_equip(HDC dc, const RECT& r, bool arma, bool attiva, uint32_t id, const char* sigla, const char* grafica);
+void tema_scheda_equip(HDC dc, const RECT& r, bool arma, bool attiva, uint32_t id, const char* sigla, const char* grafica, bool disponibile);
 void tema_bollino(HDC dc, const RECT& r, const char* testo, PntColore colore);
 int tema_larghezza_bollino(HDC dc, const char* testo);
 void tema_separatore(HDC dc, int x0, int x1, int y);

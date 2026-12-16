@@ -70,10 +70,21 @@ void tema_ombra_oggetto(HDC, const RECT&) {}
 void tema_moneta(HDC, const RECT&) {}
 const PntIcona* tema_esagono_materiale() { return nullptr; }
 const PntIcona* tema_targhetta_fornace(bool) { return nullptr; }
+void tema_nome_inventario(HDC, const RECT& r, const std::string& nome, COLORREF, int) { schermo[nome] = r; }
+void tema_quantita_icona(HDC, const RECT&, const std::string&) {}
+void tema_imbuto(HDC, PntRiquadro, int) {}
+RECT tema_controllo_fornace(HDC, PntRiquadro pannello, int x, int y, int w, int h, int) {
+	return pannello(x, y - h / 2, w, h);
+}
+void tema_aiuto_fornace(HDC, const RECT&) {}
+RECT tema_spunta_fornace(HDC, RECT r, bool) { return r; }
+bool tema_pezzo_fornace(HDC, const char*, RECT) { return false; }
+void tema_colpo_fornace(HDC, PntRiquadro, int) {}
+void tema_esito_fornace(HDC, PntRiquadro, int, bool, bool) {}
 void tema_intestazione(HDC, const RECT&) {}
 void tema_ombra(HDC, const RECT&) {}
 void tema_riga(HDC, const RECT&, int, bool) {}
-void tema_scheda_equip(HDC, const RECT& r, bool, bool attiva, uint32_t, const char* sigla, const char*) {
+void tema_scheda_equip(HDC, const RECT& r, bool, bool attiva, uint32_t, const char* sigla, const char*, bool) {
 	schermo[sigla] = r;
 	if (attiva)
 		schermo[std::string("active ") + sigla] = r;

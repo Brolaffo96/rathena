@@ -504,7 +504,7 @@ static unsigned luminanza(uint32_t p)
 	return (77 * GetBValue(p) + 150 * GetGValue(p) + 29 * GetRValue(p)) >> 8;
 }
 
-void tema_scheda_equip(HDC dc, const RECT& r, bool arma, bool attiva, uint32_t id, const char* sigla, const char* grafica)
+static void scheda_equip(HDC dc, const RECT& r, bool arma, bool attiva, uint32_t id, const char* sigla, const char* grafica)
 {
 	if (grafica) {
 		if (const auto* scheda = pezzo(grafica)) {
@@ -566,6 +566,16 @@ void tema_scheda_equip(HDC dc, const RECT& r, bool arma, bool attiva, uint32_t i
 	const int ih = MulDiv(f.h, h - 2 * bordo, lato);
 	pnt_disegna_pezzo(dc, r.left + (w - iw) / 2, r.top + (h - ih) / 2, iw, ih,
 	                  attiva ? icona : &f.grigia, f.x, f.y, f.w, f.h);
+}
+
+void tema_scheda_equip(HDC dc, const RECT& r, bool arma, bool attiva, uint32_t id, const char* sigla, const char* grafica, bool disponibile)
+{
+	scheda_equip(dc, r, arma, attiva, id, sigla, grafica);
+	if (!disponibile) {
+		// Il grigio indica un filtro non selezionato. Attenua solo le categorie vuote.
+		static const PntIcona velo = { 1, 1, { 0x99999999u } };
+		pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, &velo);
+	}
 }
 
 void tema_ombra_oggetto(HDC dc, const RECT& r)
@@ -653,6 +663,247 @@ const PntIcona* tema_targhetta_fornace(bool nome)
 	static const PntIcona targhetta = crea_targhetta(200);
 	static const PntIcona targhetta_nome = crea_targhetta(235);
 	return nome ? &targhetta_nome : &targhetta;
+}
+
+void tema_nome_inventario(HDC dc, const RECT& area, const std::string& nome, COLORREF fondo, int px)
+{
+	// Nero con opacita' 24/255 sul fondo della riga, anche durante la selezione.
+	const COLORREF tinta = RGB(GetRValue(fondo) * 231 / 255, GetGValue(fondo) * 231 / 255, GetBValue(fondo) * 231 / 255);
+	// Come nel deposito, ombra di un pixel in basso a destra.
+	RECT ombra = area;
+	OffsetRect(&ombra, 1, 1);
+	pnt_scrivi(dc, ombra, nome.c_str(), tinta, pnt_font(px, false),
+	           DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+	tema_testo(dc, area, nome.c_str(), PntColore::Testo, px, false, DT_LEFT);
+}
+
+void tema_quantita_icona(HDC dc, const RECT& icona, const std::string& quantita)
+{
+	const RECT numero = { icona.left - pnt_s(4), icona.top + pnt_s(15),
+	                      icona.left + pnt_s(20), icona.top + pnt_s(28) };
+	const auto font = pnt_font(11, false);
+	constexpr UINT stile = DT_RIGHT | DT_VCENTER | DT_SINGLELINE;
+	for (POINT spostamento : { POINT{-1, 0}, POINT{1, 0}, POINT{0, -1}, POINT{0, 1} }) {
+		RECT bordo = numero;
+		OffsetRect(&bordo, spostamento.x, spostamento.y);
+		pnt_scrivi(dc, bordo, quantita.c_str(), tema_colore(PntColore::TestoChiaro), font, stile);
+	}
+	pnt_scrivi(dc, numero, quantita.c_str(), tema_colore(PntColore::Testo), font, stile);
+}
+
+void tema_imbuto(HDC dc, PntRiquadro box, int y)
+{
+	// Etichetta senza cornice: solo le sei schede sono cliccabili.
+	// Stessa tavolozza dell'icona di avviso della fornace.
+	const COLORREF bordo = tema_colore(PntColore::FiltroBordo);
+	const COLORREF fondo = tema_colore(PntColore::FiltroFondo);
+	pnt_riempi(dc, box(7, y, 13, 1), bordo);
+	pnt_riempi(dc, box(6, y + 1, 15, 2), bordo);
+	pnt_riempi(dc, box(7, y + 1, 13, 2), fondo);
+	for (int i = 1; i <= 5; ++i) {
+		pnt_riempi(dc, box(6 + i, y + 2 + i, 15 - 2 * i, 1), bordo);
+		pnt_riempi(dc, box(7 + i, y + 2 + i, 13 - 2 * i, 1), fondo);
+	}
+	pnt_riempi(dc, box(11, y + 8, 5, 4), bordo);
+	pnt_riempi(dc, box(12, y + 8, 3, 3), fondo);
+	pnt_riempi(dc, box(11, y + 12, 3, 1), bordo);
+}
+
+RECT tema_controllo_fornace(HDC dc, PntRiquadro pannello, int x, int centro_y, int larghezza, int altezza, int frame)
+{
+	const int y = centro_y - altezza / 2;
+	const RECT area = pannello(x, y, larghezza, altezza);
+	// Riusa la cornice della percentuale, mantenendo angoli e bordi a misura originale.
+	const auto* base = frame >= 0 ? pnt_pezzo_ui("^refining_renewal\\bg_refining_wait_00") : nullptr;
+	if (base) {
+		// Il bordo sopra la percentuale oscilla di un pixel nei quattro fotogrammi di riposo.
+		constexpr int spostamento[] = { 0, 1, 0, -1 };
+		const int scarto = spostamento[frame];
+		// Specchia le quattro righe della sfumatura sotto i comandi laterali.
+		for (int i = 0; i < 4; ++i) {
+			const int margine = i < 2 ? 3 : 1;
+			const int ombra = larghezza - 1 - 2 * margine;
+			const int riga = y + altezza + 3 - i;
+			const RECT r = pannello(x + scarto + margine, riga, ombra, 1);
+			pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, base,
+			                  95, 4 + i, ombra, 1);
+		}
+		// I quattro punti restano negli angoli fissi da 10 x 9 pixel.
+		constexpr int sx[] = { 60, 70, 192, 202 }, sy[] = { 8, 17, 22, 31 };
+		const int dx[] = { 0, 10, larghezza - 10, larghezza };
+		const int dy[] = { y, y + 9, y + altezza - 9, y + altezza };
+		for (int j = 0; j < 3; ++j) {
+			for (int i = 0; i < 3; ++i) {
+				const RECT r = pannello(x + dx[i], dy[j], dx[i+1] - dx[i], dy[j+1] - dy[j]);
+				pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, base,
+				                  sx[i], sy[j], sx[i+1] - sx[i], sy[j+1] - sy[j]);
+			}
+		}
+	} else {
+		tema_intestazione(dc, area);
+	}
+	return area;
+}
+
+void tema_aiuto_fornace(HDC dc, const RECT& r)
+{
+	tema_ombra(dc, r);
+	pnt_riempi(dc, r, tema_colore(PntColore::Aiuto));
+	pnt_bordo(dc, r, tema_colore(PntColore::Bordo));
+}
+
+RECT tema_spunta_fornace(HDC dc, RECT label, bool selezionata)
+{
+	if (const auto* icona = pnt_pezzo_ui(selezionata ? "^tipbox\\checkbox_check" : "^tipbox\\checkbox")) {
+		const int lato = pnt_s(10);
+		pnt_disegna_pezzo(dc, label.left, (label.top + label.bottom - lato) / 2, lato, lato, icona);
+		label.left += lato + pnt_s(3);
+	} else {
+		tema_spunta(dc, label, "", selezionata, false);
+		label.left += std::max(pnt_s(16), 14 * pnt_k()) + pnt_s(2);
+	}
+	return label;
+}
+
+bool tema_pezzo_fornace(HDC dc, const char* nome, RECT r)
+{
+	const auto* bmp = pnt_pezzo_ui(nome);
+	if (!bmp)
+		return false;
+	pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, bmp);
+	return true;
+}
+
+namespace {
+
+int bordo_esagono(int y)
+{
+	return (std::max({0, 11 - y, y - 34}) * 19 + 5) / 11;
+}
+
+// L'esagono arancione e' incorporato nella serie B.
+// Il secondo colpo contiene lo stesso minerale blu senza il materiale opzionale.
+void copri_esagono(HDC dc, PntRiquadro pannello, int frame)
+{
+	const auto* base = pnt_pezzo_ui("^refining_renewal\\bg_refining_process_10");
+	if (!base || base->w != 262 || base->h != 301)
+		return;
+	if (frame < 3) {
+		// Sposta solo il minerale sulla fiamma a riposo.
+		static PntIcona minerale;
+		if (minerale.pixel.empty()) {
+			minerale.w = 40;
+			minerale.h = 46;
+			minerale.pixel.resize(40 * 46);
+			for (int y = 0; y < 46; ++y) {
+				const int bordo = bordo_esagono(y);
+				for (int x = bordo; x < 40 - bordo; ++x)
+					minerale.pixel[y * 40 + x] = base->pixel[(142 + y) * 262 + 111 + x];
+			}
+		}
+		const RECT r = pannello(72 + frame * 10, 122 + frame * 10, 40, 46);
+		pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, &minerale);
+		return;
+	}
+
+	// Nel lampo iniziale sfuma il bordo della fiamma prima che scenda il martello.
+	if (frame < 5) {
+		static PntIcona lampo;
+		if (lampo.pixel.empty()) {
+			lampo.w = 76;
+			lampo.h = 83;
+			lampo.pixel.resize(76 * 83);
+			for (int y = 0; y < lampo.h; ++y) {
+				for (int x = 0; x < lampo.w; ++x) {
+					const int dx = x - 38, dy = y - 37;
+					const int a = std::clamp((38 * 38 - dx * dx - dy * dy) / 3, 0, 255);
+					const auto c = base->pixel[std::max(109, 88 + y) * 262 + 93 + x];
+					lampo.pixel[y * 76 + x] = a == 255 ? c : (uint32_t(a) << 24) |
+					    (((c & 0xff00ff) * a >> 8) & 0xff00ff) | (((c & 0xff00) * a >> 8) & 0xff00);
+				}
+			}
+		}
+		const RECT r = pannello(93, 88, 76, 83);
+		pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, &lampo);
+		return;
+	}
+	const RECT r = pannello(103, 99, 56, 72);
+	pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, base, 103, 99, 56, 72);
+}
+
+// Riusa l'impatto sul minerale blu, con il martello che arriva da destra.
+// Specchia solo la testa e il manico, lasciando fermi il minerale e la fornace.
+bool primo_impatto(HDC dc, PntRiquadro pannello, int fase)
+{
+	static PntIcona impatti[2];
+	auto& bmp = impatti[fase];
+	if (bmp.pixel.empty()) {
+		const auto* base = pnt_pezzo_ui(fase == 0 ? "^refining_renewal\\bg_refining_process_11"
+		                                         : "^refining_renewal\\bg_refining_process_12");
+		const auto* sfondo = pnt_pezzo_ui("^refining_renewal\\bg_refiningB_process_05");
+		if (!base || base->w != 262 || base->h != 301 || !sfondo || sfondo->w != 262 || sfondo->h != 301)
+			return false;
+		bmp = *base;
+		// Ripristina la parete sinistra e segui l'inclinazione del manico sul lato destro.
+		for (int y = 74; y < 164; ++y) {
+			const int riga = y * bmp.w;
+			const int bordo = y < 97 ? 115 : y < 126 ? 112 : 104;
+			for (int x = bordo; x < bmp.w - bordo; ++x)
+				bmp.pixel[riga + x] = base->pixel[riga + bmp.w - 1 - x];
+			for (int x = 30; x < bordo; ++x) {
+				const int centro = fase == 0 ? 119 : 119 + (x - 35) / 12;
+				if (std::abs(y - centro) > 12)
+					continue;
+				bmp.pixel[riga + x] = x < 82 ? sfondo->pixel[riga + x] : base->pixel[riga + bmp.w - 1 - x];
+				bmp.pixel[riga + bmp.w - 1 - x] = base->pixel[riga + x];
+			}
+		}
+	}
+	const RECT r = pannello(0, 0, bmp.w, bmp.h);
+	pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, &bmp);
+	return true;
+}
+
+} // namespace
+
+void tema_colpo_fornace(HDC dc, PntRiquadro pannello, int frame)
+{
+	char file[96];
+	// Dal secondo colpo i fotogrammi sono comuni.
+	if (frame < 3)
+		std::snprintf(file, sizeof(file), "^refining_renewal\\bg_refining_wait_%02d", frame);
+	else
+		std::snprintf(file, sizeof(file), "^refining_renewal\\bg_refining%s_process_%02d",
+		              frame < 9 ? "B" : "", frame);
+	const bool impatto = frame == 7 || frame == 8;
+	const bool disegnato = impatto ? primo_impatto(dc, pannello, frame - 7)
+	                              : tema_pezzo_fornace(dc, file, pannello(0, 0, 262, 301));
+	if (!disegnato)
+		tema_pezzo_fornace(dc, "^refining_renewal\\bg_refining_wait_00", pannello(0, 0, 262, 301));
+	else if (frame < 7)
+		copri_esagono(dc, pannello, frame);
+}
+
+void tema_esito_fornace(HDC dc, PntRiquadro pannello, int indice, bool successo, bool mostra_costo)
+{
+	char file[96];
+	std::snprintf(file, sizeof(file), "^refining_renewal\\bg_refining_%s_%02d", successo ? "success" : "fail", indice);
+	if (!tema_pezzo_fornace(dc, file, pannello(0, 0, 262, 301)))
+		tema_pezzo_fornace(dc, "^refining_renewal\\bg_refining_wait_00", pannello(0, 0, 262, 301));
+	else if (const auto* sfondo = pnt_pezzo_ui(file); !mostra_costo && sfondo && sfondo->w == 262 && sfondo->h == 301) {
+		// Copri l'incavo del costo sotto il pulsante destro con il fondo specchiato di Back.
+		static std::unordered_map<const PntIcona*, PntIcona> fasce;
+		auto& fascia = fasce[sfondo];
+		if (!fascia.w) {
+			fascia = { 131, 13, std::vector<uint32_t>(131 * 13) };
+			for (int y = 0; y < fascia.h; ++y) {
+				const auto* riga = sfondo->pixel.data() + (288 + y) * sfondo->w;
+				std::reverse_copy(riga, riga + fascia.w, fascia.pixel.data() + y * fascia.w);
+			}
+		}
+		const RECT r = pannello(131, 288, fascia.w, fascia.h);
+		pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, &fascia);
+	}
 }
 
 void tema_scorrimento(HDC dc, const RECT& barra, const RECT& cursore)
