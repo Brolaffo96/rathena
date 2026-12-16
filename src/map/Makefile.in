@@ -34,6 +34,9 @@ MAP_OBJ += $(shell find ./skills -maxdepth 1 -type f -name "*.cpp" \
 			| sed -e "s/\.cpp/\.o/g" -e "s/^\.\///")
 MAP_OBJ += $(shell find ./skills -mindepth 2 -type f -name "skill_factory_*.cpp" \
 			| sed -e "s/\.cpp/\.o/g" -e "s/^\.\///")
+# Both map targets link Project NT commands from the custom directory.
+vpath projectnt_%.cpp ../custom
+MAP_OBJ += projectnt_mercato.o projectnt_raffina.o
 #MAP_OBJ += $(shell ls *.c | sed -e "s/\.c/\.o/g")
 MAP_DIR_OBJ = $(MAP_OBJ:%=obj/%)
 MAP_GEN_DIR_OBJ = $(MAP_OBJ:%=obj-gen/%)
