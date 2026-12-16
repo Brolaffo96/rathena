@@ -6966,7 +6966,6 @@ enum e_setpos pc_setpos(map_session_data* sd, uint16 mapindex, int32 x, int32 y,
 	sd->state.workinprogress = WIP_DISABLE_NONE;
 	sd->state.mail_writing = false;
 	sd->state.refineui_open = false;
-	sd->pnt_raffina.reset(); // Project NT: invalida anche i preventivi di @refineui2 al teletrasporto
 	sd->state.stylist_open = false;
 	sd->state.inventory_expansion_confirmation = 0;
 	sd->state.barter_open = false;
@@ -7077,6 +7076,7 @@ enum e_setpos pc_setpos(map_session_data* sd, uint16 mapindex, int32 x, int32 y,
 
 		npc_script_event( *sd, NPCE_LOGOUT );
 
+		sd->pnt_raffina.reset(); // Project NT: cambio server confermato
 		//remove from map, THEN change x/y coordinates
 		unit_remove_map_pc(sd,clrtype);
 		sd->mapindex = mapindex;
@@ -7127,6 +7127,7 @@ enum e_setpos pc_setpos(map_session_data* sd, uint16 mapindex, int32 x, int32 y,
 		buyingstore_close(sd);
 	}
 
+	sd->pnt_raffina.reset(); // Project NT: invalida il preventivo solo dopo i controlli sul teletrasporto
 	if(sd->prev != nullptr){
 		unit_remove_map_pc(sd,clrtype);
 		clif_changemap( *sd, m, x, y );
