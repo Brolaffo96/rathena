@@ -72,15 +72,6 @@ struct Preventivo {
 	bool richiede_consenso() const {
 		return con_carte && !garantito;
 	}
-
-	bool carte_diverse() const {
-		if (!con_carte || copie.size() <= 1)
-			return false;
-		const auto& carte = copie.front().oggetto.card;
-		return std::any_of(copie.begin() + 1, copie.end(), [&](const Copia& c) {
-			return memcmp(carte, c.oggetto.card, sizeof(carte)) != 0;
-		});
-	}
 };
 
 struct Sessione {
@@ -235,8 +226,8 @@ static std::string calcola(map_session_data& sd, Scelta scelta, Preventivo& p) {
 	bool inclusa = false;
 	for (int32 i = 0; i < MAX_INVENTORY; ++i) {
 		const item& it = sd.inventory.u.items_inventory[i];
-		// "All copies" include solo lo stesso oggetto allo stesso livello di partenza, anche cambiando obiettivo.
-		if (it.nameid != prima.oggetto.nameid || it.refine != prima.oggetto.refine || !disponibile(sd, i))
+		if (!rete::stesso_lotto(prima.oggetto.nameid, prima.oggetto.refine, prima.oggetto.card,
+		                        it.nameid, it.refine, it.card) || !disponibile(sd, i))
 			continue;
 		item prova = it;
 		double probabilita = 1;
@@ -475,8 +466,8 @@ int32 preventivo(map_session_data& sd, int32 indice, int32 livello, bool tutte) 
 	p.errore = calcola(sd, { indice, livello, tutte }, p);
 	auto mes = [&](const std::string& testo) { clif_scriptmes(sd, s.npc, testo.c_str()); };
 	if (!p.copie.empty()) {
-		mes(std::string(itemdb_ename(r->prima.oggetto.nameid)) + (p.carte_diverse() ? " (mixed cards)" : "") + " to +" + to_string(livello));
-		if (!tutte && p.con_carte) {
+		mes(std::string(itemdb_ename(r->prima.oggetto.nameid)) + " to +" + to_string(livello));
+		if (p.con_carte) {
 			std::string carte;
 			for (auto id : p.copie.front().oggetto.card) {
 				if (!id)
@@ -590,7 +581,6 @@ static void invia_preventivo(map_session_data& sd, Sessione& s, const rete::Rich
 		r.manca_materiale = p.manca_materiale;
 		r.scaduto = p.scaduto;
 	}
-	r.carte_diverse = p.carte_diverse();
 	dll::manda(sd, rete::ZC_PREVENTIVO, &r, rete::dimensione_riepilogo(sd.pnt_dll));
 }
 

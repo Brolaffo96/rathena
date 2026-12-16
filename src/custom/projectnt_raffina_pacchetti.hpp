@@ -4,8 +4,15 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 
 namespace projectnt::raffina::rete {
+
+// Stessa regola per il conteggio locale e per il preventivo verificato dal server.
+inline bool stesso_lotto(uint32_t id, int livello, const uint32_t (&carte)[4],
+                         uint32_t altro_id, int altro_livello, const uint32_t (&altre_carte)[4]) {
+	return id == altro_id && livello == altro_livello && std::memcmp(carte, altre_carte, sizeof(carte)) == 0;
+}
 
 // La DLL originale usa il protocollo 6 per il ping e ignora i pacchetti del fabbro.
 constexpr uint16_t VERSIONE = 7;

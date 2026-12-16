@@ -53,7 +53,7 @@ function	script	F_PNT_MultiRefiner	{
 	.@singola = pnt_raffina_preventivo(.@r, .@liv, 0);
 	if (!.@singola)
 		close;
-	mes "All copies at the same refine level (including special items)";
+	mes "All copies with the same refine level and slotted cards (including special items)";
 	.@multiple = pnt_raffina_preventivo(.@r, .@liv, 1);
 	.@modo = select("Single:All compatible copies:Cancel");
 	if (.@modo == 3)

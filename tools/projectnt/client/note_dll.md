@@ -1099,8 +1099,8 @@ Senza DLL o con protocollo anteriore alla versione 7 si usano i menu dello stess
 Per comparire nella lista, l'oggetto deve essere identificato, integro e ancora raffinabile.
 Toglilo sia dall'equipaggiamento sia da Equipment Switch. Gli oggetti a noleggio sono esclusi.
 Auto Refiner usa soltanto i costi **Normal** di `refine_db` per il server pre-renewal.
-**All copies** seleziona le copie idonee con lo stesso ID e lo stesso livello di partenza dell'oggetto scelto,
-incluse le copie speciali. Aumentare l'obiettivo non estende la selezione ad altri livelli.
+**All copies** seleziona le copie idonee con lo stesso ID, lo stesso livello di partenza e le stesse
+carte negli stessi slot. Le altre caratteristiche speciali non escludono una copia.
 La lista distingue preferiti, oggetti vincolati, opzioni e grado con i bit di Voce::speciale.
 Le DLL precedenti leggono ancora zero o un valore diverso da zero. Se il nome completo e le
 etichette coincidono, la riga e il suggerimento indicano anche la posizione della prima copia
@@ -1120,8 +1120,7 @@ Il riepilogo sopra lo storico indica materiali e Zeny usati e conservati.
 **Back** ricarica l'inventario dal fabbro. Dopo un successo singolo, se la copia e' ancora idonea,
 **Refine** permette di proseguire di un livello. Il costo del tentativo successivo e' distinto da quello precedente.
 La finestra e il dialogo NPC chiedono conferma solo per i tentativi a rischio.
-Nel dialogo senza DLL, **Single** elenca le carte della copia scelta in ordine di slot, comprese
-le ripetizioni. **All** segnala "mixed cards" se le copie hanno carte diverse.
+Nel dialogo senza DLL, **Single** e **All** elencano le carte in ordine di slot, comprese le ripetizioni.
 
 **Aspetto della finestra**. Refine usa lo stesso sistema di finestre di Project NT Settings e del catalogo.
 Si trascina dalla barra del titolo. Il pulsante di riduzione conserva la scelta.
@@ -1171,9 +1170,8 @@ se la posizione manca. La scelta precedente resta valida solo se il server la ri
 Ogni nuova scelta invalida il codice precedente. Il server ricalcola il preventivo alla conferma e respinge
 cambi di copie, costi o probabilita'. La sessione richiede la vicinanza al fabbro e non ha un limite di tempo.
 Il teletrasporto invalida il preventivo solo quando il personaggio si sposta.
-Dal protocollo 15 il preventivo indica se le carte delle copie selezionate sono diverse.
-In quel caso la fornace mostra il nome base con "mixed cards". Con server precedenti
-il nome base evita di attribuire le carte della prima copia all'intero lotto.
+La DLL rifiuta i preventivi che segnalano carte diverse nello stesso lotto (campo disponibile
+dal protocollo 15). Aggiornare il map-server per garantire la selezione corretta con ogni versione della DLL.
 L'esito indica la scadenza con un campo dedicato. Solo per i server precedenti si legge il testo.
 Aggiornare anche lo script NPC insieme al map-server: il numero di copie e' positivo
 e pnt_raffina_rischio controlla separatamente la necessita' di conferma.
@@ -1212,8 +1210,9 @@ test_esito.exe
 5. Prova un'armatura da +0 a +7 con 7 Elunium e 14.000 Zeny. La probabilita' cumulativa e' del 9,6%.
    Se si rompe tentando +5, verifica insieme la distruzione a +5 e i 2 Elunium conservati.
    Verifica 10.000 Zeny spesi e 4.000 conservati. Premi **Back** e verifica che l'armatura non compaia piu'.
-6. Apri la finestra con due copie identiche senza carte. Disequipaggia una terza copia con carte dello stesso
-   livello di raffinazione e scegli **All** con un obiettivo a rischio. La conferma richiede il consenso.
+6. Apri la finestra con due copie identiche senza carte. Disequipaggia una terza copia con carte ma con lo stesso
+   ID e livello di raffinazione: **All** non deve includerla. Apri poi **All** su due copie identiche con carte
+   e un obiettivo a rischio: la conferma richiede comunque il consenso per il rischio.
    Se cambi le copie dopo il preventivo, il server deve rifiutare senza consumare nulla.
 7. Dopo un successo singolo con carte scegli **Refine** verso un livello a rischio. Verifica il nuovo
    obiettivo, la percentuale, i costi, l'avviso e il consenso. **Back** ripristina il risultato precedente.

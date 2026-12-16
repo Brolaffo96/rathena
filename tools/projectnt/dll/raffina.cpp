@@ -297,10 +297,10 @@ bool livello_aumentato()
 	return g.corrente.scelta.riga < g.righe.size() && g.corrente.scelta.livello > g.righe[g.corrente.scelta.riga].livello;
 }
 
-// I server precedenti potevano includere in All copie con un livello iniziale diverso.
+// I server precedenti potevano includere in All copie con livello o carte diversi.
 bool gruppo_valido(const rete::Riepilogo& p, uint8_t livello, bool tutte)
 {
-	return p.gruppi == 1 && p.da[0].da == livello && p.totale && p.da[0].numero == p.totale &&
+	return !p.carte_diverse && p.gruppi == 1 && p.da[0].da == livello && p.totale && p.da[0].numero == p.totale &&
 	       p.totale == (tutte ? p.compatibili : 1);
 }
 
@@ -339,12 +339,8 @@ rete::Riepilogo senza_preventivo()
 	std::copy_n(g.corrente.preventivo.conto.tassi, rete::LIVELLI, p.tassi);
 	const auto& voce = g.righe[g.corrente.scelta.riga];
 	for (const auto& v : g.righe) {
-		if (v.id != voce.id || v.livello != voce.livello)
-			continue;
-		p.compatibili += v.numero;
-		if (g.corrente.scelta.tutte && (carte_inserite(voce) || carte_inserite(v)) &&
-		    memcmp(voce.carte, v.carte, sizeof(v.carte)))
-			p.carte_diverse = 1;
+		if (rete::stesso_lotto(voce.id, voce.livello, voce.carte, v.id, v.livello, v.carte))
+			p.compatibili += v.numero;
 	}
 	if (g.corrente.preventivo.conto.compatibili)
 		p.compatibili = g.corrente.preventivo.conto.compatibili;
@@ -889,9 +885,7 @@ void nome_fornace(HDC dc, bool sfondo)
 		return;
 	const auto& voce = g.righe[g.corrente.scelta.riga];
 	string descrizione = nome_equipaggiamento(voce, true);
-	if (g.corrente.preventivo.conto.carte_diverse)
-		descrizione = nome(voce.id) + " (mixed cards)";
-	else if (!g.corrente.preventivo.stato_esteso && g.corrente.preventivo.conto.totale > 1 && g.corrente.preventivo.conto.con_carte)
+	if (!g.corrente.preventivo.stato_esteso && g.corrente.preventivo.conto.totale > 1 && g.corrente.preventivo.conto.con_carte)
 		descrizione = nome(voce.id);
 	const string oggetto = "+" + to_string(voce.livello) + " " + descrizione;
 	const RECT titolo = sfondo ? pannello(8, 228, 246, 17) : pannello(24, 0, 214, 25);

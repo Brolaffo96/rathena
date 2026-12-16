@@ -175,16 +175,18 @@ void prova(bool carte_diverse, int versione) {
 	assert(letto.stato_esteso && letto.conto.carte_diverse == p.carte_diverse);
 	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, sizeof(p));
 	disegna();
-	if (!schermo.count(carte_diverse ? "+7 Knife [3] (mixed cards)" : "+7 Knife (Poring Card)"))
-		exit(3);
 	if (carte_diverse) {
-		clic("Decrease");
+		inviato = 0;
+		clic(schermo.count("Refine 2 ea.") ? "Refine 2 ea." : "Refine");
 		disegna();
-		if (!schermo.count("+7 Knife [3] (mixed cards)"))
+		if (inviato || schermo.count("Confirm")) {
+			fprintf(stderr, "Lotto con carte diverse confermabile\n");
 			exit(5);
-		clic("Increase");
-		raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, sizeof(p));
+		}
+		raffina_chiudi();
+		return;
 	}
+	assert(schermo.count("+7 Knife (Poring Card)"));
 	clic("Refine 2 ea.");
 	clic("I accept item and card loss on failure.");
 	disegna();
@@ -737,7 +739,34 @@ void prova_rilascio_dopo_apertura(int versione, bool prima_del_preventivo, bool 
 	raffina_chiudi();
 }
 
+void prova_tutte_per_carte(bool con_carte) {
+	raffina_benvenuto(15, 1);
+	rete::Lista lista{1, 0, 2};
+	lista.voci[0] = {1201, 1, 2, 7, 0, 10, rete::Arma};
+	lista.voci[1] = {1201, 3, 1, 7, rete::Speciale, 10, rete::Arma, 0, {4001}};
+	if (con_carte) {
+		lista.voci[0] = {1201, 1, 2, 7, rete::Speciale, 10, rete::Arma, 0, {4001}};
+		lista.voci[1] = {1201, 3, 1, 7, 0, 10, rete::Arma};
+		lista.voci[2] = {1201, 4, 1, 7, rete::Speciale, 10, rete::Arma, 0, {0, 4001}};
+		lista.voci[3] = {1201, 5, 1, 7, rete::Speciale, 10, rete::Arma, 0, {4002}};
+		lista.totale = 4;
+	}
+	raffina_pacchetto(rete::ZC_LISTA, (const char*)&lista, offsetof(rete::Lista, voci) + lista.totale * sizeof(rete::Voce));
+	disegna();
+	assert(schermo.count("All (2)"));
+	rete::Riepilogo p{1, 1, 2, 1, 0, 50, 1, 1};
+	p.con_carte = con_carte;
+	p.da[0] = {1, 7, "60%"};
+	p.costo[0] = {1010, 1};
+	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, sizeof(p));
+	clic("All (2)");
+	assert(scelta.tutte && scelta.riga == 0);
+	raffina_chiudi();
+}
+
 int main() {
+	prova_tutte_per_carte(false);
+	prova_tutte_per_carte(true);
 	prova_copie_distinguibili();
 	for (int versione : {7, 13, 14, 15})
 		prova_rilascio_lista_vuota(versione);
@@ -773,7 +802,8 @@ int main() {
 	assert(riepilogo(5, 2, 4, 6) == "Total 5    Succeeded 2\nDestroyed 3    From +4 to +6");
 	assert(ricevuta_zeny(15000, 10000) == "Zeny: 10,000 spent, 5,000 kept");
 	assert(ricevuta_zeny(350, 350) == "Zeny: 350 spent, 0 kept");
-	prova(true, 10);
+	prova(true, 15);
+	prova(false, 10);
 	prova(false, 13);
-	prova(true, 14);
+	prova(false, 14);
 }
