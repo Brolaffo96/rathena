@@ -48,7 +48,7 @@ struct Finestra {
 	std::vector<int> livelli; // indici dei soli tentativi a rischio
 	int pagina_esito = 0;
 	bool ritorno = false;
-	uint16_t posizione_attesa = 0; // rilascio di un oggetto non ancora in lista
+	uint16_t posizione_attesa = 0; // rilascio in attesa della lista aggiornata
 	bool anteprima = false;
 	rete::Richiesta prossima = {};
 	rete::PreventivoLetto preventivo_prossimo = {};
@@ -1569,11 +1569,9 @@ void raffina_rilascia(int x, int y, uint16_t indice)
 		return;
 	// CZ_ITEM_THROW2 parte da 2, mentre la lista del raffinatore parte da 1.
 	const uint16_t posizione = indice - 1;
-	if (!seleziona_posizione(posizione)) {
-		if (!aggiorna_lista) {
-			pnt_avviso("Reopen the refiner to update the item list.", 4000);
-			return;
-		}
+	// La stessa posizione puo' ora contenere un altro oggetto. Dal 14
+	// risolvi ogni rilascio sulla nuova lista, incluse le copie raggruppate.
+	if (aggiorna_lista) {
 		if (!pnt_manda(rete::CZ_RITORNO, &g.scelta.sessione, sizeof(g.scelta.sessione)))
 			return;
 		g.posizione_attesa = posizione;
@@ -1582,6 +1580,9 @@ void raffina_rilascia(int x, int y, uint16_t indice)
 		g.ritorno = true;
 		g.attesa = g.aggiorna = false;
 		g.preventivo.conto = {};
+	} else if (!seleziona_posizione(posizione)) {
+		pnt_avviso("Reopen the refiner to update the item list.", 4000);
+		return;
 	}
 	aggiorna_controlli();
 }

@@ -1147,9 +1147,10 @@ Abbina la posizione in inventario di ogni copia aggiuntiva alla riga della prima
 Dopo un successo singolo la finestra richiede subito la lista per il prossimo tentativo.
 Con un server precedente al protocollo 14, **Back** riusa questa anteprima. Dal 14 richiede
 una lista aggiornata e annulla il preventivo dell'anteprima.
-La DLL usa la versione indicata in BENVENUTO anche per un oggetto trascinato sulla fornace
-che non e' ancora in lista. Dal 14 aggiorna la lista, anche se vuota o in attesa del primo preventivo.
-Con i server precedenti invita a riaprire la finestra e conserva la scelta corrente.
+Dal protocollo 14 ogni rilascio sulla fornace aggiorna la lista prima di cercare la posizione trascinata.
+La posizione puo' contenere un altro oggetto, anche con filtri attivi o in attesa del primo preventivo.
+Se BENVENUTO indica una versione precedente, la DLL usa la lista corrente e invita a riaprire la finestra
+se la posizione manca. La scelta precedente resta valida solo se il server la riconosce ancora.
 Ogni nuova scelta invalida il codice precedente. Il server ricalcola il preventivo alla conferma e respinge
 cambi di copie, costi o probabilita'. La sessione richiede la vicinanza al fabbro e non ha un limite di tempo.
 Dal protocollo 15 il preventivo indica se le carte delle copie selezionate sono diverse.

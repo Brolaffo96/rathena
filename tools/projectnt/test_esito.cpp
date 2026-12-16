@@ -393,7 +393,8 @@ void prova_consumi() {
 	assert(esito.raggiunte[5] == 1 && esito.rotte[5] == 1);
 }
 
-void prova_rilascio_con_filtro() {
+void prova_rilascio_con_filtro(int versione) {
+	raffina_benvenuto(versione, 1);
 	rete::Lista lista{1, 0, 2};
 	lista.voci[0] = {1201, 1, 2, 7, 0, 10, rete::Arma};
 	lista.voci[1] = {2102, 2, 2, 4, 0, 10, rete::Armatura, rete::Scudo};
@@ -403,12 +404,12 @@ void prova_rilascio_con_filtro() {
 	rete::Riepilogo p{1, 1, 2, 1, 0, 50, 1, 1};
 	p.da[0] = {1, 7, "60%"};
 	p.costo[0] = {1010, 1};
-	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, sizeof(p));
+	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, rete::dimensione_riepilogo(versione));
 	clic("W");
 	clic("All (2)");
 	assert(scelta.tutte && scelta.riga == 0);
 	p.totale = p.da[0].numero = p.costo[0].numero = 2;
-	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, sizeof(p));
+	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, rete::dimensione_riepilogo(versione));
 
 	RECT finestra{};
 	assert(raffina_rect(finestra));
@@ -433,6 +434,12 @@ void prova_rilascio_con_filtro() {
 	rilascia(finestra.left + 20);
 	assert(!inviato && schermo.count("active W"));
 	rilascia(finestra.right - 100);
+	if (versione >= 14) {
+		assert(inviato == rete::CZ_RITORNO);
+		raffina_pacchetto(rete::ZC_RITORNO, (const char*)&lista, offsetof(rete::Lista, voci) + 2 * sizeof(rete::Voce));
+		raffina_pacchetto(rete::ZC_COPIE, (const char*)&pos, offsetof(rete::Posizioni, copie) + 2 * sizeof(pos.copie[0]));
+		disegna();
+	}
 	assert(inviato == rete::CZ_SCELTA && schermo.count("active Sh"));
 	assert(!scelta.tutte && scelta.riga == 1 && scelta.posizione == 3 && scelta.livello == 5);
 	raffina_chiudi();
@@ -487,10 +494,12 @@ void prova_rilascio_lista_vuota(int versione) {
 	raffina_chiudi();
 }
 
-void prova_rilascio_dopo_apertura(int versione, bool prima_del_preventivo) {
+void prova_rilascio_dopo_apertura(int versione, bool prima_del_preventivo, bool scambio = false) {
 	raffina_benvenuto(versione, 1);
 	rete::Lista lista{17, 0, 1};
 	lista.voci[0] = {1201, 1, 1, 7, 0, 10, rete::Arma};
+	if (scambio)
+		lista.voci[0].posizione = 3; // Lo scudo prende il posto occupato prima dal coltello.
 	const int base = offsetof(rete::Lista, voci);
 	raffina_pacchetto(rete::ZC_LISTA, (const char*)&lista, base + sizeof(rete::Voce));
 	rete::Riepilogo p{17, 1, 1, 1, 0, 50, 1, 1};
@@ -518,6 +527,7 @@ void prova_rilascio_dopo_apertura(int versione, bool prima_del_preventivo) {
 		exit(1);
 	}
 	lista.totale = 2;
+	lista.voci[0].posizione = 1;
 	lista.voci[1] = {2102, 2, 2, 4, 0, 10, rete::Armatura, rete::Scudo};
 	raffina_pacchetto(rete::ZC_RITORNO, (const char*)&lista, base + 2 * sizeof(rete::Voce));
 	assert(inviato == rete::CZ_RITORNO); // Nessuna scelta arbitraria in attesa delle posizioni.
@@ -547,13 +557,17 @@ int main() {
 	for (int versione : {7, 13, 14, 15})
 		prova_rilascio_lista_vuota(versione);
 	for (int versione : {13, 14, 15})
-		for (bool prima : {false, true})
+		for (bool prima : {false, true}) {
 			prova_rilascio_dopo_apertura(versione, prima);
+			if (versione >= 14)
+				prova_rilascio_dopo_apertura(versione, prima, true);
+		}
 	prova_preventivo_in_attesa();
 	prova_lotto_precedente(true);
 	prova_lotto_precedente(false);
 	prova_scarto();
-	prova_rilascio_con_filtro();
+	for (int versione : {13, 14, 15})
+		prova_rilascio_con_filtro(versione);
 	for (int versione : {7, 8, 9, 10, 11})
 		prova_garanzia_precedente(versione);
 	prova_scadenza(true);
