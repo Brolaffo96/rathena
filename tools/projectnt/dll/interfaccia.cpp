@@ -984,10 +984,9 @@ bool g_destro_al_gioco = false;
 // Un nuovo clic nell'inventario invece inizia un'operazione distinta.
 bool clic_inventario(int x, int y)
 {
-	for (int i = g_nfin - 1; i >= 0; --i)
-		if (pnt_dentro(g_fin[i].r, x, y))
-			return g_fin[i].p == *reinterpret_cast<uintptr_t*>(GESTORE_FINESTRE + 0x1bc);
-	return false;
+	// Dopo la chiusura dell'ultima finestra nostra g_fin non si aggiorna piu'.
+	const auto inventario = *reinterpret_cast<uintptr_t*>(GESTORE_FINESTRE + 0x1bc);
+	return inventario && pnt_gravity_sotto(x, y) == inventario;
 }
 
 bool gestisci(UINT msg, WPARAM wp, LPARAM lp)
