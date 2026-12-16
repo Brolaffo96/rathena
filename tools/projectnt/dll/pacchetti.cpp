@@ -179,7 +179,9 @@ void ricevuto(const char* buf, int len)
 void manda_ciao()
 {
 	char dati[2 + 16] = {};
-	memcpy(dati, &PROTOCOLLO, 2);
+	// Senza il controllo dello scarto a terra il fabbro deve usare il dialogo NPC (v6).
+	const uint16_t protocollo = g_send ? PROTOCOLLO : 6;
+	memcpy(dati, &protocollo, sizeof(protocollo));
 	const char* v = pnt_versione();
 	size_t n = strlen(v);
 	if (n > 15)
