@@ -301,22 +301,27 @@ void prova_preventivo_in_attesa() {
 	raffina_chiudi();
 }
 
-void prepara_singola(int versione, bool anteprima = false) {
+void prepara_singola(int versione, bool anteprima = false, bool con_carta = false) {
 	const uint32_t sessione = anteprima ? 2 : 1;
-	const uint8_t livello = anteprima ? 4 : 3;
+	const uint8_t livello = static_cast<uint8_t>((con_carta ? 6 : 3) + anteprima);
 	rete::Lista lista{sessione, 0, 1};
 	lista.voci[0] = {1201, 1, 1, livello, 0, 10, rete::Arma};
+	if (con_carta) {
+		lista.voci[0].speciale = rete::Speciale;
+		lista.voci[0].carte[0] = 4001;
+	}
 	raffina_pacchetto(anteprima ? rete::ZC_RITORNO : rete::ZC_LISTA, (const char*)&lista, offsetof(rete::Lista, voci) + sizeof(rete::Voce));
 	// Una risposta tardiva alla lista non deve annullare il preventivo successivo.
 	if (anteprima && versione == 15)
 		raffina_pacchetto(rete::ZC_RITORNO, (const char*)&sessione, sizeof(sessione));
 	rete::Riepilogo p{sessione, 1, 1, 1, 0, 50, 1, 1};
 	p.codice = anteprima ? 42 : 21;
-	p.da[0] = {1, livello, "100%"};
-	p.tassi[livello] = 10000;
+	p.speciali = p.con_carte = con_carta;
+	p.garantito = livello < 7;
+	p.da[0] = p.garantito ? rete::Gruppo{1, livello, "100%"} : rete::Gruppo{1, livello, "60%"};
+	p.tassi[livello] = p.garantito ? 10000 : 6000;
 	p.disponibili[0] = 2;
 	p.costo[0] = {1010, 1};
-	p.garantito = 1;
 	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, rete::dimensione_riepilogo(versione));
 }
 
@@ -469,6 +474,36 @@ void prova_ritorno(int versione, bool ripeti) {
 		fprintf(stderr, "Back v%d: richiesta %d errata dopo anteprima\n", versione, inviato);
 		exit(1);
 	}
+	raffina_chiudi();
+}
+
+void prova_consenso_ripetizione() {
+	raffina_benvenuto(15, 1);
+	prepara_singola(15, false, true);
+	clic("Refine");
+	assert(inviato == rete::CZ_CONFERMA && confermata.codice == 21 && !confermata.consenso_carte);
+	rete::Esito e{1, "Success", 1};
+	e.ritorno = 2;
+	e.carte_uniformi = 1;
+	e.carte[0] = 4001;
+	raffina_pacchetto(rete::ZC_ESITO, (const char*)&e, sizeof(e));
+	prepara_singola(15, true, true);
+	Sleep(1500);
+	inviato = 0;
+
+	const char* consenso = "I accept item and card loss on failure.";
+	clic("Refine");
+	clic("Confirm");
+	assert(!inviato);
+	clic(consenso);
+	clic("Back");
+	clic("Refine");
+	clic("Confirm");
+	assert(!inviato); // Tornando all'esito si perde il consenso precedente.
+	clic(consenso);
+	clic("Confirm");
+	assert(inviato == rete::CZ_CONFERMA && confermata.sessione == 2 &&
+	       confermata.codice == 42 && confermata.consenso_carte == 1);
 	raffina_chiudi();
 }
 
@@ -732,6 +767,7 @@ int main() {
 	prova_ritorno(14, false);
 	prova_ritorno(12, true);
 	prova_ritorno(15, true);
+	prova_consenso_ripetizione();
 	using namespace projectnt::raffina;
 	assert(riepilogo(1, 1, 0, 4) == "Total 1    Succeeded 1\nDestroyed 0    From +0 to +4");
 	assert(riepilogo(5, 2, 4, 6) == "Total 5    Succeeded 2\nDestroyed 3    From +4 to +6");
