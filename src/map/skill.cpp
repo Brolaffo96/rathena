@@ -10278,8 +10278,8 @@ int32 skill_castfix(block_list *bl, uint16 skill_id, uint16 skill_lv) {
 		// These cast time reductions are processed even if the skill fails
 		if (sc != nullptr && !sc->empty()) {
 			// Magic Strings stacks additively with item bonuses
-			if (!(flag&2) && sc->getSCE(SC_POEMBRAGI))
-				reduce_cast_rate += sc->getSCE(SC_POEMBRAGI)->val2;
+			if (!(flag&2) && sc->getSCE(SC_POEMBRAGI)) // Project NT: non per Acid Demonstration
+				reduce_cast_rate += projectnt::bragi_lancio(skill_id, sc->getSCE(SC_POEMBRAGI)->val2);
 			// Project NT
 			if (!(flag&2) && sc->getSCE(SC_NT_BRAGICAST))
 				reduce_cast_rate += sc->getSCE(SC_NT_BRAGICAST)->val1;
@@ -10577,7 +10577,7 @@ int32 skill_delayfix(block_list *bl, uint16 skill_id, uint16 skill_lv)
 
 	if (!(delaynodex&2)) {
 		if (sc != nullptr && !sc->empty()) {
-			if (sc->getSCE(SC_POEMBRAGI)) // Project NT: su Arrow Vulcan e Acid Demonstration Bragi toglie al massimo il 50%
+			if (sc->getSCE(SC_POEMBRAGI)) // Project NT: al massimo il 50% su Arrow Vulcan, niente su Acid Demonstration
 				delay += projectnt::bragi_ritardo(skill_id, sc->getSCE(SC_POEMBRAGI)->val3);
 			// Project NT
 			if (sc->getSCE(SC_NT_BRAGIDELAY))

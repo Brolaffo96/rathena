@@ -211,12 +211,19 @@ namespace projectnt {
 	// Mind Breaker dei giocatori: MATK in piu' per livello (10 ... 30%), riesce sempre (mindbreaker.cpp)
 	inline constexpr int32 MINDBREAKER_MATK_BASE = 5;
 	inline constexpr int32 MINDBREAKER_MATK_PER_LV = 5;
-	// Skill su cui Poem of Bragi toglie al massimo questa % del ritardo (Acid Demonstration: prova del 16/12/2026)
+	// Skill su cui Poem of Bragi toglie al massimo questa % del ritardo
 	inline constexpr int32 BRAGI_RITARDO_MAX = 50;
+	// Acid Demonstration: Bragi non ha effetto, ne' sul lancio ne' sul ritardo (0,75 s fissi in skill_db)
+	inline bool bragi_escluso(uint16 skill_id) {
+		return skill_id == CR_ACIDDEMONSTRATION;
+	}
+	inline int32 bragi_lancio(uint16 skill_id, int32 riduzione) {
+		return bragi_escluso(skill_id) ? 0 : riduzione;
+	}
 	inline int32 bragi_ritardo(uint16 skill_id, int32 riduzione) {
-		if (skill_id == CG_ARROWVULCAN || skill_id == CR_ACIDDEMONSTRATION)
-			return std::min(riduzione, BRAGI_RITARDO_MAX);
-		return riduzione;
+		if (bragi_escluso(skill_id))
+			return 0;
+		return skill_id == CG_ARROWVULCAN ? std::min(riduzione, BRAGI_RITARDO_MAX) : riduzione;
 	}
 	// Weapon Refine: 5 livelli, ognuno arriva a +2 (Lv 1: +2 ... Lv 5: +10)
 	inline int32 weaponrefine_max(int32 skill_lv) {

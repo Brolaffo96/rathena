@@ -777,8 +777,8 @@ DESCRIZIONI.update({
     "CR_ACIDDEMONSTRATION": {
         "desc": "Throws a Bottle Grenade and an Acid Bottle at an enemy. The damage grows with your INT and with the "
                 "VIT of the target, is halved against players and never misses. Each level adds one hit and 1% chance "
-                "to break the weapon and the armor of a player. Poem of Bragi reduces its After Cast Delay by 50% at "
-                "most. Consumes 1 Bottle Grenade and 1 Acid Bottle.",
+                "to break the weapon and the armor of a player. It can be used once every 0.75 seconds and is not "
+                "affected by Poem of Bragi. Consumes 1 Bottle Grenade and 1 Acid Bottle.",
         "lv": _lv([(i, i) for i in range(1, 11)], "{} hits, {}% chance to break"),
     },
     "HW_NAPALMVULCAN": {
