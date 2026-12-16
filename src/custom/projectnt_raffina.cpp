@@ -331,8 +331,7 @@ static std::string esegui(map_session_data& sd, rete::Esito& esito, bool consens
 			achievement_update_objective(&sd, AG_ENCHANT_FAIL, 1, 1);
 		}
 	}
-	return "Total " + to_string(p.copie.size()) + "    Succeeded " + to_string(esito.riuscite) +
-	       "\nDestroyed " + to_string(p.copie.size() - esito.riuscite) + "    Target +" + to_string(p.scelta.livello);
+	return riepilogo(p.copie.size(), esito.riuscite, p.copie.front().oggetto.refine, p.scelta.livello);
 }
 
 static uint32 nuovo_id() {

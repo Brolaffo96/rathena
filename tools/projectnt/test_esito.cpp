@@ -407,6 +407,8 @@ int main() {
 	prova_ritorno(13);
 	prova_ritorno(14);
 	using namespace projectnt::raffina;
+	assert(riepilogo(1, 1, 0, 4) == "Total 1    Succeeded 1\nDestroyed 0    From +0 to +4");
+	assert(riepilogo(5, 2, 4, 6) == "Total 5    Succeeded 2\nDestroyed 3    From +4 to +6");
 	assert(ricevuta_zeny(15000, 10000) == "Zeny: 10,000 spent, 5,000 kept");
 	assert(ricevuta_zeny(350, 350) == "Zeny: 350 spent, 0 kept");
 	prova(true, 10);

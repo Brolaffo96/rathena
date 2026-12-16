@@ -51,6 +51,11 @@ inline bool risolvi(const Passi& passi, int da, int obiettivo, double tiro, Cons
 	return true;
 }
 
+inline std::string riepilogo(size_t totale, size_t riuscite, int da, int obiettivo) {
+	return "Total " + std::to_string(totale) + "    Succeeded " + std::to_string(riuscite) +
+	       "\nDestroyed " + std::to_string(totale - riuscite) + "    From +" + std::to_string(da) + " to +" + std::to_string(obiettivo);
+}
+
 inline std::string ricevuta_zeny(int64_t massimo, uint32_t spesi) {
 	auto importo = [](int64_t n) {
 		auto testo = std::to_string(n);
