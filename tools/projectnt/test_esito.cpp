@@ -1,7 +1,7 @@
 // Da un prompt MSVC x86, nella radice del progetto:
 // cl /EHsc /std:c++17 tools/projectnt/test_esito.cpp tools/projectnt/dll/raffina.cpp user32.lib gdi32.lib
 #include "dll/projectnt.hpp"
-#include "../../src/custom/projectnt_raffina_pacchetti.hpp"
+#include "dll/raffina_lettura.hpp"
 #include "../../src/custom/projectnt_raffina_esito.hpp"
 #include <cassert>
 #include <cstdio>
@@ -77,6 +77,11 @@ void clic(const char* testo) {
 	assert(raffina_mouse(WM_LBUTTONDOWN, x, y, 0));
 	raffina_mouse(WM_LBUTTONUP, x, y, 0);
 }
+static_assert(rete::dimensione_riepilogo(7) == 820);
+static_assert(rete::dimensione_riepilogo(9) == 900);
+static_assert(rete::dimensione_riepilogo(12) == 942);
+static_assert(rete::dimensione_riepilogo(14) == 946);
+static_assert(rete::dimensione_riepilogo(15) == 947);
 static_assert(rete::dimensione_esito(7) == 294);
 static_assert(rete::dimensione_esito(10) == 298);
 static_assert(rete::dimensione_esito(13) == 302);
@@ -100,7 +105,15 @@ void prova(bool carte_diverse, int versione) {
 	p.totale = p.da[0].numero = p.costo[0].numero = 2;
 	p.zeny = 100;
 	p.speciali = carte_diverse ? 1 : 2;
+	p.carte_diverse = carte_diverse;
+	rete::PreventivoLetto letto;
+	assert(!rete::leggi_preventivo((const char*)&p, 945, scelta, letto));
+	assert(rete::leggi_preventivo((const char*)&p, 946, scelta, letto));
+	assert(letto.consenso && !letto.carte_note && !letto.conto.carte_diverse);
 	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, sizeof(p));
+	disegna();
+	if (!schermo.count(carte_diverse ? "+7 Knife [3] (mixed cards)" : "+7 Knife (Poring Card)"))
+		exit(3);
 	clic("Refine 2 ea.");
 	clic("I accept item and card loss on failure.");
 	clic("Confirm");
@@ -124,6 +137,24 @@ void prova(bool carte_diverse, int versione) {
 		exit(1);
 	}
 	raffina_chiudi();
+}
+
+void prova_scadenza(bool precedente) {
+	rete::Lista lista{1, 0, 1};
+	lista.voci[0] = {1201, 1, 1, 3, 0, 10, rete::Arma};
+	raffina_pacchetto(rete::ZC_LISTA, (const char*)&lista, offsetof(rete::Lista, voci) + sizeof(rete::Voce));
+	rete::Riepilogo p{1, 1, 1, 1, 0, 50, 1, 1};
+	p.da[0] = {1, 3, "100%"};
+	p.costo[0] = {1010, 1};
+	p.garantito = 1;
+	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, rete::dimensione_riepilogo(precedente ? 14 : 15));
+	clic("Refine");
+	unsigned char dati[320] = {1};
+	strcpy_s(reinterpret_cast<char*>(dati + 4), 128, precedente ? rete::SCADUTO : "Session ended");
+	dati[319] = 1;
+	raffina_pacchetto(rete::ZC_ESITO, (const char*)dati, precedente ? 319 : 320);
+	if (raffina_aperta())
+		exit(4);
 }
 
 void prova_ritorno(int versione) {
@@ -188,6 +219,8 @@ void prova_scarto() {
 
 int main() {
 	prova_scarto();
+	prova_scadenza(true);
+	prova_scadenza(false);
 	prova_consumi();
 	prova_ritorno(13);
 	prova_ritorno(14);

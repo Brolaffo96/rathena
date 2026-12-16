@@ -17,6 +17,7 @@ constexpr uint16_t VERSIONE_ZENY = 11;
 constexpr uint16_t VERSIONE_TASSI = 12;
 constexpr uint16_t VERSIONE_CONSENSO = 13;
 constexpr uint16_t VERSIONE_CARTE = 14;
+constexpr uint16_t VERSIONE_STATO = 15;
 constexpr uint16_t ZC_COPIE = 54;
 constexpr uint16_t CZ_SCELTA = 50, CZ_CONFERMA = 51, CZ_ANNULLA = 52, CZ_RITORNO = 53;
 constexpr uint16_t ZC_LISTA = 50, ZC_PREVENTIVO = 51, ZC_ESITO = 52, ZC_RITORNO = 53;
@@ -80,6 +81,7 @@ struct Riepilogo {
 	uint16_t livello_equip, tassi[LIVELLI]; // su 10000, 65535 se non configurato
 	// Dal protocollo 13. Tutte le copie hanno lo stesso livello iniziale e obiettivo.
 	uint8_t garantito, con_carte, manca_materiale, scaduto;
+	uint8_t carte_diverse; // dal protocollo 15, calcolato sulle copie del preventivo
 };
 
 struct Esito {
@@ -92,21 +94,37 @@ struct Esito {
 	uint32_t zeny_spesi; // dal protocollo 11: addebito effettivo, inclusi i tentativi falliti
 	uint8_t carte_uniformi; // dal protocollo 14: solo le copie riuscite
 	uint32_t carte[4];
+	uint8_t scaduto; // dal protocollo 15
 };
 #pragma pack(pop)
+
+constexpr std::size_t dimensione_riepilogo(uint16_t versione) {
+	if (versione < VERSIONE_SCORTE) return offsetof(Riepilogo, disponibili);
+	if (versione < VERSIONE_TASSI) return offsetof(Riepilogo, livello_equip);
+	if (versione < VERSIONE_CONSENSO) return offsetof(Riepilogo, garantito);
+	if (versione < VERSIONE_STATO) return offsetof(Riepilogo, carte_diverse);
+	return sizeof(Riepilogo);
+}
+
+constexpr bool dimensione_riepilogo_valida(std::size_t n) {
+	return n == dimensione_riepilogo(VERSIONE) || n == dimensione_riepilogo(VERSIONE_SCORTE) ||
+	       n == dimensione_riepilogo(VERSIONE_TASSI) || n == dimensione_riepilogo(VERSIONE_CONSENSO) ||
+	       n == dimensione_riepilogo(VERSIONE_STATO);
+}
 
 constexpr std::size_t dimensione_esito(uint16_t versione) {
 	if (versione < VERSIONE_STORICO) return offsetof(Esito, riuscite);
 	if (versione < VERSIONE_RITORNO) return offsetof(Esito, ritorno);
 	if (versione < VERSIONE_ZENY) return offsetof(Esito, zeny_spesi);
 	if (versione < VERSIONE_CARTE) return offsetof(Esito, carte_uniformi);
+	if (versione < VERSIONE_STATO) return offsetof(Esito, scaduto);
 	return sizeof(Esito);
 }
 
 constexpr bool dimensione_esito_valida(std::size_t n) {
 	return n == dimensione_esito(0) || n == dimensione_esito(VERSIONE_STORICO) ||
 	       n == dimensione_esito(VERSIONE_RITORNO) || n == dimensione_esito(VERSIONE_ZENY) ||
-	       n == dimensione_esito(VERSIONE_CARTE);
+	       n == dimensione_esito(VERSIONE_CARTE) || n == dimensione_esito(VERSIONE_STATO);
 }
 
 static_assert(sizeof(Lista) <= 2000 && sizeof(Riepilogo) <= 2000 && sizeof(Esito) <= 2000);

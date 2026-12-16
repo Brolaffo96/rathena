@@ -61,6 +61,7 @@ struct Preventivo {
 	Passi passi = {};
 	int64 zeny = 0;
 	int32 speciali = 0;
+	bool scaduto = false;
 	bool garantito = true, con_carte = false, manca_materiale = false;
 	int32 compatibili = 0;
 	// I prelievi si ricalcolano alla conferma, anche se il materiale ha cambiato posto.
@@ -174,8 +175,10 @@ static std::string verifica_costi(map_session_data& sd, Preventivo& p) {
 
 static std::string calcola(map_session_data& sd, Scelta scelta, Preventivo& p) {
 	const Riga* r = cerca(sd, scelta.riga);
-	if (!r)
+	if (!r) {
+		p.scaduto = true;
 		return SCADUTO;
+	}
 	const Copia* selezionata = &r->prima;
 	if (scelta.posizione) {
 		auto copia = std::find_if(r->altre.begin(), r->altre.end(), [&](const Copia& c) {
@@ -239,11 +242,14 @@ static std::string percentuale(double probabilita) {
 
 static std::string esegui(map_session_data& sd, rete::Esito& esito) {
 	auto s = sd.pnt_raffina;
-	if (!s || s->preventivo.copie.empty() || !s->preventivo.errore.empty())
+	if (!s || s->preventivo.copie.empty() || !s->preventivo.errore.empty()) {
+		esito.scaduto = 1;
 		return SCADUTO;
+	}
 	const Preventivo& prima = s->preventivo;
 	Preventivo p;
 	std::string errore = calcola(sd, prima.scelta, p);
+	esito.scaduto = p.scaduto;
 	sd.pnt_raffina.reset(); // conferma monouso, anche in caso di errore
 	if (!errore.empty())
 		return errore;
@@ -527,7 +533,6 @@ static void invia_preventivo(map_session_data& sd, Sessione& s, const rete::Rich
 		r.codice = s.codice = nuovo_id();
 	else
 		safestrncpy(r.errore, p.errore.c_str(), sizeof(r.errore));
-	size_t lunghezza = scorte ? offsetof(rete::Riepilogo, livello_equip) : offsetof(rete::Riepilogo, disponibili);
 	if (sd.pnt_dll >= rete::VERSIONE_TASSI && !p.copie.empty()) {
 		const auto& copia = p.copie.front();
 		const auto& dati = *sd.inventory_data[copia.indice];
@@ -537,16 +542,20 @@ static void invia_preventivo(map_session_data& sd, Sessione& s, const rete::Rich
 			const auto* costo = passo(dati, prova);
 			r.tassi[prova.refine] = costo ? costo->chance : UINT16_MAX;
 		}
-		lunghezza = offsetof(rete::Riepilogo, garantito);
 	}
 	if (sd.pnt_dll >= rete::VERSIONE_CONSENSO) {
 		r.garantito = p.garantito && !p.copie.empty();
 		r.con_carte = p.con_carte;
 		r.manca_materiale = p.manca_materiale;
-		r.scaduto = p.errore == SCADUTO;
-		lunghezza = sizeof(r);
+		r.scaduto = p.scaduto;
 	}
-	dll::manda(sd, rete::ZC_PREVENTIVO, &r, lunghezza);
+	if (p.con_carte && p.copie.size() > 1) {
+		const auto& carte = p.copie.front().oggetto.card;
+		r.carte_diverse = std::any_of(p.copie.begin() + 1, p.copie.end(), [&](const Copia& c) {
+			return memcmp(carte, c.oggetto.card, sizeof(carte)) != 0;
+		});
+	}
+	dll::manda(sd, rete::ZC_PREVENTIVO, &r, rete::dimensione_riepilogo(sd.pnt_dll));
 }
 
 void ricevi(map_session_data& sd, uint16 tipo, const void* dati, size_t n) {

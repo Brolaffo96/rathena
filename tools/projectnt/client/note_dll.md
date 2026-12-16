@@ -139,7 +139,9 @@ la vtable e' subito dopo il puntatore al CompleteObjectLocator.
 - `conferma.cpp`: conferma d'acquisto nei negozi (ferma 0x0801 in SendPacket, sostituisce la finestrella di Gravity).
   All'arrivo della lista 0x0b3d chiede al server le mediane degli oggetti (CZ_CAT_ABITUALI 8 -> ZC_CAT_ABITUALI 12),
   cosi' l'avviso vale anche senza aver cercato l'oggetto nel catalogo. Una volta al giorno per oggetto: la
-  risposta porta la prossima mezzanotte del server e la DLL svuota le mediane solo allora. Si trascina dalla barra del titolo.
+  risposta porta la prossima mezzanotte del server e la DLL svuota le mediane solo allora. Per provare lo scarto, rilascia una pila sulla finestra, chiudi il fabbro prima di confermare
+la quantita' e verifica che nulla cada a terra. Un nuovo trascinamento deve funzionare normalmente.
+Si trascina dalla barra del titolo.
 - `tema.cpp`: colori (ruoli, `[tema]` di projectnt.ini) e pezzi delle finestre nostre; le finestre non disegnano da sole.
 
 ## Catalogo, parte B (05/12/2026)
@@ -1087,7 +1089,7 @@ tutto quello che il traduttore deve saper fare. Un solo tipo di oggetto per inte
   Da capire chi lo fa (Lock/GetDC sul bersaglio, con chi chiama) e mandare solo i pezzi cambiati, o disegnare quelle
   scritte in un altro modo: potrebbe essere una buona parte della distanza da MyRO (~160 FPS).
 
-## Raffinazione automatica (protocollo 14)
+## Raffinazione automatica (protocollo 15)
 
 Parla con **Auto Refiner** a `izlude,134,92` con l'oggetto in inventario. Anche Hollgrehenn a prt_in,63,60 apre il Multi Refiner dopo il saluto se la funzione e' caricata.
 Con la DLL aggiornata si apre **Refine**. La DLL originale (protocollo 6) usa il ping ma non riconosce la finestra del fabbro.
@@ -1141,6 +1143,12 @@ Con un server precedente al protocollo 14, **Back** riusa questa anteprima. Dal 
 una lista aggiornata e annulla il preventivo dell'anteprima.
 Ogni nuova scelta invalida il codice precedente. Il server ricalcola il preventivo alla conferma e respinge
 cambi di copie, costi o probabilita'. La sessione richiede la vicinanza al fabbro e non ha un limite di tempo.
+Dal protocollo 15 il preventivo indica se le carte delle copie selezionate sono diverse.
+In quel caso la fornace mostra il nome base con "mixed cards". Con server precedenti
+il nome base evita di attribuire le carte della prima copia all'intero lotto.
+L'esito indica la scadenza con un campo dedicato. Solo per i server precedenti si legge il testo.
+Aggiornare anche lo script NPC insieme al map-server: il numero di copie e' positivo
+e pnt_raffina_rischio controlla separatamente la necessita' di conferma.
 Dal protocollo 14 il risultato riporta le carte delle copie riuscite se sono tutte uguali.
 Con carte diverse o un vecchio server, per i lotti si mostra il nome base.
 Dal protocollo 13 il preventivo specifica garanzia, presenza di carte, materiali insufficienti e sessione scaduta.

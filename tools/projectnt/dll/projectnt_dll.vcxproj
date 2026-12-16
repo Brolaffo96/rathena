@@ -118,6 +118,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="projectnt.hpp" />
+    <ClInclude Include="raffina_lettura.hpp" />
     <ClInclude Include="motore_d3d11.hpp" />
   </ItemGroup>
   <ItemGroup>

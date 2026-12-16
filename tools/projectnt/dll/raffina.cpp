@@ -1,6 +1,6 @@
 // Project NT: Refine. L'NPC apre la lista. Solo il server decide costi, percentuali ed esito.
 #include "projectnt.hpp"
-#include "../../../src/custom/projectnt_raffina_pacchetti.hpp"
+#include "raffina_lettura.hpp"
 
 #include <algorithm>
 #include <cstdio>
@@ -42,7 +42,7 @@ struct Finestra {
 	rete::Riepilogo conto = {};
 	std::unordered_map<uint32_t, uint32_t> minerali; // per oggetto, solo per la finestra corrente
 	std::unordered_map<uint32_t, uint32_t> scorte_minerali; // ultima quantita' per materiale
-	bool scorte = false;
+	bool scorte = false, carte_note = true;
 	rete::Richiesta scelta_conto = {};
 	DWORD inizio_attesa = 0;
 	rete::Esito risultato = {};
@@ -402,19 +402,10 @@ void lista(const char* dati, int n, bool ritorno)
 			raffina_chiudi();
 		return;
 	}
-	constexpr int base = offsetof(rete::Lista, voci);
-	if (n < base || n > sizeof(rete::Lista) || (n - base) % sizeof(rete::Voce))
+	rete::Lista l;
+	int quanti;
+	if (!rete::leggi_lista(dati, n, l, quanti))
 		return;
-	rete::Lista l = {};
-	memcpy(&l, dati, n);
-	int quanti = (n - base) / sizeof(rete::Voce);
-	if (!l.sessione || l.inizio + quanti > l.totale || (!quanti && l.totale))
-		return;
-	for (int i = 0; i < quanti; ++i) {
-		const auto& v = l.voci[i];
-		if (!v.id || !v.numero || v.massimo <= v.livello || v.massimo > rete::LIVELLI)
-			return;
-	}
 	if (ritorno) {
 		if (l.sessione != g.risultato.ritorno || l.inizio != g.aggiornate.size())
 			return;
@@ -916,7 +907,12 @@ void nome_fornace(HDC dc, const PntIcona* sfondo)
 	if (g.righe.empty())
 		return;
 	const auto& voce = g.righe[g.scelta.riga];
-	const string oggetto = "+" + to_string(voce.livello) + " " + nome_equipaggiamento(voce, true);
+	string descrizione = nome_equipaggiamento(voce, true);
+	if (g.conto.carte_diverse)
+		descrizione = nome(voce.id) + " (mixed cards)";
+	else if (!g.carte_note && g.conto.totale > 1 && g.conto.con_carte)
+		descrizione = nome(voce.id);
+	const string oggetto = "+" + to_string(voce.livello) + " " + descrizione;
 	const RECT titolo = sfondo ? pannello(8, 228, 246, 17) : pannello(24, 0, 214, 25);
 	etichetta_fornace(dc, titolo, oggetto, C::NomeFornace, 12, sfondo);
 }
@@ -1654,46 +1650,26 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 	if (tipo == rete::ZC_LISTA || tipo == rete::ZC_RITORNO) {
 		lista(dati, n, tipo == rete::ZC_RITORNO);
 	} else if (tipo == rete::ZC_COPIE && g.aperta) {
-		rete::Posizioni p = {};
-		const int base = offsetof(rete::Posizioni, copie);
-		if (n <= base || n > sizeof(p) || (n - base) % sizeof(p.copie[0]))
+		rete::Posizioni p;
+		int numero;
+		if (!rete::leggi_copie(dati, n, p, numero))
 			return;
-		memcpy(&p, dati, n);
 		const bool prossima = g.anteprima && p.sessione == g.risultato.ritorno;
 		if (!prossima && p.sessione != g.scelta.sessione)
 			return;
 		const auto& righe = prossima ? g.aggiornate : g.righe;
-		const int numero = (n - base) / sizeof(p.copie[0]);
 		for (int i = 0; i < numero; ++i)
 			if (p.copie[i].riga < righe.size() && p.copie[i].posizione)
 				g.copie.emplace_back(p.copie[i].posizione, p.copie[i].riga);
 		if (prossima)
 			prepara_prossima();
-	} else if (tipo == rete::ZC_PREVENTIVO && (g.attesa || (g.anteprima && g.ritorno)) &&
-	           (n == sizeof(rete::Riepilogo) || n == offsetof(rete::Riepilogo, garantito) ||
-	            n == offsetof(rete::Riepilogo, livello_equip) ||
-	            n == offsetof(rete::Riepilogo, disponibili))) {
-		rete::Riepilogo p = {};
-		memcpy(&p, dati, n);
-		const auto& richiesta = g.anteprima ? g.prossima : g.scelta;
-		if (!richiesta.sessione || p.sessione != richiesta.sessione || p.gruppi > rete::LIVELLI || p.materiali > rete::LIVELLI)
+	} else if (tipo == rete::ZC_PREVENTIVO && (g.attesa || (g.anteprima && g.ritorno))) {
+		rete::PreventivoLetto letto;
+		if (!rete::leggi_preventivo(dati, n, g.anteprima ? g.prossima : g.scelta, letto))
 			return;
-		p.errore[sizeof(p.errore) - 1] = 0;
-		for (auto& a : p.da)
-			a.probabilita[sizeof(a.probabilita) - 1] = 0;
-		const bool scorte = n >= offsetof(rete::Riepilogo, livello_equip);
-		g.protocollo_consenso = n == sizeof(p);
-		if (!g.protocollo_consenso) {
-			// Prima della v13 il server non distingue carte e altre copie speciali.
-			// Senza tassi numerici chiedi sempre conferma.
-			p.con_carte = p.speciali != 0;
-			p.garantito = n == offsetof(rete::Riepilogo, garantito) && p.gruppi == 1 &&
-			              p.da[0].da < richiesta.livello && richiesta.livello <= rete::LIVELLI &&
-			              std::all_of(p.tassi + p.da[0].da, p.tassi + richiesta.livello, [](uint16_t t) { return t == 10000; });
-			for (int i = 0; scorte && i < p.materiali; ++i)
-				p.manca_materiale |= p.disponibili[i] < p.costo[i].numero;
-			p.scaduto = !std::strcmp(p.errore, rete::SCADUTO);
-		}
+		const auto& p = letto.conto;
+		const bool scorte = letto.scorte;
+		g.protocollo_consenso = letto.consenso;
 		if (g.anteprima) {
 			g.ritorno = false;
 			if (p.gruppi == 1 && p.totale == 1 && p.da[0].da == g.scelta.livello && p.materiali == 1) {
@@ -1728,19 +1704,16 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 			chiedi();
 		else {
 			g.conto = p;
+			g.carte_note = letto.carte_note;
 			g.scorte = scorte;
 			g.scelta_conto = g.scelta;
 			g.dettaglio = 0;
 		}
-	} else if (tipo == rete::ZC_ESITO && g.inviata && g.esito.empty() &&
-	           rete::dimensione_esito_valida(n)) {
-		rete::Esito e = {};
-		memcpy(&e, dati, n);
-		if (e.sessione != g.scelta.sessione)
+	} else if (tipo == rete::ZC_ESITO && g.inviata && g.esito.empty()) {
+		rete::Esito e;
+		if (!rete::leggi_esito(dati, n, g.scelta.sessione, e))
 			return;
-		e.testo[sizeof(e.testo) - 1] = 0;
-		// La conferma e' monouso: non ripeterla ne' mostrare un esito vuoto.
-		if (!std::strcmp(e.testo, rete::SCADUTO)) {
+		if (e.scaduto) {
 			raffina_chiudi();
 			return;
 		}
