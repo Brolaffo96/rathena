@@ -1147,6 +1147,10 @@ Abbina la posizione in inventario di ogni copia aggiuntiva alla riga della prima
 Dopo un successo singolo la finestra richiede subito la lista per il prossimo tentativo.
 Con un server precedente al protocollo 14, **Back** riusa questa anteprima. Dal 14 richiede
 una lista aggiornata e annulla il preventivo dell'anteprima.
+All'avvio `voci_mostri.cpp` verifica i byte dei casi 0x11 e 0x12 di `CGameMode::SendMsg`
+e le istruzioni che accedono a +0x300 (tipo) e +0x304 (indice di inventario).
+Se i byte non corrispondono, si disattiva solo il rilascio nativo sulla fornace.
+Il controllo di `CZ_ITEM_THROW2` in `pacchetti.cpp` continua a impedire lo scarto a terra.
 Dal protocollo 14 ogni rilascio sulla fornace aggiorna la lista prima di cercare la posizione trascinata.
 La posizione puo' contenere un altro oggetto, anche con filtri attivi o in attesa del primo preventivo.
 Se BENVENUTO indica una versione precedente, la DLL usa la lista corrente e invita a riaprire la finestra
