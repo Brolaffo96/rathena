@@ -2,6 +2,7 @@
 // L'NPC e la finestra usano lo stesso preventivo. Nessun dato economico arriva dal client.
 #include "projectnt_multi_refiner.hpp"
 #include "projectnt_raffina_esito.hpp"
+#include "projectnt_raffina.hpp"
 
 #include <algorithm>
 #include <array>
@@ -320,6 +321,7 @@ static std::string esegui(map_session_data& sd, rete::Esito& esito, bool consens
 			it.refine = static_cast<char>(p.scelta.livello);
 			log_pick_pc(&sd, LOG_TYPE_OTHER, 1, &it);
 			clif_refine(sd, i, ITEMREFINING_SUCCESS);
+			annuncia_riuscito(sd, dati, it, p.copie[j].oggetto.refine);
 			if (dati.type == IT_WEAPON)
 				achievement_update_objective(&sd, AG_ENCHANT_SUCCESS, 2, dati.weapon_level, it.refine);
 		} else {
