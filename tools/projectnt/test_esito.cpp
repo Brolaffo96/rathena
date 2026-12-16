@@ -173,7 +173,7 @@ void prova(bool carte_diverse, int versione) {
 	assert(letto.supporta_consenso && !letto.stato_esteso && !letto.conto.carte_diverse);
 	assert(rete::leggi_preventivo((const char*)&p, 947, scelta, letto));
 	assert(letto.stato_esteso && letto.conto.carte_diverse == p.carte_diverse);
-	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, sizeof(p));
+	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, carte_diverse ? rete::dimensione_riepilogo(versione) : sizeof(p));
 	disegna();
 	if (carte_diverse) {
 		inviato = 0;
@@ -802,6 +802,7 @@ int main() {
 	assert(riepilogo(5, 2, 4, 6) == "Total 5    Succeeded 2\nDestroyed 3    From +4 to +6");
 	assert(ricevuta_zeny(15000, 10000) == "Zeny: 10,000 spent, 5,000 kept");
 	assert(ricevuta_zeny(350, 350) == "Zeny: 350 spent, 0 kept");
+	prova(true, 14);
 	prova(true, 15);
 	prova(false, 10);
 	prova(false, 13);

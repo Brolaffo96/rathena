@@ -298,8 +298,12 @@ bool livello_aumentato()
 }
 
 // I server precedenti potevano includere in All copie con livello o carte diversi.
-bool gruppo_valido(const rete::Riepilogo& p, uint8_t livello, bool tutte)
+bool gruppo_valido(const rete::PreventivoLetto& letto, uint8_t livello, bool tutte)
 {
+	const auto& p = letto.conto;
+	// Prima della v15 non si puo' verificare che le carte del lotto siano tutte uguali.
+	if (!letto.stato_esteso && p.totale > 1 && p.con_carte)
+		return false;
 	return !p.carte_diverse && p.gruppi == 1 && p.da[0].da == livello && p.totale && p.da[0].numero == p.totale &&
 	       p.totale == (tutte ? p.compatibili : 1);
 }
@@ -429,7 +433,7 @@ void prepara_prossima()
 	if (i < 0)
 		return;
 	const auto& v = g.aggiornate[i];
-	if (v.id != prima.id || v.livello != g.corrente.scelta.livello || memcmp(v.carte, prima.carte, sizeof(v.carte)))
+	if (!rete::stesso_lotto(v.id, v.livello, v.carte, prima.id, g.corrente.scelta.livello, prima.carte))
 		return;
 	const bool copia = v.posizione != posizione;
 	auto& q = g.prossima.scelta;
@@ -884,10 +888,7 @@ void nome_fornace(HDC dc, bool sfondo)
 	if (g.righe.empty())
 		return;
 	const auto& voce = g.righe[g.corrente.scelta.riga];
-	string descrizione = nome_equipaggiamento(voce, true);
-	if (!g.corrente.preventivo.stato_esteso && g.corrente.preventivo.conto.totale > 1 && g.corrente.preventivo.conto.con_carte)
-		descrizione = nome(voce.id);
-	const string oggetto = "+" + to_string(voce.livello) + " " + descrizione;
+	const string oggetto = "+" + to_string(voce.livello) + " " + nome_equipaggiamento(voce, true);
 	const RECT titolo = sfondo ? pannello(8, 228, 246, 17) : pannello(24, 0, 214, 25);
 	etichetta_fornace(dc, titolo, oggetto, C::NomeFornace, 12, sfondo);
 }
@@ -1462,7 +1463,7 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 		const auto& p = letto.conto;
 		if (g.anteprima) {
 			g.attesa_ritorno = AttesaRitorno::Nessuna;
-			if (gruppo_valido(p, g.corrente.scelta.livello, false) && p.materiali == 1)
+			if (gruppo_valido(letto, g.corrente.scelta.livello, false) && p.materiali == 1)
 				g.prossima.preventivo = letto;
 			pnt_ridisegna(raffina_disegna);
 			return;
@@ -1493,7 +1494,7 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 		} else if (!p.gruppi && !p.codice && *p.errore) {
 			// Nessun oggetto quotabile: il messaggio sostituisce la lista non piu' valida.
 			g.esito = p.errore;
-		} else if ((p.codice || p.gruppi) && !gruppo_valido(p, g.righe[g.corrente.scelta.riga].livello, g.corrente.scelta.tutte)) {
+		} else if ((p.codice || p.gruppi) && !gruppo_valido(letto, g.righe[g.corrente.scelta.riga].livello, g.corrente.scelta.tutte)) {
 			g.corrente.preventivo.conto = {};
 			g.corrente.preventivo.conto.sessione = p.sessione;
 			g.corrente.preventivo.conto.compatibili = p.compatibili;
