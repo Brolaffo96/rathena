@@ -1234,7 +1234,7 @@ void disegna(HDC dc)
 			return;
 		}
 		colpo(dc);
-		controlli(dc, g.con_carte);
+		controlli(dc, false);
 		tema_barra_azioni(dc, box(0, Y_AZIONI, W, H - Y_AZIONI));
 		return;
 	}

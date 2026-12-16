@@ -100,7 +100,10 @@ void tema_colpo_fornace(HDC, PntRiquadro, int) {}
 void tema_esito_fornace(HDC, PntRiquadro, int, bool, bool) {}
 void tema_intestazione(HDC, const RECT&) {}
 void tema_ombra(HDC, const RECT&) {}
-void tema_riga(HDC, const RECT&, int, bool) {}
+void tema_riga(HDC, const RECT& r, int, bool selezionata) {
+	if (selezionata)
+		schermo["Riga selezionata"] = r;
+}
 void tema_scheda_equip(HDC, const RECT& r, PntSchedaEquip, bool attiva, uint32_t, const char* sigla, bool) {
 	schermo[sigla] = r;
 	if (attiva)
@@ -179,8 +182,15 @@ void prova(bool carte_diverse, int versione) {
 	}
 	clic("Refine 2 ea.");
 	clic("I accept item and card loss on failure.");
+	disegna();
+	const RECT prima = schermo.at("Riga selezionata");
 	clic("Confirm");
 	assert(inviato == rete::CZ_CONFERMA);
+	disegna();
+	if (!EqualRect(&prima, &schermo.at("Riga selezionata"))) {
+		fprintf(stderr, "La riga cambia posizione o altezza durante il colpo\n");
+		exit(2);
+	}
 	rete::Esito e{1, "Mixed results", 1};
 	e.rotte[7] = e.raggiunte[7] = 1;
 	e.usati[0] = 2;
