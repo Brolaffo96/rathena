@@ -31,3 +31,9 @@
 Header:
   Type: ATCOMMAND_DB
   Version: 1
+
+Body:
+  # Project NT: Multi Refiner (vedi tools/projectnt/client/note_dll.md)
+  - Command: refineui2
+    Help: |
+      Opens the Project NT Multi Refiner.
