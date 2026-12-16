@@ -72,9 +72,15 @@ void motore_luci_file(const char* nome, const void* dati, size_t n); // voci_met
 // versione: != 0 se chi disegna sa quando il contenuto cambia (finestre nostre): il fotogramma dopo puo' chiedere
 // pnt_strato_tieni con lo stesso rettangolo e versione invece di ridisegnare. Va chiamata PRIMA di disegnare.
 void pnt_strato_area(int sinistra, int sopra, int destra, int sotto, unsigned long long versione = 0);
+struct PntModificaStrato {
+	unsigned long long precedente;
+	RECT area;
+};
 // -1 = da ridisegnare tutta (poi pnt_strato_area); altrimenti lo strato ha gia' quel disegno e restituisce quanti
 // pezzi (in *sporchi) vanno ridisegnati perche' coperti da altro il fotogramma prima (es. il cursore)
-int pnt_strato_tieni(int sinistra, int sopra, int destra, int sotto, unsigned long long versione, const RECT** sporchi);
+// Se cambia una sola finestra del gruppo, conserva la versione precedente fuori da 'modifica'.
+int pnt_strato_tieni(int sinistra, int sopra, int destra, int sotto, unsigned long long versione, const RECT** sporchi,
+                     const PntModificaStrato* modifica = nullptr);
 HDC motore_strato_inizio(int larghezza, int altezza);
 void motore_strato_fine();
 void menu_esc_avvio();         // menu_esc.cpp: pulsante "Project NT Settings" nel menu di ESC
@@ -242,7 +248,7 @@ bool catalogo_rect(RECT& r);   // finestra del catalogo (false se chiuso)
 bool catalogo_trascinato();    // si sta trascinando (semitrasparente come le finestre di Gravity)
 bool conferma_rect(RECT& r);   // riquadro della conferma (dall'ultimo disegno)
 bool conferma_trascinata();
-void pnt_ridisegna();          // qualcosa e' cambiato: le nostre finestre si ridisegnano (interfaccia.cpp)
+void pnt_ridisegna(void (*disegna)(HDC) = nullptr);          // qualcosa e' cambiato: le nostre finestre si ridisegnano (interfaccia.cpp)
 void catalogo_chiudi();  // chiude il catalogo (connessione persa, ritorno al login)
 void conferma_disegna(HDC dc);
 void conferma_mouse(UINT msg, int x, int y, WPARAM wp);

@@ -2714,6 +2714,8 @@ bool catalogo_mouse(UINT msg, int x, int y, WPARAM wp)
 void catalogo_clic_fuori(UINT msg)
 {
 	if (msg == WM_LBUTTONDOWN || msg == WM_RBUTTONDOWN) {
+		if (g_fuoco || g_sugg_aperti)
+			pnt_ridisegna(catalogo_disegna);
 		g_fuoco = false;
 		g_sugg_aperti = false;
 	}

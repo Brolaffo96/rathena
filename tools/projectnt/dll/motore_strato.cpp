@@ -223,7 +223,8 @@ void pnt_strato_area(int sinistra, int sopra, int destra, int sotto, unsigned lo
 	s.disegnati.push_back(r);
 }
 
-int pnt_strato_tieni(int sinistra, int sopra, int destra, int sotto, unsigned long long versione, const RECT** sporchi)
+int pnt_strato_tieni(int sinistra, int sopra, int destra, int sotto, unsigned long long versione, const RECT** sporchi,
+                     const PntModificaStrato* modifica)
 {
 	if (!s.in_corso || versione == 0 || !motore::g_tieni)
 		return -1;
@@ -231,8 +232,18 @@ int pnt_strato_tieni(int sinistra, int sopra, int destra, int sotto, unsigned lo
 	if (!motore::taglia(r))
 		return -1;
 	for (motore::Candidato& c : s.cand) {
-		if (c.tenuto || c.pulito || c.versione != versione || !EqualRect(&c.r, &r))
+		if (c.tenuto || c.pulito || !EqualRect(&c.r, &r))
 			continue;
+		if (c.versione != versione) {
+			if (!modifica || c.versione != modifica->precedente)
+				continue;
+			RECT x;
+			if (IntersectRect(&x, &r, &modifica->area)) {
+				// Riparti dal trasparente anche se la finestra si sposta o cambia alfa.
+				motore::riempi(x);
+				c.sporchi.push_back(x);
+			}
+		}
 		c.tenuto = true;
 		++motore::g_m.tenute;
 		s.ora.push_back({ r, versione });

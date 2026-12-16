@@ -193,6 +193,8 @@ struct Nostra {
 	bool (*mano)(int, int) = nullptr;
 	Strato strato;
 	bool prima = false; // aperta al fotogramma prima
+	bool mouse_sporco = false;
+	bool ridisegna = false;
 };
 Nostra NOSTRE[] = {
 	{ "catalogo", catalogo_aperto, catalogo_rect, catalogo_trascinato, catalogo_disegna, catalogo_sopra, catalogo_mouse,
@@ -640,10 +642,11 @@ unsigned long long versione_strato(const Strato& s)
 	return (s.versione << 8) | static_cast<unsigned>(s.alfa & 0xff);
 }
 
-void copia_gruppo(HDC dc, Strato* const* strati, int n, const RECT& a, unsigned long long versione)
+void copia_gruppo(HDC dc, Strato* const* strati, int n, const RECT& a, unsigned long long versione,
+                  const PntModificaStrato* modifica = nullptr)
 {
 	const RECT* sporchi = nullptr;
-	int n_sporchi = pnt_strato_tieni(a.left, a.top, a.right, a.bottom, versione, &sporchi);
+	int n_sporchi = pnt_strato_tieni(a.left, a.top, a.right, a.bottom, versione, &sporchi, modifica);
 	if (n_sporchi == 0)
 		return;
 	int salvato = 0;
@@ -697,12 +700,25 @@ void copia_finestre(HDC dc)
 	}
 	if (sovrapposte && riusabili) {
 		static decltype(versioni) precedenti = {};
+		static RECT aree[N_NOSTRE + 1] = {};
 		static unsigned long long gruppo = 0;
+		PntModificaStrato modifica = { gruppo, {} };
+		int cambiati = 0;
 		if (versioni != precedenti) {
+			// L'animazione della fornace non deve rimandare alla GPU tutto il catalogo.
+			// Includi anche la vecchia area (movimento o scomparsa di un suggerimento).
+			for (int i = 0; i <= N_NOSTRE; ++i) {
+				if (versioni[i] == precedenti[i])
+					continue;
+				++cambiati;
+				const RECT nuova = i < n ? strati[i]->area : RECT{};
+				UnionRect(&modifica.area, &aree[i], &nuova);
+				aree[i] = nuova;
+			}
 			precedenti = versioni;
 			gruppo = ++g_versioni << 8;
 		}
-		copia_gruppo(dc, strati, n, unione, gruppo);
+		copia_gruppo(dc, strati, n, unione, gruppo, cambiati == 1 ? &modifica : nullptr);
 	} else {
 		for (int i = 0; i < n; ++i)
 			copia_gruppo(dc, &strati[i], 1, strati[i]->area, versioni[i]);
@@ -864,6 +880,25 @@ bool e_tasto(UINT msg)
 	return false;
 }
 
+// Conserva il destinatario effettivo: l'ordine puo' cambiare a mouse fermo.
+int g_destinatario = -1;
+
+void aggiorna_hover(int b, WPARAM wp)
+{
+	for (int i = 0; i < N_NOSTRE; ++i) {
+		Nostra& n = NOSTRE[i];
+		if (i != b && i != g_destinatario)
+			continue;
+		if (n.aperta()) {
+			n.mouse_sporco = true;
+			if (b != g_destinatario)
+				n.ridisegna = true;
+			n.mouse(WM_MOUSEMOVE, i == b ? g_mx : -10000, i == b ? g_my : -10000, wp);
+		}
+	}
+	g_destinatario = b;
+}
+
 bool gestisci_dentro(UINT msg, WPARAM wp, LPARAM lp)
 {
 	bool aperte = qualcuna_aperta() || conferma_aperta();
@@ -878,18 +913,14 @@ bool gestisci_dentro(UINT msg, WPARAM wp, LPARAM lp)
 		icone_buff_mouse(msg, g_mx, g_my, wp); // barre dei buff (icone_buff.cpp)
 		chat_mouse(msg, g_mx, g_my); // si trascina il bordo destro della chat (chat.cpp); il movimento passa sempre
 		// il mouse c'e' solo per la finestra che lo riceve: sotto un'altra finestra (nostra o di Gravity) niente evidenziati
-		int b = bersaglio(g_mx, g_my);
-		for (int i = 0; i < N_NOSTRE; ++i)
-			if (NOSTRE[i].aperta())
-				NOSTRE[i].mouse(msg, i == b ? g_mx : -10000, i == b ? g_my : -10000, wp);
+		aggiorna_hover(conferma_aperta() ? -1 : bersaglio(g_mx, g_my), wp);
 		return false; // passa sempre
 	}
 	if (e_mouse(msg)) {
 		if (msg != WM_MOUSEWHEEL)
 			mouse_da_lparam(lp);
-		if (aperte)
-			g_sporco = true;
 		if (conferma_aperta()) {
+			g_sporco = true;
 			conferma_mouse(msg, g_mx, g_my, wp);
 			return true; // finestra modale: niente al gioco
 		}
@@ -900,6 +931,7 @@ bool gestisci_dentro(UINT msg, WPARAM wp, LPARAM lp)
 		bool giu = msg == WM_LBUTTONDOWN || msg == WM_RBUTTONDOWN || msg == WM_LBUTTONDBLCLK || msg == WM_RBUTTONDBLCLK;
 		int b = bersaglio(g_mx, g_my);
 		if (b >= 0) {
+			NOSTRE[b].ridisegna = true;
 			if ((msg == WM_LBUTTONDOWN || msg == WM_LBUTTONDBLCLK) && NOSTRE[b].mano && NOSTRE[b].mano(g_mx, g_my))
 				cursore_clic();
 			if (giu) {
@@ -1447,6 +1479,7 @@ void interfaccia_disegna(HDC dc, int larghezza, int altezza)
 	if (cat || conf || g_nostre_prima)
 		aggiorna_ordine();
 	if (!cat && !conf) {
+		g_destinatario = -1;
 		for (Nostra& n : NOSTRE) {
 			n.strato.pieno = false;
 			n.prima = false;
@@ -1456,8 +1489,8 @@ void interfaccia_disegna(HDC dc, int larghezza, int altezza)
 		return;
 	}
 	DWORD ora = GetTickCount();
-	if (g_mouse_sporco && (ora - g_ultimo_disegno >= MOUSE_MS || qualcuna_trascinata() || conferma_trascinata()))
-		g_sporco = true;
+	static DWORD ultimo_mouse = 0;
+	const bool muove = g_mouse_sporco && (ora - ultimo_mouse >= MOUSE_MS || qualcuna_trascinata() || conferma_trascinata());
 	if (conf != g_conf_prima || ora - g_ultimo_disegno >= RIDISEGNO_MS)
 		g_sporco = true;
 	for (int i = 0; i < N_NOSTRE; ++i) {
@@ -1470,7 +1503,17 @@ void interfaccia_disegna(HDC dc, int larghezza, int altezza)
 			g_sopra.clear();
 		}
 	}
-	if (g_sporco) {
+	const int destinatario = conf ? -1 : bersaglio(g_mx, g_my);
+	const bool cambio = destinatario != g_destinatario;
+	if (cambio)
+		aggiorna_hover(destinatario, 0);
+	const bool mouse = muove || cambio;
+	const bool animazione = raffina_animazione(ora);
+	bool richiesto = false;
+	for (const Nostra& n : NOSTRE)
+		richiesto |= n.ridisegna;
+	if (g_sporco || mouse || richiesto || animazione) {
+		const bool completo = g_sporco || (conf && (mouse || richiesto));
 		LONGLONG t0 = orologio();
 		++g_n_rendi;
 		pnt_profilo_nostre(true);
@@ -1483,18 +1526,30 @@ void interfaccia_disegna(HDC dc, int larghezza, int altezza)
 			}
 		} fine{ t0 };
 		g_sporco = false;
-		g_mouse_sporco = false;
-		g_ultimo_disegno = ora;
+		if (mouse || completo) {
+			ultimo_mouse = ora;
+			g_mouse_sporco = false;
+		}
+		if (completo)
+			g_ultimo_disegno = ora;
 		RECT a;
 		int m = pnt_s(320); // margine per suggerimenti e tendine che escono dalla finestra
 		for (Nostra& n : NOSTRE) {
+			const bool aggiorna = completo || n.ridisegna || (mouse && n.mouse_sporco);
+			if (!aggiorna && !(animazione && n.disegna == raffina_disegna))
+				continue;
+			n.ridisegna = n.mouse_sporco = false;
 			if (n.aperta() && n.rect(a)) {
-				RECT e = { a.left - m, a.top - m, a.right + m, a.bottom + m };
+				const int margine = aggiorna ? m : 0;
+				RECT e = { a.left - margine, a.top - margine, a.right + margine, a.bottom + margine };
+				// Durante l'animazione conserva anche i suggerimenti fuori dalla finestra.
+				if (!aggiorna && n.strato.pieno)
+					UnionRect(&e, &e, &n.strato.area);
 				rendi(n.strato, e, n.disegna);
 			} else
 				n.strato.pieno = false;
 		}
-		if (conf) {
+		if (conf && completo) {
 			// la prima volta il riquadro non si conosce ancora: tutto lo schermo
 			RECT e = { 0, 0, g_larghezza, g_altezza };
 			if (g_conf_prima && conferma_rect(a))
@@ -1502,14 +1557,8 @@ void interfaccia_disegna(HDC dc, int larghezza, int altezza)
 			rendi(g_strato_conf, e, [](HDC d) { conferma_disegna(d); });
 			if (!g_conf_prima)
 				g_sporco = true; // si rifa' subito con il riquadro giusto
-		} else
+		} else if (!conf)
 			g_strato_conf.pieno = false;
-	} else if (raffina_animazione(ora)) {
-		// Il colpo di martello non deve ridisegnare anche catalogo e impostazioni.
-		RECT r;
-		for (Nostra& n : NOSTRE)
-			if (n.disegna == raffina_disegna && n.rect(r))
-				rendi(n.strato, r, n.disegna);
 	}
 	for (Nostra& n : NOSTRE) {
 		n.prima = n.aperta();
@@ -1538,9 +1587,14 @@ void interfaccia_disegna(HDC dc, int larghezza, int altezza)
 	}
 }
 
-void pnt_ridisegna()
+void pnt_ridisegna(tDisegno disegna)
 {
-	g_sporco = true;
+	if (!disegna)
+		g_sporco = true;
+	else
+		for (Nostra& n : NOSTRE)
+			if (n.disegna == disegna)
+				n.ridisegna = true;
 }
 
 void pnt_tempi_interfaccia(double freq, double secondi)
