@@ -1154,6 +1154,8 @@ oppure il solo id se la sessione e' scaduta. La conferma precedente non si puo' 
 Dal protocollo 10 il server invia dopo la lista il tipo 54 (`ZC_COPIE`) se ci sono copie raggruppate.
 Abbina la posizione in inventario di ogni copia aggiuntiva alla riga della prima.
 Dopo un successo singolo la finestra richiede subito la lista per il prossimo tentativo.
+Se in quello slot c'e' un'altra copia, il server la esclude da questa prima anteprima automatica
+anche se nome, carte e livello coincidono. La copia torna visibile al successivo aggiornamento.
 Con un server precedente al protocollo 14, **Back** riusa questa anteprima. Dal 14 richiede
 una lista aggiornata e annulla il preventivo dell'anteprima.
 All'avvio `voci_mostri.cpp` verifica i byte dei casi 0x11 e 0x12 di `CGameMode::SendMsg`
@@ -1168,6 +1170,7 @@ Se BENVENUTO indica una versione precedente, la DLL usa la lista corrente e invi
 se la posizione manca. La scelta precedente resta valida solo se il server la riconosce ancora.
 Ogni nuova scelta invalida il codice precedente. Il server ricalcola il preventivo alla conferma e respinge
 cambi di copie, costi o probabilita'. La sessione richiede la vicinanza al fabbro e non ha un limite di tempo.
+Il teletrasporto invalida il preventivo solo quando il personaggio si sposta.
 Dal protocollo 15 il preventivo indica se le carte delle copie selezionate sono diverse.
 In quel caso la fornace mostra il nome base con "mixed cards". Con server precedenti
 il nome base evita di attribuire le carte della prima copia all'intero lotto.

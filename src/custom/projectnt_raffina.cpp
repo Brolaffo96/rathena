@@ -9,6 +9,7 @@
 #include <cstring>
 #include <iterator>
 #include <memory>
+#include <optional>
 #include <random>
 #include <tuple>
 #include <vector>
@@ -86,6 +87,7 @@ struct Sessione {
 	int32 npc;
 	uint32 id = 0, codice = 0; // id zero per il dialogo senza DLL
 	bool attende_ritorno = false;
+	std::optional<Copia> riuscita; // Solo per il primo aggiornamento dopo una riuscita singola.
 	std::vector<Riga> righe;
 	Preventivo preventivo;
 	std::unique_ptr<Preventivo> singola; // Solo per la scelta fra i due preventivi dell'NPC.
@@ -155,12 +157,15 @@ static bool speciale(const item& it) {
 	return caratteristiche(it) != 0;
 }
 
-static std::vector<Riga> inventario(map_session_data& sd) {
+static std::vector<Riga> inventario(map_session_data& sd, const std::optional<Copia>& riuscita = {}) {
 	std::vector<Riga> righe;
 	for (int32 i = 0; i < MAX_INVENTORY; ++i) {
 		if (!disponibile(sd, i))
 			continue;
 		const item& it = sd.inventory.u.items_inventory[i];
+		// Se lo slot e' stato riutilizzato, non proporre la nuova copia per il prossimo livello.
+		if (riuscita && riuscita->indice == i && !(*riuscita == Copia{ i, it }))
+			continue;
 		auto uguale = std::find_if(righe.begin(), righe.end(), [&](const Riga& r) { return identiche(it, r.prima.oggetto); });
 		if (uguale != righe.end()) {
 			uguale->altre.push_back({ i, it });
@@ -616,7 +621,8 @@ void ricevi(map_session_data& sd, uint16 tipo, const void* dati, size_t n) {
 		s->codice = 0;
 		s->preventivo = {};
 		s->attende_ritorno = false;
-		s->righe = inventario(sd);
+		s->righe = inventario(sd, s->riuscita);
+		s->riuscita.reset();
 		if (!invia_lista(sd, *s, rete::ZC_RITORNO))
 			sd.pnt_raffina.reset();
 		return;
@@ -639,15 +645,18 @@ void ricevi(map_session_data& sd, uint16 tipo, const void* dati, size_t n) {
 		e.sessione = c.sessione;
 		safestrncpy(e.testo, esegui(sd, e, supporta_consenso && c.consenso_carte == 1).c_str(), sizeof(e.testo));
 		const size_t lunghezza = rete::dimensione_esito(sd.pnt_dll);
-		if (sd.pnt_dll >= rete::VERSIONE_RITORNO) {
-			if (completato(e)) {
-				// La conferma precedente resta consumata. Conserva solo il legame con l'NPC.
-				auto nuova = std::make_shared<Sessione>();
-				nuova->npc = s->npc;
-				nuova->attende_ritorno = true;
-				nuova->id = e.ritorno = nuovo_id();
-				sd.pnt_raffina = nuova;
+		if (sd.pnt_dll >= rete::VERSIONE_RITORNO && completato(e)) {
+			// La conferma precedente resta consumata. Conserva il legame con l'NPC.
+			auto nuova = std::make_shared<Sessione>();
+			nuova->npc = s->npc;
+			nuova->attende_ritorno = true;
+			const auto& p = s->preventivo;
+			if (e.riuscite == 1 && p.copie.size() == 1 && p.scelta.livello < s->righe[p.scelta.riga].massimo) {
+				nuova->riuscita = p.copie.front();
+				nuova->riuscita->oggetto.refine = static_cast<char>(p.scelta.livello);
 			}
+			nuova->id = e.ritorno = nuovo_id();
+			sd.pnt_raffina = nuova;
 		}
 		dll::manda(sd, rete::ZC_ESITO, &e, lunghezza);
 	}
