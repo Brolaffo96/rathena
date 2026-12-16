@@ -35,6 +35,20 @@
 
 #pragma comment(lib, "msimg32.lib")
 
+// Controlla tutto l'intervallo senza toccare pagine di guardia. Resta il __try
+// del chiamante se il client rilascia l'oggetto subito dopo il controllo.
+bool pnt_leggibile(const void* p, size_t n)
+{
+	MEMORY_BASIC_INFORMATION m;
+	if (!p || VirtualQuery(p, &m, sizeof(m)) != sizeof(m) || m.State != MEM_COMMIT ||
+	    (m.Protect & (PAGE_GUARD | PAGE_NOACCESS)))
+		return false;
+	constexpr DWORD lettura = PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY |
+	                          PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY;
+	const size_t offset = reinterpret_cast<uintptr_t>(p) - reinterpret_cast<uintptr_t>(m.BaseAddress);
+	return (m.Protect & lettura) && offset < m.RegionSize && n <= m.RegionSize - offset;
+}
+
 namespace {
 
 const uintptr_t HWND_GIOCO = 0x113b810;
@@ -456,6 +470,8 @@ bool prepara_tmp(int w, int h)
 // Opacita' della superficie di Gravity, oppure -1 se non la possiamo leggere.
 int alfa_finestra(uintptr_t f)
 {
+	if (!pnt_leggibile(reinterpret_cast<const void*>(f), 0x79))
+		return -1;
 	__try {
 		int a = *reinterpret_cast<int*>(f + 0x40);
 		if (a <= 0 || a > 255 || *reinterpret_cast<uint8_t*>(f + 0x78) == 1 || *reinterpret_cast<uintptr_t*>(f + 0x24) < 0x10000)
@@ -470,8 +486,14 @@ int alfa_finestra(uintptr_t f)
 bool leggi_superficie(uintptr_t f, int ox, int oy, int w, int h)
 {
 	__try {
+		if (!pnt_leggibile(reinterpret_cast<const void*>(f), 0x28))
+			return false;
 		void* sup = *reinterpret_cast<void**>(f + 0x24);
+		if (!pnt_leggibile(sup, sizeof(void*)))
+			return false;
 		void** vt = *reinterpret_cast<void***>(sup);
+		if (!pnt_leggibile(vt, 4 * sizeof(void*)))
+			return false;
 		HDC dc = nullptr;
 		if (!reinterpret_cast<tSupGetDC>(vt[2])(sup, &dc) || dc == nullptr)
 			return false;
@@ -487,6 +509,13 @@ bool leggi_superficie(uintptr_t f, int ox, int oy, int w, int h)
 	}
 }
 
+template<size_t N>
+bool firma_balloon(uintptr_t indirizzo, const char (&firma)[N])
+{
+	const void* p = reinterpret_cast<const void*>(indirizzo);
+	return pnt_leggibile(p, N - 1) && !memcmp(p, firma, N - 1);
+}
+
 // UITransBalloonText del client 2022-04-06. Usiamo il layout e il disegno
 // dell'inventario su una superficie privata, senza occupare il tooltip globale.
 bool disegna_balloon(const char* testo, int& w, int& h)
@@ -498,11 +527,12 @@ bool disegna_balloon(const char* testo, int& w, int& h)
 	alignas(16) uint8_t finestra[0xcc] = {};
 	__try {
 		const auto vt = reinterpret_cast<const uintptr_t*>(0xd16f6c);
-		if (*reinterpret_cast<uintptr_t*>(GESTORE_FINESTRE) != 0xd27a48 ||
+		const auto* gestore = reinterpret_cast<const uintptr_t*>(GESTORE_FINESTRE);
+		if (!pnt_leggibile(gestore, sizeof(*gestore)) || *gestore != 0xd27a48 || !pnt_leggibile(vt, 0x48) ||
 		    vt[0] != 0x5255c0 || vt[1] != 0x5333a0 || vt[0x44 / 4] != 0x52e9f0 ||
-		    memcmp(reinterpret_cast<const void*>(0xa8d8c0), "\x55\x8b\xec\x53\x8b\xd9\x56\x57\x8b\x4b\x24", 11) ||
-		    memcmp(reinterpret_cast<const void*>(0x522b40), "\x55\x8b\xec\x6a\xff\x68\x66\x7f\xbb\x00", 10) ||
-		    memcmp(reinterpret_cast<const void*>(0x5376d0), "\x55\x8b\xec\x83\xec\x08\x53\x8b\xd9", 9))
+		    !firma_balloon(0xa8d8c0, "\x55\x8b\xec\x53\x8b\xd9\x56\x57\x8b\x4b\x24") ||
+		    !firma_balloon(0x522b40, "\x55\x8b\xec\x6a\xff\x68\x66\x7f\xbb\x00") ||
+		    !firma_balloon(0x5376d0, "\x55\x8b\xec\x83\xec\x08\x53\x8b\xd9"))
 			return false;
 		reinterpret_cast<Metodo>(0x522b40)(finestra);
 		__try {
@@ -985,8 +1015,15 @@ bool g_destro_al_gioco = false;
 bool clic_inventario(int x, int y)
 {
 	// Dopo la chiusura dell'ultima finestra nostra g_fin non si aggiorna piu'.
-	const auto inventario = *reinterpret_cast<uintptr_t*>(GESTORE_FINESTRE + 0x1bc);
-	return inventario && pnt_gravity_sotto(x, y) == inventario;
+	const auto* slot = reinterpret_cast<const uintptr_t*>(GESTORE_FINESTRE + 0x1bc);
+	if (!pnt_leggibile(slot, sizeof(*slot)))
+		return false;
+	__try {
+		const uintptr_t inventario = *slot;
+		return inventario && pnt_gravity_sotto(x, y) == inventario;
+	} __except (EXCEPTION_EXECUTE_HANDLER) {
+		return false;
+	}
 }
 
 bool gestisci(UINT msg, WPARAM wp, LPARAM lp)

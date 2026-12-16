@@ -18,6 +18,9 @@
 #include <string>
 #include <vector>
 
+// Un solo intervallo di memoria leggibile del client, senza accedere alle pagine di guardia.
+bool pnt_leggibile(const void* p, size_t n);
+
 // Scrive una riga in projectnt_dll.log (accanto all'eseguibile), con l'ora.
 void pnt_log(const char* fmt, ...);
 // crash.cpp: crash scritti nel log (registratore installato al primo fotogramma); dllmain.cpp: memoria nel log

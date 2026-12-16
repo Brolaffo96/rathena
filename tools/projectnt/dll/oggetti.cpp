@@ -50,17 +50,6 @@ DWORD g_ultimo_tentativo = 0;
 
 std::unordered_map<std::string, PntIcona> g_icone; // per risorsa
 
-bool leggibile(const void* p, size_t n)
-{
-	MEMORY_BASIC_INFORMATION mbi;
-	if (p == nullptr || VirtualQuery(p, &mbi, sizeof(mbi)) == 0 || mbi.State != MEM_COMMIT)
-		return false;
-	if (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD))
-		return false;
-	auto fine = reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
-	return n <= fine - reinterpret_cast<uintptr_t>(p);
-}
-
 // std::string di MSVC (32 bit)
 std::string stringa(const uint8_t* s)
 {
@@ -69,7 +58,7 @@ std::string stringa(const uint8_t* s)
 	if (!lun || lun > 200 || cap < lun)
 		return {};
 	const char* testo = cap >= 16 ? *reinterpret_cast<const char* const*>(s) : reinterpret_cast<const char*>(s);
-	if (cap >= 16 && !leggibile(testo, lun))
+	if (cap >= 16 && !pnt_leggibile(testo, lun))
 		return {};
 	return std::string(testo, lun);
 }
@@ -86,13 +75,13 @@ bool riconosci_skin()
 		0x10, 0xb8, 0x20, 0xc2, 0xe8, 0x00, 0x0f, 0x43, 0x05, 0x20, 0xc2, 0xe8, 0x00, 0xc3, 0x8d, 0x0c,
 		0x40, 0x8b, 0x42, 0x20, 0x83, 0x7c, 0xc8, 0x14, 0x10, 0x8d, 0x04, 0xc8, 0x72, 0x02, 0x8b, 0x00, 0xc3
 	};
-	return leggibile(chiamata, sizeof(salva)) && !memcmp(chiamata, salva, sizeof(salva)) &&
-	       leggibile(lettura, sizeof(nome)) && !memcmp(lettura, nome, sizeof(nome));
+	return pnt_leggibile(chiamata, sizeof(salva)) && !memcmp(chiamata, salva, sizeof(salva)) &&
+	       pnt_leggibile(lettura, sizeof(nome)) && !memcmp(lettura, nome, sizeof(nome));
 }
 
 bool leggi_skin(const uint8_t* gestore, std::string& nome)
 {
-	if (!leggibile(gestore, 0x2c))
+	if (!pnt_leggibile(gestore, 0x2c))
 		return false;
 	const int indice = *reinterpret_cast<const int*>(gestore + 0x1c);
 	if (indice == -1) {
@@ -106,7 +95,7 @@ bool leggi_skin(const uint8_t* gestore, std::string& nome)
 	    static_cast<size_t>(indice) >= (fine - inizio) / passo)
 		return false;
 	const auto* voce = reinterpret_cast<const uint8_t*>(inizio + indice * passo);
-	if (!leggibile(voce, passo))
+	if (!pnt_leggibile(voce, passo))
 		return false;
 	nome = stringa(voce);
 	return !nome.empty() && nome.find('\0') == std::string::npos;
@@ -160,12 +149,12 @@ const Nodo* successivo(const Nodo* n)
 bool costruisci()
 {
 	auto gestore = *reinterpret_cast<uint8_t**>(GESTORE);
-	if (!leggibile(gestore, 16))
+	if (!pnt_leggibile(gestore, 16))
 		return false;
 	const uint8_t* mappa = gestore + 8;
 	const Nodo* testa = *reinterpret_cast<Nodo* const*>(mappa);
 	uint32_t quanti = *reinterpret_cast<const uint32_t*>(mappa + 4);
-	if (!leggibile(testa, 0x20) || quanti < 100 || quanti > 200000)
+	if (!pnt_leggibile(testa, 0x20) || quanti < 100 || quanti > 200000)
 		return false;
 	std::vector<PntOggetto> v;
 	v.reserve(quanti);
