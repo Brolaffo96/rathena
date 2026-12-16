@@ -312,6 +312,34 @@ void prepara_singola(int versione, bool anteprima = false) {
 	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, rete::dimensione_riepilogo(versione));
 }
 
+void prova_riga_stabile() {
+	prepara_singola(15);
+	disegna();
+	const RECT prima = schermo.at("Riga selezionata");
+	clic("Increase");
+	Sleep(180); // L'avviso sul preventivo compare dopo 150 ms.
+	disegna();
+	assert(schermo.count("Updating quote..."));
+	const RECT attesa = schermo.at("Riga selezionata");
+	assert(schermo.at("Updating quote...").top >= schermo.at("Cancel").top - 5);
+	rete::Riepilogo p{1, 0, 1, 1, 0, 100, 1, 1};
+	p.da[0] = {1, 3, "60%"};
+	p.costo[0] = {1010, 2};
+	strcpy_s(p.errore, "Not enough zeny.");
+	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, sizeof(p));
+	disegna();
+	assert(schermo.count(p.errore));
+	const RECT errore = schermo.at("Riga selezionata");
+	const RECT rischio = schermo.at("Equipment and slotted cards will disappear when refine fails.");
+	assert(schermo.at(p.errore).top >= schermo.at("Cancel").top - 5 && schermo.at(p.errore).bottom <= rischio.top);
+	assert(rischio.right <= schermo.at("Cancel").left);
+	if (!EqualRect(&prima, &attesa) || !EqualRect(&prima, &errore)) {
+		fprintf(stderr, "La riga si sposta: fondo %ld, in attesa %ld, con errore %ld\n", prima.bottom, attesa.bottom, errore.bottom);
+		exit(7);
+	}
+	raffina_chiudi();
+}
+
 void prova_garanzia_precedente(int versione) {
 	prepara_singola(versione);
 	inviato = 0;
@@ -583,6 +611,7 @@ int main() {
 				prova_rilascio_dopo_apertura(versione, prima, true);
 		}
 	prova_preventivo_in_attesa();
+	prova_riga_stabile();
 	prova_lotto_precedente(true);
 	prova_lotto_precedente(false);
 	prova_scarto();

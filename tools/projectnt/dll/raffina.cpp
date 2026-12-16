@@ -21,7 +21,6 @@ constexpr int Y_AZIONI = Y_CORPO + 301;
 constexpr int H = Y_AZIONI + 29;
 constexpr int Y_PULSANTI = Y_AZIONI + 3;
 constexpr int Y_STORICO = Y_LISTA + 96;
-constexpr int Y_STATO = Y_AZIONI - 30;
 
 enum Azione { Titolo, Riduci, Chiudi, Riga, Categoria, Scorri, Cursore, Livello, Copie, Dettaglio, Raffina, Indietro, AccettaCarte, Conferma, Ritorno, PaginaEsito };
 constexpr int RIGHE_ESITO = 6;
@@ -599,7 +598,7 @@ void icona_inventario(HDC dc, int x, int y, uint32_t id)
 	tema_icona(dc, box(x, y, 24, 24), icona);
 }
 
-void inventario(HDC dc, int fondo)
+void inventario(HDC dc)
 {
 	tema_intestazione(dc, box(1, Y_CORPO, X_FORNACE - 1, 25));
 	tema_imbuto(dc, box, Y_CORPO + 6);
@@ -610,7 +609,7 @@ void inventario(HDC dc, int fondo)
 	scheda(dc, rete::Scudo,    5 * PASSO_FILTRO, 2101, "Sh");
 	scheda(dc, rete::Scarpe,   6 * PASSO_FILTRO, 2403, "S");
 	if (g.righe.empty()) {
-		const int centro = (Y_LISTA + fondo) / 2;
+		const int centro = (Y_LISTA + Y_AZIONI) / 2;
 		testo(dc, box(4, centro - 20, X_FORNACE - 8, 20), "No eligible equipment.", C::Testo, 12, true, DT_CENTER);
 		testo(dc, box(4, centro, X_FORNACE - 8, 20), "Unequip the item first.", C::Debole, 12, false, DT_CENTER);
 		return;
@@ -625,8 +624,8 @@ void inventario(HDC dc, int fondo)
 			break;
 		int i = g.ordine[posizione];
 		const auto& v = g.righe[i];
-		const int cima = Y_LISTA + (fondo - Y_LISTA) * j / RIGHE;
-		const int altezza = Y_LISTA + (fondo - Y_LISTA) * (j + 1) / RIGHE - cima;
+		const int cima = Y_LISTA + (Y_AZIONI - Y_LISTA) * j / RIGHE;
+		const int altezza = Y_LISTA + (Y_AZIONI - Y_LISTA) * (j + 1) / RIGHE - cima;
 		const int y = cima + (altezza - 30) / 2;
 		RECT r = box(1, cima, X_FORNACE - 1 - dx, altezza);
 		const bool selezionata = i == g.scelta.riga;
@@ -647,9 +646,9 @@ void inventario(HDC dc, int fondo)
 		}
 	}
 	if (dx)
-		barra_inventario(dc, fondo - Y_LISTA);
+		barra_inventario(dc, Y_AZIONI - Y_LISTA);
 	if (!suggerimento.empty())
-		tema_suggerimento_oggetto(dc, box(1, Y_CORPO, W - 2, fondo - Y_CORPO), ancora.x, ancora.y, suggerimento);
+		tema_suggerimento_oggetto(dc, box(1, Y_CORPO, W - 2, Y_AZIONI - Y_CORPO), ancora.x, ancora.y, suggerimento);
 }
 
 string percorso_livelli(const rete::Gruppo& a)
@@ -681,15 +680,6 @@ void pulsanti_conferma(HDC dc)
 	// Posizione distinta dal pulsante sulla fornace, anche con un doppio clic.
 	tasto(dc, pulsante_piede(1), "Confirm", Conferma, 0, conferma_pronta());
 	tasto(dc, pulsante_piede(0), "Back", Indietro);
-}
-
-void controlli(HDC dc, bool stato)
-{
-	inventario(dc, stato ? Y_STATO : Y_AZIONI);
-	if (stato) {
-		const RECT divisore = box(1, Y_STATO, X_FORNACE - 1, 1);
-		tema_separatore(dc, divisore.left, divisore.right, divisore.top, C::Separatore);
-	}
 }
 
 RECT pannello(int x, int y, int w, int h)
@@ -1018,23 +1008,23 @@ void dettagli(HDC dc, bool aggiorna, bool manca_materiale)
 	if (attiva)
 		g.aree.push_back({ tutte, Copie });
 
-	const RECT stato = box(5, Y_STATO + 2, X_FORNACE - 10, 27);
+	// I messaggi restano nel piede senza muovere le righe sotto il puntatore.
 	const bool rischio = p.gruppi && !tutti_garantiti(p);
+	const bool errore = *p.errore && !manca_materiale;
 	if (aggiorna)
-		testo(dc, stato, "Updating quote...", C::Debole, 13, false, DT_CENTER);
-	else if (*p.errore && !manca_materiale && p.gruppi)
-		tema_testo_formattato(dc, stato, p.errore, C::Rosso, pnt_font(13, true), DT_CENTER | DT_VCENTER | DT_WORDBREAK);
+		testo(dc, box(10, Y_PULSANTI, W - 110, 24), "Updating quote...", C::Debole, 13);
+	else if (errore)
+		testo(dc, box(10, Y_AZIONI + 1, W - 110, rischio ? 14 : 27), p.errore, C::Rosso, 12, true);
+
 	if (g.conferma && !g.inviata && g.con_carte) {
 		consenso_carte(dc);
 	} else if (rischio) {
-		tema_avviso_fornace(dc, box(6, Y_AZIONI + 8, 14, 13));
+		tema_avviso_fornace(dc, box(6, Y_AZIONI + (errore ? 15 : 8), 14, 13));
 		const char* avviso = "Equipment and slotted cards will disappear when refine fails.";
-		const RECT r = box(24, Y_PULSANTI, W - (g.conferma ? 178 : 122), 24);
+		const RECT r = box(24, errore ? Y_AZIONI + 15 : Y_PULSANTI, W - (g.conferma ? 178 : 122), errore ? 14 : 24);
 		const int px = adatta_carattere(dc, avviso, r.right - r.left, 9, false);
 		tema_testo_formattato(dc, r, avviso, C::Avviso, pnt_font(px, false), DT_SINGLELINE | DT_VCENTER);
-	} else if (!aggiorna && !p.gruppi && *p.errore && !manca_materiale) {
-		testo(dc, box(10, Y_PULSANTI, W - 110, 24), p.errore, C::Rosso, 12);
-	} else if (!*p.errore || manca_materiale) {
+	} else if (!aggiorna && !errore) {
 		testo(dc, box(10, Y_PULSANTI, W - 168, 24), "You keep unused ore and Zeny.", C::Testo, 13);
 	}
 	if (grafica)
@@ -1239,7 +1229,7 @@ void disegna(HDC dc)
 			return;
 		}
 		colpo(dc);
-		controlli(dc, false);
+		inventario(dc);
 		tema_barra_azioni(dc, box(0, Y_AZIONI, W, H - Y_AZIONI));
 		return;
 	}
@@ -1258,7 +1248,7 @@ void disegna(HDC dc)
 	const bool aggiorna = g.attesa && livello_aumentato() && GetTickCount() - g.inizio_attesa >= 150;
 	const bool manca_materiale = !aggiorna && g.preventivo.conto.manca_materiale;
 	dettagli(dc, aggiorna, manca_materiale);
-	controlli(dc, aggiorna || (g.preventivo.conto.gruppi && *g.preventivo.conto.errore && !manca_materiale));
+	inventario(dc);
 	if (g.righe.empty())
 		tasto(dc, pulsante_piede(0), "Close", Chiudi);
 	else if (g.conferma)
