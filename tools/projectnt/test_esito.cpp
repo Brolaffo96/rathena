@@ -646,8 +646,14 @@ void prova_rilascio_dopo_apertura(int versione, bool prima_del_preventivo, bool 
 	lista.voci[1] = {2102, 2, 2, 4, 0, 10, rete::Armatura, rete::Scudo};
 	raffina_pacchetto(rete::ZC_RITORNO, (const char*)&lista, base + 2 * sizeof(rete::Voce));
 	assert(inviato == rete::CZ_RITORNO); // Nessuna scelta arbitraria in attesa delle posizioni.
+	disegna(); // La vecchia riga dell'arma è ancora a schermo durante l'attesa.
+	const RECT riga_vecchia = schermo.at("Riga selezionata");
 	rete::Posizioni pos{17, {{3, 1}}};
 	raffina_pacchetto(rete::ZC_COPIE, (const char*)&pos, offsetof(rete::Posizioni, copie) + sizeof(pos.copie[0]));
+	// Clic sulla vecchia riga prima del ridisegno: non deve spostare la scelta.
+	const int x = riga_vecchia.left + 2, y = (riga_vecchia.top + riga_vecchia.bottom) / 2;
+	raffina_mouse(WM_LBUTTONDOWN, x, y, 0);
+	raffina_mouse(WM_LBUTTONUP, x, y, 0);
 	disegna();
 	assert(inviato == rete::CZ_SCELTA && scelta.sessione == 17 && scelta.riga == 1 && scelta.posizione == 3);
 	assert(!scelta.tutte && scelta.livello == 5 && schermo.count("active Sh"));
@@ -656,7 +662,11 @@ void prova_rilascio_dopo_apertura(int versione, bool prima_del_preventivo, bool 
 	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, rete::dimensione_riepilogo(versione));
 	clic("Increase");
 	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, rete::dimensione_riepilogo(versione));
-	assert(scelta.livello == 6);
+	if (scelta.riga != 1 || scelta.posizione != 3 || scelta.livello != 6) {
+		fprintf(stderr, "Dopo il clic sulla vecchia riga: posizione %u, livello %u (attesi 3 e 6)\n",
+		        unsigned(scelta.posizione), unsigned(scelta.livello));
+		exit(1);
+	}
 	raffina_rilascia(r.right - 100, r.top + 100, 8); // Oggetto non raffinabile.
 	assert(inviato == rete::CZ_RITORNO);
 	raffina_pacchetto(rete::ZC_RITORNO, (const char*)&lista, base + 2 * sizeof(rete::Voce));

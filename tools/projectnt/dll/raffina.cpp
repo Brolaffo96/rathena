@@ -488,6 +488,8 @@ void completa_rilascio()
 		return;
 	const auto posizione = g.posizione_attesa;
 	const auto prima = g.scelta.riga < g.righe.size() ? g.righe[g.scelta.riga] : rete::Voce{};
+	// Le aree disegnate appartengono ancora alla lista precedente.
+	g.clic_sospesi = true;
 	g.posizione_attesa = 0;
 	g.risultato.ritorno = 0;
 	g.righe = std::move(g.aggiornate);
