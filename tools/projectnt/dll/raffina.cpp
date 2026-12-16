@@ -769,13 +769,19 @@ string etichetta_raffina()
 	return g.preventivo.conto.totale > 1 ? "Refine " + to_string(g.preventivo.conto.totale) + " ea." : "Refine";
 }
 
+int adatta_carattere(HDC dc, const char* testo, int larghezza, int minimo, bool grassetto)
+{
+	int carattere = 12;
+	while (carattere > minimo && pnt_larghezza_testo(dc, testo, pnt_font(carattere, grassetto)) > larghezza)
+		--carattere;
+	return carattere;
+}
+
 void scritta_raffina(HDC dc, bool spento)
 {
 	const RECT azione = pannello(86, 254, 90, 18);
 	const string etichetta_azione = etichetta_raffina();
-	int carattere = 12;
-	while (carattere > 10 && pnt_larghezza_testo(dc, etichetta_azione.c_str(), pnt_font(carattere, true)) > azione.right - azione.left)
-		--carattere;
+	const int carattere = adatta_carattere(dc, etichetta_azione.c_str(), azione.right - azione.left, 10, true);
 	const auto font = pnt_font(carattere, true);
 	const COLORREF colore = spento ? tema_colore(C::RefineSpento) : tema_colore(C::Refine);
 	constexpr UINT stile = DT_SINGLELINE | DT_VCENTER;
@@ -884,10 +890,8 @@ bool fornace(HDC dc, bool manca_materiale)
 		richiesti = (mostra_scorta ? "/" : "x") + to_string(m.numero);
 	tema_targhetta_fornace(dc, pannello(66, 86, 130, 15), false);
 	RECT quantita = pannello(66, 85, 130, 17);
-	int px_ore = 12;
 	const string conteggio = scorta + richiesti;
-	while (px_ore > 10 && pnt_larghezza_testo(dc, conteggio.c_str(), pnt_font(px_ore, false)) > quantita.right - quantita.left)
-		--px_ore;
+	const int px_ore = adatta_carattere(dc, conteggio.c_str(), quantita.right - quantita.left, 10, false);
 	const int larghezza = pnt_larghezza_testo(dc, scorta.c_str(), pnt_font(px_ore, false));
 	const int totale = larghezza + pnt_larghezza_testo(dc, richiesti.c_str(), pnt_font(px_ore, false));
 	quantita.left += (quantita.right - quantita.left - totale) / 2;
@@ -1009,9 +1013,7 @@ void dettagli(HDC dc, bool aggiorna, bool manca_materiale)
 			"Refine all " + to_string(p.compatibili) + " matching items.");
 	RECT label = tutte;
 	OffsetRect(&label, 0, 1);
-	int px = 12;
-	while (px > 9 && pnt_larghezza_testo(dc, quantita.c_str(), pnt_font(px, true)) > tutte.right - tutte.left - pnt_s(23))
-		--px;
+	const int px = adatta_carattere(dc, quantita.c_str(), tutte.right - tutte.left - pnt_s(23), 9, true);
 	label.left = (tutte.left + tutte.right - pnt_s(13) - pnt_larghezza_testo(dc, quantita.c_str(), pnt_font(px, true))) / 2;
 	label = tema_spunta_fornace(dc, label, g.scelta.tutte);
 	const C colore = attiva || g.scelta.tutte ? C::Testo : C::Debole;
@@ -1031,9 +1033,7 @@ void dettagli(HDC dc, bool aggiorna, bool manca_materiale)
 		tema_avviso_fornace(dc, box(6, Y_AZIONI + 8, 14, 13));
 		const char* avviso = "Equipment and slotted cards will disappear when refine fails.";
 		const RECT r = box(24, Y_PULSANTI, W - (g.conferma ? 178 : 122), 24);
-		int px = 12;
-		while (px > 9 && pnt_larghezza_testo(dc, avviso, pnt_font(px, false)) > r.right - r.left)
-			--px;
+		const int px = adatta_carattere(dc, avviso, r.right - r.left, 9, false);
 		pnt_scrivi(dc, r, avviso, tema_colore(C::Avviso), pnt_font(px, false), DT_SINGLELINE | DT_VCENTER);
 	} else if (!aggiorna && !p.gruppi && *p.errore && !manca_materiale) {
 		testo(dc, box(10, Y_PULSANTI, W - 110, 24), p.errore, C::Rosso, 12);
