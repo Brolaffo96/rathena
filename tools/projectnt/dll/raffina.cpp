@@ -33,6 +33,7 @@ struct Area {
 };
 
 enum class AttesaRitorno { Nessuna, Lista, Preventivo };
+enum class Fase { Scelta, Conferma, Inviata, ConfermaProssima };
 
 struct Offerta {
 	rete::Richiesta scelta = {};
@@ -70,12 +71,20 @@ struct Finestra {
 	DWORD inizio_colpo = 0, inizio_esito = 0;
 	int fotogramma = -1;
 	int fotogramma_riposo = -1;
-	bool aperta = false, trascina = false, fuoco = true, conferma = false;
-	bool conferma_prossima = false;
-	bool con_carte = false, carte_accettate = false;
-	bool attesa = false, aggiorna = false, inviata = false;
+	bool aperta = false, trascina = false, fuoco = true;
+	Fase fase = Fase::Scelta;
+	bool carte_accettate = false;
+	bool attesa = false, aggiorna = false;
 	bool ridotta = false;
 	string esito;
+
+	// La conferma successiva resta sull'esito del tentativo gia' inviato.
+	bool inviata() const { return fase == Fase::Inviata || fase == Fase::ConfermaProssima; }
+	bool in_conferma() const { return fase == Fase::Conferma || fase == Fase::ConfermaProssima; }
+
+	const rete::Riepilogo& conto_da_confermare() const {
+		return fase == Fase::ConfermaProssima ? prossima.preventivo.conto : corrente.preventivo.conto;
+	}
 } g;
 
 uint32_t ultimo_oggetto = 0;
@@ -300,13 +309,19 @@ bool preventivo_pronto()
 	return livello_aumentato() && !g.attesa && g.esito.empty() && g.corrente.preventivo.conto.codice != 0;
 }
 
+bool tutti_garantiti(const rete::Riepilogo& p)
+{
+	return p.gruppi && p.garantito;
+}
+
 bool conferma_pronta()
 {
-	if (g.con_carte && !g.carte_accettate)
+	if (!g.in_conferma())
 		return false;
-	if (g.conferma_prossima)
-		return g.anteprima && g.prossima.preventivo.conto.codice != 0;
-	return g.conferma && !g.inviata && preventivo_pronto();
+	const auto& p = g.conto_da_confermare();
+	if (p.con_carte && !tutti_garantiti(p) && !g.carte_accettate)
+		return false;
+	return g.fase == Fase::ConfermaProssima ? g.anteprima && p.codice != 0 : preventivo_pronto();
 }
 
 bool invia_scelta(const rete::Richiesta& q)
@@ -340,7 +355,8 @@ rete::Riepilogo senza_preventivo()
 // Una sola richiesta in volo. Se il giocatore cambia scelta, scarta la risposta e chiedi l'ultima.
 void chiedi()
 {
-	g.conferma = false;
+	g.fase = Fase::Scelta;
+	g.carte_accettate = false;
 	g.corrente.preventivo.conto = senza_preventivo();
 	auto richiesta = g.corrente.scelta;
 	if (!livello_aumentato()) {
@@ -621,7 +637,7 @@ void barra_inventario(HDC dc, int altezza)
 void scheda(HDC dc, rete::Categoria tipo, int x, uint32_t id, const char* sigla)
 {
 	const bool attiva = g.categoria == tipo;
-	const bool disponibile = g.disponibili[tipo] && !g.conferma && !g.inviata;
+	const bool disponibile = g.disponibili[tipo] && g.fase == Fase::Scelta;
 	RECT r = box(x, Y_CORPO + 1, 23, 23);
 	const auto stile = tipo == rete::Scudo ? PntSchedaEquip::Scudo :
 	                    tipo == rete::Arma ? PntSchedaEquip::Arma : PntSchedaEquip::Armatura;
@@ -684,7 +700,7 @@ void inventario(HDC dc)
 		const auto& label = g.etichette[i];
 		nome_riga(dc, box(x_nome, y, X_FORNACE - dx - x_nome - 2, 30), label,
 		          tema_colore(selezionata ? C::Sopra : C::Sfondo));
-		if (!g.conferma && !g.inviata) {
+		if (g.fase == Fase::Scelta) {
 			g.aree.push_back({ r, Riga, i });
 			if (!g.trascina && !g.scorre && sopra(r)) {
 				ancora = { r.left + pnt_s(x_icona - 4), r.top };
@@ -701,11 +717,6 @@ void inventario(HDC dc)
 string percorso_livelli(const rete::Gruppo& a)
 {
 	return to_string(a.numero) + (a.numero == 1 ? " item   +" : " items   +") + to_string(a.da) + "  to +" + to_string(g.corrente.scelta.livello);
-}
-
-bool tutti_garantiti(const rete::Riepilogo& p)
-{
-	return p.gruppi && p.garantito;
 }
 
 void probabilita(HDC dc, RECT r, const rete::Gruppo& a, UINT allinea, int px = 13)
@@ -782,7 +793,7 @@ RECT controlli_livello(HDC dc, bool grafica)
 	tema_testo_formattato(dc, livello, numero.c_str(), colore, pnt_font(12, true), DT_SINGLELINE | DT_CENTER | DT_VCENTER);
 	for (int verso : { -1, 1 }) {
 		const bool destra = verso > 0;
-		const bool attiva = q.riga < g.righe.size() && !g.conferma && !g.inviata &&
+		const bool attiva = q.riga < g.righe.size() && g.fase == Fase::Scelta &&
 		                    (destra ? q.livello < g.righe[q.riga].massimo : livello_aumentato());
 		const RECT area = pannello(destra ? x + larghezza - 24 : x, y - 12, 24, 24);
 		tema_freccia_orizzontale(dc, area, destra, attiva);
@@ -896,9 +907,9 @@ bool fornace(HDC dc, bool manca_materiale)
 		return false;
 
 	const RECT pulsante = pannello(83, 245, 96, 48);
-	const bool attivo = !g.conferma && !g.inviata && preventivo_pronto();
-	const bool spento = g.inviata || (!g.conferma && !attivo && !(g.attesa && livello_aumentato()));
-	const auto stato = spento ? PntStato::Spento : g.conferma ? PntStato::Acceso : PntStato::Normale;
+	const bool attivo = g.fase == Fase::Scelta && preventivo_pronto();
+	const bool spento = g.inviata() || (g.fase == Fase::Scelta && !attivo && !(g.attesa && livello_aumentato()));
+	const auto stato = spento ? PntStato::Spento : g.fase == Fase::Conferma ? PntStato::Acceso : PntStato::Normale;
 	const int frame = riposo(GetTickCount());
 	if (!tema_riposo_fornace(dc, pannello, frame, stato))
 		return false;
@@ -982,7 +993,7 @@ void tabella_costi(HDC dc, bool manca_materiale)
 	pagine(dc, X_FORNACE + 65, Y_CORPO + 215, g.dettaglio, (n + DETTAGLI - 1) / DETTAGLI, Dettaglio);
 	const string costo = !p.gruppi && livello_aumentato() ? "--" : to_string(p.zeny);
 	testo(dc, pannello(6, 242, 176, 22), "Cost: " + costo + " Zeny", C::Testo, 13, true, DT_CENTER);
-	if (!g.conferma) {
+	if (g.fase == Fase::Scelta) {
 		const RECT pulsante = pannello(78, 268, 104, 24);
 		tasto(dc, pulsante, etichetta_raffina(), Raffina, 0, preventivo_pronto());
 	}
@@ -1040,7 +1051,7 @@ void dettagli(HDC dc, bool aggiorna, bool manca_materiale)
 	const RECT tutte = controlli_livello(dc, grafica);
 
 	// Il server conta le copie compatibili anche nel preventivo singolo.
-	const bool attiva = p.compatibili > 1 && !g.conferma && !g.inviata;
+	const bool attiva = p.compatibili > 1 && g.fase == Fase::Scelta;
 	const string quantita = p.compatibili ? "All (" + to_string(p.compatibili) + ")" : "All";
 	if (grafica)
 		titolo_controllo(dc, tutte, "Quantity", !p.compatibili ? "Refine all matching items." :
@@ -1064,12 +1075,12 @@ void dettagli(HDC dc, bool aggiorna, bool manca_materiale)
 	else if (errore)
 		testo(dc, box(10, Y_AZIONI + 1, W - 110, rischio ? 14 : 27), p.errore, C::Rosso, 12, true);
 
-	if (g.conferma && !g.inviata && g.con_carte) {
+	if (g.fase == Fase::Conferma && p.con_carte) {
 		consenso_carte(dc);
 	} else if (rischio) {
 		tema_avviso_fornace(dc, box(6, Y_AZIONI + (errore ? 15 : 8), 14, 13));
 		const char* avviso = "Equipment and slotted cards will disappear when refine fails.";
-		const RECT r = box(24, errore ? Y_AZIONI + 15 : Y_PULSANTI, W - (g.conferma ? 178 : 122), errore ? 14 : 24);
+		const RECT r = box(24, errore ? Y_AZIONI + 15 : Y_PULSANTI, W - (g.fase == Fase::Conferma ? 178 : 122), errore ? 14 : 24);
 		const int px = adatta_carattere(dc, avviso, r.right - r.left, 9, false);
 		tema_testo_formattato(dc, r, avviso, C::Avviso, pnt_font(px, false), DT_SINGLELINE | DT_VCENTER);
 	} else if (!aggiorna && !errore) {
@@ -1083,7 +1094,7 @@ void dettagli(HDC dc, bool aggiorna, bool manca_materiale)
 // del colpo. Solo una risposta valida puo' scegliere la sequenza finale.
 int fotogramma(DWORD ora)
 {
-	if (!g.inviata || (!g.risultato.sessione && !g.esito.empty()))
+	if (!g.inviata() || (!g.risultato.sessione && !g.esito.empty()))
 		return -1;
 	const DWORD trascorso = ora - g.inizio_colpo;
 	if (trascorso < DURATA_COLPO)
@@ -1123,7 +1134,7 @@ void azione_esito(HDC dc, bool indietro, bool successo)
 		testo(dc, pannello(142, 271, 97, 13), string("Rate : ") + p.da[0].probabilita, colore, 11, false, DT_CENTER);
 		tema_testo_formattato(dc, pannello(144, 285, 93, 14), to_string(p.zeny).c_str(), C::TestoChiaro,
 		                      pnt_font(12, true), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-		if (attivo && !g.conferma_prossima)
+		if (attivo && g.fase != Fase::ConfermaProssima)
 			g.aree.push_back({ area, Raffina });
 		return;
 	}
@@ -1131,7 +1142,7 @@ void azione_esito(HDC dc, bool indietro, bool successo)
 	const bool caricamento = g.attesa_ritorno != AttesaRitorno::Nessuna;
 	const bool attivo = indietro ? (g.risultato.ritorno && !caricamento) : successo;
 	const char* etichetta = indietro ? (caricamento ? "Loading..." : "Back") : (successo ? "Close" : "Refine");
-	const Azione azione = indietro ? (g.conferma_prossima ? Indietro : Ritorno) : Chiudi;
+	const Azione azione = indietro ? (g.fase == Fase::ConfermaProssima ? Indietro : Ritorno) : Chiudi;
 	const auto stato = indietro && caricamento ? PntStato::Acceso : attivo ? PntStato::Normale : PntStato::Spento;
 	tema_ritorno_fornace(dc, r, etichetta, successo, stato);
 	if (attivo)
@@ -1173,19 +1184,19 @@ void risultati(HDC dc)
 	tema_intestazione(dc, box(1, Y_CORPO, X_FORNACE - 1, 25));
 	const auto& prossimo = g.prossima.preventivo.conto;
 	const bool ripeti = g.anteprima && prossimo.gruppi == 1 && prossimo.materiali == 1;
-	if (ripeti && (g.conferma_prossima || p.materiali <= 1)) {
+	if (ripeti && (g.fase == Fase::ConfermaProssima || p.materiali <= 1)) {
 		const auto& ore = prossimo.costo[0];
 		const string costo = "Next +" + to_string(g.prossima.scelta.livello) + ": " + to_string(ore.numero) + " x " + nome(ore.id);
 		testo(dc, box(5, Y_STORICO - 18, 179, 18), costo, C::Testo, 12, true);
 	}
-	if (g.conferma_prossima) {
+	if (g.fase == Fase::ConfermaProssima) {
 		testo(dc, box(5, Y_CORPO, 179, 25), "Refine +" + to_string(g.corrente.scelta.livello) + " to +" +
 		      to_string(g.prossima.scelta.livello), C::Testo, 13, true);
 		testo(dc, box(5, Y_LISTA + 3, 179, 18), string("Success ") + prossimo.da[0].probabilita, C::Testo, 12);
 		testo(dc, box(5, Y_LISTA + 21, 179, 18), "Cost: " + to_string(prossimo.zeny) + " Zeny", C::Testo, 12);
 		testo(dc, box(5, Y_LISTA + 41, 179, 17), "Failure destroys the item", C::Rosso, 12, true);
 		testo(dc, box(5, Y_LISTA + 58, 179, 17), "and all slotted cards.", C::Rosso, 12, true);
-		if (g.con_carte)
+		if (prossimo.con_carte)
 			consenso_carte(dc);
 		else
 			testo(dc, box(6, Y_PULSANTI, W - 162, 24), "Confirm the next refinement?", C::Testo, 12);
@@ -1300,7 +1311,7 @@ void disegna(HDC dc)
 	inventario(dc);
 	if (g.righe.empty())
 		tasto(dc, pulsante_piede(0), "Close", Chiudi);
-	else if (g.conferma)
+	else if (g.fase == Fase::Conferma)
 		pulsanti_conferma(dc);
 	else
 		pulsante_annulla(dc);
@@ -1310,7 +1321,7 @@ void annulla()
 {
 	if (g.risultato.ritorno)
 		pnt_manda(rete::CZ_ANNULLA, &g.risultato.ritorno, sizeof(g.risultato.ritorno));
-	else if (!g.inviata)
+	else if (!g.inviata())
 		pnt_manda(rete::CZ_ANNULLA, &g.corrente.scelta.sessione, sizeof(g.corrente.scelta.sessione));
 	raffina_chiudi();
 }
@@ -1383,46 +1394,34 @@ void clic(Area a, int x, int y)
 			chiedi();
 			break;
 		case Indietro:
-			g.conferma_prossima = false;
-			g.conferma = false;
+			g.fase = g.fase == Fase::ConfermaProssima ? Fase::Inviata : Fase::Scelta;
 			g.carte_accettate = false;
 			break;
 		case AccettaCarte:
 			g.carte_accettate = !g.carte_accettate;
 			break;
 		case Raffina:
-			if (g.anteprima && g.prossima.preventivo.conto.codice) {
-				// Conserva l'esito finche' il giocatore non conferma il prossimo tentativo.
-				if (!tutti_garantiti(g.prossima.preventivo.conto)) {
-					g.conferma_prossima = true;
-					g.con_carte = g.prossima.preventivo.conto.con_carte;
-					g.carte_accettate = false;
-					break;
-				}
-				apri_ritorno(true);
-			}
-			if (g.inviata || !preventivo_pronto())
+			if (g.fase == Fase::Inviata && g.anteprima && g.prossima.preventivo.conto.codice)
+				g.fase = Fase::ConfermaProssima;
+			else if (g.fase == Fase::Scelta && preventivo_pronto())
+				g.fase = Fase::Conferma;
+			else
 				return;
-			g.conferma = true;
 			g.carte_accettate = false;
-			g.con_carte = false;
-			if (!tutti_garantiti(g.corrente.preventivo.conto)) {
-				g.con_carte = g.corrente.preventivo.conto.con_carte;
+			if (!tutti_garantiti(g.conto_da_confermare()))
 				break;
-			}
 			[[fallthrough]];
 		case Conferma: {
 			if (!conferma_pronta())
 				return;
 			const bool consenso = g.carte_accettate;
-			if (g.conferma_prossima) {
+			if (g.fase == Fase::ConfermaProssima)
 				apri_ritorno(true);
-				g.conferma = true;
-			}
-			rete::Conferma c{ q.sessione, g.corrente.preventivo.conto.codice, static_cast<uint8_t>(consenso) };
+			const auto& offerta = g.corrente;
+			rete::Conferma c{ offerta.scelta.sessione, offerta.preventivo.conto.codice, static_cast<uint8_t>(consenso) };
 			g.inizio_colpo = GetTickCount();
-			g.inviata = true;
-			if (!pnt_manda(rete::CZ_CONFERMA, &c, rete::dimensione_conferma(g.corrente.preventivo.supporta_consenso)))
+			g.fase = Fase::Inviata;
+			if (!pnt_manda(rete::CZ_CONFERMA, &c, rete::dimensione_conferma(offerta.preventivo.supporta_consenso)))
 				g.esito = "Unable to send confirmation. Check your inventory.";
 			break;
 		}
@@ -1512,7 +1511,7 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 			g.corrente.preventivo = letto;
 			g.dettaglio = 0;
 		}
-	} else if (tipo == rete::ZC_ESITO && g.inviata && g.esito.empty()) {
+	} else if (tipo == rete::ZC_ESITO && g.inviata() && g.esito.empty()) {
 		rete::EsitoLetto letto;
 		if (!rete::leggi_esito(dati, n, g.corrente.scelta.sessione, letto))
 			return;
@@ -1594,7 +1593,7 @@ void raffina_rilascia(int x, int y, uint16_t indice)
 {
 	// Fuori dal disegno la scala globale puo' essere diversa da quella della fornace.
 	RECT r;
-	if (x < 0 || y < 0 || !g.aperta || g.ridotta || g.inviata || g.conferma || !g.esito.empty() || indice < 2 || !raffina_rect(r))
+	if (x < 0 || y < 0 || !g.aperta || g.ridotta || g.fase != Fase::Scelta || !g.esito.empty() || indice < 2 || !raffina_rect(r))
 		return;
 	r = box(X_FORNACE, Y_CORPO, W - X_FORNACE, Y_AZIONI - Y_CORPO, scala());
 	if (!pnt_dentro(r, x, y) || g.posizione_attesa)
@@ -1622,7 +1621,7 @@ bool raffina_animazione(DWORD ora)
 {
 	if (!g.aperta || g.ridotta)
 		return false;
-	if (g.inviata && g.fotogramma != fotogramma(ora))
+	if (g.inviata() && g.fotogramma != fotogramma(ora))
 		return true;
 	return g.fotogramma_riposo >= 0 && g.fotogramma_riposo != riposo(ora);
 }
@@ -1729,8 +1728,8 @@ bool raffina_mouse(UINT msg, int x, int y, WPARAM wp)
 			else
 				g.pagina_esito = std::clamp(g.pagina_esito + delta, 0, (int(g.livelli.size()) - 1) / RIGHE_ESITO);
 			aggiorna_controlli();
-		} else if (!g.inviata && g.esito.empty()) {
-			if (sinistra && !g.conferma)
+		} else if (!g.inviata() && g.esito.empty()) {
+			if (sinistra && g.fase == Fase::Scelta)
 				g.prima = std::clamp(g.prima + delta, 0, limite_inventario());
 			else
 				g.dettaglio = std::clamp(g.dettaglio + delta, 0, (g.corrente.preventivo.conto.gruppi + g.corrente.preventivo.conto.materiali - 1) / DETTAGLI);
@@ -1751,7 +1750,7 @@ bool raffina_tasto(UINT msg, WPARAM wp, LPARAM)
 {
 	if (!g.aperta || !g.fuoco || msg != WM_KEYDOWN || wp != VK_ESCAPE)
 		return false;
-	if (g.conferma_prossima || (g.conferma && !g.inviata))
+	if (g.in_conferma())
 		clic({ {}, Indietro }, 0, 0);
 	else
 		annulla();
