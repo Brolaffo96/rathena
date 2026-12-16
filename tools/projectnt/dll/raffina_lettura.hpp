@@ -54,11 +54,14 @@ inline bool leggi_preventivo(const char* dati, std::size_t n, const Richiesta& r
 	letto.consenso = n >= dimensione_riepilogo(VERSIONE_CONSENSO);
 	if (!letto.consenso) {
 		// Prima della v13 il server non distingue carte e altre copie speciali.
-		// Senza tassi numerici chiedi sempre conferma.
 		p.con_carte = p.speciali != 0;
-		p.garantito = n == dimensione_riepilogo(VERSIONE_TASSI) && p.gruppi == 1 &&
-		              p.da[0].da < richiesta.livello && richiesta.livello <= LIVELLI &&
-		              std::all_of(p.tassi + p.da[0].da, p.tassi + richiesta.livello, [](uint16_t t) { return t == 10000; });
+		if (p.gruppi == 1 && p.da[0].da < richiesta.livello && richiesta.livello <= LIVELLI) {
+			// Le v7-11 scrivono %.8g%%: il primo valore a rischio e' al massimo 99.99%.
+			if (n < dimensione_riepilogo(VERSIONE_TASSI))
+				p.garantito = std::strcmp(p.da[0].probabilita, "100%") == 0;
+			else
+				p.garantito = std::all_of(p.tassi + p.da[0].da, p.tassi + richiesta.livello, [](uint16_t t) { return t == 10000; });
+		}
 		for (int i = 0; letto.scorte && i < p.materiali; ++i)
 			p.manca_materiale |= p.disponibili[i] < p.costo[i].numero;
 		p.scaduto = !std::strcmp(p.errore, SCADUTO);

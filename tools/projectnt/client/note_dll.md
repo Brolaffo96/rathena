@@ -1158,6 +1158,8 @@ Dal protocollo 14 il risultato riporta le carte delle copie riuscite se sono tut
 Con carte diverse o un vecchio server, per i lotti si mostra il nome base.
 Dal protocollo 13 il preventivo specifica garanzia, presenza di carte, materiali insufficienti e sessione scaduta.
 La conferma comprende il consenso per le carte, obbligatorio per le copie con carte a rischio.
+Con la v12 la DLL verifica i tassi dei singoli passaggi. Con le v7-11 considera garantita
+solo la percentuale esatta `100%` in un unico gruppo con livello iniziale coerente.
 Le DLL precedenti mantengono i formati originali. Il server rifiuta un lotto a rischio con carte
 se include copie assenti dalla lista iniziale e la DLL non supporta il nuovo consenso.
 

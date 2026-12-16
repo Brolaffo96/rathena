@@ -280,6 +280,32 @@ void prepara_singola(int versione, bool anteprima = false) {
 	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, rete::dimensione_riepilogo(versione));
 }
 
+void prova_garanzia_precedente(int versione) {
+	prepara_singola(versione);
+	inviato = 0;
+	clic("Refine");
+	if (inviato != rete::CZ_CONFERMA) {
+		fprintf(stderr, "v%d: chiesta conferma per il 100%% garantito.\n", versione);
+		exit(7);
+	}
+	raffina_chiudi();
+	rete::Riepilogo p{1, 1, 1, 1, 1, 50, 1, 1};
+	p.da[0] = {1, 3, "99.99%"};
+	rete::PreventivoLetto letto;
+	auto garantito = [&](int v) {
+		assert(rete::leggi_preventivo((const char*)&p, rete::dimensione_riepilogo(v), {1, 0, 4}, letto));
+		return letto.conto.garantito;
+	};
+	assert(!garantito(versione));
+	strcpy_s(p.da[0].probabilita, "100%");
+	assert(garantito(versione) && letto.conto.con_carte);
+	assert(!garantito(12)); // Dalla v12 contano i tassi, non la scritta.
+	p.tassi[3] = 10000;
+	assert(garantito(12));
+	p.gruppi = 2;
+	assert(!garantito(versione));
+}
+
 void prova_scadenza(bool precedente) {
 	prepara_singola(precedente ? 14 : 15);
 	clic("Refine");
@@ -513,6 +539,8 @@ int main() {
 	prova_lotto_precedente(false);
 	prova_scarto();
 	prova_rilascio_con_filtro();
+	for (int versione : {7, 8, 9, 10, 11})
+		prova_garanzia_precedente(versione);
 	prova_scadenza(true);
 	prova_scadenza(false);
 	prova_preventivo_cambiato(true);
