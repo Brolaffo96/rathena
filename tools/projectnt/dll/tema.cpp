@@ -818,8 +818,15 @@ void tema_avviso_fornace(HDC dc, const RECT& r)
 
 void tema_ripeti_fornace(HDC dc, const RECT& r, bool attivo)
 {
-	pezzo_fornace(dc, attivo ? "^refining_renewal\\bt_refining_again_success_normal" :
-	                           "^refining_renewal\\bt_refining_again_success_disable", r);
+	const char* sprite = attivo ? "^refining_renewal\\bt_refining_again_success_normal"
+	                            : "^refining_renewal\\bt_refining_again_success_disable";
+	if (pezzo_fornace(dc, sprite, r))
+		return;
+	// Mantieni leggibile il costo in bianco anche senza la grafica originale.
+	const RECT pulsante = { r.left, r.top, r.right, r.bottom - pnt_s(15) };
+	const RECT prezzo = { r.left, pulsante.bottom, r.right, r.bottom };
+	tema_bottone(dc, pulsante, "", attivo ? PntStato::Normale : PntStato::Spento, false);
+	pnt_riempi(dc, prezzo, tema_colore(PntColore::Refine));
 }
 
 void tema_ritorno_fornace(HDC dc, const RECT& r, const char* etichetta, bool successo, PntStato stato)
