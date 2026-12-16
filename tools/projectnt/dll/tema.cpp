@@ -409,6 +409,8 @@ PntTitolo tema_titolo_classico(HDC dc, const RECT& f, const char* titolo, int mx
 	sfondo_titolo(dc, t.barra, 1);
 	if (const auto* base = pezzo("sys_base_off"))
 		pnt_disegna_pezzo(dc, f.left + 3, f.top + 3, 11, 11, base);
+	else
+		pnt_tondo(dc, { f.left + 4, f.top + 4, f.left + 13, f.top + 13 }, tema_colore(PntColore::Titolo), tema_colore(PntColore::Accento), 9);
 	scrivi_titolo(dc, { f.left + 18, f.top, t.riduci.left - 3, t.barra.bottom }, titolo);
 	tema_pulsante_titolo(dc, t.riduci, ridotta ? "+" : "-", pnt_dentro(t.riduci, mx, my), false);
 	tema_pulsante_titolo(dc, t.chiudi, "x", pnt_dentro(t.chiudi, mx, my), true);
