@@ -649,9 +649,13 @@ void inventario(HDC dc)
 	scheda(dc, rete::Scudo,    5 * PASSO_FILTRO, 2101, "Sh");
 	scheda(dc, rete::Scarpe,   6 * PASSO_FILTRO, 2403, "S");
 	if (g.righe.empty()) {
-		const int centro = (Y_LISTA + Y_AZIONI) / 2;
-		testo(dc, box(4, centro - 20, X_FORNACE - 8, 20), "No eligible equipment.", C::Testo, 12, true, DT_CENTER);
-		testo(dc, box(4, centro, X_FORNACE - 8, 20), "Unequip the item first.", C::Debole, 12, false, DT_CENTER);
+		int y = (Y_LISTA + Y_AZIONI) / 2 - 36;
+		testo(dc, box(4, y, X_FORNACE - 8, 20), "No eligible equipment.", C::Testo, 12, true, DT_CENTER);
+		y += 22;
+		for (const auto* riga : {"Unequip the item and remove", "it from Equipment Switch.", "Rentals cannot be refined."}) {
+			testo(dc, box(4, y, X_FORNACE - 8, 16), riga, C::Debole, 12, false, DT_CENTER);
+			y += 16;
+		}
 		return;
 	}
 	if (g.etichette.empty() || (!g.nomi_pronti && oggetti_pronti()))

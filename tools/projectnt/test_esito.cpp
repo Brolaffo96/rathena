@@ -585,6 +585,10 @@ void prova_rilascio_lista_vuota(int versione) {
 	rete::Lista lista{19, 0, 0};
 	const int base = offsetof(rete::Lista, voci);
 	raffina_pacchetto(rete::ZC_LISTA, (const char*)&lista, base);
+	disegna();
+	assert(schermo.count("No eligible equipment."));
+	assert(schermo.count("Unequip the item and remove") && schermo.count("it from Equipment Switch."));
+	assert(schermo.count("Rentals cannot be refined."));
 	RECT r{};
 	assert(raffina_rect(r));
 	inviato = 0;

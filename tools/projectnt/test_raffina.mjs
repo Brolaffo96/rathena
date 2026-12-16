@@ -11,6 +11,7 @@ const dialogo = npc.split(/function\s+script\s+F_PNT_MultiRefiner\s*\{/)[1].spli
     .replaceAll('.@', 'v.')
     .replace(/\bmes (.*);/g, 'mes($1);')
     .replace(/\b(next|close|end|clear);/g, '$1();');
+const script = '(function(){' + dialogo.replaceAll('close();', 'return;') + '})()';
 
 // 0 = garantito, 1 = rischio ordinario, 2 = anche carte a rischio.
 for (const [modo, rischio, accetta = true] of [[1, 0], [2, 0], [3, 0], [1, 1], [2, 1], [1, 2], [2, 2], [2, 2, false]]) {
@@ -18,7 +19,7 @@ for (const [modo, rischio, accetta = true] of [[1, 0], [2, 0], [3, 0], [1, 1], [
     test('costi e ricevuta per ' + caso + (accetta ? '' : ' e rifiuto'), () => {
         let pagina = [], speso = false, scelte = 0;
         const mes = testo => pagina.push(testo);
-        runInNewContext('(function(){' + dialogo.replaceAll('close();', 'return;') + '})()', {
+        runInNewContext(script, {
             v: { inizio: 0 }, min: Math.min, mes,
             clear() { pagina = []; },
             next() {
@@ -69,3 +70,19 @@ for (const [modo, rischio, accetta = true] of [[1, 0], [2, 0], [3, 0], [1, 1], [
             assert.deepEqual(pagina, ['[Auto Refiner]', 'Upgrade success!']);
     });
 }
+
+test('inventario vuoto suggerisce Equipment Switch e affitti', () => {
+    const pagina = [];
+    runInNewContext(script, {
+        v: {},
+        pnt_raffina_apri: () => 0,
+        mes: testo => pagina.push(testo),
+        select: () => assert.fail('nessun menu con inventario vuoto'),
+    }, { timeout: 1000 });
+    assert.deepEqual(pagina, [
+        '[Auto Refiner]',
+        'No eligible equipment.',
+        'Unequip the item and remove it from Equipment Switch.',
+        'Rentals cannot be refined.',
+    ]);
+});

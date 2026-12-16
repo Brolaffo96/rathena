@@ -1096,6 +1096,8 @@ Per aggiornare l'aiuto su un server esistente, copia solo la voce `refineui2` da
 nel `Body` di `conf/import/atcommands.yml`, conservando le personalizzazioni locali.
 Senza DLL o con protocollo anteriore alla versione 7 si usano i menu dello stesso NPC.
 
+Per comparire nella lista, l'oggetto deve essere identificato, integro e ancora raffinabile.
+Toglilo sia dall'equipaggiamento sia da Equipment Switch. Gli oggetti a noleggio sono esclusi.
 Auto Refiner usa soltanto i costi **Normal** di `refine_db` per il server pre-renewal.
 **All copies** seleziona le copie idonee con lo stesso ID e lo stesso livello di partenza dell'oggetto scelto,
 incluse le copie speciali. Aumentare l'obiettivo non estende la selezione ad altri livelli.

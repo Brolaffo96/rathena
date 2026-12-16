@@ -9,7 +9,9 @@ function	script	F_PNT_MultiRefiner	{
 		end; // finestra della DLL
 	mes "[Auto Refiner]";
 	if (!.@n) {
-		mes "No eligible equipment. Unequip the item first.";
+		mes "No eligible equipment.";
+		mes "Unequip the item and remove it from Equipment Switch.";
+		mes "Rentals cannot be refined.";
 		close;
 	}
 	mes "Choose an inventory item. * marks special items such as carded or favorite gear.";
