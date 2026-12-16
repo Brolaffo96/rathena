@@ -1387,7 +1387,7 @@ void clic(Area a, int x, int y)
 			rete::Conferma c{ q.sessione, g.preventivo.conto.codice, static_cast<uint8_t>(consenso) };
 			g.inizio_colpo = GetTickCount();
 			g.inviata = true;
-			if (!pnt_manda(rete::CZ_CONFERMA, &c, rete::dimensione_conferma(g.preventivo.consenso)))
+			if (!pnt_manda(rete::CZ_CONFERMA, &c, rete::dimensione_conferma(g.preventivo.supporta_consenso)))
 				g.esito = "Unable to send confirmation. Check your inventory.";
 			break;
 		}

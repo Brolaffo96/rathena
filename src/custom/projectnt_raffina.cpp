@@ -624,8 +624,8 @@ void ricevi(map_session_data& sd, uint16 tipo, const void* dati, size_t n) {
 		if (q.sessione == s->id && q.tutte <= 1)
 			invia_preventivo(sd, *s, q);
 	} else if (tipo == rete::CZ_CONFERMA) {
-		const bool consenso = sd.pnt_dll >= rete::VERSIONE_CONSENSO;
-		if (n != rete::dimensione_conferma(consenso))
+		const bool supporta_consenso = sd.pnt_dll >= rete::VERSIONE_CONSENSO;
+		if (n != rete::dimensione_conferma(supporta_consenso))
 			return;
 		rete::Conferma c = {};
 		memcpy(&c, dati, n);
@@ -634,7 +634,7 @@ void ricevi(map_session_data& sd, uint16 tipo, const void* dati, size_t n) {
 		rete::Esito e = {};
 		e.sessione = c.sessione;
 		// Le DLL precedenti al protocollo 13 gestiscono il consenso in locale.
-		safestrncpy(e.testo, esegui(sd, e, !consenso || c.consenso_carte == 1).c_str(), sizeof(e.testo));
+		safestrncpy(e.testo, esegui(sd, e, !supporta_consenso || c.consenso_carte == 1).c_str(), sizeof(e.testo));
 		const size_t lunghezza = rete::dimensione_esito(sd.pnt_dll);
 		if (sd.pnt_dll >= rete::VERSIONE_RITORNO) {
 			if (completato(e)) {

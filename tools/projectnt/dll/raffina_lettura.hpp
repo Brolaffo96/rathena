@@ -36,7 +36,7 @@ inline bool leggi_copie(const char* dati, int n, Posizioni& p, int& numero) {
 
 struct PreventivoLetto {
 	Riepilogo conto{};
-	bool scorte, consenso, stato_esteso;
+	bool scorte, supporta_consenso, stato_esteso;
 };
 
 inline bool leggi_preventivo(const char* dati, std::size_t n, const Richiesta& richiesta, PreventivoLetto& letto) {
@@ -51,8 +51,8 @@ inline bool leggi_preventivo(const char* dati, std::size_t n, const Richiesta& r
 	for (auto& a : p.da)
 		a.probabilita[sizeof(a.probabilita) - 1] = 0;
 	letto.scorte = n >= dimensione_riepilogo(VERSIONE_SCORTE);
-	letto.consenso = n >= dimensione_riepilogo(VERSIONE_CONSENSO);
-	if (!letto.consenso) {
+	letto.supporta_consenso = n >= dimensione_riepilogo(VERSIONE_CONSENSO);
+	if (!letto.supporta_consenso) {
 		// Prima della v13 il server non distingue carte e altre copie speciali.
 		p.con_carte = p.speciali != 0;
 		if (p.gruppi == 1 && p.da[0].da < richiesta.livello && richiesta.livello <= LIVELLI) {

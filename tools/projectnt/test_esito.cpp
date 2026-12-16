@@ -157,7 +157,7 @@ void prova(bool carte_diverse, int versione) {
 	rete::PreventivoLetto letto;
 	assert(!rete::leggi_preventivo((const char*)&p, 945, scelta, letto));
 	assert(rete::leggi_preventivo((const char*)&p, 946, scelta, letto));
-	assert(letto.consenso && !letto.stato_esteso && !letto.conto.carte_diverse);
+	assert(letto.supporta_consenso && !letto.stato_esteso && !letto.conto.carte_diverse);
 	assert(rete::leggi_preventivo((const char*)&p, 947, scelta, letto));
 	assert(letto.stato_esteso && letto.conto.carte_diverse == p.carte_diverse);
 	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, sizeof(p));

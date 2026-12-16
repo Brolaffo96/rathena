@@ -114,8 +114,8 @@ constexpr bool supporta_aggiornamento_lista(uint16_t versione) { return versione
 
 // Anche le DLL recenti omettono la posizione per la prima copia di una riga.
 constexpr std::size_t SCELTA_BASE = offsetof(Richiesta, posizione);
-constexpr std::size_t dimensione_conferma(bool consenso) {
-	return consenso ? sizeof(Conferma) : offsetof(Conferma, consenso_carte);
+constexpr std::size_t dimensione_conferma(bool supporta_consenso) {
+	return supporta_consenso ? sizeof(Conferma) : offsetof(Conferma, consenso_carte);
 }
 
 // Dal formato piu' recente al piu' vecchio. La stessa tabella serve in invio e ricezione.
