@@ -96,7 +96,7 @@ void tema_esito_fornace(HDC, PntRiquadro, int, bool, bool) {}
 void tema_intestazione(HDC, const RECT&) {}
 void tema_ombra(HDC, const RECT&) {}
 void tema_riga(HDC, const RECT&, int, bool) {}
-void tema_scheda_equip(HDC, const RECT& r, bool, bool attiva, uint32_t, const char* sigla, const char*, bool) {
+void tema_scheda_equip(HDC, const RECT& r, PntSchedaEquip, bool attiva, uint32_t, const char* sigla, bool) {
 	schermo[sigla] = r;
 	if (attiva)
 		schermo[std::string("active ") + sigla] = r;

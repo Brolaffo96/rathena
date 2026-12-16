@@ -578,10 +578,9 @@ void scheda(HDC dc, rete::Categoria tipo, int x, uint32_t id, const char* sigla)
 	const bool attiva = g.categoria == tipo;
 	const bool disponibile = g.disponibili[tipo] && !g.conferma && !g.inviata;
 	RECT r = box(x, Y_CORPO + 1, 23, 23);
-	const char* grafica = tipo == rete::Scudo
-		? (attiva ? "\xB9\xE6\xBE\xEE\xB1\xB8-1" : "\xB9\xE6\xBE\xEE\xB1\xB8-2")
-		: nullptr;
-	tema_scheda_equip(dc, r, tipo == rete::Arma, attiva, id, sigla, grafica, g.disponibili[tipo]);
+	const auto stile = tipo == rete::Scudo ? PntSchedaEquip::Scudo :
+	                    tipo == rete::Arma ? PntSchedaEquip::Arma : PntSchedaEquip::Armatura;
+	tema_scheda_equip(dc, r, stile, attiva, id, sigla, g.disponibili[tipo]);
 	if (disponibile)
 		g.aree.push_back({ r, Categoria, tipo });
 }

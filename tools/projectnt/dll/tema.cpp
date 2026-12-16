@@ -504,16 +504,17 @@ static unsigned luminanza(uint32_t p)
 	return (77 * GetBValue(p) + 150 * GetGValue(p) + 29 * GetRValue(p)) >> 8;
 }
 
-static void scheda_equip(HDC dc, const RECT& r, bool arma, bool attiva, uint32_t id, const char* sigla, const char* grafica)
+static void scheda_equip(HDC dc, const RECT& r, PntSchedaEquip tipo, bool attiva, uint32_t id, const char* sigla)
 {
-	if (grafica) {
+	if (tipo == PntSchedaEquip::Scudo) {
+		const char* grafica = attiva ? "\xB9\xE6\xBE\xEE\xB1\xB8-1" : "\xB9\xE6\xBE\xEE\xB1\xB8-2";
 		if (const auto* scheda = pezzo(grafica)) {
 			pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, scheda);
 			return;
 		}
 	}
 	// Nomi CP949 di basic_interface: spada e corazza, a colori (-1) o grigie (-2).
-	const char* nome = arma || id ? (attiva ? "\xB9\xAB\xB1\xE2-1" : "\xB9\xAB\xB1\xE2-2")
+	const char* nome = tipo == PntSchedaEquip::Arma || id ? (attiva ? "\xB9\xAB\xB1\xE2-1" : "\xB9\xAB\xB1\xE2-2")
 	                        : (attiva ? "\xC0\xC7\xBB\xF3-1" : "\xC0\xC7\xBB\xF3-2");
 	const auto* t = pezzo(nome);
 	const auto* icona = id ? oggetto_icona(id) : nullptr;
@@ -568,9 +569,9 @@ static void scheda_equip(HDC dc, const RECT& r, bool arma, bool attiva, uint32_t
 	                  attiva ? icona : &f.grigia, f.x, f.y, f.w, f.h);
 }
 
-void tema_scheda_equip(HDC dc, const RECT& r, bool arma, bool attiva, uint32_t id, const char* sigla, const char* grafica, bool disponibile)
+void tema_scheda_equip(HDC dc, const RECT& r, PntSchedaEquip tipo, bool attiva, uint32_t id, const char* sigla, bool disponibile)
 {
-	scheda_equip(dc, r, arma, attiva, id, sigla, grafica);
+	scheda_equip(dc, r, tipo, attiva, id, sigla);
 	if (!disponibile) {
 		// Il grigio indica un filtro non selezionato. Attenua solo le categorie vuote.
 		static const PntIcona velo = { 1, 1, { 0x99999999u } };
