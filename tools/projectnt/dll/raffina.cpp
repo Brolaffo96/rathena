@@ -1693,7 +1693,12 @@ bool raffina_mouse(UINT msg, int x, int y, WPARAM wp)
 	return true;
 }
 
-void raffina_clic_fuori(UINT) { g.fuoco = false; }
+void raffina_clic_fuori(UINT msg)
+{
+	if (msg == WM_KILLFOCUS || msg == WM_LBUTTONDOWN || msg == WM_RBUTTONDOWN ||
+	    msg == WM_LBUTTONDBLCLK || msg == WM_RBUTTONDBLCLK)
+		g.fuoco = false;
+}
 
 bool raffina_tasto(UINT msg, WPARAM wp, LPARAM)
 {
