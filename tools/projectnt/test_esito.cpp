@@ -22,8 +22,10 @@ static size_t lunghezza_conferma;
 bool pnt_manda(uint16_t tipo, const void* dati, size_t n) {
 	inviato = tipo;
 	if (tipo == rete::CZ_SCELTA) {
+		assert(n == 9 || n == 11);
 		scelta = {};
 		memcpy(&scelta, dati, n);
+		assert(n == (scelta.posizione ? 11 : 9));
 	} else if (tipo == rete::CZ_CONFERMA) {
 		assert(n <= sizeof(confermata));
 		confermata = {};
@@ -119,6 +121,10 @@ void clic(const char* testo) {
 	assert(raffina_mouse(WM_LBUTTONDOWN, x, y, 0));
 	raffina_mouse(WM_LBUTTONUP, x, y, 0);
 }
+static_assert(sizeof(rete::Voce) == 29);
+static_assert(rete::SCELTA_BASE == 9 && sizeof(rete::Richiesta) == 11);
+static_assert(rete::dimensione_conferma(false) == 8 && rete::dimensione_conferma(true) == 9);
+static_assert(!rete::supporta_aggiornamento_lista(13) && rete::supporta_aggiornamento_lista(14));
 static_assert(rete::dimensione_riepilogo(7) == 820);
 static_assert(rete::dimensione_riepilogo(9) == 900);
 static_assert(rete::dimensione_riepilogo(12) == 942);
@@ -365,8 +371,7 @@ void prova_ritorno(int versione, bool ripeti) {
 	clic(ripeti ? "Refine" : "Back");
 	if (ripeti) {
 		assert(inviato == rete::CZ_CONFERMA && confermata.sessione == 2 && confermata.codice == 42);
-		assert(lunghezza_conferma == (versione >= rete::VERSIONE_CONSENSO ?
-		       sizeof(confermata) : offsetof(rete::Conferma, consenso_carte)));
+		assert(lunghezza_conferma == (versione >= 13 ? 9 : 8));
 	} else if (inviato != (versione >= 14 ? rete::CZ_RITORNO : rete::CZ_SCELTA)) {
 		fprintf(stderr, "Back v%d: richiesta %d errata dopo anteprima\n", versione, inviato);
 		exit(1);

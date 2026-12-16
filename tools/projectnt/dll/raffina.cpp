@@ -274,7 +274,7 @@ bool conferma_pronta()
 
 bool invia_scelta(const rete::Richiesta& q)
 {
-	return pnt_manda(rete::CZ_SCELTA, &q, q.posizione ? sizeof(q) : offsetof(rete::Richiesta, posizione));
+	return pnt_manda(rete::CZ_SCELTA, &q, q.posizione ? sizeof(q) : rete::SCELTA_BASE);
 }
 
 // Il livello, il costo e la probabilita' formano un unico preventivo. Durante
@@ -1388,7 +1388,7 @@ void clic(Area a, int x, int y)
 			rete::Conferma c{ q.sessione, g.preventivo.conto.codice, static_cast<uint8_t>(consenso) };
 			g.inizio_colpo = GetTickCount();
 			g.inviata = true;
-			if (!pnt_manda(rete::CZ_CONFERMA, &c, g.preventivo.consenso ? sizeof(c) : offsetof(rete::Conferma, consenso_carte)))
+			if (!pnt_manda(rete::CZ_CONFERMA, &c, rete::dimensione_conferma(g.preventivo.consenso)))
 				g.esito = "Unable to send confirmation. Check your inventory.";
 			break;
 		}
@@ -1400,7 +1400,7 @@ void clic(Area a, int x, int y)
 void raffina_benvenuto(uint16_t protocollo, uint32_t char_id)
 {
 	// Dalla v14 RITORNO aggiorna anche una lista aperta, prima del primo preventivo.
-	aggiorna_lista = protocollo >= rete::VERSIONE_CARTE;
+	aggiorna_lista = rete::supporta_aggiornamento_lista(protocollo);
 	static uint32_t personaggio = 0;
 	if (!char_id || personaggio != char_id)
 		ultimo_oggetto = 0;

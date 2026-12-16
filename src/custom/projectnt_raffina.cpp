@@ -596,7 +596,7 @@ void ricevi(map_session_data& sd, uint16 tipo, const void* dati, size_t n) {
 			sd.pnt_raffina.reset();
 		return;
 	}
-	if (s->attende_ritorno || (tipo == rete::CZ_RITORNO && sd.pnt_dll >= rete::VERSIONE_CARTE)) {
+	if (s->attende_ritorno || (tipo == rete::CZ_RITORNO && rete::supporta_aggiornamento_lista(sd.pnt_dll))) {
 		if (tipo != rete::CZ_RITORNO || n != sizeof(uint32) || sd.pnt_dll < rete::VERSIONE_RITORNO)
 			return;
 		uint32 id;
@@ -617,7 +617,7 @@ void ricevi(map_session_data& sd, uint16 tipo, const void* dati, size_t n) {
 			sd.pnt_raffina.reset();
 		return;
 	}
-	if (tipo == rete::CZ_SCELTA && (n == offsetof(rete::Richiesta, posizione) ||
+	if (tipo == rete::CZ_SCELTA && (n == rete::SCELTA_BASE ||
 	    (sd.pnt_dll >= rete::VERSIONE_COPIE && n == sizeof(rete::Richiesta)))) {
 		rete::Richiesta q = {};
 		memcpy(&q, dati, n);
@@ -625,7 +625,7 @@ void ricevi(map_session_data& sd, uint16 tipo, const void* dati, size_t n) {
 			invia_preventivo(sd, *s, q);
 	} else if (tipo == rete::CZ_CONFERMA) {
 		const bool consenso = sd.pnt_dll >= rete::VERSIONE_CONSENSO;
-		if (n != (consenso ? sizeof(rete::Conferma) : offsetof(rete::Conferma, consenso_carte)))
+		if (n != rete::dimensione_conferma(consenso))
 			return;
 		rete::Conferma c = {};
 		memcpy(&c, dati, n);

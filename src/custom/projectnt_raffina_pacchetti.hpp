@@ -18,9 +18,20 @@ constexpr uint16_t VERSIONE_TASSI = 12;
 constexpr uint16_t VERSIONE_CONSENSO = 13;
 constexpr uint16_t VERSIONE_CARTE = 14;
 constexpr uint16_t VERSIONE_STATO = 15;
-constexpr uint16_t ZC_COPIE = 54;
-constexpr uint16_t CZ_SCELTA = 50, CZ_CONFERMA = 51, CZ_ANNULLA = 52, CZ_RITORNO = 53;
-constexpr uint16_t ZC_LISTA = 50, ZC_PREVENTIVO = 51, ZC_ESITO = 52, ZC_RITORNO = 53;
+
+// CZ: client -> server
+constexpr uint16_t CZ_SCELTA = 50; // <sessione>.L <riga>.W <livello>.B <tipo>.B <tutte>.B [ <posizione>.W ] (posizione da v10)
+constexpr uint16_t CZ_CONFERMA = 51; // <sessione>.L <codice>.L [ <consenso carte>.B ] (consenso da v13)
+constexpr uint16_t CZ_ANNULLA = 52; // <sessione>.L
+constexpr uint16_t CZ_RITORNO = 53; // <sessione>.L (v8+)
+
+// ZC: server -> client
+constexpr uint16_t ZC_LISTA = 50; // <sessione>.L <inizio>.W <totale>.W { <voce>.29B }*
+constexpr uint16_t ZC_PREVENTIVO = 51; // <riepilogo>.?B (dimensione_riepilogo)
+constexpr uint16_t ZC_ESITO = 52; // <esito>.?B (dimensione_esito)
+constexpr uint16_t ZC_RITORNO = 53; // <sessione>.L [ <inizio>.W <totale>.W { <voce>.29B }* ] (v8+, solo id se scaduta)
+constexpr uint16_t ZC_COPIE = 54; // <sessione>.L { <posizione>.W <riga>.W }* (v10+)
+
 constexpr int LIVELLI = 20, BLOCCO = 32;
 constexpr char SCADUTO[] = "Refine session expired. Talk to the refiner again.";
 
@@ -97,6 +108,15 @@ struct Esito {
 	uint8_t scaduto; // dal protocollo 15
 };
 #pragma pack(pop)
+
+// Il ritorno dopo un esito esiste dalla v8. Il rinnovo di una lista aperta dalla v14.
+constexpr bool supporta_aggiornamento_lista(uint16_t versione) { return versione >= 14; }
+
+// Anche le DLL recenti omettono la posizione per la prima copia di una riga.
+constexpr std::size_t SCELTA_BASE = offsetof(Richiesta, posizione);
+constexpr std::size_t dimensione_conferma(bool consenso) {
+	return consenso ? sizeof(Conferma) : offsetof(Conferma, consenso_carte);
+}
 
 // Dal formato piu' recente al piu' vecchio. La stessa tabella serve in invio e ricezione.
 struct Formato {
