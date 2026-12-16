@@ -441,8 +441,7 @@ std::string nome_riga(const Riga& r)
 
 std::string carte_riga(const Riga& r)
 {
-	// card[0] speciale: 255 forgiato, 254 creato, 256 uovo di pet
-	if (r.card[0] == 255 || r.card[0] == 254 || r.card[0] == 256)
+	if (pnt_dati_creazione(r.card[0]))
 		return {};
 	std::string c;
 	for (uint32_t id : r.card) {

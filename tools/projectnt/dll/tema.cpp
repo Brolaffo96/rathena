@@ -28,7 +28,7 @@ namespace {
 
 const char* NOMI[] = { "sfondo", "pannello", "titolo", "riga_alt", "sopra", "bordo", "testo", "debole", "accento",
                        "verde", "arancio", "rosso", "campo", "testo_acceso", "ombra",
-                       "filtro_bordo", "filtro_fondo", "garantito", "separatore", "titolo_fornace", "ombra_etichetta",
+                       "filtro_bordo", "filtro_fondo", "garantito", "titolo_fornace", "ombra_etichetta",
                        "testo_chiaro", "nome_fornace", "refine_spento", "refine", "aiuto", "aiuto_riga", "avviso", "esito_spento" };
 const int N_COLORI = static_cast<int>(sizeof(NOMI) / sizeof(NOMI[0]));
 static_assert(N_COLORI == static_cast<int>(PntColore::Quanti), "un nome per ogni colore");
@@ -53,7 +53,6 @@ const COLORREF PREDEFINITI[] = {
 	RGB(69, 105, 185), // FiltroBordo
 	RGB(175, 196, 240), // FiltroFondo
 	RGB(41, 99, 222), // Garantito
-	RGB(198, 198, 198), // Separatore
 	RGB(24, 41, 66), // TitoloFornace
 	RGB(27, 42, 80), // OmbraEtichetta
 	RGB(255, 255, 255), // TestoChiaro
@@ -1041,10 +1040,10 @@ int tema_larghezza_bollino(HDC dc, const char* testo)
 	return pnt_larghezza_testo(dc, testo, pnt_font(11, true)) + pnt_s(12);
 }
 
-void tema_separatore(HDC dc, int x0, int x1, int y, PntColore colore)
+void tema_separatore(HDC dc, int x0, int x1, int y)
 {
 	RECT l = { x0, y, x1, y + 1 };
-	pnt_riempi(dc, l, tema_colore(colore));
+	pnt_riempi(dc, l, tema_colore(PntColore::Bordo));
 }
 
 void tema_angolo(HDC dc, const RECT& f)

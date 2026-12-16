@@ -142,8 +142,7 @@ string nome(uint32_t id, const string& suffisso = {})
 
 bool carte_inserite(const rete::Voce& v)
 {
-	// Come nel catalogo, il primo campo distingue i dati di creazione dalle carte inserite.
-	if (v.carte[0] == 254 || v.carte[0] == 255 || v.carte[0] == 256)
+	if (pnt_dati_creazione(v.carte[0]))
 		return false;
 	for (auto id : v.carte)
 		if (id)

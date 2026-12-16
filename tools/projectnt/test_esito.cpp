@@ -115,7 +115,7 @@ void tema_scheda_equip(HDC, const RECT& r, PntSchedaEquip, bool attiva, uint32_t
 		schermo[std::string("active ") + sigla] = r;
 }
 void tema_scorrimento(HDC, const RECT&, const RECT&) {}
-void tema_separatore(HDC, int, int, int, PntColore) {}
+void tema_separatore(HDC, int, int, int) {}
 
 void disegna() {
 	schermo.clear();

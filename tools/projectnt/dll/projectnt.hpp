@@ -146,6 +146,12 @@ bool pnt_bmp_locale(const std::string& percorso, PntIcona& icona);
 void pnt_libera_bitmap(const PntIcona* icona);
 bool pnt_leggi_file(const char* nome, std::vector<uint8_t>& dati); // file dei GRF o di data (come il gioco)
 
+// Primo slot speciale come in itemdb_isspecial: 254 creato, 255 forgiato, 256 uovo di pet.
+inline constexpr bool pnt_dati_creazione(uint32_t prima_carta)
+{
+	return prima_carta == 254 || prima_carta == 255 || prima_carta == 256;
+}
+
 // cursore.cpp: puntatore nativo e disegno di riserva sulle finestre della DLL
 void cursore_avvio(HWND finestra);
 bool cursore_messaggio(HWND finestra, UINT msg, WPARAM wp, LPARAM lp);
@@ -261,7 +267,7 @@ bool conferma_tasto(UINT msg, WPARAM wp, LPARAM lp);
 
 // --- Tema delle finestre nostre (tema.cpp): colori per ruolo da projectnt.ini [tema], pezzi delle finestre ---
 enum class PntColore { Sfondo, Pannello, Titolo, RigaAlt, Sopra, Bordo, Testo, Debole, Accento, Verde, Arancio, Rosso, Campo,
-                       TestoAcceso, Ombra, FiltroBordo, FiltroFondo, Garantito, Separatore, TitoloFornace, OmbraEtichetta,
+                       TestoAcceso, Ombra, FiltroBordo, FiltroFondo, Garantito, TitoloFornace, OmbraEtichetta,
                        TestoChiaro, NomeFornace, RefineSpento, Refine, Aiuto, AiutoRiga, Avviso, EsitoSpento, Quanti };
 enum class PntStato { Normale, Sopra, Acceso, AccesoSopra, Spento };
 COLORREF tema_colore(PntColore c);
@@ -306,7 +312,7 @@ enum class PntSchedaEquip { Arma, Armatura, Scudo };
 void tema_scheda_equip(HDC dc, const RECT& r, PntSchedaEquip tipo, bool attiva, uint32_t id, const char* sigla, bool disponibile);
 void tema_bollino(HDC dc, const RECT& r, const char* testo, PntColore colore);
 int tema_larghezza_bollino(HDC dc, const char* testo);
-void tema_separatore(HDC dc, int x0, int x1, int y, PntColore colore = PntColore::Bordo);
+void tema_separatore(HDC dc, int x0, int x1, int y);
 void tema_angolo(HDC dc, const RECT& f);
 void tema_freccia_orizzontale(HDC dc, const RECT& r, bool destra, bool attiva);
 void tema_spunta(HDC dc, const RECT& r, const char* testo, bool acceso, bool sopra); // casella da spuntare
