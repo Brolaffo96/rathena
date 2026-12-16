@@ -273,6 +273,8 @@ void tema_nome_inventario(HDC dc, const RECT& area, const std::string& nome, COL
 void tema_quantita_icona(HDC dc, const RECT& icona, const std::string& quantita);
 void tema_imbuto(HDC dc, PntRiquadro box, int y);
 RECT tema_controllo_fornace(HDC dc, PntRiquadro pannello, int x, int centro_y, int larghezza, int altezza, int frame);
+void tema_titolo_controllo_fornace(HDC dc, RECT r, const char* titolo);
+void tema_riga_aiuto_fornace(HDC dc, const RECT& linea, const RECT& sfondo, const char* livelli, const char* tasso, bool incluso);
 void tema_aiuto_fornace(HDC dc, const RECT& r);
 RECT tema_spunta_fornace(HDC dc, RECT label, bool selezionata);
 bool tema_riposo_fornace(HDC dc, PntRiquadro pannello, int frame, PntStato stato);
@@ -300,7 +302,7 @@ enum class PntSchedaEquip { Arma, Armatura, Scudo };
 void tema_scheda_equip(HDC dc, const RECT& r, PntSchedaEquip tipo, bool attiva, uint32_t id, const char* sigla, bool disponibile);
 void tema_bollino(HDC dc, const RECT& r, const char* testo, PntColore colore);
 int tema_larghezza_bollino(HDC dc, const char* testo);
-void tema_separatore(HDC dc, int x0, int x1, int y);
+void tema_separatore(HDC dc, int x0, int x1, int y, PntColore colore = PntColore::Bordo);
 void tema_angolo(HDC dc, const RECT& f);
 void tema_freccia_orizzontale(HDC dc, const RECT& r, bool destra, bool attiva);
 void tema_spunta(HDC dc, const RECT& r, const char* testo, bool acceso, bool sopra); // casella da spuntare

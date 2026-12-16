@@ -746,6 +746,24 @@ RECT tema_controllo_fornace(HDC dc, PntRiquadro pannello, int x, int centro_y, i
 	return area;
 }
 
+void tema_titolo_controllo_fornace(HDC dc, RECT r, const char* titolo)
+{
+	const auto font = pnt_font(11, true);
+	constexpr UINT stile = DT_SINGLELINE | DT_CENTER | DT_VCENTER;
+	OffsetRect(&r, 0, 1);
+	pnt_scrivi(dc, r, titolo, tema_colore(PntColore::OmbraEtichetta), font, stile);
+	OffsetRect(&r, 0, -1);
+	pnt_scrivi(dc, r, titolo, tema_colore(PntColore::TestoChiaro), font, stile);
+}
+
+void tema_riga_aiuto_fornace(HDC dc, const RECT& linea, const RECT& sfondo, const char* livelli, const char* tasso, bool incluso)
+{
+	if (incluso)
+		pnt_riempi(dc, sfondo, tema_colore(PntColore::AiutoRiga));
+	tema_testo(dc, linea, livelli, PntColore::Testo, 13, incluso, DT_LEFT);
+	tema_testo(dc, linea, tasso, PntColore::Testo, 13, incluso, DT_RIGHT);
+}
+
 void tema_aiuto_fornace(HDC dc, const RECT& r)
 {
 	tema_ombra(dc, r);
@@ -1012,10 +1030,10 @@ int tema_larghezza_bollino(HDC dc, const char* testo)
 	return pnt_larghezza_testo(dc, testo, pnt_font(11, true)) + pnt_s(12);
 }
 
-void tema_separatore(HDC dc, int x0, int x1, int y)
+void tema_separatore(HDC dc, int x0, int x1, int y, PntColore colore)
 {
 	RECT l = { x0, y, x1, y + 1 };
-	pnt_riempi(dc, l, tema_colore(PntColore::Bordo));
+	pnt_riempi(dc, l, tema_colore(colore));
 }
 
 void tema_angolo(HDC dc, const RECT& f)

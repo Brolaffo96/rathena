@@ -83,6 +83,11 @@ void tema_imbuto(HDC, PntRiquadro, int) {}
 RECT tema_controllo_fornace(HDC, PntRiquadro pannello, int x, int y, int w, int h, int) {
 	return pannello(x, y - h / 2, w, h);
 }
+void tema_titolo_controllo_fornace(HDC, RECT, const char*) {}
+void tema_riga_aiuto_fornace(HDC dc, const RECT& r, const RECT&, const char* livelli, const char* tasso, bool incluso) {
+	tema_testo(dc, r, livelli, PntColore::Testo, 13, incluso, DT_LEFT);
+	tema_testo(dc, r, tasso, PntColore::Testo, 13, incluso, DT_RIGHT);
+}
 void tema_aiuto_fornace(HDC, const RECT&) {}
 RECT tema_spunta_fornace(HDC, RECT r, bool) { return r; }
 bool tema_riposo_fornace(HDC, PntRiquadro, int, PntStato) { return false; }
@@ -102,7 +107,7 @@ void tema_scheda_equip(HDC, const RECT& r, PntSchedaEquip, bool attiva, uint32_t
 		schermo[std::string("active ") + sigla] = r;
 }
 void tema_scorrimento(HDC, const RECT&, const RECT&) {}
-void tema_separatore(HDC, int, int, int) {}
+void tema_separatore(HDC, int, int, int, PntColore) {}
 
 void disegna() {
 	schermo.clear();

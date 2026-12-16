@@ -682,9 +682,8 @@ void controlli(HDC dc, bool stato)
 {
 	inventario(dc, stato ? Y_STATO : Y_AZIONI);
 	if (stato) {
-		RECT divisore = box(1, Y_STATO, X_FORNACE - 1, 1);
-		divisore.bottom = divisore.top + 1;
-		pnt_riempi(dc, divisore, tema_colore(C::Separatore));
+		const RECT divisore = box(1, Y_STATO, X_FORNACE - 1, 1);
+		tema_separatore(dc, divisore.left, divisore.right, divisore.top, C::Separatore);
 	}
 }
 
@@ -723,12 +722,7 @@ void titolo_controllo(HDC dc, RECT area, const char* titolo, const string& aiuto
 		tema_suggerimento_oggetto(dc, pannello(0, 245, 262, 56), area.left, r.bottom, aiuto);
 		return;
 	}
-	const auto font = pnt_font(11, true);
-	constexpr UINT stile = DT_SINGLELINE | DT_CENTER | DT_VCENTER;
-	OffsetRect(&r, 0, 1);
-	pnt_scrivi(dc, r, titolo, tema_colore(C::OmbraEtichetta), font, stile);
-	OffsetRect(&r, 0, -1);
-	pnt_scrivi(dc, r, titolo, tema_colore(C::TestoChiaro), font, stile);
+	tema_titolo_controllo_fornace(dc, r, titolo);
 }
 
 RECT controlli_livello(HDC dc, bool grafica)
@@ -979,14 +973,12 @@ void aiuto_tassi(HDC dc)
 		const int sy = y + 23 + (i % righe) * passo;
 		const int larghezza = v.massimo > 10 ? 110 : w - 16;
 		const bool incluso = i >= v.livello && i < g.scelta.livello;
-		if (incluso)
-			pnt_riempi(dc, pannello(sx - 4, sy, larghezza + 8, passo), tema_colore(C::AiutoRiga));
+		const RECT sfondo = pannello(sx - 4, sy, larghezza + 8, passo);
 		const RECT linea = pannello(sx, sy, larghezza, passo);
 		char tasso[16] = "--";
 		if (p.tassi[i] <= 10000)
 			std::snprintf(tasso, sizeof(tasso), "%.4g%%", p.tassi[i] / 100.0);
-		testo(dc, linea, intervallo(i, i + 1), C::Testo, 13, incluso);
-		testo(dc, linea, tasso, C::Testo, 13, incluso, DT_RIGHT);
+		tema_riga_aiuto_fornace(dc, linea, sfondo, intervallo(i, i + 1).c_str(), tasso, incluso);
 	}
 	if (totale) {
 		const RECT linea = pannello(x + 8, fondo + 6, w - 16, 16);
