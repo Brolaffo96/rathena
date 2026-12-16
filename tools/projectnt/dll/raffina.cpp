@@ -37,6 +37,8 @@ enum class AttesaRitorno { Nessuna, Lista, Preventivo };
 struct Finestra {
 	POINT rilascio = {-1, -1};
 	std::vector<rete::Voce> righe;
+	std::vector<string> etichette;
+	bool nomi_pronti = false;
 	std::vector<rete::Posizioni::Copia> copie; // posizione e riga delle copie raggruppate
 	std::vector<int> ordine; // posizione a video -> indice originale del server
 	rete::Richiesta scelta = {};
@@ -85,6 +87,7 @@ rete::Categoria categoria_filtro(const rete::Voce& v)
 void ordina_inventario(rete::Categoria categoria = rete::Sconosciuta)
 {
 	g.ordine.clear();
+	g.etichette.clear();
 	std::fill_n(g.disponibili, rete::Categorie, false);
 	g.prima = 0;
 	g.categoria = categoria;
@@ -181,7 +184,7 @@ std::unordered_map<uint32_t, NomeCarta> nomi_carte()
 string nome_equipaggiamento(const rete::Voce& v, bool fornace)
 {
 	if (!carte_inserite(v))
-		return nome(v.id) + (!fornace && v.speciale ? " (Special item)" : "");
+		return nome(v.id) + (!fornace && v.speciale == rete::Speciale ? " (Special item)" : "");
 	static const auto nomi = nomi_carte();
 	static const char* const multipli[] = {"", "Double ", "Triple ", "Quadruple "};
 	string prima, dopo;
@@ -203,6 +206,32 @@ string nome_equipaggiamento(const rete::Voce& v, bool fornace)
 			return prima + base->nome + dopo;
 	}
 	return prima + nome(v.id, dopo);
+}
+
+// Indica la posizione nello zaino solo se il nome completo non distingue le copie.
+// Prepara le etichette una volta per lista, anche per le righe fuori dallo schermo.
+void prepara_etichette()
+{
+	g.nomi_pronti = oggetti_pronti();
+	g.etichette.clear();
+	std::unordered_map<string, int> occorrenze;
+	for (const auto& v : g.righe) {
+		string s = "+" + to_string(v.livello) + " ";
+		if (v.speciale & rete::Preferito)
+			s += "[Favorite] ";
+		if (v.speciale & rete::Vincolato)
+			s += "[Bound] ";
+		if (v.speciale & rete::ConOpzioni)
+			s += "[Options] ";
+		if (v.speciale & rete::ConGrado)
+			s += "[Grade] ";
+		s += nome_equipaggiamento(v, false);
+		++occorrenze[s];
+		g.etichette.push_back(std::move(s));
+	}
+	for (size_t i = 0; i < g.righe.size(); ++i)
+		if (occorrenze[g.etichette[i]] > 1)
+			g.etichette[i] = "Slot " + to_string(g.righe[i].posizione) + ": " + g.etichette[i];
 }
 
 // Preferisci le parole intere. Se una parola non entra, spezzala sul confine
@@ -624,6 +653,8 @@ void inventario(HDC dc)
 		testo(dc, box(4, centro, X_FORNACE - 8, 20), "Unequip the item first.", C::Debole, 12, false, DT_CENTER);
 		return;
 	}
+	if (g.etichette.empty() || (!g.nomi_pronti && oggetti_pronti()))
+		prepara_etichette();
 	const int dx = limite_inventario() ? 14 : 0;
 	constexpr int x_icona = 8, x_nome = x_icona + 29;
 	string suggerimento;
@@ -644,7 +675,7 @@ void inventario(HDC dc)
 		icona_inventario(dc, x_icona, y + 2, v.id);
 		const string quantita = to_string(v.numero);
 		tema_quantita_icona(dc, box(x_icona, y + 2, 24, 24), quantita);
-		const string label = "+" + to_string(v.livello) + " " + nome_equipaggiamento(v, false);
+		const auto& label = g.etichette[i];
 		nome_riga(dc, box(x_nome, y, X_FORNACE - dx - x_nome - 2, 30), label,
 		          tema_colore(selezionata ? C::Sopra : C::Sfondo));
 		if (!g.conferma && !g.inviata) {

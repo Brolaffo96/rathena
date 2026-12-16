@@ -34,7 +34,11 @@ bool pnt_manda(uint16_t tipo, const void* dati, size_t n) {
 	}
 	return true;
 }
+static bool oggetti_caricati = true;
+bool oggetti_pronti() { return oggetti_caricati; }
 const PntOggetto* oggetto(uint32_t id) {
+	if (!oggetti_pronti())
+		return nullptr;
 	static const PntOggetto knife{1201, "Knife", "", 3}, card{4001, "Poring Card"};
 	return id == knife.id ? &knife : &card;
 }
@@ -66,7 +70,8 @@ void pnt_libera_bitmap(const PntIcona*) {}
 void pnt_bordo(HDC, const RECT&, COLORREF) {}
 void pnt_riempi(HDC, const RECT&, COLORREF) {}
 void tema_spunta(HDC, const RECT&, const char*, bool, bool) {}
-void tema_suggerimento_oggetto(HDC, const RECT&, int, int, const std::string&) {}
+static std::string suggerimento;
+void tema_suggerimento_oggetto(HDC, const RECT&, int, int, const std::string& s) { suggerimento = s; }
 void tema_barra_azioni(HDC, const RECT&) {}
 void tema_campo(HDC, const RECT&, bool) {}
 void tema_finestra(HDC, const RECT&) {}
@@ -466,6 +471,43 @@ void prova_consumi() {
 	assert(esito.raggiunte[5] == 1 && esito.rotte[5] == 1);
 }
 
+void prova_copie_distinguibili() {
+	raffina_benvenuto(15, 1);
+	rete::Lista lista{1, 0, 4};
+	lista.voci[0] = {1201, 2, 1, 5, rete::Speciale, 10, rete::Arma, 0, {4001}};
+	lista.voci[1] = {1201, 6, 1, 5, rete::Speciale | rete::Preferito, 10, rete::Arma, 0, {4001}};
+	lista.voci[2] = {1201, 9, 1, 5, rete::ConOpzioni, 10, rete::Arma};
+	lista.voci[3] = {1201, 14, 1, 5, rete::ConOpzioni, 10, rete::Arma};
+	raffina_pacchetto(rete::ZC_LISTA, (const char*)&lista, offsetof(rete::Lista, voci) + lista.totale * sizeof(rete::Voce));
+	// La prima lettura della tabella del client puo' arrivare dopo il primo disegno.
+	oggetti_caricati = false;
+	disegna();
+	oggetti_caricati = true;
+	const auto r = schermo.at("Riga selezionata");
+	const int x = r.left + 10;
+	rete::Riepilogo p{1, 1, 4, 1, 1, 50, 1, 1};
+	p.da[0] = {1, 5, "100%"};
+	p.garantito = 1;
+	p.costo[0] = {1010, 1};
+	for (int i = 0; i < 4; ++i) {
+		raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, sizeof(p));
+		const int y = (r.top + r.bottom) / 2 + i * (r.bottom - r.top);
+		raffina_mouse(WM_MOUSEMOVE, x, y, 0);
+		suggerimento.clear();
+		disegna();
+		const auto contiene = [](const char* s) { return suggerimento.find(s) != std::string::npos; };
+		if (!contiene("Knife") || contiene("Poring Card") != (i < 2) || contiene("Favorite") != (i == 1) ||
+		    contiene("Slot ") != (i >= 2) || (i >= 2 && !contiene(i == 2 ? "Slot 9" : "Slot 14"))) {
+			fprintf(stderr, "Copia %d non distinguibile: %s\n", i, suggerimento.c_str());
+			exit(2);
+		}
+		raffina_mouse(WM_LBUTTONDOWN, x, y, 0);
+		raffina_mouse(WM_LBUTTONUP, x, y, 0);
+		assert(scelta.riga == i && !scelta.tutte);
+	}
+	raffina_chiudi();
+}
+
 void prova_rilascio_con_filtro(int versione) {
 	raffina_benvenuto(versione, 1);
 	rete::Lista lista{1, 0, 2};
@@ -627,6 +669,7 @@ void prova_rilascio_dopo_apertura(int versione, bool prima_del_preventivo, bool 
 }
 
 int main() {
+	prova_copie_distinguibili();
 	for (int versione : {7, 13, 14, 15})
 		prova_rilascio_lista_vuota(versione);
 	for (int versione : {13, 14, 15})

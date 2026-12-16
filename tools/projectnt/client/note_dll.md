@@ -1099,6 +1099,10 @@ Senza DLL o con protocollo anteriore alla versione 7 si usano i menu dello stess
 Auto Refiner usa soltanto i costi **Normal** di `refine_db` per il server pre-renewal.
 **All copies** seleziona le copie idonee con lo stesso ID e lo stesso livello di partenza dell'oggetto scelto,
 incluse le copie speciali. Aumentare l'obiettivo non estende la selezione ad altri livelli.
+La lista distingue preferiti, oggetti vincolati, opzioni e grado con i bit di Voce::speciale.
+Le DLL precedenti leggono ancora zero o un valore diverso da zero. Se il nome completo e le
+etichette coincidono, la riga e il suggerimento indicano anche la posizione della prima copia
+nel gruppo. Questo vale anche con i server precedenti che indicano solo gli oggetti speciali.
 Il preventivo richiede il materiale per tutto il percorso e la tariffa completa in Zeny.
 Alla conferma il server estrae un solo numero per copia e lo confronta con le probabilita' cumulative.
 La prima soglia non superata determina il tentativo fallito. Si consumano materiali e Zeny

@@ -133,14 +133,26 @@ static bool identiche(item a, item b) {
 	return memcmp(&a, &b, sizeof(item)) == 0;
 }
 
-static bool speciale(const item& it) {
+// Anche i dati di creazione negli slot delle carte indicano un oggetto speciale.
+static uint8_t caratteristiche(const item& it) {
+	uint8_t flags = 0;
 	for (auto carta : it.card)
 		if (carta)
-			return true;
+			flags |= rete::Speciale;
+	if (it.favorite)
+		flags |= rete::Preferito;
+	if (it.bound)
+		flags |= rete::Vincolato;
 	for (const auto& op : it.option)
 		if (op.id)
-			return true;
-	return it.favorite || it.bound || it.enchantgrade;
+			flags |= rete::ConOpzioni;
+	if (it.enchantgrade)
+		flags |= rete::ConGrado;
+	return flags;
+}
+
+static bool speciale(const item& it) {
+	return caratteristiche(it) != 0;
 }
 
 static std::vector<Riga> inventario(map_session_data& sd) {
@@ -355,7 +367,7 @@ static bool invia_lista(map_session_data& sd, Sessione& s, uint16 tipo = rete::Z
 			v.posizione = r.prima.indice + 1;
 			v.numero = r.numero;
 			v.livello = it.refine;
-			v.speciale = speciale(it);
+			v.speciale = caratteristiche(it);
 			v.massimo = r.massimo;
 			const auto& dati = *sd.inventory_data[r.prima.indice];
 			v.categoria = dati.type == IT_WEAPON ? rete::Arma : rete::Armatura;

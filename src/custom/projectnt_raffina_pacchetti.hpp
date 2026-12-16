@@ -35,6 +35,15 @@ constexpr uint16_t ZC_COPIE = 54; // <sessione>.L { <posizione>.W <riga>.W }* (v
 constexpr int LIVELLI = 20, BLOCCO = 32;
 constexpr char SCADUTO[] = "Refine session expired. Talk to the refiner again.";
 
+// Voce::speciale occupa sempre un byte. Le DLL precedenti verificano solo il valore non nullo.
+enum Caratteristica : uint8_t {
+	Speciale = 1, // valore generico precedente (carte o altre caratteristiche)
+	Preferito = 2,
+	Vincolato = 4,
+	ConOpzioni = 8,
+	ConGrado = 16,
+};
+
 #pragma pack(push, 1)
 enum Categoria : uint8_t { Sconosciuta, Arma, Armatura, Testa, Mantello, Scudo, Scarpe, Categorie };
 struct Voce {
