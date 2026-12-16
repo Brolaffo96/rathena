@@ -34,6 +34,7 @@ struct Area {
 };
 
 struct Finestra {
+	POINT rilascio = {-1, -1};
 	std::vector<rete::Voce> righe;
 	std::vector<std::pair<uint16_t, uint16_t>> copie; // posizione e riga delle copie raggruppate
 	std::vector<int> ordine; // posizione a video -> indice originale del server
@@ -1769,11 +1770,36 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 	pnt_ridisegna(raffina_disegna);
 }
 
+// Il dialogo di quantita' puo' sopravvivere alla finestra. Proteggere ancora
+// lo scarto, ma conservare le coordinate solo nella finestra originale.
+static bool scarto_pendente = false;
+
+void raffina_proteggi_rilascio(int x, int y)
+{
+	g.rilascio = {x, y};
+	scarto_pendente = true;
+}
+
+bool raffina_rilascio_pendente() { return scarto_pendente; }
+
+void raffina_azzera_rilascio()
+{
+	scarto_pendente = false;
+}
+
+bool pnt_annulla_scarto(POINT& rilascio)
+{
+	rilascio = g.rilascio;
+	const bool annulla = scarto_pendente;
+	scarto_pendente = false;
+	return annulla;
+}
+
 void raffina_rilascia(int x, int y, uint16_t indice)
 {
 	// Fuori dal disegno la scala globale puo' essere diversa da quella della fornace.
 	RECT r;
-	if (!g.aperta || g.ridotta || g.inviata || g.conferma || !g.esito.empty() || indice < 2 || !raffina_rect(r))
+	if (x < 0 || y < 0 || !g.aperta || g.ridotta || g.inviata || g.conferma || !g.esito.empty() || indice < 2 || !raffina_rect(r))
 		return;
 	r.left += int(X_FORNACE * scala() + .5f);
 	r.top += PNT_ALTEZZA_TITOLO;

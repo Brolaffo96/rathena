@@ -173,7 +173,21 @@ void prova_consumi() {
 	assert(esito.raggiunte[5] == 1 && esito.rotte[5] == 1);
 }
 
+void prova_scarto() {
+	POINT punto{};
+	raffina_proteggi_rilascio(30, 40);
+	raffina_chiudi();
+	assert(raffina_rilascio_pendente());
+	assert(pnt_annulla_scarto(punto));
+	assert(punto.x < 0 && punto.y < 0);
+	assert(!pnt_annulla_scarto(punto));
+	raffina_proteggi_rilascio(50, 60);
+	raffina_azzera_rilascio();
+	assert(!pnt_annulla_scarto(punto));
+}
+
 int main() {
+	prova_scarto();
 	prova_consumi();
 	prova_ritorno(13);
 	prova_ritorno(14);

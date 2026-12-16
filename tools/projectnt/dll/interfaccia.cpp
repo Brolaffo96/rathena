@@ -84,8 +84,6 @@ const uintptr_t GESTORE_FINESTRE = 0xee87c8;
 const int MAX_FIN = 256;
 FinG g_fin[MAX_FIN];
 int g_nfin = 0;
-bool g_scarto_su_raffina = false;
-POINT g_rilascio_raffina = {};
 std::unordered_set<uintptr_t> g_sopra, g_visibili_prima; // finestre di Gravity sopra il catalogo
 bool g_nostre_prima = false;
 DWORD g_input_gioco = 0; // ultimo clic o tasto andato al gioco: le finestre che si aprono subito dopo vanno sopra
@@ -998,8 +996,8 @@ bool gestisci(UINT msg, WPARAM wp, LPARAM lp)
 	switch (msg) {
 		case WM_LBUTTONDOWN: case WM_LBUTTONDBLCLK:
 			g_sinistro_al_gioco = !preso;
-			if (g_scarto_su_raffina && !preso && clic_inventario(g_mx, g_my))
-				g_scarto_su_raffina = false;
+			if (raffina_rilascio_pendente() && !preso && clic_inventario(g_mx, g_my))
+				raffina_azzera_rilascio();
 			break;
 		case WM_RBUTTONDOWN: case WM_RBUTTONDBLCLK:
 			g_destro_al_gioco = !preso;
@@ -1009,8 +1007,7 @@ bool gestisci(UINT msg, WPARAM wp, LPARAM lp)
 				if (preso && raffina_aperta() && !conferma_aperta()) {
 					const int i = bersaglio(g_mx, g_my);
 					if (i >= 0 && NOSTRE[i].aperta == raffina_aperta) {
-						g_scarto_su_raffina = true;
-						g_rilascio_raffina = { g_mx, g_my };
+						raffina_proteggi_rilascio(g_mx, g_my);
 					}
 				}
 				preso = false;
@@ -1378,14 +1375,6 @@ int pnt_schermo_altezza()
 	return g_altezza;
 }
 
-bool pnt_annulla_scarto(POINT& rilascio)
-{
-	rilascio = g_rilascio_raffina;
-	const bool annulla = g_scarto_su_raffina && raffina_aperta();
-	g_scarto_su_raffina = false;
-	return annulla;
-}
-
 int pnt_mouse_x()
 {
 	return g_mx;
@@ -1471,8 +1460,8 @@ void interfaccia_disegna(HDC dc, int larghezza, int altezza)
 		conferma_chiudi();
 	}
 	in_gioco_prima = in_gioco;
-	if (!in_gioco || persa || !raffina_aperta())
-		g_scarto_su_raffina = false;
+	if (!in_gioco || persa)
+		raffina_azzera_rilascio();
 	impostazioni_ogni_fotogramma();
 
 	bool cat = qualcuna_aperta(), conf = conferma_aperta();
