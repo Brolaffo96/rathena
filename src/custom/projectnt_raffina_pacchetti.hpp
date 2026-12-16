@@ -25,12 +25,14 @@ constexpr uint16_t VERSIONE_TASSI = 12;
 constexpr uint16_t VERSIONE_CONSENSO = 13;
 constexpr uint16_t VERSIONE_CARTE = 14;
 constexpr uint16_t VERSIONE_STATO = 15;
+constexpr uint16_t VERSIONE_CLASSICO = 16;
 
 // CZ: client -> server
 constexpr uint16_t CZ_SCELTA = 50; // <sessione>.L <riga>.W <livello>.B <tipo>.B <tutte>.B [ <posizione>.W ] (posizione da v10)
 constexpr uint16_t CZ_CONFERMA = 51; // <sessione>.L <codice>.L [ <consenso carte>.B ] (consenso da v13)
 constexpr uint16_t CZ_ANNULLA = 52; // <sessione>.L
 constexpr uint16_t CZ_RITORNO = 53; // <sessione>.L (v8+)
+constexpr uint16_t CZ_CLASSICO = 54; // <sessione>.L (v16+, passa alla finestra originale)
 
 // ZC: server -> client
 constexpr uint16_t ZC_LISTA = 50; // <sessione>.L <inizio>.W <totale>.W { <voce>.29B }*

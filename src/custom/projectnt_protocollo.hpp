@@ -3,5 +3,5 @@
 #include <cstdint>
 
 namespace projectnt::dll {
-inline constexpr uint16_t PROTOCOLLO = 15;
+inline constexpr uint16_t PROTOCOLLO = 16;
 }

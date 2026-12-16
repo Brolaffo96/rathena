@@ -424,6 +424,16 @@ int32 apri(map_session_data& sd, int32 npc) {
 	return static_cast<int32>(s->righe.size());
 }
 
+bool apri_dal_fabbro(map_session_data& sd, int32 npc) {
+	// Solo le DLL con il pulsante Classic conservano la scelta dei minerali speciali.
+	if (npc <= 0 || sd.pnt_dll < rete::VERSIONE_CLASSICO)
+		return false;
+	if (apri(sd, npc) < 0)
+		return true;
+	sd.pnt_raffina.reset();
+	return false;
+}
+
 std::string voce(map_session_data& sd, int32 indice) {
 	const Riga* r = cerca(sd, indice);
 	if (!r)
@@ -588,11 +598,19 @@ void ricevi(map_session_data& sd, uint16 tipo, const void* dati, size_t n) {
 	auto s = sd.pnt_raffina;
 	if (!s || !s->id || sd.pnt_dll < rete::VERSIONE)
 		return;
-	if (tipo == rete::CZ_ANNULLA && n == sizeof(uint32)) {
+	if (tipo == rete::CZ_ANNULLA || tipo == rete::CZ_CLASSICO) {
+		if (n != sizeof(uint32))
+			return;
 		uint32 id;
 		memcpy(&id, dati, n);
-		if (id == s->id)
-			sd.pnt_raffina.reset();
+		if (id != s->id)
+			return;
+		const bool classico = tipo == rete::CZ_CLASSICO;
+		if (classico && (sd.pnt_dll < rete::VERSIONE_CLASSICO || s->attende_ritorno))
+			return;
+		sd.pnt_raffina.reset(); // Invalida anche il preventivo prima di cambiare finestra.
+		if (classico && battle_config.feature_refineui && sessione_valida(sd, s->npc))
+			clif_refineui_open(&sd);
 		return;
 	}
 	if (s->attende_ritorno || (tipo == rete::CZ_RITORNO && rete::supporta_aggiornamento_lista(sd.pnt_dll))) {

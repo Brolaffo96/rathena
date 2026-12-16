@@ -14,6 +14,7 @@ static std::map<std::string, RECT> schermo;
 static std::map<std::string, UINT> formato;
 static std::map<std::string, COLORREF> colore;
 static uint16_t inviato;
+static uint32_t sessione_classica;
 static std::string avviso;
 void pnt_avviso(const char* testo, int) { avviso = testo; }
 static rete::Richiesta scelta;
@@ -21,7 +22,10 @@ static rete::Conferma confermata;
 static size_t lunghezza_conferma;
 bool pnt_manda(uint16_t tipo, const void* dati, size_t n) {
 	inviato = tipo;
-	if (tipo == rete::CZ_SCELTA) {
+	if (tipo == rete::CZ_CLASSICO) {
+		assert(n == sizeof(sessione_classica));
+		memcpy(&sessione_classica, dati, n);
+	} else if (tipo == rete::CZ_SCELTA) {
 		assert(n == 9 || n == 11);
 		scelta = {};
 		memcpy(&scelta, dati, n);
@@ -328,7 +332,8 @@ void prepara_singola(int versione, bool anteprima = false, bool con_carta = fals
 }
 
 void prova_fuoco_conferma() {
-	prepara_singola(15);
+	raffina_benvenuto(16, 1, true);
+	prepara_singola(16);
 	clic("Increase");
 	rete::Riepilogo p{1, 22, 1, 1, 0, 100, 1, 1};
 	p.da[0] = {1, 3, "60%"};
@@ -340,17 +345,18 @@ void prova_fuoco_conferma() {
 		raffina_clic_fuori(msg);
 	assert(raffina_tasto(WM_KEYDOWN, VK_ESCAPE, 0));
 	disegna();
-	assert(raffina_aperta() && !schermo.count("Confirm") && !inviato);
+	assert(raffina_aperta() && !schermo.count("Confirm") && schermo.count("Classic") && !inviato);
 	clic("Refine");
 	raffina_clic_fuori(WM_LBUTTONDOWN);
 	assert(!raffina_tasto(WM_KEYDOWN, VK_ESCAPE, 0));
 	disegna();
-	assert(schermo.count("Confirm") && !inviato);
+	assert(schermo.count("Confirm") && !schermo.count("Classic") && !inviato);
 	raffina_chiudi();
 }
 
-void prova_riga_stabile() {
-	prepara_singola(15);
+void prova_riga_stabile(int versione) {
+	raffina_benvenuto(versione, 1, true);
+	prepara_singola(versione);
 	disegna();
 	const RECT prima = schermo.at("Riga selezionata");
 	clic("Increase");
@@ -369,7 +375,8 @@ void prova_riga_stabile() {
 	const RECT errore = schermo.at("Riga selezionata");
 	const RECT rischio = schermo.at("Equipment and slotted cards will disappear when refine fails.");
 	assert(schermo.at(p.errore).top >= schermo.at("Cancel").top - 5 && schermo.at(p.errore).bottom <= rischio.top);
-	assert(rischio.right <= schermo.at("Cancel").left);
+	const auto primo_pulsante = schermo.at(versione >= 16 ? "Classic" : "Cancel");
+	assert(rischio.right <= primo_pulsante.left && schermo.at(p.errore).right <= primo_pulsante.left);
 	if (!EqualRect(&prima, &attesa) || !EqualRect(&prima, &errore)) {
 		fprintf(stderr, "La riga si sposta: fondo %ld, in attesa %ld, con errore %ld\n", prima.bottom, attesa.bottom, errore.bottom);
 		exit(7);
@@ -764,7 +771,32 @@ void prova_tutte_per_carte(bool con_carte) {
 	raffina_chiudi();
 }
 
+void prova_classico(int versione, bool vuoto, bool abilitato = true) {
+	raffina_benvenuto(versione, 1, abilitato);
+	rete::Lista lista{1234, 0, 1};
+	lista.voci[0] = {1201, 1, 1, 7, 0, 10, rete::Arma};
+	if (vuoto)
+		lista.totale = 0;
+	raffina_pacchetto(rete::ZC_LISTA, (const char*)&lista, offsetof(rete::Lista, voci) + lista.totale * sizeof(rete::Voce));
+	disegna();
+	if (versione < 16 || !abilitato) {
+		if (schermo.count("Classic")) {
+			fprintf(stderr, "Classic visibile anche se non disponibile\n");
+			exit(9);
+		}
+		raffina_chiudi();
+		return;
+	}
+	sessione_classica = 0;
+	clic("Classic");
+	assert(!raffina_aperta() && inviato == rete::CZ_CLASSICO && sessione_classica == lista.sessione);
+}
+
 int main() {
+	prova_classico(16, false);
+	prova_classico(16, true);
+	prova_classico(16, false, false);
+	prova_classico(15, false);
 	prova_tutte_per_carte(false);
 	prova_tutte_per_carte(true);
 	prova_copie_distinguibili();
@@ -778,7 +810,8 @@ int main() {
 		}
 	prova_preventivo_in_attesa();
 	prova_fuoco_conferma();
-	prova_riga_stabile();
+	prova_riga_stabile(15);
+	prova_riga_stabile(16);
 	prova_materiali_distinti();
 	prova_lotto_precedente(true);
 	prova_lotto_precedente(false);

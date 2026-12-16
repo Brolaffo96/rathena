@@ -1096,14 +1096,23 @@ tutto quello che il traduttore deve saper fare. Un solo tipo di oggetto per inte
   Da capire chi lo fa (Lock/GetDC sul bersaglio, con chi chiama) e mandare solo i pezzi cambiati, o disegnare quelle
   scritte in un altro modo: potrebbe essere una buona parte della distanza da MyRO (~160 FPS).
 
-## Raffinazione automatica (protocollo 15)
+## Raffinazione automatica (protocollo 16)
 
-Parla con **Auto Refiner** a `izlude,134,92` con l'oggetto in inventario. Anche Hollgrehenn a prt_in,63,60 apre il Multi Refiner dopo il saluto se la funzione e' caricata.
-Con la DLL aggiornata si apre **Refine**. La DLL originale (protocollo 6) usa il ping ma non riconosce la finestra del fabbro.
-Con i permessi per `@refineui2` puoi aprire il Multi Refiner senza NPC. `@refineui` apre la finestra classica.
+Con `feature.refineui` attivo i sette fabbri di `npc/merchants/refine.txt` usano lo stesso comando `refineui()`.
+Con server e DLL dal protocollo 16 si apre il Multi Refiner, legato al fabbro con cui hai parlato.
+Se la DLL manca, e' precedente alla v16 o non si riesce a inviare la lista, si apre la finestra classica.
+Alla DLL v16 o successiva il server invia un byte in piu' alla fine di `ZC_BENVENUTO` (1 se
+`feature.refineui` e' attivo, 0 altrimenti). Le DLL precedenti ricevono il saluto invariato.
+Il pulsante **Classic** compare solo se il server dichiara almeno la v16 e invia 1.
+Il pulsante **Classic** nella schermata di scelta chiude la sessione Multi senza spese e apre la finestra
+originale. Questa applica le regole di `refine.yml` per i minerali speciali (Enriched in pre-renewal,
+HD dove abilitati), compresi i costi, le probabilita' e gli effetti di un fallimento.
+
+L'unico **Auto Refiner** dedicato si trova a `izlude,134,92`. Apre il Multi Refiner con una DLL dal
+protocollo 7 e usa i menu del dialogo senza DLL o con la DLL originale (protocollo 6).
+Con i relativi permessi, `@refineui2` apre il Multi Refiner senza NPC dalla v7 e `@refineui` apre la finestra classica.
 Per aggiornare l'aiuto su un server esistente, copia solo la voce `refineui2` da `conf/import-tmpl/atcommands.yml`
 nel `Body` di `conf/import/atcommands.yml`, conservando le personalizzazioni locali.
-Senza DLL o con protocollo anteriore alla versione 7 si usano i menu dello stesso NPC.
 
 Per comparire nella lista, l'oggetto deve essere identificato, integro e ancora raffinabile.
 Toglilo sia dall'equipaggiamento sia da Equipment Switch. Gli oggetti a noleggio sono esclusi.
@@ -1136,10 +1145,10 @@ Si trascina dalla barra del titolo. Il pulsante di riduzione conserva la scelta.
 Al ridisegno `tema_con_skin` legge la selezione attiva del client. Solo se il codice del client non
 viene riconosciuto o la lettura fallisce usa `SkinName` in `savedata/OptionInfo.lua`.
 Il cambio di skin libera i pezzi della precedente. Con Basic Skin si usano direttamente i GRF.
-`tema_titolo_classico` usa la barra da 17 px e pulsanti da 11 px. Tutti i titoli delle finestre
-di Project NT usano Tahoma normale da 12 px con ombra a un pixel, come Inventory. Il testo delle
-finestre usa `NONANTIALIASED_QUALITY` anche con ClearType attivo. La scala di Project NT regola
-il contenuto sotto la barra.
+`tema_titolo_classico` usa la barra da 17 px e pulsanti da 11 px. Solo per Refine il titolo e'
+Tahoma normale da 12 px con ombra a un pixel (come Inventory), con `NONANTIALIASED_QUALITY`
+anche con ClearType attivo. Le altre finestre usano ClearType di default anche nel titolo.
+La scala di Project NT regola il contenuto sotto la barra.
 I bordi divisi in tre parti usano la scala intera. Le icone dei filtri e le frecce seguono
 invece le dimensioni del controllo anche a scala frazionaria, per restare dentro l'area cliccabile.
 Se manca la grafica della moneta o dell'avviso, la finestra mostra una Z o un punto esclamativo.
@@ -1171,7 +1180,7 @@ e le istruzioni che accedono a +0x300 (tipo) e +0x304 (indice di inventario).
 Se i byte non corrispondono, si disattiva solo il rilascio nativo sulla fornace.
 Il controllo di `CZ_ITEM_THROW2` in `pacchetti.cpp` continua a impedire lo scarto a terra.
 Se manca anche solo la protezione sullo scarto, la DLL annuncia il protocollo 6 al map-server.
-Il fabbro usa il dialogo NPC e `@refineui2` resta disattivato. Le altre finestre restano disponibili.
+Auto Refiner allora usa il dialogo NPC e `@refineui2` resta disattivato. Le altre finestre restano disponibili.
 Dal protocollo 14 ogni rilascio sulla fornace aggiorna la lista prima di cercare la posizione trascinata.
 La posizione puo' contenere un altro oggetto, anche con filtri attivi o in attesa del primo preventivo.
 Se BENVENUTO indica una versione precedente, la DLL usa la lista corrente e invita a riaprire la finestra
@@ -1180,7 +1189,10 @@ Ogni nuova scelta invalida il codice precedente. Il server ricalcola il preventi
 cambi di copie, costi o probabilita'. La sessione richiede la vicinanza al fabbro e non ha un limite di tempo.
 Il teletrasporto invalida il preventivo solo quando il personaggio si sposta.
 La DLL rifiuta i preventivi che segnalano carte diverse nello stesso lotto (campo disponibile
-dal protocollo 15). Aggiornare il map-server per garantire la selezione corretta con ogni versione della DLL.
+dal protocollo 15). Con un server precedente alla v15 la DLL rifiuta i preventivi di gruppo con
+carte perche' non puo' verificarne l'uniformita'. Aggiornare il map-server per garantire la selezione
+corretta con ogni versione della DLL.
+Dal protocollo 16 il pulsante **Classic** invia `CZ_CLASSICO = 54` con l'id della sessione corrente (`<sessione>.L`).
 L'esito indica la scadenza con un campo dedicato. Solo per i server precedenti si legge il testo.
 Aggiornare anche lo script NPC insieme al map-server: il numero di copie e' positivo
 e pnt_raffina_rischio controlla separatamente la necessita' di conferma.

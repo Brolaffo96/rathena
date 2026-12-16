@@ -22,7 +22,7 @@ constexpr int H = Y_AZIONI + 29;
 constexpr int Y_PULSANTI = Y_AZIONI + 3;
 constexpr int Y_STORICO = Y_LISTA + 96;
 
-enum Azione { Titolo, Riduci, Chiudi, Riga, Categoria, Scorri, Cursore, Livello, Copie, Dettaglio, Raffina, Indietro, AccettaCarte, Conferma, Ritorno, PaginaEsito };
+enum Azione { Titolo, Riduci, Chiudi, Classico, Riga, Categoria, Scorri, Cursore, Livello, Copie, Dettaglio, Raffina, Indietro, AccettaCarte, Conferma, Ritorno, PaginaEsito };
 constexpr int RIGHE_ESITO = 6;
 constexpr int INIZIO_ESITO = 14;
 constexpr DWORD PASSO_MS = 100, DURATA_COLPO = INIZIO_ESITO * PASSO_MS;
@@ -89,6 +89,7 @@ struct Finestra {
 
 uint32_t ultimo_oggetto = 0;
 bool supporta_aggiornamento_lista = false;
+bool supporta_classico = false;
 
 rete::Categoria categoria_filtro(const rete::Voce& v)
 {
@@ -592,9 +593,14 @@ void tasto(HDC dc, RECT r, const string& s, Azione a, int valore = 0, bool attiv
 		g.aree.push_back({ r, a, valore });
 }
 
+constexpr int x_pulsante_piede(int indice)
+{
+	return W - 60 * (indice + 1);
+}
+
 RECT pulsante_piede(int indice)
 {
-	return box(W - 60 * (indice + 1), Y_PULSANTI + 2, 56, 20);
+	return box(x_pulsante_piede(indice), Y_PULSANTI + 2, 56, 20);
 }
 
 void pulsante_annulla(HDC dc)
@@ -1065,17 +1071,18 @@ void dettagli(HDC dc, bool aggiorna, bool manca_materiale)
 	// I messaggi restano nel piede senza muovere le righe sotto il puntatore.
 	const bool rischio = p.gruppi && !tutti_garantiti(p);
 	const bool errore = *p.errore && !manca_materiale;
+	const int fine_testo = x_pulsante_piede(g.fase == Fase::Conferma || supporta_classico ? 1 : 0) - 4;
 	if (aggiorna)
-		testo(dc, box(10, Y_PULSANTI, W - 110, 24), "Updating quote...", C::Debole, 13);
+		testo(dc, box(10, Y_PULSANTI, fine_testo - 10, 24), "Updating quote...", C::Debole, 13);
 	else if (errore)
-		testo(dc, box(10, Y_AZIONI + 1, W - 110, rischio ? 14 : 27), p.errore, C::Rosso, 12, true);
+		testo(dc, box(10, Y_AZIONI + 1, fine_testo - 10, rischio ? 14 : 27), p.errore, C::Rosso, 12, true);
 
 	if (g.fase == Fase::Conferma && p.con_carte) {
 		consenso_carte(dc);
 	} else if (rischio) {
 		tema_avviso_fornace(dc, box(6, Y_AZIONI + (errore ? 15 : 8), 14, 13));
 		const char* avviso = "Equipment and slotted cards will disappear when refine fails.";
-		const RECT r = box(24, errore ? Y_AZIONI + 15 : Y_PULSANTI, W - (g.fase == Fase::Conferma ? 178 : 122), errore ? 14 : 24);
+		const RECT r = box(24, errore ? Y_AZIONI + 15 : Y_PULSANTI, fine_testo - 24, errore ? 14 : 24);
 		const int px = adatta_carattere(dc, avviso, r.right - r.left, 9, false);
 		tema_testo_formattato(dc, r, avviso, C::Avviso, pnt_font(px, false), DT_SINGLELINE | DT_VCENTER);
 	} else if (!aggiorna && !errore) {
@@ -1304,6 +1311,8 @@ void disegna(HDC dc)
 	const bool manca_materiale = !aggiorna && g.corrente.preventivo.conto.manca_materiale;
 	dettagli(dc, aggiorna, manca_materiale);
 	inventario(dc);
+	if (supporta_classico && g.fase == Fase::Scelta)
+		tasto(dc, pulsante_piede(1), "Classic", Classico);
 	if (g.righe.empty())
 		tasto(dc, pulsante_piede(0), "Close", Chiudi);
 	else if (g.fase == Fase::Conferma)
@@ -1350,6 +1359,10 @@ void clic(Area a, int x, int y)
 			return;
 		case Riduci: g.ridotta = !g.ridotta; break;
 		case Chiudi: annulla(); return;
+		case Classico:
+			if (supporta_classico && g.fase == Fase::Scelta && pnt_manda(rete::CZ_CLASSICO, &q.sessione, sizeof(q.sessione)))
+				raffina_chiudi();
+			return;
 		case Categoria: {
 			ordina_inventario(g.categoria == a.valore ? rete::Sconosciuta : static_cast<rete::Categoria>(a.valore));
 			if (!mostra_selezione())
@@ -1425,10 +1438,11 @@ void clic(Area a, int x, int y)
 }
 } // namespace
 
-void raffina_benvenuto(uint16_t protocollo, uint32_t char_id)
+void raffina_benvenuto(uint16_t protocollo, uint32_t char_id, bool classico)
 {
 	// Dalla v14 RITORNO aggiorna anche una lista aperta, prima del primo preventivo.
 	supporta_aggiornamento_lista = rete::supporta_aggiornamento_lista(protocollo);
+	supporta_classico = classico && protocollo >= rete::VERSIONE_CLASSICO;
 	static uint32_t personaggio = 0;
 	if (!char_id || personaggio != char_id)
 		ultimo_oggetto = 0;

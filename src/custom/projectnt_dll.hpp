@@ -24,6 +24,7 @@
 #include <common/strlib.hpp>
 #include <common/timer.hpp>
 
+#include "map/battle.hpp"
 #include "map/clif.hpp"
 #include "map/homunculus.hpp"
 #include "map/mercenary.hpp"
@@ -66,7 +67,7 @@ inline constexpr uint16 CZ_BEAM = 40;        // <azione>.B <nameid>.L <colore>.B
 inline constexpr uint16 CZ_LATENZA = 42;     // <tick della DLL>.L: ping e ora sotto la minimappa (tools/projectnt/dll/minimappa.cpp)
 inline constexpr uint16 CZ_IMP_LISTA_CAMBIA = 14; // <azione>.B (1 aggiungi, 2 togli, 3 svuota) <chiave>.24B <valore>.32B
 // Tipi server -> DLL
-inline constexpr uint16 ZC_BENVENUTO = 1; // <protocollo>.W <char_id>.L (per le voci del personaggio della DLL)
+inline constexpr uint16 ZC_BENVENUTO = 1; // <protocollo>.W <char_id>.L [ <refineui>.B ] (dalla v16)
 inline constexpr uint16 ZC_PING = 2;      // <numero>.L <testo>.?B
 inline constexpr uint16 ZC_CELLE = 3;     // <x>.W <y>.W <lato>.B <stato>.B * lato * lato (righe dal basso: y, y+1, ...)
 inline constexpr uint16 ZC_CELLE_VIA = 4; // niente: toglie le celle
@@ -201,6 +202,7 @@ inline void ricevi(int32 fd, map_session_data* sd) {
 		case raffina::rete::CZ_CONFERMA:
 		case raffina::rete::CZ_ANNULLA:
 		case raffina::rete::CZ_RITORNO:
+		case raffina::rete::CZ_CLASSICO:
 			if (sd->state.active && sd->pnt_dll >= raffina::rete::VERSIONE)
 				raffina::ricevi(*sd, tipo, RFIFOP(fd, 6), len - 6);
 			break;
@@ -218,12 +220,13 @@ inline void ricevi(int32 fd, map_session_data* sd) {
 				sd->pnt_raffina.reset(); // Una conferma deve usare il protocollo del preventivo.
 			sd->pnt_dll = versione;
 			ShowInfo("Project NT: account %d usa la DLL %s (protocollo %d).\n", sd->status.account_id, versione_dll, protocollo);
-			char benvenuto[6];
+			char benvenuto[7];
 			uint16 nostro = PROTOCOLLO;
 			uint32 char_id = sd->status.char_id;
 			memcpy(benvenuto, &nostro, 2);
 			memcpy(benvenuto + 2, &char_id, 4);
-			manda(*sd, ZC_BENVENUTO, benvenuto, sizeof(benvenuto));
+			benvenuto[6] = battle_config.feature_refineui ? 1 : 0;
+			manda(*sd, ZC_BENVENUTO, benvenuto, versione >= raffina::rete::VERSIONE_CLASSICO ? sizeof(benvenuto) : 6);
 			sd->pnt_miei[0] = sd->pnt_miei[1] = UINT32_MAX; // sessione nuova della DLL: rimanda sempre
 			manda_miei(*sd);
 			break;
