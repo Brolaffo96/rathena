@@ -55,14 +55,12 @@ int pnt_larghezza_testo(HDC, const char* s, HFONT) { return int(strlen(s)) * 6; 
 void pnt_numero(char* s, size_t n, int64_t v) { snprintf(s, n, "%lld", v); }
 bool pnt_leggi_file(const char*, std::vector<uint8_t>&) { return false; }
 const PntIcona* oggetto_icona(uint32_t) { return nullptr; }
-const PntIcona* pnt_pezzo_ui(const char*) { return nullptr; }
 HFONT pnt_font(int, bool) { return nullptr; }
 COLORREF tema_colore(PntColore c) { return static_cast<COLORREF>(c); }
 PntTitolo tema_titolo_classico(HDC, const RECT&, const char*, int, int, bool) { return {}; }
 bool pnt_info_oggetto(uint32_t, uint8_t, uint32_t, uint8_t, const uint32_t*, const RECT&) { return false; }
 void pnt_ridisegna(void (*)(HDC)) {}
 void pnt_libera_bitmap(const PntIcona*) {}
-void pnt_disegna_pezzo(HDC, int, int, int, int, const PntIcona*, int, int, int, int) {}
 void pnt_bordo(HDC, const RECT&, COLORREF) {}
 void pnt_riempi(HDC, const RECT&, COLORREF) {}
 void tema_spunta(HDC, const RECT&, const char*, bool, bool) {}
@@ -77,8 +75,6 @@ void tema_freccia_orizzontale(HDC, const RECT& r, bool destra, bool attiva) {
 void tema_icona(HDC, const RECT&, const PntIcona*) {}
 void tema_ombra_oggetto(HDC, const RECT&) {}
 void tema_moneta(HDC, const RECT&) {}
-const PntIcona* tema_esagono_materiale() { return nullptr; }
-const PntIcona* tema_targhetta_fornace(bool) { return nullptr; }
 void tema_nome_inventario(HDC, const RECT& r, const std::string& nome, COLORREF, int) { schermo[nome] = r; }
 void tema_quantita_icona(HDC, const RECT&, const std::string&) {}
 void tema_imbuto(HDC, PntRiquadro, int) {}
@@ -87,7 +83,12 @@ RECT tema_controllo_fornace(HDC, PntRiquadro pannello, int x, int y, int w, int 
 }
 void tema_aiuto_fornace(HDC, const RECT&) {}
 RECT tema_spunta_fornace(HDC, RECT r, bool) { return r; }
-bool tema_pezzo_fornace(HDC, const char*, RECT) { return false; }
+bool tema_riposo_fornace(HDC, PntRiquadro, int, PntStato) { return false; }
+void tema_targhetta_fornace(HDC, const RECT&, bool) {}
+void tema_pulsante_fornace(HDC, const RECT&, PntStato) {}
+void tema_avviso_fornace(HDC, const RECT&) {}
+void tema_ripeti_fornace(HDC, const RECT&, bool) {}
+void tema_ritorno_fornace(HDC, const RECT& r, const char* s, bool, PntStato) { schermo[s] = r; }
 void tema_colpo_fornace(HDC, PntRiquadro, int) {}
 void tema_esito_fornace(HDC, PntRiquadro, int, bool, bool) {}
 void tema_intestazione(HDC, const RECT&) {}

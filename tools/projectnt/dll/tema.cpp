@@ -615,7 +615,7 @@ void tema_moneta(HDC dc, const RECT& r)
 	pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, &moneta);
 }
 
-const PntIcona* tema_esagono_materiale()
+static const PntIcona* esagono_materiale()
 {
 	static PntIcona slot;
 	if (!slot.pixel.empty())
@@ -651,7 +651,7 @@ const PntIcona* tema_esagono_materiale()
 	return &slot;
 }
 
-const PntIcona* tema_targhetta_fornace(bool nome)
+void tema_targhetta_fornace(HDC dc, const RECT& r, bool nome)
 {
 	// Targhette sfumate per la quantita' e il nome sui bordi scuri della fornace.
 	auto crea_targhetta = [](int opacita) {
@@ -662,7 +662,7 @@ const PntIcona* tema_targhetta_fornace(bool nome)
 	};
 	static const PntIcona targhetta = crea_targhetta(200);
 	static const PntIcona targhetta_nome = crea_targhetta(235);
-	return nome ? &targhetta_nome : &targhetta;
+	pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, nome ? &targhetta_nome : &targhetta);
 }
 
 void tema_nome_inventario(HDC dc, const RECT& area, const std::string& nome, COLORREF fondo, int px)
@@ -765,13 +765,73 @@ RECT tema_spunta_fornace(HDC dc, RECT label, bool selezionata)
 	return label;
 }
 
-bool tema_pezzo_fornace(HDC dc, const char* nome, RECT r)
+static bool pezzo_fornace(HDC dc, const char* nome, const RECT& r)
 {
 	const auto* bmp = pnt_pezzo_ui(nome);
 	if (!bmp)
 		return false;
 	pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, bmp);
 	return true;
+}
+
+static const char* file_pulsante_fornace(PntStato stato)
+{
+	if (stato == PntStato::Spento)
+		return "^refining_renewal\\bt_refining_disable";
+	if (stato == PntStato::Acceso)
+		return "^refining_renewal\\bt_refining_press";
+	return "^refining_renewal\\bt_refining_normal";
+}
+
+bool tema_riposo_fornace(HDC dc, PntRiquadro pannello, int frame, PntStato stato)
+{
+	static const char* const fotogrammi[] = {
+		"^refining_renewal\\bg_refining_wait_00", "^refining_renewal\\bg_refining_wait_01",
+		"^refining_renewal\\bg_refining_wait_02", "^refining_renewal\\bg_refining_wait_03"
+	};
+	const auto* base = pnt_pezzo_ui(fotogrammi[0]);
+	const auto* selezione = esagono_materiale();
+	// Se manca un pezzo essenziale si usa il pannello semplice per intero.
+	if (!base || base->w != 262 || base->h != 301 || !selezione || !pnt_pezzo_ui(file_pulsante_fornace(stato)))
+		return false;
+	const auto* fuoco = pnt_pezzo_ui(fotogrammi[frame]);
+	if (!fuoco || fuoco->w != base->w || fuoco->h != base->h)
+		fuoco = base;
+	const RECT fondo = pannello(0, 0, 262, 301);
+	pnt_disegna_pezzo(dc, fondo.left, fondo.top, fondo.right - fondo.left, fondo.bottom - fondo.top, fuoco);
+	// Il contorno visibile misura 40 x 46, esclusi i margini trasparenti.
+	const RECT r = pannello(103, 31, selezione->w, selezione->h);
+	pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, selezione);
+	return true;
+}
+
+void tema_pulsante_fornace(HDC dc, const RECT& r, PntStato stato)
+{
+	pezzo_fornace(dc, file_pulsante_fornace(stato), r);
+}
+
+void tema_avviso_fornace(HDC dc, const RECT& r)
+{
+	pezzo_fornace(dc, "^refining_renewal\\ico_notice", r);
+}
+
+void tema_ripeti_fornace(HDC dc, const RECT& r, bool attivo)
+{
+	pezzo_fornace(dc, attivo ? "^refining_renewal\\bt_refining_again_success_normal" :
+	                           "^refining_renewal\\bt_refining_again_success_disable", r);
+}
+
+void tema_ritorno_fornace(HDC dc, const RECT& r, const char* etichetta, bool successo, PntStato stato)
+{
+	const bool attivo = stato == PntStato::Normale;
+	char file[96];
+	std::snprintf(file, sizeof(file), "^refining_renewal\\bt_refining_return_%s_%s",
+	              successo ? "success" : "fail", stato == PntStato::Acceso ? "press" : "normal");
+	if (pezzo_fornace(dc, file, r)) {
+		const COLORREF colore = tema_colore(attivo ? PntColore::Testo : PntColore::EsitoSpento);
+		pnt_scrivi(dc, r, etichetta, colore, pnt_font(13, true), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+	} else
+		tema_bottone(dc, r, etichetta, attivo ? PntStato::Normale : PntStato::Spento, false);
 }
 
 namespace {
@@ -877,9 +937,9 @@ void tema_colpo_fornace(HDC dc, PntRiquadro pannello, int frame)
 		              frame < 9 ? "B" : "", frame);
 	const bool impatto = frame == 7 || frame == 8;
 	const bool disegnato = impatto ? primo_impatto(dc, pannello, frame - 7)
-	                              : tema_pezzo_fornace(dc, file, pannello(0, 0, 262, 301));
+	                              : pezzo_fornace(dc, file, pannello(0, 0, 262, 301));
 	if (!disegnato)
-		tema_pezzo_fornace(dc, "^refining_renewal\\bg_refining_wait_00", pannello(0, 0, 262, 301));
+		pezzo_fornace(dc, "^refining_renewal\\bg_refining_wait_00", pannello(0, 0, 262, 301));
 	else if (frame < 7)
 		copri_esagono(dc, pannello, frame);
 }
@@ -888,8 +948,8 @@ void tema_esito_fornace(HDC dc, PntRiquadro pannello, int indice, bool successo,
 {
 	char file[96];
 	std::snprintf(file, sizeof(file), "^refining_renewal\\bg_refining_%s_%02d", successo ? "success" : "fail", indice);
-	if (!tema_pezzo_fornace(dc, file, pannello(0, 0, 262, 301)))
-		tema_pezzo_fornace(dc, "^refining_renewal\\bg_refining_wait_00", pannello(0, 0, 262, 301));
+	if (!pezzo_fornace(dc, file, pannello(0, 0, 262, 301)))
+		pezzo_fornace(dc, "^refining_renewal\\bg_refining_wait_00", pannello(0, 0, 262, 301));
 	else if (const auto* sfondo = pnt_pezzo_ui(file); !mostra_costo && sfondo && sfondo->w == 262 && sfondo->h == 301) {
 		// Copri l'incavo del costo sotto il pulsante destro con il fondo specchiato di Back.
 		static std::unordered_map<const PntIcona*, PntIcona> fasce;

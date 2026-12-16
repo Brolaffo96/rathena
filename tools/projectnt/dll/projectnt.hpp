@@ -264,8 +264,6 @@ void tema_testo(HDC dc, const RECT& r, const char* testo, PntColore colore, int 
 void tema_icona(HDC dc, const RECT& r, const PntIcona* icona);
 void tema_ombra_oggetto(HDC dc, const RECT& r);
 void tema_moneta(HDC dc, const RECT& r);
-const PntIcona* tema_esagono_materiale();
-const PntIcona* tema_targhetta_fornace(bool nome);
 // Coordinate logiche della finestra o del pannello, scalate come le aree cliccabili.
 using PntRiquadro = RECT (*)(int x, int y, int w, int h);
 void tema_nome_inventario(HDC dc, const RECT& area, const std::string& nome, COLORREF fondo, int px);
@@ -274,7 +272,12 @@ void tema_imbuto(HDC dc, PntRiquadro box, int y);
 RECT tema_controllo_fornace(HDC dc, PntRiquadro pannello, int x, int centro_y, int larghezza, int altezza, int frame);
 void tema_aiuto_fornace(HDC dc, const RECT& r);
 RECT tema_spunta_fornace(HDC dc, RECT label, bool selezionata);
-bool tema_pezzo_fornace(HDC dc, const char* nome, RECT r);
+bool tema_riposo_fornace(HDC dc, PntRiquadro pannello, int frame, PntStato stato);
+void tema_targhetta_fornace(HDC dc, const RECT& r, bool nome);
+void tema_pulsante_fornace(HDC dc, const RECT& r, PntStato stato);
+void tema_avviso_fornace(HDC dc, const RECT& r);
+void tema_ripeti_fornace(HDC dc, const RECT& r, bool attivo);
+void tema_ritorno_fornace(HDC dc, const RECT& r, const char* etichetta, bool successo, PntStato stato);
 void tema_colpo_fornace(HDC dc, PntRiquadro pannello, int frame);
 void tema_esito_fornace(HDC dc, PntRiquadro pannello, int indice, bool successo, bool mostra_costo);
 void tema_ombra(HDC dc, const RECT& f);

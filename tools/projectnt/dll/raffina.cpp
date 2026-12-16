@@ -794,7 +794,7 @@ void scritta_raffina(HDC dc, bool spento)
 	pnt_scrivi(dc, testo, " ea.", colore, font, stile);
 }
 
-void etichetta_fornace(HDC dc, RECT titolo, const string& nome, C colore, int px, const PntIcona* sfondo)
+void etichetta_fornace(HDC dc, RECT titolo, const string& nome, C colore, int px, bool sfondo)
 {
 	const int spazio = titolo.right - titolo.left;
 	HFONT font = nullptr;
@@ -814,7 +814,9 @@ void etichetta_fornace(HDC dc, RECT titolo, const string& nome, C colore, int px
 		if (taglio != string::npos)
 			fascia = titolo;
 		const int ampiezza = std::clamp<int>(larghezza + pnt_s(30), pnt_s(150), fascia.right - fascia.left);
-		pnt_disegna_pezzo(dc, (fascia.left + fascia.right - ampiezza) / 2, fascia.top, ampiezza, fascia.bottom - fascia.top, sfondo);
+		fascia.left = (fascia.left + fascia.right - ampiezza) / 2;
+		fascia.right = fascia.left + ampiezza;
+		tema_targhetta_fornace(dc, fascia, true);
 	}
 	const auto scrivi = [&](RECT r, const string& testo) {
 		pnt_scrivi(dc, r, testo.c_str(), tema_colore(colore), font, DT_SINGLELINE | DT_VCENTER | DT_CENTER | DT_END_ELLIPSIS);
@@ -829,7 +831,7 @@ void etichetta_fornace(HDC dc, RECT titolo, const string& nome, C colore, int px
 	}
 }
 
-void nome_fornace(HDC dc, const PntIcona* sfondo)
+void nome_fornace(HDC dc, bool sfondo)
 {
 	if (g.righe.empty())
 		return;
@@ -852,33 +854,15 @@ bool fornace(HDC dc, bool manca_materiale)
 	    (!g.righe.empty() && g.scelta.riga >= g.righe.size()))
 		return false;
 
-	static const char* const fotogrammi[] = {
-		"^refining_renewal\\bg_refining_wait_00", "^refining_renewal\\bg_refining_wait_01",
-		"^refining_renewal\\bg_refining_wait_02", "^refining_renewal\\bg_refining_wait_03"
-	};
-	const auto* base = pnt_pezzo_ui(fotogrammi[0]);
-	const auto* selezione = tema_esagono_materiale();
 	const RECT pulsante = pannello(83, 245, 96, 48);
 	const bool attivo = !g.conferma && !g.inviata && preventivo_pronto();
 	const bool spento = g.inviata || (!g.conferma && !attivo && !(g.attesa && livello_aumentato()));
-	const auto* bottone = pnt_pezzo_ui(spento ? "^refining_renewal\\bt_refining_disable" :
-	                                  g.conferma ? "^refining_renewal\\bt_refining_press" :
-	                                  "^refining_renewal\\bt_refining_normal");
-	if (!base || !selezione || !bottone || base->w != 262 || base->h != 301)
+	const auto stato = spento ? PntStato::Spento : g.conferma ? PntStato::Acceso : PntStato::Normale;
+	const int frame = riposo(GetTickCount());
+	if (!tema_riposo_fornace(dc, pannello, frame, stato))
 		return false;
-	g.fotogramma_riposo = riposo(GetTickCount());
-	const auto* fuoco = pnt_pezzo_ui(fotogrammi[g.fotogramma_riposo]);
-	if (!fuoco || fuoco->w != base->w || fuoco->h != base->h)
-		fuoco = base;
-	// Lo sfondo a riposo non contiene gli slot per i materiali alternativi.
-	auto pezzo = [&](const PntIcona* immagine, int x, int y, int w, int h) {
-		RECT r = pannello(x, y, w, h);
-		pnt_disegna_pezzo(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, immagine);
-	};
-	pezzo(fuoco, 0, 0, 262, 301);
-	// Il contorno visibile misura 40 x 46, esclusi i margini trasparenti.
+	g.fotogramma_riposo = frame;
 	const RECT materiale = pannello(110, 38, 42, 49);
-	pezzo(selezione, 103, 31, selezione->w, selezione->h);
 	const auto& m = p.costo[0];
 	const auto id = g.righe.empty() ? 0 : g.righe[g.scelta.riga].id;
 	const auto anteprima = g.minerali.find(id);
@@ -899,7 +883,7 @@ bool fornace(HDC dc, bool manca_materiale)
 		richiesti = scorta_ore != g.scorte_minerali.end() ? to_string(scorta_ore->second) : "--";
 	} else
 		richiesti = (mostra_scorta ? "/" : "x") + to_string(m.numero);
-	pezzo(tema_targhetta_fornace(false), 66, 86, 130, 15);
+	tema_targhetta_fornace(dc, pannello(66, 86, 130, 15), false);
 	RECT quantita = pannello(66, 85, 130, 17);
 	int px_ore = 12;
 	const string conteggio = scorta + richiesti;
@@ -913,9 +897,9 @@ bool fornace(HDC dc, bool manca_materiale)
 		quantita.left += larghezza;
 	}
 	testo(dc, quantita, richiesti, !g.preventivo.scorte && manca_materiale ? C::Rosso : C::Testo, px_ore);
-	nome_fornace(dc, tema_targhetta_fornace(true));
+	nome_fornace(dc, true);
 
-	pnt_disegna_pezzo(dc, pulsante.left, pulsante.top, pulsante.right - pulsante.left, pulsante.bottom - pulsante.top, bottone);
+	tema_pulsante_fornace(dc, pulsante, stato);
 	scritta_raffina(dc, spento);
 	const string costo = !id || (riposo_senza_costi && (*p.errore || g.attesa || !g.esito.empty())) ? "--" : to_string(p.zeny);
 	const RECT prezzo = pannello(107, 272, 59, 16);
@@ -935,7 +919,7 @@ void tabella_costi(HDC dc, bool manca_materiale)
 {
 	const auto& p = g.preventivo.conto;
 	tema_intestazione(dc, pannello(0, 0, 262, 25));
-	nome_fornace(dc, nullptr);
+	nome_fornace(dc, false);
 	const int n = p.gruppi + p.materiali;
 	for (int j = 0; j < DETTAGLI; ++j) {
 		int i = g.dettaglio * DETTAGLI + j;
@@ -1045,7 +1029,7 @@ void dettagli(HDC dc, bool aggiorna, bool manca_materiale)
 	if (g.conferma && !g.inviata && g.con_carte) {
 		consenso_carte(dc);
 	} else if (rischio) {
-		tema_pezzo_fornace(dc, "^refining_renewal\\ico_notice", box(6, Y_AZIONI + 8, 14, 13));
+		tema_avviso_fornace(dc, box(6, Y_AZIONI + 8, 14, 13));
 		const char* avviso = "Equipment and slotted cards will disappear when refine fails.";
 		const RECT r = box(24, Y_PULSANTI, W - (g.conferma ? 178 : 122), 24);
 		int px = 12;
@@ -1089,7 +1073,7 @@ void colpo(HDC dc)
 	if (g.fotogramma < 4 && g.preventivo.conto.gruppi == 1)
 		percentuale_fornace(dc, g.preventivo.conto.da[0]);
 	oggetto_fornace(dc, g.righe[g.scelta.riga].id, g.preventivo.conto.totale);
-	tema_pezzo_fornace(dc, "^refining_renewal\\bt_refining_disable", pannello(83, 245, 96, 48));
+	tema_pulsante_fornace(dc, pannello(83, 245, 96, 48), PntStato::Spento);
 	scritta_raffina(dc, true);
 }
 
@@ -1099,8 +1083,7 @@ void azione_esito(HDC dc, bool indietro, bool successo)
 	if (!indietro && g.anteprima && p.gruppi == 1) {
 		const RECT area = pannello(140, 250, 101, 50);
 		const bool attivo = p.codice != 0;
-		tema_pezzo_fornace(dc, attivo ? "^refining_renewal\\bt_refining_again_success_normal" :
-		                            "^refining_renewal\\bt_refining_again_success_disable", area);
+		tema_ripeti_fornace(dc, area, attivo);
 		const auto colore = attivo ? C::Testo : C::Debole;
 		testo(dc, pannello(142, 256, 97, 16), "Refine", colore, 13, true, DT_CENTER);
 		testo(dc, pannello(142, 271, 97, 13), string("Rate : ") + p.da[0].probabilita, colore, 11, false, DT_CENTER);
@@ -1114,14 +1097,8 @@ void azione_esito(HDC dc, bool indietro, bool successo)
 	const bool attivo = indietro ? (g.risultato.ritorno && !g.ritorno) : successo;
 	const char* etichetta = indietro ? (g.ritorno ? "Loading..." : "Back") : (successo ? "Close" : "Refine");
 	const Azione azione = indietro ? (g.conferma_prossima ? Indietro : Ritorno) : Chiudi;
-	char file[96];
-	std::snprintf(file, sizeof(file), "^refining_renewal\\bt_refining_return_%s_%s",
-	              successo ? "success" : "fail", indietro && g.ritorno ? "press" : "normal");
-	if (tema_pezzo_fornace(dc, file, r)) {
-		const COLORREF colore = attivo ? tema_colore(C::Testo) : tema_colore(C::EsitoSpento);
-		pnt_scrivi(dc, r, etichetta, colore, pnt_font(13, true), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-	} else
-		tema_bottone(dc, r, etichetta, attivo ? PntStato::Normale : PntStato::Spento, false);
+	const auto stato = indietro && g.ritorno ? PntStato::Acceso : attivo ? PntStato::Normale : PntStato::Spento;
+	tema_ritorno_fornace(dc, r, etichetta, successo, stato);
 	if (attivo)
 		g.aree.push_back({ r, azione });
 }
@@ -1145,7 +1122,7 @@ void esito_fornace(HDC dc)
 		const bool uniforme = g.preventivo.conto.totale == 1 || g.risultato.carte_uniformi;
 		descrizione = livello + " " + (uniforme ? nome_equipaggiamento(voce, true) : nome(voce.id));
 	}
-	etichetta_fornace(dc, pannello(6, 229, 250, 18), descrizione, C::Testo, 13, nullptr);
+	etichetta_fornace(dc, pannello(6, 229, 250, 18), descrizione, C::Testo, 13, false);
 	azione_esito(dc, true, riuscite != 0);
 	azione_esito(dc, false, riuscite != 0);
 }
