@@ -974,3 +974,8 @@ Body:
         NoMob: true
         Dance: true
     Status: Service4U
+  # Acid Demonstration (16/12/2026, prova): 0,75 s a tutti i livelli. Il Cooldown non si riduce con carte ed equipaggiamenti;
+  # Bragi non ha effetto (projectnt::bragi_escluso)
+  - Id: 490
+    AfterCastActDelay: 750
+    Cooldown: 750
