@@ -17,11 +17,18 @@ static uint16_t inviato;
 static std::string avviso;
 void pnt_avviso(const char* testo, int) { avviso = testo; }
 static rete::Richiesta scelta;
+static rete::Conferma confermata;
+static size_t lunghezza_conferma;
 bool pnt_manda(uint16_t tipo, const void* dati, size_t n) {
 	inviato = tipo;
 	if (tipo == rete::CZ_SCELTA) {
 		scelta = {};
 		memcpy(&scelta, dati, n);
+	} else if (tipo == rete::CZ_CONFERMA) {
+		assert(n <= sizeof(confermata));
+		confermata = {};
+		memcpy(&confermata, dati, n);
+		lunghezza_conferma = n;
 	}
 	return true;
 }
@@ -274,7 +281,10 @@ void prepara_singola(int versione, bool anteprima = false) {
 	lista.voci[0] = {1201, 1, 1, livello, 0, 10, rete::Arma};
 	raffina_pacchetto(anteprima ? rete::ZC_RITORNO : rete::ZC_LISTA, (const char*)&lista, offsetof(rete::Lista, voci) + sizeof(rete::Voce));
 	rete::Riepilogo p{sessione, 1, 1, 1, 0, 50, 1, 1};
+	p.codice = anteprima ? 42 : 21;
 	p.da[0] = {1, livello, "100%"};
+	p.tassi[livello] = 10000;
+	p.disponibili[0] = 2;
 	p.costo[0] = {1010, 1};
 	p.garantito = 1;
 	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, rete::dimensione_riepilogo(versione));
@@ -341,7 +351,7 @@ void prova_preventivo_cambiato(bool dopo_conferma) {
 	assert(!raffina_aperta());
 }
 
-void prova_ritorno(int versione) {
+void prova_ritorno(int versione, bool ripeti) {
 	raffina_benvenuto(versione, 1);
 	prepara_singola(versione);
 	clic("Refine");
@@ -351,8 +361,12 @@ void prova_ritorno(int versione) {
 	prepara_singola(versione, true);
 	Sleep(1500);
 	inviato = 0;
-	clic("Back");
-	if (inviato != (versione >= 14 ? rete::CZ_RITORNO : rete::CZ_SCELTA)) {
+	clic(ripeti ? "Refine" : "Back");
+	if (ripeti) {
+		assert(inviato == rete::CZ_CONFERMA && confermata.sessione == 2 && confermata.codice == 42);
+		assert(lunghezza_conferma == (versione >= rete::VERSIONE_CONSENSO ?
+		       sizeof(confermata) : offsetof(rete::Conferma, consenso_carte)));
+	} else if (inviato != (versione >= 14 ? rete::CZ_RITORNO : rete::CZ_SCELTA)) {
 		fprintf(stderr, "Back v%d: richiesta %d errata dopo anteprima\n", versione, inviato);
 		exit(1);
 	}
@@ -546,8 +560,10 @@ int main() {
 	prova_preventivo_cambiato(true);
 	prova_preventivo_cambiato(false);
 	prova_consumi();
-	prova_ritorno(13);
-	prova_ritorno(14);
+	prova_ritorno(13, false);
+	prova_ritorno(14, false);
+	prova_ritorno(12, true);
+	prova_ritorno(15, true);
 	using namespace projectnt::raffina;
 	assert(riepilogo(1, 1, 0, 4) == "Total 1    Succeeded 1\nDestroyed 0    From +0 to +4");
 	assert(riepilogo(5, 2, 4, 6) == "Total 5    Succeeded 2\nDestroyed 3    From +4 to +6");
