@@ -316,9 +316,15 @@ COLORREF tema_colore(PntColore c)
 
 // --- Pezzi delle finestre ------------------------------------------------------------------------------------------
 
+void tema_testo_formattato(HDC dc, const RECT& r, const char* testo, PntColore colore, HFONT font, UINT formato)
+{
+	pnt_scrivi(dc, r, testo, tema_colore(colore), font, formato);
+}
+
 void tema_testo(HDC dc, const RECT& r, const char* testo, PntColore colore, int px, bool grassetto, UINT allinea)
 {
-	pnt_scrivi(dc, r, testo, tema_colore(colore), pnt_font(px, grassetto), allinea | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+	tema_testo_formattato(dc, r, testo, colore, pnt_font(px, grassetto),
+	                      allinea | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
 }
 
 void tema_icona(HDC dc, const RECT& r, const PntIcona* icona)

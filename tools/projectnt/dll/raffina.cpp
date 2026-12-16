@@ -664,8 +664,8 @@ bool tutti_garantiti(const rete::Riepilogo& p)
 
 void probabilita(HDC dc, RECT r, const rete::Gruppo& a, UINT allinea, int px = 13)
 {
-	const COLORREF colore = tutti_garantiti(g.preventivo.conto) ? tema_colore(C::Garantito) : tema_colore(C::Rosso);
-	pnt_scrivi(dc, r, a.probabilita, colore, pnt_font(px, true), DT_VCENTER | DT_SINGLELINE | allinea);
+	const C colore = tutti_garantiti(g.preventivo.conto) ? C::Garantito : C::Rosso;
+	tema_testo_formattato(dc, r, a.probabilita, colore, pnt_font(px, true), DT_VCENTER | DT_SINGLELINE | allinea);
 }
 
 void consenso_carte(HDC dc)
@@ -709,7 +709,7 @@ void percentuale_fornace(HDC dc, const rete::Gruppo& a)
 	const int valore = pnt_larghezza_testo(dc, a.probabilita, pnt_font(12, true));
 	if (label + valore <= titolo.right - titolo.left) {
 		titolo.left += (titolo.right - titolo.left - label - valore) / 2;
-		pnt_scrivi(dc, titolo, "Success", tema_colore(C::TitoloFornace), pnt_font(12, true), DT_SINGLELINE | DT_VCENTER);
+		tema_testo_formattato(dc, titolo, "Success", C::TitoloFornace, pnt_font(12, true), DT_SINGLELINE | DT_VCENTER);
 		titolo.left += label;
 		titolo.right = titolo.left + valore;
 	}
@@ -739,10 +739,10 @@ RECT controlli_livello(HDC dc, bool grafica)
 	const RECT livello = tema_controllo_fornace(dc, pannello, x, y, larghezza, altezza, frame);
 	if (grafica)
 		titolo_controllo(dc, livello, "Target level", "Set the target refine level.");
-	const COLORREF colore = !g.preventivo.conto.gruppi ? tema_colore(C::NomeFornace) :
-	                        tutti_garantiti(g.preventivo.conto) ? tema_colore(C::Garantito) : tema_colore(C::Rosso);
+	const C colore = !g.preventivo.conto.gruppi ? C::NomeFornace :
+	                 tutti_garantiti(g.preventivo.conto) ? C::Garantito : C::Rosso;
 	const string numero = g.righe.empty() ? "--" : "+" + to_string(q.livello);
-	pnt_scrivi(dc, livello, numero.c_str(), colore, pnt_font(12, true), DT_SINGLELINE | DT_CENTER | DT_VCENTER);
+	tema_testo_formattato(dc, livello, numero.c_str(), colore, pnt_font(12, true), DT_SINGLELINE | DT_CENTER | DT_VCENTER);
 	for (int verso : { -1, 1 }) {
 		const bool destra = verso > 0;
 		const bool attiva = q.riga < g.righe.size() && !g.conferma && !g.inviata &&
@@ -782,20 +782,20 @@ void scritta_raffina(HDC dc, bool spento)
 	const string etichetta_azione = etichetta_raffina();
 	const int carattere = adatta_carattere(dc, etichetta_azione.c_str(), azione.right - azione.left, 10, true);
 	const auto font = pnt_font(carattere, true);
-	const COLORREF colore = spento ? tema_colore(C::RefineSpento) : tema_colore(C::Refine);
+	const C colore = spento ? C::RefineSpento : C::Refine;
 	constexpr UINT stile = DT_SINGLELINE | DT_VCENTER;
 	if (spento || g.preventivo.conto.totale <= 1) {
-		pnt_scrivi(dc, azione, etichetta_azione.c_str(), colore, font, stile | DT_CENTER);
+		tema_testo_formattato(dc, azione, etichetta_azione.c_str(), colore, font, stile | DT_CENTER);
 		return;
 	}
 	RECT testo = azione;
 	testo.left += (azione.right - azione.left - pnt_larghezza_testo(dc, etichetta_azione.c_str(), font)) / 2;
-	pnt_scrivi(dc, testo, "Refine", colore, font, stile);
+	tema_testo_formattato(dc, testo, "Refine", colore, font, stile);
 	testo.left += pnt_larghezza_testo(dc, "Refine ", font);
 	const string numero = to_string(g.preventivo.conto.totale);
-	pnt_scrivi(dc, testo, numero.c_str(), tema_colore(C::Rosso), font, stile);
+	tema_testo_formattato(dc, testo, numero.c_str(), C::Rosso, font, stile);
 	testo.left += pnt_larghezza_testo(dc, numero.c_str(), font);
-	pnt_scrivi(dc, testo, " ea.", colore, font, stile);
+	tema_testo_formattato(dc, testo, " ea.", colore, font, stile);
 }
 
 void etichetta_fornace(HDC dc, RECT titolo, const string& nome, C colore, int px, bool sfondo)
@@ -823,7 +823,7 @@ void etichetta_fornace(HDC dc, RECT titolo, const string& nome, C colore, int px
 		tema_targhetta_fornace(dc, fascia, true);
 	}
 	const auto scrivi = [&](RECT r, const string& testo) {
-		pnt_scrivi(dc, r, testo.c_str(), tema_colore(colore), font, DT_SINGLELINE | DT_VCENTER | DT_CENTER | DT_END_ELLIPSIS);
+		tema_testo_formattato(dc, r, testo.c_str(), colore, font, DT_SINGLELINE | DT_VCENTER | DT_CENTER | DT_END_ELLIPSIS);
 	};
 	if (taglio == string::npos)
 		scrivi(titolo, nome);
@@ -872,7 +872,7 @@ bool fornace(HDC dc, bool manca_materiale)
 	const auto anteprima = g.minerali.find(id);
 	const auto minerale = riposo_senza_costi && anteprima != g.minerali.end() ? anteprima->second : m.id;
 	if (riposo_senza_costi)
-		pnt_scrivi(dc, pannello(63, 11, 136, 21), "Success --%", tema_colore(C::TitoloFornace), pnt_font(12, true), DT_SINGLELINE | DT_CENTER | DT_VCENTER);
+		tema_testo_formattato(dc, pannello(63, 11, 136, 21), "Success --%", C::TitoloFornace, pnt_font(12, true), DT_SINGLELINE | DT_CENTER | DT_VCENTER);
 	else
 		percentuale_fornace(dc, p.da[0]);
 	if (minerale)
@@ -906,7 +906,7 @@ bool fornace(HDC dc, bool manca_materiale)
 	const string costo = !id || (riposo_senza_costi && (*p.errore || g.attesa || !g.esito.empty())) ? "--" : to_string(p.zeny);
 	const RECT prezzo = pannello(107, 272, 59, 16);
 	const int px = pnt_larghezza_testo(dc, costo.c_str(), pnt_font(13, true)) > prezzo.right - prezzo.left ? 11 : 13;
-	pnt_scrivi(dc, prezzo, costo.c_str(), tema_colore(C::TestoChiaro), pnt_font(px, true), DT_VCENTER | DT_SINGLELINE | DT_RIGHT);
+	tema_testo_formattato(dc, prezzo, costo.c_str(), C::TestoChiaro, pnt_font(px, true), DT_VCENTER | DT_SINGLELINE | DT_RIGHT);
 	if (attivo)
 		g.aree.push_back({ pulsante, Raffina });
 
@@ -958,7 +958,7 @@ void aiuto_tassi(HDC dc)
 	const RECT pulsante = pannello(220, 12, 18, 18);
 	const bool mostra = !g.trascina && !g.scorre && sopra(pulsante);
 	tema_bottone(dc, pulsante, "", mostra ? PntStato::Sopra : PntStato::Normale, false);
-	pnt_scrivi(dc, pulsante, "?", tema_colore(C::TitoloFornace), pnt_font(12, true), DT_SINGLELINE | DT_CENTER | DT_VCENTER);
+	tema_testo_formattato(dc, pulsante, "?", C::TitoloFornace, pnt_font(12, true), DT_SINGLELINE | DT_CENTER | DT_VCENTER);
 	if (!mostra)
 		return;
 
@@ -1023,7 +1023,7 @@ void dettagli(HDC dc, bool aggiorna, bool manca_materiale)
 	if (aggiorna)
 		testo(dc, stato, "Updating quote...", C::Debole, 13, false, DT_CENTER);
 	else if (*p.errore && !manca_materiale && p.gruppi)
-		pnt_scrivi(dc, stato, p.errore, tema_colore(C::Rosso), pnt_font(13, true), DT_CENTER | DT_VCENTER | DT_WORDBREAK);
+		tema_testo_formattato(dc, stato, p.errore, C::Rosso, pnt_font(13, true), DT_CENTER | DT_VCENTER | DT_WORDBREAK);
 	if (g.conferma && !g.inviata && g.con_carte) {
 		consenso_carte(dc);
 	} else if (rischio) {
@@ -1031,7 +1031,7 @@ void dettagli(HDC dc, bool aggiorna, bool manca_materiale)
 		const char* avviso = "Equipment and slotted cards will disappear when refine fails.";
 		const RECT r = box(24, Y_PULSANTI, W - (g.conferma ? 178 : 122), 24);
 		const int px = adatta_carattere(dc, avviso, r.right - r.left, 9, false);
-		pnt_scrivi(dc, r, avviso, tema_colore(C::Avviso), pnt_font(px, false), DT_SINGLELINE | DT_VCENTER);
+		tema_testo_formattato(dc, r, avviso, C::Avviso, pnt_font(px, false), DT_SINGLELINE | DT_VCENTER);
 	} else if (!aggiorna && !p.gruppi && *p.errore && !manca_materiale) {
 		testo(dc, box(10, Y_PULSANTI, W - 110, 24), p.errore, C::Rosso, 12);
 	} else if (!*p.errore || manca_materiale) {
@@ -1083,8 +1083,8 @@ void azione_esito(HDC dc, bool indietro, bool successo)
 		const auto colore = attivo ? C::Testo : C::Debole;
 		testo(dc, pannello(142, 256, 97, 16), "Refine", colore, 13, true, DT_CENTER);
 		testo(dc, pannello(142, 271, 97, 13), string("Rate : ") + p.da[0].probabilita, colore, 11, false, DT_CENTER);
-		pnt_scrivi(dc, pannello(144, 285, 93, 14), to_string(p.zeny).c_str(), tema_colore(C::TestoChiaro),
-		           pnt_font(12, true), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+		tema_testo_formattato(dc, pannello(144, 285, 93, 14), to_string(p.zeny).c_str(), C::TestoChiaro,
+		                      pnt_font(12, true), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 		if (attivo && !g.conferma_prossima)
 			g.aree.push_back({ area, Raffina });
 		return;
@@ -1249,8 +1249,8 @@ void disegna(HDC dc)
 		// Anche per gli esiti solo testuali conserva la fornace, senza riattivare il preventivo.
 		if (!fornace(dc, false))
 			tabella_costi(dc, false);
-		pnt_scrivi(dc, box(8, Y_CORPO, X_FORNACE - 16, Y_AZIONI - Y_CORPO), g.esito.c_str(),
-		           tema_colore(C::Testo), pnt_font(13, true), DT_CENTER | DT_VCENTER | DT_WORDBREAK);
+		tema_testo_formattato(dc, box(8, Y_CORPO, X_FORNACE - 16, Y_AZIONI - Y_CORPO), g.esito.c_str(),
+		                      C::Testo, pnt_font(13, true), DT_CENTER | DT_VCENTER | DT_WORDBREAK);
 		tasto(dc, pulsante_piede(0), "Close", Chiudi);
 		return;
 	}

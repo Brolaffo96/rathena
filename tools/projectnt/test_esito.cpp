@@ -38,10 +38,10 @@ const PntOggetto* oggetto(uint32_t id) {
 	static const PntOggetto knife{1201, "Knife", "", 3}, card{4001, "Poring Card"};
 	return id == knife.id ? &knife : &card;
 }
-void pnt_scrivi(HDC, const RECT& r, const char* s, COLORREF tinta, HFONT, UINT stile) {
+void tema_testo_formattato(HDC, const RECT& r, const char* s, PntColore tinta, HFONT, UINT stile) {
 	schermo[s] = r;
 	formato[s] = stile;
-	colore[s] = tinta;
+	colore[s] = tema_colore(tinta);
 }
 void tema_testo(HDC, const RECT& r, const char* s, PntColore, int, bool, UINT) { schermo[s] = r; }
 void tema_bottone(HDC, const RECT& r, const char* s, PntStato, bool, bool) { schermo[s] = r; }

@@ -266,6 +266,7 @@ enum class PntColore { Sfondo, Pannello, Titolo, RigaAlt, Sopra, Bordo, Testo, D
 enum class PntStato { Normale, Sopra, Acceso, AccesoSopra, Spento };
 COLORREF tema_colore(PntColore c);
 void tema_finestra(HDC dc, const RECT& f);
+void tema_testo_formattato(HDC dc, const RECT& r, const char* testo, PntColore colore, HFONT font, UINT formato);
 void tema_testo(HDC dc, const RECT& r, const char* testo, PntColore colore, int px, bool grassetto, UINT allinea);
 void tema_icona(HDC dc, const RECT& r, const PntIcona* icona);
 void tema_ombra_oggetto(HDC dc, const RECT& r);
