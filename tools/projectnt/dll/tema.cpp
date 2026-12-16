@@ -1361,8 +1361,8 @@ void tema_suggerimento_oggetto(HDC dc, const RECT& finestra, int x, int y, const
 		const RECT r = { x + margine, alto, x + w - margine, alto + riga };
 		const RECT ombra = { r.left + 1, r.top + 1, r.right + 1, r.bottom + 1 };
 		constexpr UINT stile = DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS;
-		pnt_scrivi(dc, ombra, s.c_str(), RGB(0, 0, 0), font, stile);
-		pnt_scrivi(dc, r, s.c_str(), RGB(255, 255, 255), font, stile);
+		pnt_scrivi(dc, ombra, s.c_str(), tema_colore(PntColore::Testo), font, stile);
+		pnt_scrivi(dc, r, s.c_str(), tema_colore(PntColore::TestoChiaro), font, stile);
 	};
 	scrivi(prima, y + margine);
 	if (!seconda.empty())
