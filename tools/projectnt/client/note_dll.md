@@ -1126,7 +1126,7 @@ finestre usa `NONANTIALIASED_QUALITY` anche con ClearType attivo. La scala di Pr
 il contenuto sotto la barra.
 Sui pulsanti attivi compare la mano, ferma fino al clic. Sulle righe, sul punto interrogativo
 e sui controlli disattivati resta la freccia.
-Il tema cerca in `skin/<nome>/basic_interface/` i BMP titlebar, sys_base, sys_close, sys_mini, txtbox, btn, btnbar (variante 3)
+Il tema cerca in `skin/<nome>/basic_interface/` i BMP titlebar, sys_base, sys_close, sys_mini, txtbox, btn, btnbar (prima la variante 2, poi la 3)
 e itemwin_mid. Ogni pezzo mancante o illeggibile usa la risorsa dei GRF e poi il disegno di riserva.
 I colori espliciti in `[tema]` di `projectnt.ini` hanno precedenza sulle tinte ricavate dalla barra del titolo.
 Per provare il cambio passa da default a scribbling kid nel gioco e verifica anche la riduzione e il ripristino.
@@ -1138,6 +1138,8 @@ la scelta, la conferma e l'annullamento. Il client mostra i dati del server e pr
 Dal protocollo 8 un risultato completato include l'id della nuova sessione. **Back** invia questo id
 col tipo 53. Il server ricontrolla la distanza e risponde col tipo 53 usando i blocchi della lista
 oppure il solo id se la sessione e' scaduta. La conferma precedente non si puo' riutilizzare.
+Dal protocollo 10 il server invia dopo la lista il tipo 54 (`ZC_COPIE`) se ci sono copie raggruppate.
+Abbina la posizione in inventario di ogni copia aggiuntiva alla riga della prima.
 Dopo un successo singolo la finestra richiede subito la lista per il prossimo tentativo.
 Con un server precedente al protocollo 14, **Back** riusa questa anteprima. Dal 14 richiede
 una lista aggiornata e annulla il preventivo dell'anteprima.
