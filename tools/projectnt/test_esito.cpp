@@ -58,7 +58,7 @@ void pnt_bordo(HDC, const RECT&, COLORREF) {}
 void pnt_riempi(HDC, const RECT&, COLORREF) {}
 void tema_spunta(HDC, const RECT&, const char*, bool, bool) {}
 void tema_suggerimento_oggetto(HDC, const RECT&, int, int, const std::string&) {}
-void tema_barra_azioni(HDC, const RECT&, bool) {}
+void tema_barra_azioni(HDC, const RECT&) {}
 void tema_campo(HDC, const RECT&, bool) {}
 void tema_finestra(HDC, const RECT&) {}
 void tema_freccia_orizzontale(HDC, const RECT& r, bool destra, bool attiva) {

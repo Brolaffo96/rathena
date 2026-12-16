@@ -409,9 +409,9 @@ PntTitolo tema_titolo_classico(HDC dc, const RECT& f, const char* titolo, int mx
 	return t;
 }
 
-void tema_barra_azioni(HDC dc, const RECT& r, bool compatta)
+void tema_barra_azioni(HDC dc, const RECT& r)
 {
-	if (compatta && tre_pezzi(dc, r, "btnbar_left2", "btnbar_mid2", "btnbar_right2", true))
+	if (tre_pezzi(dc, r, "btnbar_left2", "btnbar_mid2", "btnbar_right2", true))
 		return;
 	if (!tre_pezzi(dc, r, "btnbar_left3", "btnbar_mid3", "btnbar_right3", true))
 		tema_separatore(dc, r.left, r.right, r.top);
@@ -857,9 +857,7 @@ void tema_chip(HDC dc, const RECT& r, const char* testo, bool acceso, bool sopra
 		pieno = tema_colore(PntColore::Pannello);
 		scritta = mescola(tema_colore(PntColore::Debole), tema_colore(PntColore::Pannello), 50);
 	} else if (acceso) {
-		pieno = g_usa_skin ? tema_colore(PntColore::Sopra) : tema_colore(PntColore::Accento);
-		if (sopra)
-			pieno = mescola(pieno, RGB(255, 255, 255), 20);
+		pieno = sopra ? mescola(tema_colore(PntColore::Accento), RGB(255, 255, 255), 20) : tema_colore(PntColore::Accento);
 		scritta = tema_colore(PntColore::TestoAcceso);
 	} else {
 		pieno = sopra ? tema_colore(PntColore::Sopra) : tema_colore(PntColore::Titolo);
@@ -949,17 +947,11 @@ bool tema_riquadro(HDC dc, const RECT& r, const char* base)
 
 void tema_slot(HDC dc, int x, int y, const PntIcona* icona)
 {
-	int lato = 32 * pnt_k();
-	tema_slot(dc, { x, y, x + lato, y + lato }, icona);
-}
-
-void tema_slot(HDC dc, const RECT& r, const PntIcona* icona)
-{
-	int lato = std::min(r.right - r.left, r.bottom - r.top), bordo = lato / 8;
-	if (const PntIcona* ombra = pezzo("itemwin_mid"))
-		pnt_disegna_pezzo(dc, r.left, r.top, lato, lato, ombra);
-	if (icona != nullptr)
-		pnt_disegna_icona(dc, r.left + bordo, r.top + bordo, lato - 2 * bordo, icona);
+	int k = pnt_k(), lato = 32 * k;
+	if (const PntIcona* ombra = pnt_pezzo_ui("itemwin_mid"))
+		pnt_disegna_pezzo(dc, x, y, lato, lato, ombra);
+	if (icona != nullptr) // icona 24x24 al centro, a scala intera come nell'inventario
+		pnt_disegna_icona(dc, x + 4 * k, y + 4 * k, 24 * k, icona);
 }
 
 void tema_suggerimento(HDC dc, int x, int y, const char* testo)

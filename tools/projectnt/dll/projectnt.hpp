@@ -163,9 +163,8 @@ int pnt_k(); // scala intera dei pezzi di Gravity (1 fino a ~1,5, poi 2, ...): p
 bool tema_riquadro(HDC dc, const RECT& r, const char* base);
 // Slot dell'inventario (ombra azzurrina, itemwin_mid) con l'icona sopra; lato = 32 * pnt_k()
 void tema_slot(HDC dc, int x, int y, const PntIcona* icona);
-void tema_slot(HDC dc, const RECT& r, const PntIcona* icona);
 void tema_con_skin(HDC dc, void (*disegna)(HDC));
-void tema_barra_azioni(HDC dc, const RECT& r, bool compatta = false);
+void tema_barra_azioni(HDC dc, const RECT& r);
 void tema_suggerimento(HDC dc, int x, int y, const char* testo); // riquadretto vicino al mouse
 void tema_suggerimento_oggetto(HDC dc, const RECT& finestra, int x, int y, const std::string& testo);
 constexpr uint32_t PNT_SFONDO_SUGGERIMENTO_OGGETTO = 0x80000000u; // nero al 50%

@@ -1375,7 +1375,7 @@ void risultati(HDC dc)
 	esito_fornace(dc);
 	const auto& p = g.conto;
 	const auto& e = g.risultato;
-	tema_barra_azioni(dc, box(0, Y_AZIONI, W, H - Y_AZIONI), true);
+	tema_barra_azioni(dc, box(0, Y_AZIONI, W, H - Y_AZIONI));
 	if (!e.riuscite)
 		pulsante_annulla(dc);
 	tema_intestazione(dc, box(1, Y_CORPO, X_FORNACE - 1, 25));
@@ -1487,11 +1487,11 @@ void disegna(HDC dc)
 		}
 		colpo(dc);
 		controlli(dc, g.con_carte);
-		tema_barra_azioni(dc, box(0, Y_AZIONI, W, H - Y_AZIONI), true);
+		tema_barra_azioni(dc, box(0, Y_AZIONI, W, H - Y_AZIONI));
 		return;
 	}
 
-	tema_barra_azioni(dc, box(0, Y_AZIONI, W, H - Y_AZIONI), true);
+	tema_barra_azioni(dc, box(0, Y_AZIONI, W, H - Y_AZIONI));
 	if (!g.esito.empty() && !g.righe.empty()) {
 		// Anche per gli esiti solo testuali conserva la fornace, senza riattivare il preventivo.
 		if (!fornace(dc, false))
