@@ -49,6 +49,7 @@ struct Finestra {
 	std::vector<int> livelli; // indici dei soli tentativi a rischio
 	int pagina_esito = 0;
 	bool ritorno = false;
+	uint16_t posizione_attesa = 0; // rilascio di un oggetto non ancora in lista
 	bool anteprima = false;
 	bool aggiorna_ritorno = false;
 	rete::Richiesta prossima = {};
@@ -381,6 +382,46 @@ void prepara_prossima()
 	}
 }
 
+int limite_inventario()
+{
+	return std::max(0, static_cast<int>(g.ordine.size()) - RIGHE);
+}
+
+bool mostra_selezione()
+{
+	const auto pos = std::find(g.ordine.begin(), g.ordine.end(), g.scelta.riga);
+	if (pos == g.ordine.end())
+		return false;
+	g.prima = std::min(int(pos - g.ordine.begin()), limite_inventario());
+	return true;
+}
+
+int riga_posizione(uint16_t posizione)
+{
+	auto voce = std::find_if(g.righe.begin(), g.righe.end(), [&](const rete::Voce& v) {
+		return v.posizione == posizione;
+	});
+	if (voce != g.righe.end())
+		return static_cast<int>(voce - g.righe.begin());
+	auto copia = std::find_if(g.copie.begin(), g.copie.end(), [&](const auto& c) { return c.first == posizione; });
+	return copia == g.copie.end() ? -1 : copia->second;
+}
+
+bool seleziona_posizione(uint16_t posizione)
+{
+	const int riga = riga_posizione(posizione);
+	if (riga < 0)
+		return false;
+	const auto categoria = categoria_filtro(g.righe[riga]);
+	if (g.categoria != rete::Sconosciuta && g.categoria != categoria)
+		ordina_inventario(categoria);
+	const auto pos = std::find(g.ordine.begin(), g.ordine.end(), riga);
+	g.prima = std::clamp(g.prima, std::max(0, int(pos - g.ordine.begin()) - RIGHE + 1),
+	                     int(pos - g.ordine.begin()));
+	seleziona(riga, -1, posizione);
+	return true;
+}
+
 void apri_ritorno(bool continua)
 {
 	Finestra nuova;
@@ -396,13 +437,43 @@ void apri_ritorno(bool continua)
 		nuova.conto = g.preventivo_prossimo;
 		nuova.scorte = g.scorte;
 		nuova.protocollo_consenso = g.protocollo_consenso;
+		nuova.aggiorna_ritorno = g.aggiorna_ritorno;
 	}
 	g = std::move(nuova);
 	ordina_inventario();
-	if (continua) {
-		const auto pos = std::find(g.ordine.begin(), g.ordine.end(), g.scelta.riga);
-		g.prima = std::min(int(pos - g.ordine.begin()), std::max(0, int(g.ordine.size()) - RIGHE));
-	} else if (!g.ordine.empty())
+	if (continua)
+		mostra_selezione();
+	else if (!g.ordine.empty())
+		seleziona(g.ordine.front());
+}
+
+void completa_rilascio()
+{
+	// ZC_COPIE segue l'ultimo blocco della lista. La posizione può essere in una copia raggruppata.
+	size_t attese = 0;
+	for (const auto& v : g.aggiornate)
+		attese += v.numero - 1;
+	if (g.copie.size() != attese)
+		return;
+	const auto posizione = g.posizione_attesa;
+	const auto prima = g.scelta.riga < g.righe.size() ? g.righe[g.scelta.riga] : rete::Voce{};
+	g.posizione_attesa = 0;
+	g.risultato.ritorno = 0;
+	g.righe = std::move(g.aggiornate);
+	ordina_inventario(g.categoria);
+	if (seleziona_posizione(posizione))
+		return;
+	// Rilascio non valido: conserva la scelta soltanto se la stessa copia è ancora disponibile.
+	const int precedente = riga_posizione(g.scelta.posizione ? g.scelta.posizione : prima.posizione);
+	if (precedente >= 0 && !memcmp(&prima, &g.righe[precedente], sizeof(prima))) {
+		g.scelta.riga = static_cast<uint16_t>(precedente);
+		mostra_selezione();
+		chiedi();
+		return;
+	}
+	g.scelta = {g.scelta.sessione};
+	ordina_inventario();
+	if (!g.ordine.empty())
 		seleziona(g.ordine.front());
 }
 
@@ -434,7 +505,9 @@ void lista(const char* dati, int n, bool ritorno)
 			return;
 		g.copie.clear();
 		g.ritorno = false;
-		if (g.anteprima)
+		if (g.posizione_attesa)
+			completa_rilascio();
+		else if (g.anteprima)
 			prepara_prossima();
 		else
 			apri_ritorno(false);
@@ -487,11 +560,6 @@ void pagine(HDC dc, int x, int y, int pagina, int pagine, Azione a)
 	tasto(dc, box(x, y, 30, 24), "<", a, pagina - 1, pagina > 0);
 	testo(dc, box(x + 30, y, 70, 24), numero, C::Debole, 13, true, DT_CENTER);
 	tasto(dc, box(x + 100, y, 30, 24), ">", a, pagina + 1, pagina + 1 < pagine);
-}
-
-int limite_inventario()
-{
-	return std::max(0, static_cast<int>(g.ordine.size()) - RIGHE);
 }
 
 void barra_inventario(HDC dc, int altezza)
@@ -1473,6 +1541,8 @@ void aggiorna_controlli()
 
 void clic(Area a, int x, int y)
 {
+	if (g.posizione_attesa && a.azione != Chiudi && a.azione != Titolo && a.azione != Riduci)
+		return;
 	auto& q = g.scelta;
 	switch (a.azione) {
 		case Titolo:
@@ -1484,12 +1554,8 @@ void clic(Area a, int x, int y)
 		case Chiudi: annulla(); return;
 		case Categoria: {
 			ordina_inventario(g.categoria == a.valore ? rete::Sconosciuta : static_cast<rete::Categoria>(a.valore));
-			const auto pos = std::find(g.ordine.begin(), g.ordine.end(), q.riga);
-			if (pos != g.ordine.end()) {
-				g.prima = std::min(static_cast<int>(pos - g.ordine.begin()), limite_inventario());
-			} else {
+			if (!mostra_selezione())
 				seleziona(g.ordine.front());
-			}
 			break;
 		}
 		case Scorri:
@@ -1594,11 +1660,14 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 		const bool prossima = g.anteprima && p.sessione == g.risultato.ritorno;
 		if (!prossima && p.sessione != g.scelta.sessione)
 			return;
-		const auto& righe = prossima ? g.aggiornate : g.righe;
+		const bool rilascio = g.posizione_attesa && !g.ritorno;
+		const auto& righe = prossima || rilascio ? g.aggiornate : g.righe;
 		for (int i = 0; i < numero; ++i)
 			if (p.copie[i].riga < righe.size() && p.copie[i].posizione)
 				g.copie.emplace_back(p.copie[i].posizione, p.copie[i].riga);
-		if (prossima)
+		if (rilascio)
+			completa_rilascio();
+		else if (prossima)
 			prepara_prossima();
 	} else if (tipo == rete::ZC_PREVENTIVO && (g.attesa || (g.anteprima && g.ritorno))) {
 		rete::PreventivoLetto letto;
@@ -1616,6 +1685,8 @@ void raffina_pacchetto(uint16_t tipo, const char* dati, int n)
 			pnt_ridisegna(raffina_disegna);
 			return;
 		}
+		// Il formato v15 conferma il supporto di RITORNO anche prima di un esito.
+		g.aggiorna_ritorno = n >= rete::dimensione_riepilogo(rete::VERSIONE_STATO);
 		g.attesa = false;
 		if (!g.aggiorna && g.scelta.riga < g.righe.size() && p.materiali == 1) {
 			g.minerali[g.righe[g.scelta.riga].id] = p.costo[0].id;
@@ -1725,28 +1796,22 @@ void raffina_rilascia(int x, int y, uint16_t indice)
 	r.left += int(X_FORNACE * scala() + .5f);
 	r.top += PNT_ALTEZZA_TITOLO;
 	r.bottom = r.top + int(301 * scala() + .5f);
-	if (!pnt_dentro(r, x, y))
+	if (!pnt_dentro(r, x, y) || g.posizione_attesa)
 		return;
 	// CZ_ITEM_THROW2 parte da 2, mentre la lista del raffinatore parte da 1.
 	const uint16_t posizione = indice - 1;
-	auto voce = std::find_if(g.righe.begin(), g.righe.end(), [&](const rete::Voce& v) {
-		return v.posizione == posizione;
-	});
-	int riga = static_cast<int>(voce - g.righe.begin());
-	if (voce == g.righe.end()) {
-		auto copia = std::find_if(g.copie.begin(), g.copie.end(), [&](const auto& c) { return c.first == posizione; });
-		if (copia == g.copie.end())
+	if (!seleziona_posizione(posizione)) {
+		// Solo i server recenti gestiscono RITORNO anche senza una raffinazione precedente.
+		if ((!g.aggiorna_ritorno && !g.righe.empty()) ||
+		    !pnt_manda(rete::CZ_RITORNO, &g.scelta.sessione, sizeof(g.scelta.sessione)))
 			return;
-		riga = copia->second;
+		g.posizione_attesa = posizione;
+		g.aggiornate.clear();
+		g.risultato.ritorno = g.scelta.sessione;
+		g.ritorno = true;
+		g.attesa = g.aggiorna = false;
+		g.conto = {};
 	}
-	// Un rilascio sulla fornace cambia filtro solo se quello attivo nasconde la riga.
-	const auto categoria = categoria_filtro(g.righe[riga]);
-	if (g.categoria != rete::Sconosciuta && g.categoria != categoria)
-		ordina_inventario(categoria);
-	const auto pos = std::find(g.ordine.begin(), g.ordine.end(), riga);
-	g.prima = std::clamp(g.prima, std::max(0, int(pos - g.ordine.begin()) - RIGHE + 1),
-	                     int(pos - g.ordine.begin()));
-	seleziona(riga, -1, posizione);
 	aggiorna_controlli();
 }
 

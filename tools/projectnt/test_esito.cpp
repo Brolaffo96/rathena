@@ -393,7 +393,74 @@ void prova_scarto() {
 	assert(!pnt_annulla_scarto(punto));
 }
 
+void prova_rilascio_lista_vuota() {
+	rete::Lista lista{19, 0, 0};
+	const int base = offsetof(rete::Lista, voci);
+	raffina_pacchetto(rete::ZC_LISTA, (const char*)&lista, base);
+	RECT r{};
+	assert(raffina_rect(r));
+	raffina_rilascia(r.right - 100, r.top + 100, 7);
+	assert(inviato == rete::CZ_RITORNO);
+	lista.totale = 1;
+	lista.voci[0] = {2102, 6, 1, 4, 0, 10, rete::Armatura, rete::Scudo};
+	raffina_pacchetto(rete::ZC_RITORNO, (const char*)&lista, base + sizeof(rete::Voce));
+	assert(inviato == rete::CZ_SCELTA && scelta.sessione == 19 && !scelta.riga && !scelta.posizione && scelta.livello == 5);
+	rete::Riepilogo p{19, 1, 1, 1, 0, 2000, 1, 1};
+	p.da[0] = {1, 4, "60%"};
+	p.costo[0] = {985, 1};
+	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, rete::dimensione_riepilogo(13));
+	inviato = 0;
+	raffina_rilascia(r.right - 100, r.top + 100, 8);
+	assert(!inviato); // Le versioni precedenti accettano RITORNO solo dopo un esito.
+	raffina_chiudi();
+}
+
+void prova_rilascio_dopo_apertura() {
+	rete::Lista lista{17, 0, 1};
+	lista.voci[0] = {1201, 1, 1, 7, 0, 10, rete::Arma};
+	const int base = offsetof(rete::Lista, voci);
+	raffina_pacchetto(rete::ZC_LISTA, (const char*)&lista, base + sizeof(rete::Voce));
+	rete::Riepilogo p{17, 1, 1, 1, 0, 50, 1, 1};
+	p.da[0] = {1, 7, "60%"};
+	p.costo[0] = {1010, 1};
+	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, sizeof(p));
+	clic("W");
+	RECT r{};
+	assert(raffina_rect(r));
+	raffina_rilascia(r.right - 100, r.top + 100, 4); // Scudo appena tolto, posizione 3.
+	if (inviato != rete::CZ_RITORNO) {
+		fprintf(stderr, "Inventario non aggiornato al rilascio di una nuova copia\n");
+		exit(1);
+	}
+	lista.totale = 2;
+	lista.voci[1] = {2102, 2, 2, 4, 0, 10, rete::Armatura, rete::Scudo};
+	raffina_pacchetto(rete::ZC_RITORNO, (const char*)&lista, base + 2 * sizeof(rete::Voce));
+	assert(inviato == rete::CZ_RITORNO); // Nessuna scelta arbitraria in attesa delle posizioni.
+	rete::Posizioni pos{17, {{3, 1}}};
+	raffina_pacchetto(rete::ZC_COPIE, (const char*)&pos, offsetof(rete::Posizioni, copie) + sizeof(pos.copie[0]));
+	disegna();
+	assert(inviato == rete::CZ_SCELTA && scelta.sessione == 17 && scelta.riga == 1 && scelta.posizione == 3);
+	assert(!scelta.tutte && scelta.livello == 5 && schermo.count("active Sh"));
+	p.da[0].da = 4;
+	p.compatibili = 2;
+	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, sizeof(p));
+	clic("Increase");
+	raffina_pacchetto(rete::ZC_PREVENTIVO, (const char*)&p, sizeof(p));
+	assert(scelta.livello == 6);
+	raffina_rilascia(r.right - 100, r.top + 100, 8); // Oggetto non raffinabile.
+	assert(inviato == rete::CZ_RITORNO);
+	raffina_pacchetto(rete::ZC_RITORNO, (const char*)&lista, base + 2 * sizeof(rete::Voce));
+	raffina_pacchetto(rete::ZC_COPIE, (const char*)&pos, offsetof(rete::Posizioni, copie) + sizeof(pos.copie[0]));
+	if (inviato != rete::CZ_SCELTA || scelta.posizione != 3 || scelta.livello != 6) {
+		fprintf(stderr, "Il rilascio non valido ha cambiato la scelta\n");
+		exit(1);
+	}
+	raffina_chiudi();
+}
+
 int main() {
+	prova_rilascio_lista_vuota();
+	prova_rilascio_dopo_apertura();
 	prova_preventivo_in_attesa();
 	prova_lotto_precedente(true);
 	prova_lotto_precedente(false);
