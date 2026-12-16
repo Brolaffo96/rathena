@@ -357,12 +357,11 @@ static void sfondo_titolo(HDC dc, const RECT& r, int k)
 	}
 }
 
-// Come Inventory: carattere fisso a 12 px e ombra spostata di un pixel.
-// Nelle barre piu' alte si centra la stessa fascia di 17 px.
+// Come Inventory: carattere fisso a 12 px e ombra spostata di un pixel (solo la barra da 17 px di Refine).
 static void scrivi_titolo(HDC dc, RECT r, const char* titolo)
 {
 	HFONT font = pnt_font_pixel(12, false);
-	r.top += (r.bottom - r.top - PNT_ALTEZZA_TITOLO) / 2 + 3;
+	r.top += 3;
 	RECT ombra = { r.left + 1, r.top + 1, r.right + 1, r.bottom };
 	pnt_scrivi(dc, ombra, titolo, tema_colore(PntColore::Sfondo), font, DT_LEFT | DT_END_ELLIPSIS);
 	pnt_scrivi(dc, r, titolo, tema_colore(PntColore::Testo), font, DT_LEFT | DT_END_ELLIPSIS);
@@ -377,7 +376,7 @@ void tema_barra_titolo(HDC dc, const RECT& r, const char* titolo, const PntIcona
 		pnt_disegna_icona(dc, r.left + pnt_s(6), r.top + pnt_s(2), lato, icona);
 		t.left = r.left + pnt_s(10) + lato;
 	}
-	scrivi_titolo(dc, t, titolo);
+	pnt_scrivi(dc, t, titolo, tema_colore(PntColore::Testo), pnt_font(14, true), DT_LEFT | DT_VCENTER | DT_END_ELLIPSIS);
 }
 
 void tema_pulsante_titolo(HDC dc, const RECT& r, const char* simbolo, bool sopra, bool chiudi)

@@ -81,6 +81,7 @@ unsigned long long g_versioni = 0;
 bool g_ritaglio_on = false; // pnt_ritaglio
 RECT g_ritaglio = {};
 Strato* g_strato_in_disegno = nullptr; // strato che rendi() sta disegnando (pnt_disegna_pezzo ci scrive direttamente)
+bool g_font_netto = false;
 bool g_sporco = true;
 DWORD g_ultimo_disegno = 0;
 bool g_conf_prima = false;
@@ -345,7 +346,9 @@ void rendi(Strato& s, RECT a, tDisegno f)
 	HRGN clip = CreateRectRgn(a.left, a.top, a.right, a.bottom);
 	SelectClipRgn(s.dc, clip);
 	DeleteObject(clip);
+	g_font_netto = f == raffina_disegna;
 	bool ok = disegna_protetto(f, s.dc);
+	g_font_netto = false;
 	g_strato_in_disegno = nullptr;
 	g_ritaglio_on = false;
 	SelectClipRgn(s.dc, nullptr);
@@ -1162,13 +1165,13 @@ HFONT pnt_font(int px, bool grassetto)
 
 HFONT pnt_font_pixel(int h, bool grassetto)
 {
-	int chiave = h * 2 + (grassetto ? 1 : 0);
+	// A parità di altezza e peso, solo il fabbro usa i caratteri a bordi netti.
+	const int chiave = 4 * h + 2 * grassetto + g_font_netto;
 	auto f = g_font.find(chiave);
 	if (f != g_font.end())
 		return f->second;
-	// Come il testo del client: bordi netti anche quando Windows ha ClearType attivo.
 	HFONT nuovo = CreateFontA(-h, 0, 0, 0, grassetto ? FW_BOLD : FW_NORMAL, FALSE, FALSE, FALSE, ANSI_CHARSET, OUT_DEFAULT_PRECIS,
-	                          CLIP_DEFAULT_PRECIS, NONANTIALIASED_QUALITY, DEFAULT_PITCH, "Tahoma");
+	                          CLIP_DEFAULT_PRECIS, g_font_netto ? NONANTIALIASED_QUALITY : CLEARTYPE_QUALITY, DEFAULT_PITCH, "Tahoma");
 	g_font[chiave] = nuovo;
 	return nuovo;
 }
