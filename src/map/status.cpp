@@ -4,6 +4,7 @@
 #include "status.hpp"
 
 #include <custom/projectnt_skills.hpp>
+#include <custom/projectnt_sage.hpp> // Project NT: skill del Sage
 #include <custom/projectnt_angry.hpp> // Project NT: mostri Angry
 #include <custom/projectnt_aspetto.hpp> // Project NT: aspetto
 
@@ -4645,6 +4646,7 @@ int32 status_calc_pc_sub(map_session_data* sd, uint8 opt)
 
 	// Relative modifiers from passive skills
 	// Renewal modifiers are handled in status_base_amotion_pc
+	projectnt::sage::advanced_book_matk(sd); // Project NT: Advanced Book, MATK con i libri
 #ifndef RENEWAL_ASPD
 	if((skill=pc_checkskill(sd,SA_ADVANCEDBOOK))>0 && sd->status.weapon == W_BOOK)
 		base_status->aspd_rate -= 5*skill;
@@ -8082,7 +8084,7 @@ static uint16 status_calc_speed(block_list *bl, status_change *sc, int32 speed)
 		if( sd->ud.skill_id == LG_EXEEDBREAK )
 			speed_rate = 160 - 10 * sd->ud.skill_lv;
 		else
-			speed_rate = 175 - 5 * pc_checkskill(sd,SA_FREECAST);
+			speed_rate = projectnt::sage::free_cast_speed_rate(pc_checkskill(sd,SA_FREECAST)); // Project NT (era 175 - 5 * lv)
 	} else {
 		int32 val = 0;
 
@@ -11030,7 +11032,7 @@ static bool status_change_start_post_delay(block_list* src, block_list* bl, sc_t
 #ifdef RENEWAL
 			val4 = val1 * 2; // Chance of casting
 #else
-			val4 = 5 + val1*2; // Chance of casting
+			val4 = projectnt::sage::autospell_probabilita(val1); // Project NT: Chance of casting (era 5 + val1*2)
 #endif
 			break;
 		case SC_VOLCANO:

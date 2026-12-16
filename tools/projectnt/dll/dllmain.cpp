@@ -220,6 +220,10 @@ void disegna_sopra(IDirectDrawSurface7* superficie)
 		SetTextColor(dc, RGB(120, 230, 255));
 		TextOutA(dc, x, y, g_avviso, n);
 	}
+	minimappa_disegna(dc, larghezza, g_fps); // minimappa.cpp: FPS / ping / ora sotto la minimappa
+	icone_buff_disegna(dc, larghezza, altezza); // icone_buff.cpp: icone dei buff (scheda Buffs)
+	schede_inventario_disegna(dc); // schede_inventario.cpp: nome della scheda dell'inventario sotto il mouse
+	junk_fotogramma(); // junk.cpp: Junk nella vendita agli NPC quando se ne apre una
 	SelectObject(dc, font_prima);
 	telecamera_disegna(dc); // telecamera.cpp: prova della telecamera (solo con projectnt_diagnosi.ini)
 	interfaccia_disegna(dc, larghezza, altezza); // finestre nostre (catalogo, conferma)
@@ -481,6 +485,15 @@ void voci_beam_avvio(); // voci_beam.cpp: scheda Beams (beam dei drop, li decide
 void voci_buff_avvio(); // voci_buff.cpp: scheda Effects (animazioni delle skill, notte; le usa il server)
 void numeri_danno_avvio(); // numeri_danno.cpp: Skill Effects > Damage numbers
 void bersaglio_avvio(); // bersaglio.cpp: scheda Targeting (area di clic, Ctrl per attaccare)
+void voci_interfaccia_avvio(); // voci_interfaccia.cpp: Interface > cursore, zoom, insegne
+void minimappa_avvio(); // minimappa.cpp: Interface > Minimap
+void barre_mvp_avvio(); // barre_mvp.cpp: Interface > HP bars
+void schede_inventario_avvio(); // schede_inventario.cpp: Interface > Inventory tab icons
+void junk_avvio(); // junk.cpp: Interface > Inventory, scheda Junk e vendita agli NPC
+void sovrapposizioni_avvio(); // sovrapposizioni.cpp: scheda Overlays (AoE cells, Square, Circle)
+void quicken_avvio(); // quicken.cpp: Overlays > Disable Quicken yellow
+void icone_buff_avvio(); // icone_buff.cpp: scheda Buffs (icone dei buff)
+void lanci_avvio(); // lanci.cpp: scheda Casts (area dei lanci a terra)
 
 BOOL APIENTRY DllMain(HMODULE modulo, DWORD motivo, LPVOID)
 {
@@ -501,6 +514,15 @@ BOOL APIENTRY DllMain(HMODULE modulo, DWORD motivo, LPVOID)
 		voci_buff_avvio(); // scheda Effects (voci_buff.cpp)
 		numeri_danno_avvio(); // Skill Effects > Damage numbers (numeri_danno.cpp)
 		bersaglio_avvio(); // scheda Targeting (bersaglio.cpp)
+		voci_interfaccia_avvio(); // Interface: cursore, zoom, insegne (voci_interfaccia.cpp)
+		minimappa_avvio(); // Interface > Minimap: misura, FPS / ping / ora (minimappa.cpp)
+		barre_mvp_avvio(); // Interface > HP bars: barre grandi degli MVP (barre_mvp.cpp)
+		schede_inventario_avvio(); // Interface > Inventory: icone sulle schede (schede_inventario.cpp)
+		junk_avvio(); // Interface > Inventory: scheda Junk e Junk nella vendita agli NPC (junk.cpp)
+		sovrapposizioni_avvio(); // scheda Overlays: AoE cells, Square, Circle (sovrapposizioni.cpp)
+		quicken_avvio(); // Overlays > Disable Quicken yellow (quicken.cpp)
+		icone_buff_avvio(); // scheda Buffs: icone dei buff con tempo e cornici (icone_buff.cpp)
+		lanci_avvio(); // scheda Casts: area dei lanci a terra (lanci.cpp)
 		telecamera_avvio(); // telecamera.cpp: prova della telecamera (solo diagnosi locale)
 		diagnosi_d3d_avvio(); // diagnosi_d3d.cpp: prima del disegno (aggancia DirectDraw7 quando nasce)
 		inventario_dd_avvio(); // inventario_dd.cpp: tutti i metodi di DirectDraw usati (solo diagnosi locale)

@@ -8,6 +8,8 @@
 #include "map/pc.hpp"
 #include "map/status.hpp"
 
+#include <custom/projectnt_sage.hpp> // Project NT: skill del Sage
+
 SkillDispell::SkillDispell() : SkillImpl(SA_DISPELL) {
 }
 
@@ -24,7 +26,7 @@ void SkillDispell::castendNoDamageId(block_list *src, block_list *target, uint16
 		clif_skill_nodamage(src,*target,getSkillId(),skill_lv);
 		if((dstsd && (dstsd->class_&MAPID_SECONDMASK) == MAPID_SOUL_LINKER)
 			|| (tsc && tsc->getSCE(SC_SPIRIT) && tsc->getSCE(SC_SPIRIT)->val2 == SL_ROGUE) //Rogue's spirit defends against dispel.
-			|| rnd()%100 >= 50+10*skill_lv)
+			|| rnd()%100 >= projectnt::sage::dispell_probabilita(target, skill_lv)) // Project NT: era 50+10*skill_lv
 		{
 			if (sd)
 				clif_skill_fail( *sd, getSkillId() );
@@ -50,7 +52,7 @@ void SkillDispell::castendNoDamageId(block_list *src, block_list *target, uint16
 			if (!tsc->getSCE(status))
 				continue;
 
-			if (it.second->flag[SCF_NODISPELL])
+			if (it.second->flag[SCF_NODISPELL] && !projectnt::sage::dispell_anche(status)) // Project NT: anche Chemical Protection
 				continue;
 			switch (status) {
 				// bugreport:4888 these songs may only be dispelled if you're not in their song area anymore

@@ -567,6 +567,10 @@ std::string testo_valore(const Voce& v)
 {
 	if (v.d.tipo == PntVoceTipo::Scelta)
 		return v.valore >= 0 && v.valore < static_cast<int>(v.d.scelte.size()) ? v.d.scelte[v.valore] : "?";
+	if (v.valore == 0 && v.d.zero != nullptr)
+		return v.d.zero;
+	if (v.d.testo != nullptr)
+		return v.d.testo(v.valore);
 	std::string t = std::to_string(v.valore);
 	if (v.d.decimali > 0) { // es. 1 con 2 decimali = "0.01", 150 = "1.5"
 		int div = 1;
@@ -744,7 +748,8 @@ int disegna_comando(HDC dc, size_t i, const RECT& r)
 			return meno.left;
 		}
 		case PntVoceTipo::Cursore: {
-			int lv = pnt_s(70);
+			// colonna del valore larga almeno quanto il testo (es. "15 (15 x 15 cells)" della scheda Overlays)
+			int lv = std::max<int>(pnt_s(70), pnt_larghezza_testo(dc, testo_valore(v).c_str(), pnt_font(13, false)) + pnt_s(6));
 			int lt = std::min<int>(pnt_s(300), (r.right - r.left) * 45 / 100);
 			RECT val = { r.right - lv, r.top, r.right, r.bottom };
 			RECT bin = { val.left - pnt_s(14) - lt, cy - pnt_s(10), val.left - pnt_s(14), cy + pnt_s(10) };

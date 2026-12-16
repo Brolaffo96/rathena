@@ -4,8 +4,10 @@
 #include "skill.hpp"
 
 #include <custom/projectnt_skills.hpp>
+#include <custom/projectnt_sage.hpp> // Project NT: skill del Sage
 #include <custom/projectnt_monk.hpp> // Project NT: Combo Save
 #include <custom/projectnt_mercato.hpp> // Project NT: mercato
+#include <custom/projectnt_raffina.hpp> // Project NT: annuncio dei raffinamenti anche dal Blacksmith
 
 #include <array>
 #include <cmath>
@@ -10752,6 +10754,7 @@ void skill_weaponrefine( map_session_data& sd, int32 idx ){
 				if (ep)
 					pc_equipitem(&sd,idx,ep);
 				clif_misceffect( sd, NOTIFYEFFECT_REFINE_SUCCESS );
+				projectnt::raffina::annuncia_riuscito( sd, *ditem, *item, item->refine - 1 ); // Project NT
 				if(item->refine == 10 &&
 					item->card[0] == CARD0_FORGE &&
 					(int32)MakeDWord(item->card[2],item->card[3]) == sd.status.char_id)
@@ -10805,25 +10808,12 @@ int32 skill_autospell(map_session_data *sd, uint16 skill_id)
 	else
 		maxlv = skill_lv / 2; // Half of Autospell's level unless player learned a lower level (capped below)
 #else
-	if(skill_id==MG_NAPALMBEAT)	maxlv=3;
-	else if(skill_id==MG_COLDBOLT || skill_id==MG_FIREBOLT || skill_id==MG_LIGHTNINGBOLT){
-		if (sd->sc.getSCE(SC_SPIRIT) && sd->sc.getSCE(SC_SPIRIT)->val2 == SL_SAGE)
-			maxlv = 10; //Soul Linker bonus. [Skotlex]
-		else if(skill_lv==2) maxlv=1;
-		else if(skill_lv==3) maxlv=2;
-		else if(skill_lv>=4) maxlv=3;
-	}
-	else if(skill_id==MG_SOULSTRIKE){
-		if(skill_lv==5) maxlv=1;
-		else if(skill_lv==6) maxlv=2;
-		else if(skill_lv>=7) maxlv=3;
-	}
-	else if(skill_id==MG_FIREBALL){
-		if(skill_lv==8) maxlv=1;
-		else if(skill_lv>=9) maxlv=2;
-	}
-	else if(skill_id==MG_FROSTDIVER) maxlv=1;
-	else return 0;
+	// Project NT: tabella nuova di Auto Spell (projectnt_sage.hpp)
+	maxlv = projectnt::sage::autospell_livello(skill_id, skill_lv);
+	if (maxlv == 0)
+		return 0;
+	if ((skill_id == MG_COLDBOLT || skill_id == MG_FIREBOLT || skill_id == MG_LIGHTNINGBOLT) && sd->sc.getSCE(SC_SPIRIT) && sd->sc.getSCE(SC_SPIRIT)->val2 == SL_SAGE)
+		maxlv = 10; //Soul Linker bonus. [Skotlex]
 #endif
 
 	maxlv = min(lv, maxlv);

@@ -14,6 +14,8 @@
 #include <custom/projectnt_social.hpp> // Project NT: lista degli ignorati (scheda Ignore list)
 #include <custom/projectnt_meteo.hpp> // Project NT: opzioni Weather & music (meteo scelto dal giocatore)
 #include <custom/projectnt_pet.hpp> // Project NT: opzioni Monsters & pets (pet e dimensioni per chi guarda)
+#include <custom/projectnt_sage.hpp> // Project NT: lista di Auto Spell
+#include <custom/projectnt_insegne.hpp> // Project NT: Hide shop signs (insegne dei negozi per chi guarda)
 #include <custom/projectnt_beam.hpp> // Project NT: scheda Beams (beam dei drop per chi guarda)
 #include <custom/projectnt_buff.hpp> // Project NT: opzioni Effects (animazioni dei buff e notte per chi guarda)
 
@@ -491,6 +493,8 @@ static int32 clif_send_sub(block_list *bl, va_list ap)
 		return 0;
 	if( !projectnt::pet::filtra( *sd, WFIFOP( fd, 0 ), len ) ) // Project NT: Monsters & pets
 		return 0;
+	if( !projectnt::insegne::filtra( *sd, WFIFOP( fd, 0 ), len ) ) // Project NT: Hide shop signs
+		return 0;
 	if( !projectnt::beam::filtra( *sd, WFIFOP( fd, 0 ), len ) ) // Project NT: scheda Beams (beam del drop per chi guarda)
 		return 0;
 	if( !projectnt::buff::filtra( *sd, WFIFOP( fd, 0 ), len ) ) // Project NT: opzioni Effects (animazioni dei buff, notte)
@@ -662,6 +666,8 @@ int32 clif_send(const void* buf, int32 len, const block_list* bl, enum send_targ
 			if( !projectnt::giocatori::filtra( *sd, WFIFOP( fd, 0 ), len ) ) // Project NT: opzioni Players
 				break;
 			if( !projectnt::pet::filtra( *sd, WFIFOP( fd, 0 ), len ) ) // Project NT: Monsters & pets
+				break;
+			if( !projectnt::insegne::filtra( *sd, WFIFOP( fd, 0 ), len ) ) // Project NT: Hide shop signs
 				break;
 			if( !projectnt::buff::filtra( *sd, WFIFOP( fd, 0 ), len ) ) // Project NT: opzioni Effects
 				break;
@@ -8651,15 +8657,10 @@ void clif_autospell( map_session_data& sd, uint16 skill_lv ){
 		{ WZ_HEAVENDRIVE, 9 }
 	};
 #else
-	const std::vector<s_autospell_requirement> autospell_skills = {
-		{ MG_NAPALMBEAT, 0 },
-		{ MG_COLDBOLT, 1 },
-		{ MG_FIREBOLT, 1 },
-		{ MG_LIGHTNINGBOLT, 1 },
-		{ MG_SOULSTRIKE, 4 },
-		{ MG_FIREBALL, 7 },
-		{ MG_FROSTDIVER, 9 },
-	};
+	// Project NT: lista nuova di Auto Spell (projectnt_sage.hpp); compare se skill_lv > valore
+	std::vector<s_autospell_requirement> autospell_skills;
+	for (const auto& a : projectnt::sage::AUTOSPELL)
+		autospell_skills.push_back({ a.skill_id, static_cast<uint16>(a.da_livello - 1) });
 #endif
 
 #if PACKETVER_MAIN_NUM >= 20181128 || PACKETVER_RE_NUM >= 20181031

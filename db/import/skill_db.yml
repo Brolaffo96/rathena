@@ -877,3 +877,19 @@ Body:
   # Demonstration (14/12/2026): al massimo 4 aree attive insieme per giocatore (la quinta non parte)
   - Id: 229
     ActiveInstance: 4
+  # Sage (15/12/2026): le quattro Endow hanno un solo livello, come il vecchio Lv 5 (100%, 30 minuti; projectnt_sage.hpp).
+  # Il livello 1 lo fissa db/import/skill_tree.yml: qui MaxLevel resta 5, altrimenti l'albero pre-re (letto prima
+  # dell'import, con Lv 5 e requisiti a Lv 2) da' errori all'avvio. Resta valido anche per gli oggetti e i mostri.
+  - Id: 280
+    Duration1: 1800000
+  - Id: 281
+    Duration1: 1800000
+  - Id: 282
+    Duration1: 1800000
+  - Id: 283
+    Duration1: 1800000
+  # Tomahawk Throwing (15/12/2026): skill platinum di Blacksmith e Whitesmith (Platinum Skill NPC), non piu' "NPC"
+  - Id: 337
+    Flags:
+      IsNpc: false
+      IsQuest: true
