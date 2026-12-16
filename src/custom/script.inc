@@ -168,6 +168,15 @@ BUILDIN_FUNC(pnt_raffina_preventivo)
 	return SCRIPT_CMD_SUCCESS;
 }
 
+BUILDIN_FUNC(pnt_raffina_rischio)
+{
+	map_session_data* sd;
+	if (!script_rid2sd(sd))
+		return SCRIPT_CMD_FAILURE;
+	script_pushint(st, projectnt::raffina::rischio(*sd, script_getnum(st, 2)));
+	return SCRIPT_CMD_SUCCESS;
+}
+
 BUILDIN_FUNC(pnt_raffina_conferma)
 {
 	map_session_data* sd;

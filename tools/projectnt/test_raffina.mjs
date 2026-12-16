@@ -12,8 +12,8 @@ const dialogo = npc.split(/function\s+script\s+F_PNT_MultiRefiner\s*\{/)[1].spli
     .replace(/\bmes (.*);/g, 'mes($1);')
     .replace(/\b(next|close|end);/g, '$1();');
 
-for (const modo of [1, 2, 3]) {
-    test('costi visibili prima di ' + ['Single', 'All', 'Cancel'][modo - 1], () => {
+for (const [modo, rischio] of [[1, false], [2, false], [3, false], [1, true], [2, true]]) {
+    test('costi visibili prima di ' + ['Single', 'All', 'Cancel'][modo - 1] + (rischio ? ' con rischio' : ''), () => {
         let pagina = [], speso = false, scelte = 0;
         const mes = testo => pagina.push(testo);
         runInNewContext('(function(){' + dialogo.replaceAll('close();', 'return;') + '})()', {
@@ -24,15 +24,24 @@ for (const modo of [1, 2, 3]) {
             pnt_raffina_livelli: () => '+1:+2:+3:+4:+5:+6:+7:+8:+9:+10',
             pnt_raffina_preventivo(riga, livello, tutte) {
                 assert.equal(riga, 0);
-                assert.equal(livello, 7);
+                assert.equal(livello, rischio ? 8 : 7);
                 mes(tutte ? '14 x Phracon' : '7 x Phracon');
                 mes(tutte ? 'Maximum cost: 700 Zeny' : 'Maximum cost: 350 Zeny');
-                return tutte ? -2 : -1;
+                return tutte ? 2 : 1;
+            },
+            pnt_raffina_rischio(tutte) {
+                assert.equal(Boolean(tutte), modo === 2);
+                return rischio;
             },
             select(menu) {
                 scelte++;
                 if (scelte === 1) return 1;
-                if (scelte === 2) return 7;
+                if (scelte === 2) return rischio ? 8 : 7;
+                if (rischio && scelte === 4) {
+                    assert.equal(menu, 'Cancel:Refine ' + modo + ' item(s)');
+                    assert.ok(!speso);
+                    return 2;
+                }
                 assert.equal(scelte, 3, 'nessuna conferma extra per i livelli sicuri');
                 assert.match(menu, /Single:All/);
                 assert.ok(!speso);
@@ -46,7 +55,7 @@ for (const modo of [1, 2, 3]) {
                 return 'Upgrade success!';
             },
         }, { timeout: 1000 });
-        assert.equal(scelte, 3);
+        assert.equal(scelte, rischio ? 4 : 3);
         assert.equal(speso, modo !== 3);
     });
 }

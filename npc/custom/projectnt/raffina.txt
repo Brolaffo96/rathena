@@ -62,8 +62,7 @@ function	script	F_PNT_MultiRefiner	{
 		.@num = .@multiple;
 	if (!.@num)
 		close;
-	// Solo i preventivi a rischio restituiscono un conteggio positivo.
-	if (.@num > 0) {
+	if (pnt_raffina_rischio(.@tutte)) {
 		if (select("Cancel:Refine " + .@num + " item(s)") != 2)
 			close;
 	}

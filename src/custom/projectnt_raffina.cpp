@@ -447,8 +447,15 @@ int32 preventivo(map_session_data& sd, int32 indice, int32 livello, bool tutte) 
 		mes(p.errore);
 		return 0;
 	}
-	// Zero indica errore, un numero negativo evita la conferma per i passi garantiti.
-	return (p.garantito ? -1 : 1) * static_cast<int32>(p.copie.size());
+	return static_cast<int32>(p.copie.size());
+}
+
+bool rischio(map_session_data& sd, bool tutte) {
+	const auto& s = sd.pnt_raffina;
+	if (!s)
+		return true;
+	const auto* p = tutte ? &s->preventivo : s->singola.get();
+	return !p || p->copie.empty() || !p->garantito;
 }
 
 std::string conferma(map_session_data& sd, bool tutte) {

@@ -21,4 +21,5 @@ BUILDIN_DEF(pnt_raffina_apri,""), // Project NT: raffinazione
 BUILDIN_DEF(pnt_raffina_voce,"i"), // Project NT: raffinazione
 BUILDIN_DEF(pnt_raffina_livelli,"i"), // Project NT: raffinazione
 BUILDIN_DEF(pnt_raffina_preventivo,"iii"), // Project NT: raffinazione
+BUILDIN_DEF(pnt_raffina_rischio,"i"), // Project NT: raffinazione
 BUILDIN_DEF(pnt_raffina_conferma,"i"), // Project NT: raffinazione
