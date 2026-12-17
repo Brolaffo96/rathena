@@ -107,6 +107,7 @@ def main():
         if p.exists():
             nomi_albero |= set(re.findall(r"- Name: (\w+)", p.read_text(encoding="utf-8")))
     righe, senza, terra, trappole = [], [], [], set()
+    unita_viste = set()
     numeri = unita_numeri()
     for i in sorted(skill):
         c = skill[i]
@@ -128,7 +129,8 @@ def main():
             u2 = numeri.get("UNT_" + c["UnitAlternateId"].upper(), 0) if "UnitAlternateId" in c else 0
             if u1 is None:
                 print("unita' sconosciuta:", c["Name"], uid)
-            else:
+            elif u1 not in unita_viste:  # area in comune (Fluid Harmony = Poem of Bragi): vale la prima skill
+                unita_viste.add(u1)
                 terra.append(f'\t{{ {i}, "{c["Name"]}", "{nome}", "{altro}", {u1}, {u2} }},')
     USCITA.write_text("// Generato da tools/projectnt/skill_animazioni.py: non modificare a mano.\n"
                       + "\n".join(righe) + "\n", encoding="utf-8", newline="\n")

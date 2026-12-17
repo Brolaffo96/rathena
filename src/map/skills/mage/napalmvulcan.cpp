@@ -7,6 +7,8 @@
 
 #include "map/status.hpp"
 
+#include <custom/projectnt_skills.hpp>
+
 SkillNapalmVulcan::SkillNapalmVulcan() : SkillImplRecursiveDamageSplash(HW_NAPALMVULCAN) {
 }
 
@@ -15,7 +17,7 @@ void SkillNapalmVulcan::calculateSkillRatio(const Damage *wd, const block_list *
 	skillratio += -100 + 70 * skill_lv;
 	RE_LVL_DMOD(100);
 #else
-	skillratio += 25;
+	skillratio += projectnt::is_player(src) ? projectnt::NAPALMVULCAN_RATIO - 100 : 25; // Project NT
 #endif
 }
 

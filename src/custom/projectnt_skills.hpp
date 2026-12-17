@@ -55,9 +55,6 @@ namespace projectnt {
 	// Spiral Pierce. FORMULA PROVVISORIA: (80% del peso dell'arma x coefficiente) + (DEX / 10)^2
 	inline constexpr int32 SPIRALPIERCE_RATIO[5] = { 180, 240, 300, 360, 420 };
 
-	// Soul Destroyer: 1 = 3x3
-	inline constexpr int16 SOULDESTROYER_SPLASH = 1;
-
 	// Cavalier Mastery: % di After Cast Delay in meno per livello
 	inline constexpr int32 CAVALIERMASTERY_DELAY_PER_LV = 2;
 	// Spear Quicken: CRIT e FLEE per livello
@@ -90,6 +87,17 @@ namespace projectnt {
 	// Providence su Crusader e Paladin (chi la lancia compreso): % dell'effetto (01/12/2026: 50%, cioe' 12%)
 	inline constexpr int32 PROVIDENCE_CRUSADER_PERC = 50;
 	inline constexpr uint16 GOSPEL_LV = 10;
+	// 16/12/2026: buff che restano a chi lancia Gospel (gli altri buff e i malus, Full Strip compreso, si tolgono
+	// come prima: status_change_clear_buffs con SCCB_PNT_GOSPEL)
+	inline bool gospel_tiene(sc_type type) {
+		switch (type) {
+			case SC_MAGNIFICAT: case SC_ASSUMPTIO: case SC_KYRIE: case SC_ASPERSIO:
+			case SC_SUFFRAGIUM: case SC_IMPOSITIO: case SC_BLESSING: case SC_INCREASEAGI:
+				return true;
+			default:
+				return false;
+		}
+	}
 
 	// ----- Proposte accettate il 01/12/2026 (Monk) -----
 	// Steel Body ha un solo livello con la durata del vecchio livello 5: solo db/import (skill_db, skill_tree)
@@ -103,10 +111,11 @@ namespace projectnt {
 	}
 
 	// Investigate e Finger Offensive come combo dopo Combo Finish (lancio immediato, bersaglio automatico).
-	// 01/12/2026: prima erano dopo Triple Attack.
+	// 01/12/2026: prima erano dopo Triple Attack. 16/12/2026: anche dopo Chain Crush Combo.
 	inline bool combo_dopo_finish(const status_change* sc, uint16 skill_id) {
 		return (skill_id == MO_INVESTIGATE || skill_id == MO_FINGEROFFENSIVE) && sc != nullptr
-			&& sc->getSCE(SC_COMBO) != nullptr && sc->getSCE(SC_COMBO)->val1 == MO_COMBOFINISH;
+			&& sc->getSCE(SC_COMBO) != nullptr && (sc->getSCE(SC_COMBO)->val1 == MO_COMBOFINISH
+			|| sc->getSCE(SC_COMBO)->val1 == CH_CHAINCRUSH);
 	}
 
 	// Skill fisiche che hanno fatto critico: skill_attack le mostra come attacco critico (vedi skill.cpp)
@@ -138,8 +147,10 @@ namespace projectnt {
 	// alte scende al nuovo massimo e riprende i punti. Solo questa lista: le skill delle quest, delle carte o
 	// copiate con Plagiarism non vanno toccate.
 	// 15/12/2026: le quattro Endow del Sage a 1 livello
+	// 16/12/2026: Weapon Refine a 5 livelli; Sharp Shooting tolta a Clown e Gypsy (per lo Sniper il massimo resta 5)
 	inline constexpr uint16 SKILL_RIDOTTE[] = { MG_FIREBALL, BD_ADAPTATION, NC_AXEBOOMERANG, NC_AXETORNADO,
-		SA_FLAMELAUNCHER, SA_FROSTWEAPON, SA_LIGHTNINGLOADER, SA_SEISMICWEAPON };
+		SA_FLAMELAUNCHER, SA_FROSTWEAPON, SA_LIGHTNINGLOADER, SA_SEISMICWEAPON,
+		WS_WEAPONREFINE, SN_SHARPSHOOTING };
 
 	inline void punti_skill_ridotte(map_session_data* sd) {
 		for (uint16 skill_id : SKILL_RIDOTTE) {
@@ -194,11 +205,52 @@ namespace projectnt {
 	// Weaponry Research: ATK per livello, all'inizio della formula come le altre mastery (con tutte le armi)
 	inline constexpr int32 WEAPONRESEARCH_ATK_PER_LV = 2;
 
+	// ----- Proposte accettate il 16/12/2026 -----
+	// Napalm Vulcan: % MATK per colpo (rAthena: 125%)
+	inline constexpr int32 NAPALMVULCAN_RATIO = 200;
+	// Mind Breaker dei giocatori: MATK in piu' per livello (10 ... 30%), riesce sempre (mindbreaker.cpp)
+	inline constexpr int32 MINDBREAKER_MATK_BASE = 5;
+	inline constexpr int32 MINDBREAKER_MATK_PER_LV = 5;
+	// Skill su cui Poem of Bragi toglie al massimo questa % del ritardo
+	inline constexpr int32 BRAGI_RITARDO_MAX = 50;
+	// Acid Demonstration: Bragi non ha effetto, ne' sul lancio ne' sul ritardo (0,75 s fissi in skill_db)
+	inline bool bragi_escluso(uint16 skill_id) {
+		return skill_id == CR_ACIDDEMONSTRATION;
+	}
+	inline int32 bragi_lancio(uint16 skill_id, int32 riduzione) {
+		return bragi_escluso(skill_id) ? 0 : riduzione;
+	}
+	inline int32 bragi_ritardo(uint16 skill_id, int32 riduzione) {
+		if (bragi_escluso(skill_id))
+			return 0;
+		return skill_id == CG_ARROWVULCAN ? std::min(riduzione, BRAGI_RITARDO_MAX) : riduzione;
+	}
+	// Weapon Refine: 5 livelli, ognuno arriva a +2 (Lv 1: +2 ... Lv 5: +10)
+	inline int32 weaponrefine_max(int32 skill_lv) {
+		return std::min(2 * skill_lv, 10);
+	}
+
+	// Fluid Harmony: una skill per il Bard e una per la Dancer, con l'area, l'animazione e la musica di Poem of Bragi
+	// o di Service for You, ma da' tutti e due i buff al livello 10 (skill_unitsetting, skill_unit_onplace/onleft)
+	inline constexpr uint16 BA_FLUIDHARMONY = 4904;
+	inline constexpr uint16 DC_FLUIDHARMONY = 4905;
+	inline constexpr uint16 FLUIDHARMONY_LV = 10;
+	inline bool fluid_harmony(uint16 skill_id) {
+		return skill_id == BA_FLUIDHARMONY || skill_id == DC_FLUIDHARMONY;
+	}
+	// Skill che il client deve mostrare quando parte (animazione e musica)
+	inline uint16 canzone_vista(uint16 skill_id) {
+		if (skill_id == BA_FLUIDHARMONY)
+			return BA_POEMBRAGI;
+		return skill_id == DC_FLUIDHARMONY ? DC_SERVICEFORYOU : skill_id;
+	}
+
 	// Canzoni e danze classiche (13/12/2026, Adaptation tolta): mentre si canta il giocatore puo' usare
-	// un'altra canzone o danza, Encore o una skill d'attacco, e la canzone in corso si ferma.
+	// un'altra canzone o danza o una skill d'attacco, e la canzone in corso si ferma.
+	// Encore (16/12/2026) mentre si canta ferma la canzone e basta; da fermi rifa' l'ultima, come sempre.
 	// Musical Strike e Throw Arrow si usano cantando senza fermarla; rilanciare la stessa canzone la ferma.
 	inline bool canzone_ferma_con(uint16 skill_id) {
-		if (skill_get_inf2_(skill_id, { INF2_ISSONG, INF2_ISENSEMBLE }) || skill_id == BD_ENCORE)
+		if (skill_get_inf2_(skill_id, { INF2_ISSONG, INF2_ISENSEMBLE }))
 			return true;
 		if (skill_id == BA_MUSICALSTRIKE || skill_id == DC_THROWARROW)
 			return false;
@@ -206,12 +258,12 @@ namespace projectnt {
 	}
 
 	// Chiamata quando una skill del giocatore sta per partire (unit_skilluse_id2 / pos2, controlli superati).
-	// false = la skill non parte (era la stessa canzone: e' bastato fermarla).
+	// false = la skill non parte (era la stessa canzone o Encore: e' bastato fermarla).
 	inline bool canzone_prima_della_skill(map_session_data& sd, uint16 skill_id) {
 		status_change_entry* dancing = sd.sc.getSCE(SC_DANCING);
 		if (dancing == nullptr)
 			return true;
-		bool stessa = static_cast<uint16>(dancing->val1 & 0xFFFF) == skill_id;
+		bool stessa = static_cast<uint16>(dancing->val1 & 0xFFFF) == skill_id || skill_id == BD_ENCORE;
 		if (stessa || canzone_ferma_con(skill_id))
 			status_change_end(&sd, SC_DANCING);
 		return !stessa;

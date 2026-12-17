@@ -974,6 +974,8 @@ int32 chrif_changedsex(int32 fd) {
 				{ BA_MUSICALLESSON, BA_APPLEIDUN },
 				// Dancer class exclusive skills
 				{ DC_DANCINGLESSON, DC_SERVICEFORYOU },
+				// Project NT: Fluid Harmony, Bard e Dancer (projectnt_skills.hpp)
+				{ static_cast<e_skill>(4904), static_cast<e_skill>(4905) },
 				// Minstrel class exclusive skills
 				{ MI_RUSH_WINDMILL, MI_HARMONIZE },
 				// Wanderer class exclusive skills

@@ -1,6 +1,4 @@
 // Generato da tools/projectnt/skill_animazioni.py: non modificare a mano. Unita' delle trappole (UNT_*): restano sempre normali.
-	135,
-	136,
 	143,
 	144,
 	145,

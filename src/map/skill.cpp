@@ -2403,8 +2403,8 @@ void skill_combo_toggle_inf(block_list* bl, uint16 skill_id, int32 inf){
 			if( sd != nullptr ){
 				clif_skillinfo( *sd, MO_EXTREMITYFIST, inf );
 			}
-			// Project NT: dopo Combo Finish Investigate e Finger Offensive si lanciano senza scegliere il bersaglio
-			if( sd != nullptr && skill_id == MO_COMBOFINISH ){
+			// Project NT: dopo Combo Finish e Chain Crush Investigate e Finger Offensive si lanciano senza scegliere il bersaglio
+			if( sd != nullptr ){
 				if( pc_checkskill( sd, MO_INVESTIGATE ) > 0 )
 					clif_skillinfo( *sd, MO_INVESTIGATE, inf );
 				if( pc_checkskill( sd, MO_FINGEROFFENSIVE ) > 0 )
@@ -2521,6 +2521,11 @@ void skill_combo(block_list* src,block_list *dsrc, block_list *bl, uint16 skill_
 				target_id = 0; // Will target current auto-target instead
 			}
 #endif
+			// Project NT (16/12/2026): anche Investigate e Finger Offensive possono seguire Chain Crush Combo
+			else if ((pc_checkskill(sd, MO_INVESTIGATE) > 0 || pc_checkskill(sd, MO_FINGEROFFENSIVE) > 0) && sd->spiritball >= 1) {
+				duration = 1;
+				target_id = 0; // Will target current auto-target instead
+			}
 			break;
 		case AC_DOUBLE:
 			if (pc_checkskill(sd, HT_POWER)) {
@@ -6007,6 +6012,16 @@ std::shared_ptr<s_skill_unit_group> skill_unitsetting(block_list *src, uint16 sk
 			val2 += pc_checkskill(sd, DC_DANCINGLESSON) / 2;
 		}
 		break;
+	case projectnt::BA_FLUIDHARMONY: // Project NT: Poem of Bragi (val1, val2) e Service for You (val3) al livello 10
+	case projectnt::DC_FLUIDHARMONY: {
+		int32 lezione = sd != nullptr ? std::max(pc_checkskill(sd, BA_MUSICALLESSON), pc_checkskill(sd, DC_DANCINGLESSON)) : 0;
+		val1 = 3 * projectnt::FLUIDHARMONY_LV + status->dex / 10 + lezione;
+		val2 = 50 + status->int_ / 5 + 2 * lezione;
+		int32 max_sp = 15 + projectnt::FLUIDHARMONY_LV + status->int_ / 10 + lezione / 2;
+		int32 costo_sp = 20 + 3 * projectnt::FLUIDHARMONY_LV + status->int_ / 10 + lezione / 2;
+		val3 = (max_sp << 16) | costo_sp;
+		break;
+	}
 	case BA_ASSASSINCROSS:
 		if (sd)
 			val1 = pc_checkskill(sd, BA_MUSICALLESSON) / 2;
@@ -6252,7 +6267,7 @@ std::shared_ptr<s_skill_unit_group> skill_unitsetting(block_list *src, uint16 sk
 		// Project NT (13/12/2026): "skill usata" (animazione e musica nel client 2022) prima di SC_DANCING. Le aree
 		// a terra delle canzoni le disegna la DLL (effetti_opacita.cpp, canzone_processa): il client 2022 non le ha piu'.
 		if (sd != nullptr)
-			clif_skill_nodamage(src, *src, skill_id, skill_lv);
+			clif_skill_nodamage(src, *src, projectnt::canzone_vista(skill_id), skill_lv);
 		if (
 			sc_start4(src, src, SC_DANCING, 100, skill_id, group->group_id, skill_lv, (group->state.song_dance&2?BCT_SELF:0), limit+1000) &&
 			sd && group->state.song_dance&2 && skill_id != CG_HERMODE //Hermod is a encore with a warp!
@@ -6633,18 +6648,28 @@ static int32 skill_unit_onplace(skill_unit *unit, block_list *bl, t_tick tick)
 			// restano Duration2 secondi (skill_unit_onleft, refresh_song_icon: yes in conf/import/battle_conf.txt).
 			// Un intervallo in piu': l'area sparisce prima del buff (poi skill_unit_onleft lo porta a Duration2).
 			t_tick resto = std::max<t_tick>(sg->limit - DIFF_TICK(tick, sg->tick), 0) + SKILLUNITTIMER_INTERVAL;
-			if (!sce)
-				sc_start4(ss, bl, type, 100, sg->skill_lv, sg->val1, sg->val2, 0, resto);
-			else if (battle_config.refresh_song == 1 && sce->val4 == 1) { //Readjust timers since the effect will not last long.
-				sce->val4 = 0; //remove the mark that we stepped out
-				delete_timer(sce->timer, status_change_timer);
-				sce->timer = add_timer(tick + resto, status_change_timer, bl->id, type);
-				// Update icon duration
-				if (battle_config.refresh_song_icon == 1) {
-					if (auto scdb = status_db.find(type); scdb != nullptr)
-						clif_status_change(bl, static_cast<int32>(scdb->icon), 1, resto, 1, 0, 0);
+			auto effetto = [&](sc_type type, uint16 lv, int32 val1, int32 val2) {
+				status_change* tsc = status_get_sc(bl);
+				status_change_entry* sce = tsc != nullptr ? tsc->getSCE(type) : nullptr;
+				if (!sce)
+					sc_start4(ss, bl, type, 100, lv, val1, val2, 0, resto);
+				else if (battle_config.refresh_song == 1 && sce->val4 == 1) { //Readjust timers since the effect will not last long.
+					sce->val4 = 0; //remove the mark that we stepped out
+					delete_timer(sce->timer, status_change_timer);
+					sce->timer = add_timer(tick + resto, status_change_timer, bl->id, type);
+					// Update icon duration
+					if (battle_config.refresh_song_icon == 1) {
+						if (auto scdb = status_db.find(type); scdb != nullptr)
+							clif_status_change(bl, static_cast<int32>(scdb->icon), 1, resto, 1, 0, 0);
+					}
 				}
+			};
+			if (projectnt::fluid_harmony(sg->skill_id)) { // Project NT: i buff di tutte e due le canzoni
+				effetto(SC_POEMBRAGI, projectnt::FLUIDHARMONY_LV, sg->val1, sg->val2);
+				effetto(SC_SERVICE4U, projectnt::FLUIDHARMONY_LV, sg->val3 >> 16, sg->val3 & 0xFFFF);
 			}
+			else
+				effetto(type, sg->skill_lv, sg->val1, sg->val2);
 			}
 			break;
 
@@ -7820,6 +7845,12 @@ int32 skill_unit_onleft(uint16 skill_id, block_list *bl, t_tick tick)
 		case DC_DONTFORGETME:
 		case DC_FORTUNEKISS:
 		case DC_SERVICEFORYOU:
+		case projectnt::BA_FLUIDHARMONY: // Project NT
+		case projectnt::DC_FLUIDHARMONY:
+		{
+			auto uscita = [&](sc_type type) {
+			status_change* tsc = status_get_sc(bl);
+			status_change_entry* sce = tsc != nullptr ? tsc->getSCE(type) : nullptr;
 			if (bl->type == BL_PC && sce && sce->val4 == 0)
 			{
 				delete_timer(sce->timer, status_change_timer);
@@ -7837,7 +7868,15 @@ int32 skill_unit_onleft(uint16 skill_id, block_list *bl, t_tick tick)
 			// Non-players don't have lingering effects
 			else if (bl->type != BL_PC)
 				status_change_end(bl, type);
+			};
+			if (projectnt::fluid_harmony(skill_id)) {
+				uscita(SC_POEMBRAGI);
+				uscita(SC_SERVICE4U);
+			}
+			else if (type != SC_NONE)
+				uscita(type);
 			break;
+		}
 		case PF_FOGWALL:
 			if (sce)
 			{
@@ -10239,8 +10278,8 @@ int32 skill_castfix(block_list *bl, uint16 skill_id, uint16 skill_lv) {
 		// These cast time reductions are processed even if the skill fails
 		if (sc != nullptr && !sc->empty()) {
 			// Magic Strings stacks additively with item bonuses
-			if (!(flag&2) && sc->getSCE(SC_POEMBRAGI))
-				reduce_cast_rate += sc->getSCE(SC_POEMBRAGI)->val2;
+			if (!(flag&2) && sc->getSCE(SC_POEMBRAGI)) // Project NT: non per Acid Demonstration
+				reduce_cast_rate += projectnt::bragi_lancio(skill_id, sc->getSCE(SC_POEMBRAGI)->val2);
 			// Project NT
 			if (!(flag&2) && sc->getSCE(SC_NT_BRAGICAST))
 				reduce_cast_rate += sc->getSCE(SC_NT_BRAGICAST)->val1;
@@ -10538,8 +10577,8 @@ int32 skill_delayfix(block_list *bl, uint16 skill_id, uint16 skill_lv)
 
 	if (!(delaynodex&2)) {
 		if (sc != nullptr && !sc->empty()) {
-			if (sc->getSCE(SC_POEMBRAGI))
-				delay += sc->getSCE(SC_POEMBRAGI)->val3;
+			if (sc->getSCE(SC_POEMBRAGI)) // Project NT: al massimo il 50% su Arrow Vulcan, niente su Acid Demonstration
+				delay += projectnt::bragi_ritardo(skill_id, sc->getSCE(SC_POEMBRAGI)->val3);
 			// Project NT
 			if (sc->getSCE(SC_NT_BRAGIDELAY))
 				delay += sc->getSCE(SC_NT_BRAGIDELAY)->val1;
@@ -12034,6 +12073,8 @@ int32 skill_delunitgroup_(std::shared_ptr<s_skill_unit_group> group, const char*
 			case DC_DONTFORGETME:
 			case DC_FORTUNEKISS:
 			case DC_SERVICEFORYOU:
+			case projectnt::BA_FLUIDHARMONY: // Project NT
+			case projectnt::DC_FLUIDHARMONY:
 			case NC_NEUTRALBARRIER:
 			case NC_STEALTHFIELD:
 				skill_usave_add(((TBL_PC*)src), group->skill_id, group->skill_lv);

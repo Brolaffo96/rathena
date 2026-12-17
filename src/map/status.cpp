@@ -11414,7 +11414,7 @@ static bool status_change_start_post_delay(block_list* src, block_list* bl, sc_t
 			if(val4 == BCT_SELF) {	// Self effect
 				val2 = tick/10000;
 				tick_time = 10000; // [GodLesZ] tick time
-				status_change_clear_buffs(bl, SCCB_BUFFS|SCCB_DEBUFFS|SCCB_CHEM_PROTECT); // Remove buffs/debuffs
+				status_change_clear_buffs(bl, SCCB_BUFFS|SCCB_DEBUFFS|SCCB_CHEM_PROTECT|(bl->type == BL_PC ? SCCB_PNT_GOSPEL : 0)); // Remove buffs/debuffs (Project NT: meno alcuni buff)
 			}
 			break;
 
@@ -11742,7 +11742,7 @@ static bool status_change_start_post_delay(block_list* src, block_list* bl, sc_t
 			val3 = 5+5*val1; // bAtk/wAtk rate change
 			break;
 		case SC_MINDBREAKER:
-			val2 = 20*val1; // matk increase.
+			val2 = projectnt::is_player(src) ? projectnt::MINDBREAKER_MATK_BASE + projectnt::MINDBREAKER_MATK_PER_LV * val1 : 20*val1; // matk increase. (Project NT)
 			val3 = 12*val1; // mdef2 reduction.
 			break;
 		case SC_JAILED:
@@ -14478,6 +14478,8 @@ TIMER_FUNC(status_change_timer){
 				case DC_HUMMING:
 				case BA_POEMBRAGI:
 				case DC_SERVICEFORYOU:
+				case projectnt::BA_FLUIDHARMONY: // Project NT
+				case projectnt::DC_FLUIDHARMONY:
 					s=5;
 					break;
 				case BA_APPLEIDUN:
@@ -15381,6 +15383,8 @@ void status_change_clear_buffs(block_list* bl, uint8 type)
 			continue;
 		// Skip status with SCF_NOCLEARBUFF, no matter what
 		if (flag[SCF_NOCLEARBUFF])
+			continue;
+		if ((type & SCCB_PNT_GOSPEL) && projectnt::gospel_tiene(status)) // Project NT
 			continue;
 		// &SCCB_LUXANIMA : Cleared by RK_LUXANIMA and has the SCF_REMOVEONLUXANIMA flag
 		if ((type & SCCB_LUXANIMA) && flag[SCF_REMOVEONLUXANIMA])
